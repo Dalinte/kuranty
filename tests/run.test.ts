@@ -234,6 +234,15 @@ test('первый забег: одно поле, заданные часы, н�
   assert.deepEqual(s.offers.map((o) => o!.id), ['barn', 'pier', 'house'])
 })
 
+test('подкрутить пружину можно только на последнем обороте часа, и звона хватает на один оборот', () => {
+  const s = town([['house', 1, 1]], {}, { hour: 5, turn: 3, coils: 2 }), refuse = (x: typeof s) => { const r = core.apply(x, { type: 'crank' }); return r.ok ? 'прошло' : r.why }
+  assert.equal(refuse({ ...s, turn: 2 }), 'notNow')
+  assert.equal(refuse({ ...s, coils: 0 }), 'noCoils')
+  const up = run(run(s, { type: 'crank' }), { type: 'crank' })
+  assert.deepEqual([up.coils, up.carried, core.forecast(up).coins, core.forecast(s).coins], [0, 0.8, 5, 3])
+  assert.equal(run({ ...up, coins: 1e6 }, { type: 'launch' }).carried, 0)
+})
+
 test('профиль: рубины, покупки, открытия', () => {
   let p = fresh()
   assert.deepEqual([unlocked(p).towers, unlocked(p).hands, unlocked(p).guilds], [['kitchen'], ['hour'], ['bakers', 'ringers']])

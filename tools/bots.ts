@@ -114,7 +114,21 @@ function smartTurn(s0: RunState, bot: Bot, note: (kind: 'offered' | 'taken' | 'g
     if (!best) break
     s = best.state
   }
+  // Монет на плату не хватает: сперва звон последнего оборота, потом всё остальное.
+  if (s.turn >= rules(s).turnsPerHour && s.coins + forecast(s).coins < s.plan.payment) {
+    const saved = rescue(s) ?? rescue(hire(shop(s, bot, note), bot))
+    if (saved) return saved
+  }
   return hire(shop(s, bot, note), bot)
+}
+/** Сколько витков надо отдать звону, чтобы собрать плату. null: не спасает и вся пружина. */
+function rescue(s: RunState): RunState | null {
+  for (let x = s; ;) {
+    if (x.coins + forecast(x).coins >= x.plan.payment) return x
+    const r = apply(x, { type: 'crank' })
+    if (!r.ok) return null
+    x = r.state
+  }
 }
 /** Мастер за витки: уровень зданию, которое прибавит городу больше всех. */
 function hire(s: RunState, bot: Bot): RunState {

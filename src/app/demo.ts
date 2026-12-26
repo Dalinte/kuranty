@@ -74,6 +74,7 @@ export function demoGame(kind: string, choice: string | null): Game {
       view.tool = { type: 'build', offer, id: o.id, sector: o.sector }; view.allowed = free(o.sector); tell('tool')
     },
     demolishMode() { view.tool = view.tool?.type === 'demolish' ? null : { type: 'demolish' }; tell('tool') },
+    crank() {},
     hireMode() { view.tool = view.tool?.type === 'master' ? null : { type: 'master' }; tell('tool') },
     drop() { const had = !!view.tool; view.tool = null; view.allowed = []; view.preview = null; tell('tool'); return had },
     hoverCell(cell) {

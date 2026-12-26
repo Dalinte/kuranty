@@ -35,7 +35,7 @@ export interface Deps {
 
 const same = (a: Cell | null, b: Cell | null) => a === b || (!!a && !!b && a.ring === b.ring && a.sector === b.sector)
 const key = (c: Cell) => c.ring * 100 + c.sector
-const SOUNDS: Partial<Record<Command['type'], UiSound>> = { rotate: 'ringClick', refresh: 'refresh', demolish: 'demolish', buyGear: 'gear', dropGear: 'gearDrop', moveGear: 'gearDrop', stash: 'drop', payEarly: 'paid' }
+const SOUNDS: Partial<Record<Command['type'], UiSound>> = { rotate: 'ringClick', refresh: 'refresh', demolish: 'demolish', buyGear: 'gear', dropGear: 'gearDrop', moveGear: 'gearDrop', stash: 'drop', payEarly: 'paid', crank: 'coils' }
 
 /**
  * hints: сохранить показанные подсказки. skipLessons: игрок отказался от обучения, все системы открыты сразу.
@@ -340,6 +340,7 @@ export function createGame(d: Deps): GameHost {
       })
     },
     payEarly() { act({ type: 'payEarly' }) },
+    crank() { act({ type: 'crank' }) },
     still(on) { d.still(on && view.playing) },
     choose(option) {
       const c = view.choice

@@ -1,7 +1,7 @@
 // Команды игрока и ход забега от первого хода до последней платы.
 import { gearPrice, rubiesPerStep, springCoils, startCoils } from '../content/index.ts'
 import { City } from './city.ts'
-import { buildingDef, type Draft, draft, gearDef, guildDef, inside, isGarden, towerDef, wound } from './defs.ts'
+import { cents, buildingDef, type Draft, draft, gearDef, guildDef, inside, isGarden, towerDef, wound } from './defs.ts'
 import { drawFork, drawOffers, drawReward, drawRoad, drawStand, firstGear, layout } from './draw.ts'
 import { makeRng } from './rng.ts'
 import { rules } from './rules.ts'
@@ -294,6 +294,14 @@ export function perform(d: Draft, c: Command, tape: Tape | null, trial = false):
       if (!d.shaft[c.from] || !d.shaft[c.to]) return 'badTarget'
       d.shaft.splice(c.to, 0, ...d.shaft.splice(c.from, 1))
       tape?.push({ type: 'gearMoved', from: c.from, to: c.to })
+      return null
+    }
+    case 'crank': {
+      const { crank } = rules(d)
+      if (!crank) return 'notNow'
+      if (d.coils < 1) return 'noCoils'
+      d.carried = cents(d.carried + crank)
+      coils(d, -1, tape)
       return null
     }
     case 'payEarly':

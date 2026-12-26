@@ -149,9 +149,11 @@ function enamel(l: Layout, split: boolean): THREE.CanvasTexture {
     for (let h = 1; h <= 12; h++) {
       const a = (h / 12) * TAU, [x, y] = at(5.37, a), edge = split && h % 6 === 0
       // Двенадцать и шесть стоят на границе: золото с тёмной обводкой видно на обеих половинах.
-      if (edge) { g.lineWidth = 16; g.lineJoin = 'round'; g.strokeStyle = '#1b2450'; g.strokeText(String(h), x, y + 0.2 * unit) }
+      // Две единицы рядом сливаются в букву «Ц», поэтому одиннадцать стоит вразрядку.
+      const put = (draw: 'strokeText' | 'fillText') => { for (const [t, dx] of h === 11 ? [['1', -0.14], ['1', 0.14]] as const : [[String(h), 0]] as const) g[draw](t, x + dx * unit, y + 0.2 * unit) }
+      if (edge) { g.lineWidth = 16; g.lineJoin = 'round'; g.strokeStyle = '#1b2450'; put('strokeText') }
       g.fillStyle = g.strokeStyle = edge || h > 6 && split ? '#f6e3a8' : ink; g.lineWidth = 2.6
-      g.strokeText(String(h), x, y + 0.2 * unit); g.fillText(String(h), x, y + 0.2 * unit)
+      put('strokeText'); put('fillText')
     }
   })
 }

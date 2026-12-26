@@ -1,5 +1,5 @@
 // Обучение первого забега и подсказки к новым системам. Тексты лежат в src/content/guide.ts.
-import { earlyHint, ghostHint, lessons, masterHint, openings, towerHint, towers, wheels } from '../content/index.ts'
+import { crankHint, earlyHint, ghostHint, lessons, masterHint, openings, towerHint, towers, wheels } from '../content/index.ts'
 import { canBuy } from '../core/profile.ts'
 import type { Anchor, LessonDef, RunState, System } from '../core/types.ts'
 import { Guide } from '../ui/guide.ts'
@@ -61,9 +61,10 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
       if (!run && view.profile.systems.includes('heart')) {
         // Ступени лежат на верстаке: записка дождётся, пока игрок откроет сбор забега.
         if (view.profile.systems.includes('steps')) open('steps')
-        open('heart', 'heart')
         const next = wheels.find((w) => w.opens.towers?.length && canBuy(view.profile, w.id) === 'yes'), id = next?.opens.towers![0]
         if (id) guide.add({ id: 'tower-' + id, text: towerHint(towers.find((t) => t.id === id)!.name), at: () => at('heart'), until: 'heart', button: true })
+        // Сначала что такое сердце башни, потом что в нём купить: последний рассказ ложится сверху.
+        open('heart', 'heart')
       }
       return
     }
@@ -77,6 +78,7 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
       const systems = run.setup.open.systems
       const fee = view.rules?.masterCost ?? 0
       if (view.canPayEarly && run.revolution >= EARLY) guide.add({ id: 'early', text: earlyHint, at: () => at('early') })
+      if (ui.anchor('crank')) guide.add({ id: 'crank', text: crankHint, at: () => at('crank') })
       if (fee && run.coils >= fee) guide.add({ id: 'master', text: masterHint, at: () => at('master') })
       if (run.setup.guilds.includes('ghosts') && run.revolution > 2) guide.add({ id: 'ghosts', text: ghostHint, at: () => at('demolish') })
       if (systems.includes('gears')) open('gears')

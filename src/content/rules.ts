@@ -13,6 +13,8 @@ export const base: Rules = {
   freeRefreshes: 0,
   demolishCost: 1,
   masterCost: 6,
+  // Доля номера часа: в позднем городе звон больше, и виток должен значить столько же.
+  crank: 0.08,
   idleCoils: 1,
   earlyCoils: 6,
   gearSlots: 5,

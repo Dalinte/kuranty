@@ -17,7 +17,7 @@
 #loading.broken .hand{animation:none}
 @keyframes tick{to{rotate:360deg}}
 #small{display:none}
-@media (max-width:899px),(max-height:499px){#small{display:grid;place-content:center;position:fixed;inset:0;z-index:101;padding:28px;background:#0a0f2e;color:#f3e6c4;font:400 21px/1.45 Georgia,serif;text-align:center}}
+@media (max-width:1099px),(max-height:559px){#small{display:grid;place-content:center;position:fixed;inset:0;z-index:101;padding:28px;background:#0a0f2e;color:#f3e6c4;font:400 21px/1.45 Georgia,serif;text-align:center}}
 </style>
 </head>
 <body>
@@ -28,6 +28,15 @@
 <p>Часовщик заводит часы</p>
 </div>
 <div id="small"><p>Циферблату здесь тесно. Открой игру на компьютере или растяни окно.</p></div>
+<script>
+// Главный файл игры не пришёл: сама она об этом сказать уже не сможет.
+addEventListener('error', function (e) {
+  var box = document.getElementById('loading')
+  if (!box || !(e.target instanceof HTMLScriptElement)) return
+  box.classList.add('broken')
+  box.querySelector('p').textContent = 'Часы не завелись. Обнови страницу, а если не поможет, открой игру в другом браузере.'
+}, true)
+</script>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

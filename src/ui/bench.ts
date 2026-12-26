@@ -146,7 +146,13 @@ export function openBench(game: Game, screens: Screens, start: (setup: Parameter
       h('div', { class: 'order-foot' }, h('button', { class: 'link', 'data-sound': 'close', onclick: () => screens.close(node) }, 'Вернуться к столу'), go))
     go.setAttribute('aria-disabled', String(!full)); go.disabled = !full
 
-    sheets.replaceChildren(...(set?.layouts ?? []).map((plan, i) => h('button', { class: `pick layout ${pick.layout === i ? 'on' : ''}`, 'data-id': `sheet${i}`, 'data-sound': 'page', 'aria-label': `Чертёж ${i + 1}`, onclick: () => choose(`sheet${i}`, () => { pick.layout = i }) }, shot('tack', 'tack'), signPlan(plan, t.rings))))
+// Чертёж говорит, какие знаки лягут на часы и куда.
+    sheets.replaceChildren(...(set ? [h('span', { class: 'plate sheet-name' }, 'Знаки часов')] : []), ...(set?.layouts ?? []).map((plan, i) => {
+      const on = pick.layout === i, names = plan.flatMap((id) => (id ? [signDef(id).name.toLowerCase().replace(' знак', '')] : []))
+      const b = h('button', { class: `pick layout ${on ? 'on' : ''}`, 'data-id': `sheet${i}`, 'data-sound': 'page', 'aria-label': `Чертёж ${i + 1}`, onclick: () => choose(`sheet${i}`, () => { pick.layout = i }) }, shot('tack', 'tack'), signPlan(plan, t.rings))
+      about(b, () => ({ title: on ? 'Этот чертёж выбран' : 'Другой чертёж', text: `На часы лягут знаки: ${names.join(', ')}. Каждый меняет свой сектор.`, side: 'below' }))
+      return b
+    }))
   }
 
   /** Рубины на корпусе: горят все до выбранного. Следующий закрытый тёмный и говорит, что нужно сделать. Дальше не показываем. */

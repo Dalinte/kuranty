@@ -252,9 +252,11 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     hud.classList.toggle('no-chime', next.has('chime'))
     veiled = new Set(next)
   }
+  /** Рычаг, который сейчас не нужен, спрятан, но место на экране занимает. */
+  const lit = (el: Element) => (el.classList.contains('on') ? el : null)
   const anchors: Partial<Record<Anchor, () => Element | null | undefined>> = {
     offers: () => tray.row, offer1: () => tray.row.children[0], forecast: () => key.board, key: () => key.key, moon: () => moon.disk, spring: () => spring.el, refresh: () => tools.refresh, demolish: () => tools.hammer, master: () => tools.master, undo: () => tools.undo, speed: () => key.pace, book: () => key.book,
-    coins: () => counter.sign, early: () => counter.early, chime: () => counter.bell, stand: () => stand.el, shaft: () => shaft.el, silver: () => tray.silver(), road: () => moon.road.parentElement,
+    coins: () => counter.sign, early: () => lit(counter.early), crank: () => lit(counter.crank), chime: () => counter.bell, stand: () => stand.el, shaft: () => shaft.el, silver: () => tray.silver(), road: () => moon.road.parentElement,
     doors: choice.doors, heart: menu.heart, steps: menu.steps,
   }
   return {

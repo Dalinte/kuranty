@@ -170,6 +170,7 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .sheets{left:93.6rem;top:4.6rem;width:24.4rem;height:28rem}
 .layout{position:absolute;width:13rem;height:13.8rem;padding:1.5rem 1rem .9rem;border:.14rem solid #dfe8ff;outline:.26rem solid #2f57a8;background:repeating-linear-gradient(#ffffff17 0 .06rem,#0000 .06rem 1.1rem),repeating-linear-gradient(90deg,#ffffff17 0 .06rem,#0000 .06rem 1.1rem),#2f57a8;box-shadow:0 .5rem .9rem .2rem #000a;rotate:-2.2deg}
 .layout:last-child{right:0;bottom:0;rotate:1.8deg}
+.sheet-name{position:absolute;left:.4rem;bottom:9.2rem;z-index:2}
 .layout:not(.on){filter:brightness(.62)}.layout:not(.on):hover{filter:brightness(.9)!important}
 .layout.on{outline-color:#4f7fe0;box-shadow:0 0 1.8rem #ffc766aa,0 .5rem .9rem .2rem #000a;z-index:1}
 .tack{position:absolute;left:50%;top:-1.1rem;width:2.2rem;translate:-50% 0;rotate:12deg}

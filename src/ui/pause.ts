@@ -54,7 +54,7 @@ export function openResult(game: Game, screens: Screens, run: RunState, o: { rub
   const node: HTMLElement = h('div', { class: `result ${won ? 'won' : 'lost'}` },
     h('div', { class: 'result-box' },
       h('h2', null, won ? 'Башня покорена' : 'Часы остановились'),
-      h('p', { class: 'result-sub' }, won ? `${towerDef(run.setup.tower).name} идут точно, город празднует.` : o.gaveUp ? `Ты остановил их сам, шёл час ${run.hour} из ${run.road.length}.` : `Час ${run.hour} из ${run.road.length}${rule ? `, ${hourDef(rule).name.toLowerCase()}` : ''}: не хватило ${num(lack)} ${plural(lack, 'монеты', 'монет', 'монет')}.`),
+      h('p', { class: 'result-sub' }, won ? `${towerDef(run.setup.tower).name}: стрелка идёт точно, город празднует.` : o.gaveUp ? `Ты остановил их сам, шёл час ${run.hour} из ${run.road.length}.` : `Час ${run.hour} из ${run.road.length}${rule ? `, ${hourDef(rule).name.toLowerCase()}` : ''}: не хватило ${num(lack)} ${plural(lack, 'монеты', 'монет', 'монет')}.`),
       !won && !o.gaveUp && f && h('p', { class: 'result-tip' }, icon('lantern'), h('span', null, advice(run, f))),
       h('div', { class: 'result-row' },
         h('div', { class: 'fact rubies-won' }, icon('ruby'), h('span', null, 'Рубины'), h('b', null, `+${rubies}`)),

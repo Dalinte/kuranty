@@ -1,5 +1,5 @@
 import { base, masterFrom, masterMost, steps } from '../content/index.ts'
-import { gearDef, handDef, ruleDef, towerDef } from './defs.ts'
+import { cents, gearDef, handDef, ruleDef, towerDef } from './defs.ts'
 import type { HourRuleId, Mods, Rules, RunSetup, RunState } from './types.ts'
 
 type Change = [key: keyof Rules, value: number]
@@ -44,6 +44,7 @@ export function rules(s: RunState): Rules {
   // Счётчика обновлений за час в состоянии нет, поэтому подарок действует на первом ходу часа.
   if (features.includes('freeLook') && s.turn === 1) out.freeRefreshes++
   out.masterCost = s.setup.script || s.hour < masterFrom ? 0 : Math.min(masterMost, out.masterCost + (s.hired ?? 0))
+  out.crank = s.setup.script || s.turn < out.turnsPerHour ? 0 : cents(out.crank * s.hour)
   return out
 }
 

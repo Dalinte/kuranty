@@ -67,6 +67,8 @@ export interface Game {
   demolishMode(): void
   /** Взять мастера за витки или отпустить его. */
   hireMode(): void
+  /** Подкрутить пружину: виток за звон последнего оборота часа. */
+  crank(): void
   /** Снять выбор. Возвращает false, если рука была пуста. */
   drop(): boolean
   hoverCell(cell: Cell | null): void

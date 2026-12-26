@@ -125,8 +125,8 @@ export class Guide {
       x = Math.max(12, p.x - bw - gap); y = p.y + hgt / 2 - bh / 2
       this.bubble.dataset.side = 'left'
     } else if (w) {
-      // Над ключом, скоростью и справочником висит прогноз: записка поднимается выше него.
-      const board = p.x + w / 2 > W * 0.75 && p.y + hgt / 2 > H * 0.8 && document.querySelector('.forecast:not(.veiled)')
+      // Над ключом, скоростью и справочником висит прогноз, над молотком и мастером другие инструменты: записка поднимается выше соседей.
+      const cx = p.x + w / 2, low = p.y + hgt / 2 > H * 0.8, board = low && (cx > W * 0.75 ? document.querySelector('.forecast:not(.veiled)') : cx < W * 0.25 ? document.querySelector('.corner.bl') : null)
       if (board) p = { ...p, y: board.getBoundingClientRect().top, h: 0 }
       const above = p.y - bh - gap > 8
       // У левого края записка растёт к середине экрана и не закрывает соседние приборы.
