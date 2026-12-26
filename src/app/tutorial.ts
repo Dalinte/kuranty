@@ -1,6 +1,6 @@
 // Обучение первого забега и подсказки к новым системам. Тексты лежат в src/content/guide.ts.
 import { earlyHint, lessons, openings } from '../content/guide.ts'
-import type { Anchor, LessonDef, System } from '../core/types.ts'
+import type { Anchor, LessonDef, RunState, System } from '../core/types.ts'
 import { Guide } from '../ui/guide.ts'
 import type { Place } from '../ui/tip.ts'
 import type { Dial, Ui, View } from './contract.ts'
@@ -29,20 +29,30 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial) {
       }
     }
   }
+  /** На экране только то, о чём уже рассказано. Прибор въезжает, когда до его записки дошла очередь. */
+  function veil(run: RunState | null = game.view.run) {
+    const hidden = new Set<Anchor>()
+    if (run?.setup.script && guide.enabled) {
+      for (const l of lessons) if (l.arrives && !guide.has(l.id) && (l.turn > turn || guide.waits(l.id))) hidden.add(l.at)
+      if (run.hour < 2) hidden.add('early')
+    }
+    host.lock(hidden)
+    ui.veil(hidden)
+  }
   const step = (l: LessonDef) => ({ id: l.id, text: l.text, at: () => at(l.at), until: l.until })
 
   const turnOf = new Map(lessons.map((l) => [l.id, l.turn]))
   let turn = 0
   function look(view: View) {
     const run = view.run
+    if (view.playing) return
     // За столом часовщика и после конца забега рассказы о городе не нужны. Вернётся игрок в забег, вернутся и они.
     if (!run || run.phase === 'won' || run.phase === 'lost') {
-      turn = 0
-      if (!view.playing) guide.forget()
+      if (!run) turn = 0
+      guide.forget()
       if (!run && view.profile.systems.includes('heart')) open('heart', 'heart')
       return
     }
-    if (view.playing) return
     if (run.phase === 'build') {
       if (run.setup.script && run.revolution !== turn) {
         turn = run.revolution
@@ -58,6 +68,7 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial) {
       if (run.road.some((h) => h?.rules.length)) open('special')
     }
     if (view.choice?.type === 'fork') open('forks')
+    veil(run)
   }
   /** until: действие, которое закрывает записку вместо кнопки. */
   function open(system: System, until?: string) {
@@ -67,13 +78,14 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial) {
 
   // Рубины объяснять уже не нужно тому, кто сам открыл сердце башни.
   addEventListener('mood', (e) => { if ((e as CustomEvent<string>).detail === 'heart') guide.did('heart') })
+  guide.onChange = () => veil()
   game.on((view, change) => {
     if (change === 'tool' && view.tool?.type === 'build') guide.did('picked')
     if (change === 'playing' && view.playing) guide.did('launched')
     if (change === 'run' || change === 'state' || change === 'playing') look(view)
   })
   return {
-    guide,
+    guide, veil,
     /** События журнала закрывают шаги, которые ждут действия. */
     heard(type: string, byPlayer: boolean) {
       if ((type === 'built' || type === 'leveled') && byPlayer) guide.did('placed')

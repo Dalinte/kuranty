@@ -34,7 +34,14 @@ export class Guide {
   private readonly seen: Set<string>
   private readonly save: (seen: string[]) => void
 
+  /** Записок стало больше или меньше. */
+  onChange: () => void = () => {}
+
   constructor(seen: string[], save: (seen: string[]) => void) { this.seen = new Set(seen); this.save = save }
+
+  has(id: string) { return this.seen.has(id) }
+  /** Шаг стоит в рассказе не первым: до него ещё не дошла очередь. */
+  waits(id: string) { return this.tales.some((t) => t.findIndex((s) => s.id === id) > 0) }
 
   /** Новый рассказ из одного или нескольких шагов. Уже показанные и ждущие шаги пропускаются. */
   add(...steps: Step[]) {
@@ -42,6 +49,7 @@ export class Guide {
     const tale = steps.filter((s) => !this.seen.has(s.id) && !this.tales.some((t) => t.some((x) => x.id === s.id)))
     if (!tale.length) return
     this.tales.unshift(tale)
+    this.onChange()
     if (!this.timer) this.watch()
   }
   /** Игра сообщает о действии: 'placed', 'launched'. */
@@ -72,6 +80,7 @@ export class Guide {
   private cut(gone: (s: Step) => boolean) {
     this.tales = this.tales.map((t) => t.filter((s) => !gone(s))).filter((t) => t.length)
     if (this.now && gone(this.now)) this.show(null)
+    this.onChange()
   }
 
   /** Пока есть что рассказывать, ищем верхний рассказ, предмет которого на экране. */

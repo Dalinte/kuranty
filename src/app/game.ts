@@ -1,5 +1,5 @@
 // Управление игрой: рука игрока, отмена, показ, сохранение, профиль. Правила считает ядро, картинку рисуют другие.
-import type { Cell, Command, Core, GameEvent, Log, Preview, Profile, Refusal, RunSetup, RunState, SignId, System, WheelId } from '../core/types.ts'
+import type { Anchor, Cell, Command, Core, GameEvent, Log, Preview, Profile, Refusal, RunSetup, RunState, SignId, System, WheelId } from '../core/types.ts'
 import type { Change, Game, RunChoice, Tool, UiSound, View } from './contract.ts'
 import type { Slot } from './save.ts'
 
@@ -36,8 +36,11 @@ const same = (a: Cell | null, b: Cell | null) => a === b || (!!a && !!b && a.rin
 const key = (c: Cell) => c.ring * 100 + c.sector
 const SOUNDS: Partial<Record<Command['type'], UiSound>> = { rotate: 'ringClick', refresh: 'refresh', demolish: 'demolish', buyGear: 'gear', dropGear: 'gearDrop', moveGear: 'gearDrop', stash: 'drop', payEarly: 'paid' }
 
-/** hints: сохранить показанные подсказки. skipLessons: игрок отказался от обучения, все системы открыты сразу. */
-export interface GameHost { game: Game; hints(seen: string[]): void; skipLessons(all: readonly System[]): void }
+/**
+ * hints: сохранить показанные подсказки. skipLessons: игрок отказался от обучения, все системы открыты сразу.
+ * lock: обучение ещё не рассказало об этих предметах, их действия молчат.
+ */
+export interface GameHost { game: Game; hints(seen: string[]): void; skipLessons(all: readonly System[]): void; lock(parts: ReadonlySet<Anchor>): void }
 
 export function createGame(d: Deps): GameHost {
   const { core, profiles, slots } = d
@@ -49,6 +52,7 @@ export function createGame(d: Deps): GameHost {
   let saved = slots.run.load()
   /** Что было в руке до того, как взялись за кольцо: здание остаётся в руке. */
   let held: Tool | null = null
+  let locked: ReadonlySet<Anchor> = new Set()
 
   const view: View = {
     run: null, rules: null, forecast: null, tool: null, hover: null, hoverRing: null, allowed: [], preview: null,
@@ -193,7 +197,7 @@ export function createGame(d: Deps): GameHost {
       hold({ type: 'build', offer, id: o.id, sector: o.sector })
     },
     demolishMode() {
-      if (!view.run || view.playing || view.run.phase !== 'build') return
+      if (!view.run || view.playing || view.run.phase !== 'build' || locked.has('demolish')) return
       if (view.tool?.type === 'demolish') { game.drop(); return }
       d.sound('pick')
       hold({ type: 'demolish' })
@@ -207,13 +211,13 @@ export function createGame(d: Deps): GameHost {
     hoverCell(cell) {
       if (same(cell, view.hover)) return
       view.hover = cell
-      if (cell) view.hoverRing = cell.ring
+      if (cell && !locked.has('ring')) view.hoverRing = cell.ring
       look()
       if (view.tool && view.preview?.ok) d.sound('hover')
       tell('hover')
     },
     hoverRing(ring) {
-      if (ring === view.hoverRing) return
+      if (ring === view.hoverRing || (ring !== null && locked.has('ring'))) return
       view.hoverRing = ring
       tell('hover')
     },
@@ -225,7 +229,7 @@ export function createGame(d: Deps): GameHost {
     },
     dragRing(ring, steps) {
       const s = view.run
-      if (!s || view.playing || s.phase !== 'build') return
+      if (!s || view.playing || s.phase !== 'build' || locked.has('ring')) return
       const was = view.tool
       if (was?.type === 'ring' && was.ring === ring && was.steps === steps) return
       if (was?.type !== 'ring') held = was
@@ -254,15 +258,15 @@ export function createGame(d: Deps): GameHost {
       for (const e of events) d.emit(e)
       tell('state')
     },
-    rotate(ring, by) { act({ type: 'rotate', ring, by }) },
+    rotate(ring, by) { if (!locked.has('ring')) act({ type: 'rotate', ring, by }) },
 
-    refresh() { if (!untaught()) act({ type: 'refresh' }) },
+    refresh() { if (!locked.has('refresh') && !untaught()) act({ type: 'refresh' }) },
     stash(offer) { act({ type: 'stash', offer }) },
     buyGear(item) { act({ type: 'buyGear', item }) },
     dropGear(slot) { act({ type: 'dropGear', slot }) },
     moveGear(from, to) { if (from !== to) act({ type: 'moveGear', from, to }) },
     undo() {
-      const back = view.playing ? undefined : history.pop()
+      const back = view.playing || locked.has('undo') ? undefined : history.pop()
       if (!back) return
       run(back)
       view.tool = null
@@ -339,6 +343,7 @@ export function createGame(d: Deps): GameHost {
   return {
     game,
     hints(seen) { setProfile({ ...view.profile, hints: seen }) },
+    lock(parts) { locked = parts },
     skipLessons(all) { setProfile({ ...view.profile, systems: all }); tell('profile') },
   }
 }

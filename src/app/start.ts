@@ -54,6 +54,7 @@ export async function start(stage: Stage, root: HTMLElement) {
       if (guide.enabled && !s.hints) { guide.skip(); host.skipLessons(SYSTEMS) }
       if (!guide.enabled && s.hints) guide.reset()
       guide.enabled = s.hints
+      tutorial.veil()
     })
   }
   // Покупка колеса меняет только профиль: гул сердца башни при этом остаётся.

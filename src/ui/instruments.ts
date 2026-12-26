@@ -159,7 +159,7 @@ export function createTools(game: Game, spend: Spend) {
   const hammer = tool({ name: 'hammer', icon: 'tool-hammer', title: 'Снести здание', text: 'Возьми молоток и щёлкни здание. Участок сразу освободится.', key: 'X', act: () => game.demolishMode() })
   const undo = tool({ name: 'undo', icon: 'tool-undo', title: 'Отменить действие', text: 'Возвращает последнее действие этого хода.', key: 'Z', act: () => game.undo() })
   return {
-    el: h('div', { class: 'tools' }, refresh.el, hammer.el, undo.el), refresh: refresh.el,
+    el: h('div', { class: 'tools' }, refresh.el, hammer.el, undo.el), refresh: refresh.el, hammer: hammer.el, undo: undo.el,
     sync(v: View) {
       const run = v.run!, r = v.rules!, busy = v.playing || run.phase !== 'build', price = run.refreshes < r.freeRefreshes ? 0 : r.refreshCost + run.refreshes - r.freeRefreshes
       refresh.set(price, busy ? 'Дождись конца оборота.' : run.built >= r.builds ? 'В этот ход ты уже построил, новые часы придут сами.' : price > run.coils ? `Нужно ${coilsText(price)}, а в запасе ${run.coils}.` : '')
@@ -360,6 +360,7 @@ export function createKey(game: Game, open: { pause(): void; book(): void; wind(
   const board = h('div', { class: 'framed forecast' }, title, h('div', { class: 'fc-row' }, icon('coin'), coins, diff), h('div', { class: 'fc-row small' }, icon('chime'), chime, chimeDiff), lost)
   const speeds = ([1, 2, 4] as const).map((n) => { const b = h('button', { class: 'speed', onclick: () => set({ speed: n }) }, `×${n}`); tip(b, () => ({ title: 'Скорость показа', text: n === 1 ? 'Стрелка идёт не спеша.' : `Стрелка идёт в ${n} раза быстрее.`, foot: 'Клавиша F' })); return b })
   onSettings((s) => speeds.forEach((b, i) => b.classList.toggle('on', s.speed === [1, 2, 4][i])))
+  const pace = h('div', { class: 'speeds' }, speeds)
   const book = h('button', { class: 'tool', 'data-sound': 'open', onclick: open.book }, icon('tool-book')), pause = h('button', { class: 'tool', 'data-sound': 'open', onclick: open.pause }, icon('tool-pause'))
   tip(book, () => ({ title: 'Справочник', text: 'Здесь записано всё, что ты уже видел.', foot: 'Клавиша H' }))
   tip(pause, () => ({ title: 'Пауза и настройки', foot: 'Клавиша Esc' }))
@@ -378,7 +379,7 @@ export function createKey(game: Game, open: { pause(): void; book(): void; wind(
     lost.replaceChildren(...(wasted ? ['Пропадёт', goodsRow(f.wasted)] : []))
   }
   return {
-    el: h('div', { class: 'corner br' }, board, h('div', { class: 'levers' }, h('div', { class: 'speeds' }, speeds), h('div', { class: 'pair' }, book, pause)), key), key, board,
+    el: h('div', { class: 'corner br' }, board, h('div', { class: 'levers' }, pace, h('div', { class: 'pair' }, book, pause)), key), key, board, pace, book,
     show,
     /** Во время показа табличка считает то, что уже собрано. */
     earned(total: number, chimeNow: number) { title.textContent = 'Собрано за оборот'; coins.textContent = num(total); chime.textContent = chimeText(chimeNow); diff.textContent = chimeDiff.textContent = ''; lost.replaceChildren() },

@@ -225,17 +225,33 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     else if (code === 'KeyR') game.refresh()
     else if (code === 'KeyX') game.demolishMode()
     else if (code === 'KeyZ') game.undo()
-    else if (code === 'KeyH') book()
+    else if (code === 'KeyH') { if (!veiled.has('book')) book() }
     else if (code === 'Space') { e.preventDefault(); wind() }
-    else if (code === 'KeyF') set({ speed: settings.speed === 1 ? 2 : settings.speed === 2 ? 4 : 1 })
+    else if (code === 'KeyF' && !veiled.has('speed')) set({ speed: settings.speed === 1 ? 2 : settings.speed === 2 ? 4 : 1 })
     else if ((code === 'KeyQ' || code === 'KeyE') && ring !== null) game.rotate(ring, code === 'KeyE' ? 1 : -1)
   })
   addEventListener('keyup', (e) => { if (e.code === 'Tab') game.showChain(false) })
   addEventListener('blur', () => game.showChain(false))
 
   const box = (el: Element | null | undefined): Place | null => { if (!el?.isConnected || !(el as HTMLElement).offsetParent) return null; const r = rectOf(el); return r.w ? r : null }
+  /** Приборы, которые обучение выводит на экран по одному. */
+  const parts: Partial<Record<Anchor, HTMLElement>> = {
+    forecast: key.board, moon: moon.el, chime: counter.bell, early: counter.early, spring: spring.el, refresh: tools.refresh, demolish: tools.hammer, undo: tools.undo, speed: key.pace, book: key.book,
+  }
+  let veiled: ReadonlySet<Anchor> = new Set()
+  function veil(next: ReadonlySet<Anchor>) {
+    for (const [name, el] of Object.entries(parts)) {
+      const on = next.has(name as Anchor)
+      if (on === veiled.has(name as Anchor)) continue
+      el.classList.toggle('veiled', on)
+      if (!on) kick(el, 'arrives')
+    }
+    // Пока о звоне не рассказано, его нет и в прогнозе.
+    hud.classList.toggle('no-chime', next.has('chime'))
+    veiled = new Set(next)
+  }
   const anchors: Partial<Record<Anchor, () => Element | null | undefined>> = {
-    offers: () => tray.row, offer1: () => tray.row.children[0], forecast: () => key.board, key: () => key.key, moon: () => moon.disk, spring: () => spring.el, refresh: () => tools.refresh,
+    offers: () => tray.row, offer1: () => tray.row.children[0], forecast: () => key.board, key: () => key.key, moon: () => moon.disk, spring: () => spring.el, refresh: () => tools.refresh, demolish: () => tools.hammer, undo: () => tools.undo, speed: () => key.pace, book: () => key.book,
     coins: () => counter.sign, early: () => counter.early, chime: () => counter.bell, stand: () => stand.el, shaft: () => shaft.el, silver: () => tray.silver(), road: () => moon.road.parentElement,
     doors: choice.doors, heart: menu.heart, steps: menu.steps,
   }
@@ -246,6 +262,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     anchor(name) { const el = anchors[name]?.() ?? null; return screens.top?.contains(el) === false ? null : box(el) },
     // Примерка уже назвала причину у руки: вторая такая же надпись не нужна, встряхивается первая.
     refuse(why) { if (label.classList.contains('on') && label.textContent === refusals[why]) kick(label, 'denied'); else refusal(refusals[why], mouse) },
+    veil,
     menu: menu.open,
   }
 }

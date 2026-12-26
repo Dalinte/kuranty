@@ -92,6 +92,8 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .setup-body{display:grid;grid-template-columns:repeat(12,1fr);gap:1rem;width:104rem}
 .setup .velvet{padding:1.1rem 2.2rem 1.2rem}
 .setup-body>*{grid-column:span 6;display:flex;flex-direction:column}.three>:nth-child(n+3){grid-column:span 4}.three{width:112rem}
+[data-n='1']>*,[data-n='3']>:nth-child(3){grid-column:4/span 6}
+.pick.more{align-content:center;color:#a9b2dd;cursor:default}.pick.more .ic{width:3.4rem;height:3.4rem}
 .row{display:grid;grid-template-columns:repeat(var(--c),minmax(0,var(--pick,13.5rem)));justify-content:center;gap:.4rem .5rem;margin:.5rem 0 .3rem}
 .about{max-width:42rem;margin:auto;text-align:center;color:#d9d3e6}
 .pick{position:relative;display:grid;justify-items:center;align-content:start;gap:.15rem;padding:.6rem .3rem .7rem;border-radius:.9rem;color:#e9dfc6;transition:transform .15s,background .15s,filter .15s}

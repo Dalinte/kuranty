@@ -125,6 +125,8 @@ export interface Dial extends Performer {
 export interface Ui extends Performer {
   /** Предмет интерфейса для подсказок обучения. */
   anchor(name: Anchor): Place | null
+  /** Приборы, до которых обучение ещё не дошло. Убранный из списка прибор въезжает на своё место. */
+  veil(parts: ReadonlySet<Anchor>): void
   /** Действие не прошло: показать фразу у руки. */
   refuse(why: Refusal): void
   /** Открыть главное меню. */

@@ -380,11 +380,13 @@ export interface LessonDef {
   text: string
   at: Anchor
   until?: LessonAction
+  /** До этого шага предмета нет на экране: он въезжает вместе со своей запиской. */
+  arrives?: true
 }
 /** cell, hand, ring и sign показывает сцена, остальное интерфейс. silver: часы с серебряным зданием. heart и steps лежат в меню и на сборе забега. */
 export type Anchor =
   | 'cell' | 'hand' | 'ring' | 'sign'
-  | 'offers' | 'offer1' | 'silver' | 'forecast' | 'key' | 'moon' | 'road' | 'spring' | 'refresh' | 'coins' | 'early' | 'chime' | 'stand' | 'shaft' | 'doors' | 'heart' | 'steps'
+  | 'offers' | 'offer1' | 'silver' | 'forecast' | 'key' | 'moon' | 'road' | 'spring' | 'refresh' | 'demolish' | 'undo' | 'speed' | 'book' | 'coins' | 'early' | 'chime' | 'stand' | 'shaft' | 'doors' | 'heart' | 'steps'
 export type LessonAction = 'picked' | 'placed' | 'launched' | 'noon' | 'rotated' | 'refreshed' | 'leveled' | 'paid'
 
 // ── 4. Состояние забега ──────────────────────────────────────────────────────────────────────────────────

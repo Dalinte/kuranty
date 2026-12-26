@@ -45,12 +45,16 @@ export function createMenu(game: Game, screens: Screens, open: MenuParts) {
     return b
   }
 
-  /** Первый забег учебный, выбирать в нём нечего. */
-  const fresh = () => (game.view.profile.runs === 0 ? start({ tower: 'kitchen', hand: 'hour', guilds: ['bakers', 'ringers'], step: 0 }) : setup())
+  /** Первый забег учебный. И дальше, пока выбирать не из чего, игра начинается сразу. */
+  function fresh() {
+    const p = game.view.profile, have = unlocked(p)
+    if (p.runs > 0 && (have.towers.length > 1 || have.hands.length > 1 || have.guilds.length > 2 || p.systems.includes('steps'))) setup()
+    else start({ tower: 'kitchen', hand: 'hour', guilds: ['bakers', 'ringers'], step: 0 })
+  }
 
   function menu() {
     const p = game.view.profile, saved = game.saved, first = p.runs === 0
-    const heart = p.systems.includes('heart')
+    const heart = p.systems.includes('heart'), met = p.seen.buildings.length > 0
     const node = h('div', { class: 'menu' }, h('div', { class: 'menu-scene' },
       h('img', { class: 'menu-table', src: picture('table'), alt: '', draggable: 'false' }),
       h('h1', { class: 'logo-plate' }, 'Куранты'),
@@ -58,8 +62,9 @@ export function createMenu(game: Game, screens: Screens, open: MenuParts) {
         ? thing('clock', 'Продолжить забег', [0.478, 0.735], () => { close(); game.resume() }, { note: h('small', null, `${towerDef(saved.setup.tower).name}, час ${saved.hour}`) })
         : thing('clock', first ? 'Начать игру' : 'Новый забег', [0.478, 0.735], fresh),
       saved && thing('key', 'Новый забег', [0.605, 0.945], fresh),
-      thing('box', 'Сердце башни', [0.775, 0.735], open.heart, { note: heart && h('span', { class: 'rubies' }, icon('ruby'), num(p.rubies)), locked: heart ? undefined : 'Оплати в забеге два часа, и сердце башни заведётся.' }),
-      thing('book', 'Справочник', [0.155, 0.915], open.book),
+      // До первого забега в шкатулке и в книге ещё нечего смотреть.
+      met && thing('box', 'Сердце башни', [0.775, 0.735], open.heart, { note: heart && h('span', { class: 'rubies' }, icon('ruby'), num(p.rubies)), locked: heart ? undefined : 'Оплати в забеге два часа, и сердце башни заведётся.' }),
+      met && thing('book', 'Справочник', [0.155, 0.915], open.book),
       thing('metronome', 'Настройки', [0.925, 0.875], open.settings)))
     return node
   }
@@ -71,6 +76,13 @@ export function createMenu(game: Game, screens: Screens, open: MenuParts) {
   }
 
   // ── сбор забега ──
+  /** Открытое лежит целиком, закрытое не занимает экран: одна плитка говорит, сколько его и где оно открывается. */
+  function choices<T extends { id: string }>(all: readonly T[], have: readonly string[], tile: (x: T) => HTMLElement): HTMLElement[] {
+    const open = all.filter((x) => have.includes(x.id)), rest = all.length - open.length
+    const more = h('span', { class: 'pick more' }, icon('lock'), h('b', null, `Ещё ${rest}`))
+    tip(more, () => ({ title: `Ещё ${rest}`, text: 'Их открывают колёса в сердце башни.' }))
+    return [...open.map(tile), ...(rest ? [more] : [])]
+  }
   function setup() {
     const p = game.view.profile, have = unlocked(p)
     const last = (() => { try { return JSON.parse(localStorage.getItem('kuranty.setup') ?? 'null') as RunChoice | null } catch { return null } })()
@@ -92,37 +104,46 @@ export function createMenu(game: Game, screens: Screens, open: MenuParts) {
       layouts = pick.guilds.length === 2 ? game.signLayouts({ tower: pick.tower, hand: pick.hand, guilds: [pick.guilds[0]!, pick.guilds[1]!], step: pick.step }) : null
       const full = pick.guilds.length === 2
       go.setAttribute('aria-disabled', String(!full)); go.disabled = !full
-      body.classList.toggle('three', !!layouts)
-      body.replaceChildren(
-        h('section', { class: 'velvet towers' }, h('h3', null, 'Башня'), row(content.towers.length, content.towers.map((x) => {
-          const ok = have.towers.includes(x.id), won = p.wins[x.id]
-          const b = h('button', { class: `pick tower ${pick.tower === x.id ? 'on' : ''}`, 'aria-disabled': String(!ok), 'data-sound': 'page', onclick: () => { if (ok) { pick.tower = x.id; draw() } } }, h('span', { class: 'tower-dial' }, dialPlan(x.sectors, x.rings), thumb(`tower-${x.id}`)), h('b', null, x.name), ok ? h('small', null, won !== undefined ? 'Покорена' : `${x.payments.length} ${plural(x.payments.length, 'плата', 'платы', 'плат')}`) : icon('lock', 'locked'))
-          tip(b, () => ({ title: x.name, text: ok ? x.text : 'Эту башню открывает колесо в сердце башни.', foot: ok ? `${x.sectors} ${plural(x.sectors, 'сектор', 'сектора', 'секторов')}, ${x.rings} кольца` : undefined }))
-          return b
-        })), h('p', { class: 'about' }, t.text)),
-        h('section', { class: 'velvet hands' }, h('h3', null, 'Стрелка'), row(content.hands.length, content.hands.map((x) => {
-          const ok = have.hands.includes(x.id)
-          const b = h('button', { class: `pick hand ${pick.hand === x.id ? 'on' : ''}`, 'aria-disabled': String(!ok), 'data-sound': 'page', onclick: () => { if (ok) { pick.hand = x.id; draw() } } }, thumb(`hand-${x.id}`), h('b', null, x.name), !ok && icon('lock', 'locked'))
-          tip(b, () => ({ title: `${x.name} стрелка`, text: ok ? x.text : 'Эту стрелку открывает колесо в сердце башни.' }))
-          return b
-        })), h('p', { class: 'about' }, rich(content.hands.find((x) => x.id === pick.hand)!.text))),
-        h('section', { class: `velvet guilds ${content.guilds.length > 4 ? 'dense' : ''}` }, h('h3', null, 'Две гильдии'), row(content.guilds.length > 4 ? Math.ceil(content.guilds.length / 2) : content.guilds.length, content.guilds.map((x) => {
-          const ok = have.guilds.includes(x.id), on = pick.guilds.includes(x.id)
-          const b = h('button', { class: `pick guild ${on ? 'on' : ''}`, 'aria-disabled': String(!ok), 'data-sound': 'page', onclick: () => {
-            if (!ok) return
-            // Третья печать вытесняет ту, что выбрана раньше.
-            pick.guilds = on ? pick.guilds.filter((g) => g !== x.id) : [...pick.guilds, x.id].slice(-2)
-            draw()
-          } }, icon(`guild-${x.id}`), h('b', null, x.name), !ok && icon('lock', 'locked'))
-          tip(b, () => (ok ? { title: x.name, text: x.text } : { title: x.name, text: 'Эту гильдию открывает колесо в сердце башни.' }))
-          return b
-        })), h('p', { class: 'about' }, full ? `В часах будут здания двух гильдий и общие.` : 'Выбери две печати.')),
-        h('section', { class: 'velvet steps' }, h('h3', null, 'Ступень'), row(layouts ? 3 : steps.length + 1, Array.from({ length: steps.length + 1 }, (_, n) => {
-          const ok = n <= top, b = h('button', { class: `pick step ${pick.step === n ? 'on' : ''}`, 'aria-disabled': String(!ok), 'data-sound': 'page', onclick: () => { if (ok) { pick.step = n; draw() } } }, n ? icon(`step-${n}`) : icon('medallion'), !ok && icon('lock', 'locked'))
-          tip(b, () => ({ title: n ? `Ступень ${n}` : 'Без ступени', text: n ? steps.slice(0, n).map((s) => s.text).join('\n') : 'Обычная плата, никаких помех.', foot: ok ? undefined : n === 1 ? 'Откроется после победы на этой башне.' : `Откроется после победы на ступени ${n - 1}.` }))
-          return b
-        })), h('p', { class: 'about' }, pick.step ? `${steps[pick.step - 1]!.text}${pick.step > 1 ? ' Прошлые правила тоже действуют.' : ''}` : top ? 'Выбери ступень, если хочешь сложнее.' : 'Выиграй забег на этой башне, и откроется первая ступень.')),
-        layouts && h('section', { class: 'velvet layouts' }, h('h3', null, 'Знаки'), row(2, layouts.layouts.map((signs, i) => h('button', { class: `pick layout ${layout === i ? 'on' : ''}`, 'data-sound': 'page', onclick: () => { layout = i; draw() } }, signPlan(signs))))) || '')
+      const towers = choices(content.towers, have.towers, (x) => {
+        const won = p.wins[x.id]
+        const b = h('button', { class: `pick tower ${pick.tower === x.id ? 'on' : ''}`, 'data-sound': 'page', onclick: () => { pick.tower = x.id; draw() } }, h('span', { class: 'tower-dial' }, dialPlan(x.sectors, x.rings), thumb(`tower-${x.id}`)), h('b', null, x.name), h('small', null, won !== undefined ? 'Покорена' : `${x.payments.length} ${plural(x.payments.length, 'плата', 'платы', 'плат')}`))
+        tip(b, () => ({ title: x.name, text: x.text, foot: `${x.sectors} ${plural(x.sectors, 'сектор', 'сектора', 'секторов')}, ${x.rings} кольца` }))
+        return b
+      })
+      const hands = choices(content.hands, have.hands, (x) => {
+        const b = h('button', { class: `pick hand ${pick.hand === x.id ? 'on' : ''}`, 'data-sound': 'page', onclick: () => { pick.hand = x.id; draw() } }, thumb(`hand-${x.id}`), h('b', null, x.name))
+        tip(b, () => ({ title: `${x.name} стрелка`, text: x.text }))
+        return b
+      })
+      const guilds = choices(content.guilds, have.guilds, (x) => {
+        const on = pick.guilds.includes(x.id)
+        const b = h('button', { class: `pick guild ${on ? 'on' : ''}`, 'data-sound': 'page', onclick: () => {
+          // Третья печать вытесняет ту, что выбрана раньше.
+          pick.guilds = on ? pick.guilds.filter((g) => g !== x.id) : [...pick.guilds, x.id].slice(-2)
+          draw()
+        } }, icon(`guild-${x.id}`), h('b', null, x.name))
+        tip(b, () => ({ title: x.name, text: x.text }))
+        return b
+      })
+      // Ступени видны до ближайшей закрытой: она говорит, что нужно сделать.
+      const ladder = Array.from({ length: Math.min(top + 1, steps.length) + 1 }, (_, n) => {
+        const ok = n <= top, b = h('button', { class: `pick step ${pick.step === n ? 'on' : ''}`, 'aria-disabled': String(!ok), 'data-sound': 'page', onclick: () => { if (ok) { pick.step = n; draw() } } }, n ? icon(`step-${n}`) : icon('medallion'), !ok && icon('lock', 'locked'))
+        tip(b, () => ({ title: n ? `Ступень ${n}` : 'Без ступени', text: n ? steps.slice(0, n).map((s) => s.text).join('\n') : 'Обычная плата, никаких помех.', foot: ok ? undefined : n === 1 ? 'Откроется после победы на этой башне.' : `Откроется после победы на ступени ${n - 1}.` }))
+        return b
+      })
+      const dense = guilds.length > 4, about = (text: Parameters<typeof h>[2]) => h('p', { class: 'about' }, text)
+      const part = (name: string, title: string, ...body: Node[]) => h('section', { class: `velvet ${name}` }, h('h3', null, title), body)
+      // Раздел появляется, когда в нём есть из чего выбирать.
+      const list = [
+        part('towers', 'Башня', row(towers.length, towers), about(t.text)),
+        have.hands.length > 1 && part('hands', 'Стрелка', row(hands.length, hands), h('p', { class: 'about' }, rich(content.hands.find((x) => x.id === pick.hand)!.text))),
+        have.guilds.length > 2 && part(`guilds ${dense ? 'dense' : ''}`, 'Две гильдии', row(dense ? Math.ceil(guilds.length / 2) : guilds.length, guilds), about(full ? 'В часах будут здания двух гильдий и общие.' : 'Выбери две печати.')),
+        p.systems.includes('steps') && part('steps', 'Ступень', row(layouts ? Math.min(4, ladder.length) : ladder.length, ladder), about(pick.step ? `${steps[pick.step - 1]!.text}${pick.step > 1 ? ' Прошлые правила тоже действуют.' : ''}` : top ? 'Выбери ступень, если хочешь сложнее.' : 'Выиграй забег на этой башне, и откроется первая ступень.')),
+        layouts && part('layouts', 'Знаки', row(2, layouts.layouts.map((signs, i) => h('button', { class: `pick layout ${layout === i ? 'on' : ''}`, 'data-sound': 'page', onclick: () => { layout = i; draw() } }, signPlan(signs))))),
+      ].filter((x) => !!x)
+      body.dataset.n = String(list.length)
+      body.classList.toggle('three', list.length > 4)
+      body.replaceChildren(...list)
     }
     draw()
     screens.show(node)
