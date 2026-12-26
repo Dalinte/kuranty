@@ -18,6 +18,7 @@ PALETTE = {
     'blue': '#3f66bd', 'terra': '#cf4a2c', 'wheat': '#f2c14e', 'plum': '#7f4aa8', 'patina': '#1f9a92', 'leaf': '#6fa53a', 'leaf2': '#4c8434', 'blossom': '#f29bb2',
     'brass': '#e3b24a', 'bronze': '#d08a3c', 'gold': '#ffcb52', 'steel': '#c9d1da', 'metal': '#e3b24a',
     'red': '#d2332e', 'bread': '#cf8238', 'crust': '#e9a951', 'water': '#4fa9d8', 'foam': '#e6f6fb', 'brick': '#b96a4c',
+    'sky': '#8cc0f2', 'azure': '#2f93dc', 'slate': '#7089b0', 'royal': '#3158cf',
     'night': '#3a4590', 'night2': '#262d5e', 'moon': '#ffe58a', 'ochre': '#c08a35', 'crimson': '#b3284b', 'sand': '#ecd08c', 'iron': '#4a4658',
     'purpur': '#c2478c', 'purpur2': '#8f2f68', 'mint': '#74e0b4', 'cold': '#d8fff2', 'spirit': '#6f9c9e', 'spirit2': '#4d7480', 'pale': '#c3d3cc', 'pale2': '#9db3ae', 'bark': '#5b5358',
     'glow': '#ffc766', 'fire': '#ff9a3a', 'lamp': '#ffe2a0', 'pane': '#bfe6e2',

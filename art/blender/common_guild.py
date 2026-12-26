@@ -1,17 +1,19 @@
-"""Общие здания, синяя крыша."""
+"""Общие здания: синий во многих оттенках.
+Здание стоит передом к краю циферблата, поэтому камера видит его с любой стороны. Главная примета
+должна быть на крыше или по кругу: на вокзале от дома остаётся пятно в 30–40 пикселей."""
 import math
 from common import building, circle
 
 with building('house') as m:
-    m.box('stone', (.52, .5, .07)); m.box('wall', (.44, .42, .3), at=(0, 0, .05)); m.box('wood', (.5, .48, .035), at=(0, 0, .33)); m.box('wall', (.48, .46, .42), at=(0, 0, .36))
-    m.roof('blue', (.62, .62, .3), at=(0, 0, .78), rot=90)
-    m.entry(at=(-.1, -.21, .06), size=(.12, .2)); m.win(at=(.11, -.21, .13), size=(.09, .12))
-    for side in (0, 180):
-        with m.move(rot=side):
-            for z in (.41, .61) if side == 0 else (.5,):
-                for x in (-.12, .12): m.win(at=(x, -.23, z), size=(.1, .13))
-    m.win(at=(.24, 0, .47), size=(.12, .16), rot=90)
-    for x, y in ((-.17, .1), (.17, -.02)): m.chimney(at=(x, y, .82), size=(.1, .1, .3))
+    m.box('stone', (.46, .44, .07)); m.box('wall', (.38, .36, .84), at=(0, 0, .05), bevel=0)
+    for z in (.31, .57): m.box('slate', (.43, .41, .03), at=(0, 0, z), bevel=0)
+    m.box('white', (.46, .44, .04), at=(0, 0, .88), bevel=0); m.box('slate', (.45, .43, .13), at=(0, 0, .92), taper=(.72, .7)); m.box('slate', (.34, .32, .02), at=(0, 0, 1.05), bevel=0)
+    m.entry(at=(-.08, -.18, .06), size=(.11, .2)); m.win(at=(.09, -.18, .13), size=(.09, .12))
+    for a, w in ((0, .18), (180, .18), (90, .19), (270, .19)):
+        with m.move(rot=a):
+            for z in (.38, .65):
+                for x in (-.09, .09) if a in (0, 90) else (0,): m.win(at=(x, -w, z), size=(.085 if a in (0, 90) else .15, .14))
+    for x, y in ((-.13, .08), (.13, -.08)): m.box('brick', (.1, .1, .32), at=(x, y, .96), bevel=0); m.box('white', (.13, .13, .04), at=(x, y, 1.26), bevel=0)
 
 with building('market') as m:
     m.box('stone', (.86, .6, .04))
@@ -41,43 +43,52 @@ with building('pier') as m:
         m.fish('#5f93e0')
 
 with building('chapel') as m:
-    m.box('stone', (.44, .6, .06), at=(0, .06, 0)); m.box('white', (.34, .4, .26), at=(0, .16, .05)); m.roof('blue', (.44, .46, .18), at=(0, .18, .3), rot=90, wall='white')
-    m.box('white', (.34, .34, .4), at=(0, -.06, .05)); m.box('stone', (.4, .4, .04), at=(0, -.06, .44))
-    for x in (-.13, .13):
-        for y in (-.19, .07): m.box('white', (.06, .06, .28), at=(x, y, .47), bevel=0)
-    m.box('stone', (.42, .42, .05), at=(0, -.06, .74)); m.cap('blue', .23, .46, at=(0, -.06, .8), flare=.12, ball='metal:gold')
-    m.entry(at=(0, -.23, .05), size=(.14, .2)); m.win(at=(0, -.23, .29), size=(.1, .13), arch=True)
-    for s in (90, 270): m.win(at=((.17 if s == 90 else -.17), -.06, .22), size=(.09, .16), rot=s, arch=True)
-    for s in (90, 270): m.win(at=(.17 if s == 90 else -.17, .22, .12), size=(.08, .13), rot=s, arch=True)
-    with m.part('bell', at=(0, -.06, .73), axis='y', move='swing', amount=24) as p: p.bell(.13)
+    m.box('stone', (.58, .58, .05), bevel=0)
+    for a in (0, 90): m.box('white', (.26, .5, .18), at=(0, 0, .04), rot=a, bevel=0); m.roof('blue', (.54, .36, .14), at=(0, 0, .21), rot=90 + a, wall='white', rows=1)
+    m.box('white', (.27, .27, .5), at=(0, 0, .05), bevel=0); m.box('blue', (.34, .34, .04), at=(0, 0, .53), bevel=0)
+    for x in (-.11, .11):
+        for y in (-.11, .11): m.box('white', (.05, .05, .24), at=(x, y, .56), bevel=0)
+    m.box('blue', (.35, .35, .05), at=(0, 0, .79), bevel=0); m.lathe('white', [(.2, .83), (.17, .87), (0, 1.52)], 8, turn=.5); m.ball('metal:gold', .05, at=(0, 0, 1.52), sides=7, rows=5)
+    m.entry(at=(0, -.25, .05), size=(.12, .15))
+    for a in range(4):
+        with m.move(rot=a * 90):
+            m.win(at=(0, -.135, .38), size=(.08, .12), arch=True)
+            if a: m.win(at=(0, -.25, .08), size=(.09, .12), arch=True)
+    with m.part('bell', at=(0, 0, .78), axis='y', move='swing', amount=24) as p: p.bell(.115, paint='metal:gold')
 
 with building('tavern') as m:
-    m.box('stone', (.62, .5, .07), taper=1.04); m.box('wall', (.6, .48, .22), at=(0, 0, .06), taper=1.14); m.box('wall', (.684, .547, .2), at=(0, 0, .28), taper=.88)
-    for x in (-.31, .31): m.beam('wood', (x * .97, -.26, .06), (x * 1.08, -.285, .28), .035, bevel=0); m.beam('wood', (x * 1.08, -.285, .28), (x * .95, -.25, .48), .035, bevel=0)
-    m.roof('blue', (.78, .66, .3), at=(0, 0, .47))
-    for x in (-.22, .22): m.win(at=(x, -.275, .19), size=(.13, .15))
-    m.entry(at=(0, -.265, .05), size=(.16, .24))
-    m.win(at=(0, .275, .19), size=(.18, .15), rot=180)
-    m.box('wood', (.34, .24, .04), at=(0, -.34, .33))
-    for x in (-.14, .14): m.beam('wood', (x, -.27, .2), (x, -.43, .33), .03)
-    with m.move((0, -.36, .37), scale=(1.2, 1.2, 1.35)):
+    m.box('stone', (.62, .5, .07), taper=1.04); m.box('wall', (.6, .48, .2), at=(0, 0, .06), taper=1.14); m.box('wall', (.684, .547, .14), at=(0, 0, .26), taper=.9)
+    for x in (-.31, .31):
+        for y in (-1, 1): m.beam('wood', (x * .97, y * .26, .06), (x * 1.08, y * .285, .27), .04, bevel=0); m.beam('wood', (x * 1.08, y * .285, .27), (x * .97, y * .255, .4), .04, bevel=0)
+    m.box('azure', (.8, .68, .05), at=(0, 0, .39), bevel=0); m.box('azure', (.76, .64, .16), at=(0, 0, .44), taper=(.62, .55), bevel=0)
+    for a in (0, 180):
+        with m.move(rot=a):
+            for x in (-.21, .21): m.win(at=(x, -.272, .17), size=(.13, .14))
+    m.entry(at=(0, -.265, .05), size=(.16, .24)); m.chimney(at=(-.29, .15, .44), size=(.1, .1, .2))
+    with m.move((0, 0, .59), rot=-35, scale=(1.5, 1.5, 1.45)):   # кружка стоит на крыше: её видно с любой стороны
         m.lathe('crust', [(.13, 0), (.145, .15), (.13, .29)], 10, jitter=.09)
         for z in (.05, .21): m.lathe('metal:brass', [(.14, z), (.152, z + .02), (.145, z + .04)], 10)
-        m.ball('white', .145, at=(0, 0, .29), sides=8, rows=4, squash=.55); m.ball('white', .07, at=(-.09, -.07, .27), sides=6, rows=4)
-        m.tube('crust', [(.13, 0, .06), (.24, 0, .07), (.27, 0, .15), (.24, 0, .23), (.13, 0, .24)], .025, 5)
-    m.chimney(at=(-.24, .12, .6), size=(.11, .11, .24))
+        m.ball('white', .15, at=(0, 0, .29), sides=8, rows=4, squash=.55); m.ball('white', .07, at=(-.09, -.07, .27), sides=6, rows=4)
+        m.tube('crust', [(.13, 0, .06), (.24, 0, .07), (.27, 0, .15), (.24, 0, .23), (.13, 0, .24)], .028, 5)
 
 with building('post') as m:
-    with m.move((-.08, 0, 0)):
-        m.house(.52, .44, .4, peak=.26); m.entry(at=(-.17, -.22, .05), size=(.11, .2))
-        for x in (-.14, .1): m.win(at=(x, .22, .17), rot=180)
-        with m.move((.08, -.25, .1), tilt=(-6, 0)):
-            m.box('white', (.32, .035, .23), bevel=.008); m.extrude('cloth', [(-.16, .23), (.16, .23), (0, .09)], .05); m.tube('wood2', [(-.155, -.022, .225), (0, -.03, .09), (.155, -.022, .225)], .008, 4); m.cyl('red', .04, .05, at=(0, -.01, .1), sides=8, tilt=(90, 0))
-    with m.move((.31, .06, 0)):
-        m.cyl('stone', .13, .05, sides=8); m.lathe('wall', [(.1, .04), (.095, .62)], 8, turn=.5); m.cyl('wood', .15, .03, at=(0, 0, .6), sides=8, turn=.5); m.lathe('white', [(.12, .63), (.125, .84)], 8, turn=.5); m.cap('blue', .18, .24, at=(0, 0, .86), sides=8, rows=2)
-        for i, _ in m.ring(4, .115): m.cyl('dark', .032, .02, at=(0, -.0, .74), sides=6, tilt=(90, 0))
-    for x, y, z, r in ((.2, -.1, .645, 40), (.0, 0, .74, -60)):
-        with m.move((x, y, z), rot=r): m.ball('white', .045, sides=6, rows=4, squash=.8); m.ball('white', .026, at=(0, -.04, .035), sides=5, rows=3); m.cone('crust', .01, .025, at=(0, -.06, .035), sides=4, tilt=(90, 0)); m.box('steel', (.035, .06, .012), at=(0, .055, .0), bevel=0)
+    m.box('stone', (.8, .62, .06), bevel=0); m.box('wall', (.7, .52, .26), at=(0, 0, .05), bevel=0); m.box('sky', (.84, .66, .05), at=(0, 0, .3)); m.box('sky', (.76, .58, .08), at=(0, 0, .35), taper=(.86, .84), bevel=0)
+    m.entry(at=(-.2, -.26, .05), size=(.13, .19))
+    for a, w in ((0, .26), (180, .26)):
+        with m.move(rot=a):
+            for x in (.02, .2) if a == 0 else (-.18, .18): m.win(at=(x, -w, .12), size=(.12, .12))
+    for a in (90, 270):
+        with m.move(rot=a): m.win(at=(0, -.35, .12), size=(.16, .12))
+    # Письмо на крыше одинаковое со всех четырёх сторон и сверху.
+    with m.move((0, 0, .43)):
+        W, D, H = .6, .44, .34; m.box('white', (W, D, H), bevel=.012)
+        for a, w, d in ((0, W, D), (90, D, W), (180, W, D), (270, D, W)):
+            with m.move(rot=a):
+                e = -d / 2 - .008; m.tube('royal', [(-w / 2 + .01, e, H - .015), (0, e, H * .4), (w / 2 - .01, e, H - .015)], .017, 4); m.cyl('red', .062, .035, at=(0, e + .012, H * .42), sides=8, tilt=(90, 0))
+        for s in (-1, 1): m.tube('royal', [(s * W / 2 * .95, -D / 2 * .95, H + .006), (0, 0, H + .006)], .017, 4); m.tube('royal', [(s * W / 2 * .95, D / 2 * .95, H + .006), (0, 0, H + .006)], .017, 4)
+        m.cyl('red', .085, .035, at=(0, 0, H), sides=9)
+    for x, y, z, r in ((.24, -.14, .81, 40), (-.33, -.22, .47, -60)):
+        with m.move((x, y, z), rot=r, scale=1.3): m.ball('white', .045, sides=6, rows=4, squash=.8); m.ball('white', .026, at=(0, -.04, .035), sides=5, rows=3); m.cone('crust', .01, .025, at=(0, -.06, .035), sides=4, tilt=(90, 0)); m.box('steel', (.035, .06, .012), at=(0, .055, .0), bevel=0)
 
 with building('square') as m:
     m.lathe('stone', [(.45, 0), (.45, .035), (.42, .05)], 14); m.cyl('grass', .4, .03, at=(0, 0, .035), sides=14)
@@ -94,7 +105,7 @@ with building('keymaker') as m:
     m.house(.7, .52, .3, peak=.24, over=.14); m.entry(at=(-.2, -.26, .04), size=(.14, .21)); m.win(at=(.13, -.26, .1), size=(.24, .13))
     for x in (-.15, .15): m.win(at=(x, .26, .1), size=(.14, .13), rot=180)
     m.chimney(at=(-.27, .1, .38), size=(.1, .1, .2))
-    with m.move((.06, 0, .5)):
+    with m.move((.06, 0, .5), rot=35):   # поворот: ровно с торца кольца ключа не видны
         m.lathe('metal:brass', [(.09, 0), (.09, .06), (.045, .08), (.045, .24), (.07, .26), (.07, .3), (.03, .34)], 10)
         for s in (-1, 1): m.torus('metal:brass', .115, .042, n=12, sides=6, stand=True, at=(s * .135, 0, .38))
         m.ball('metal:gold', .05, at=(0, 0, .39), sides=7, rows=4)
@@ -112,7 +123,7 @@ with building('fair') as m:
     m.lathe('stone', [(.44, 0), (.44, .05)], 14); m.lathe('red', [(.41, .05), (.41, .1)], 14); m.cyl('plank', .39, .02, at=(0, 0, .1), sides=14)
     m.lathe('white', [(.1, .11), (.08, .2), (.08, .6)], 8)
     with m.part('top', at=(0, 0, .12), axis='z', move='spin', amount=1) as p:
-        p.tent(('blue', 'cloth'), [(.46, .42), (.47, .5), (.2, .72), (.05, .92)], 12); p.lathe('dark', [(.0, .44), (.45, .43), (.45, .44)], 12)
+        p.tent(('sky', 'cloth'), [(.46, .42), (.47, .5), (.2, .72), (.05, .92)], 12); p.lathe('dark', [(.0, .44), (.45, .43), (.45, .44)], 12)
         p.ball('metal:gold', .05, at=(0, 0, .94), sides=7, rows=4); p.flag('red', at=(0, 0, .95), h=.16, w=.13)
         for i, _ in p.ring(6, .465): p.ball('glow:lamp', .024, at=(0, 0, .43), sides=5, rows=3)
         for i, _ in p.ring(5, .31):
@@ -122,12 +133,15 @@ with building('fair') as m:
                 for y in (-.055, .055): p.box(c, (.045, .022, .09), at=(0, y, 0), bevel=0)
 
 with building('warehouse') as m:
-    m.box('stone', (.86, .44, .06)); m.box('brick', (.8, .38, .34), at=(0, 0, .05)); m.roof('blue', (.9, .52, .22), at=(0, 0, .38), wall='brick')
-    for x in (-.29, .29): m.win(at=(x, -.19, .17), size=(.13, .13), frame='wall')
-    for x in (-.27, 0, .27): m.win(at=(x, .19, .17), size=(.13, .13), rot=180, frame='wall')
-    m.box('wall', (.27, .03, .27), at=(0, -.19, .05), bevel=0); m.box('wood', (.22, .04, .24), at=(0, -.195, .05), bevel=0); m.beam('plank', (-.09, -.22, .07), (.09, -.22, .27), .022, bevel=0)
-    m.box('brick', (.24, .26, .26), at=(0, -.11, .38)); m.roof('blue', (.34, .32, .14), at=(0, -.12, .63), rot=90, wall='brick', rows=2); m.win(at=(0, -.24, .43), size=(.13, .15), frame='wall', pane='dark')
-    m.beam('wood', (0, .0, .69), (0, -.46, .69), .05); m.tube('dark', [(0, -.42, .69), (0, -.42, .5)], .01, 4); m.torus('metal:brass', .045, .015, n=8, sides=5, a0=-200, a1=60, stand=True, at=(0, -.42, .46))
+    m.box('stone', (.86, .46, .06), bevel=0); m.box('brick', (.8, .4, .32), at=(0, 0, .05), bevel=0)
+    for i in range(3):   # пилообразная крыша со светящимися фонарями
+        x = -.4 + i * .267; tri = [(0, 0), (.267, 0), (0, .25)]
+        m.extrude('brick', tri, .4, at=(x, 0, .37)); m.poly('slate', [(x + a, y, .37 + z) for y in (-.24, .24) for a, z in ((-.03, .27), (.29, -.03), (.32, .015), (0, .315))], [(0, 1, 2, 3), (7, 6, 5, 4), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)])
+        m.box('glow:glow', (.02, .3, .13), at=(x - .012, 0, .42), bevel=0)
+    for x in (-.29, .29): m.win(at=(x, -.2, .15), size=(.13, .13), frame='wall')
+    for x in (-.2, .2): m.win(at=(x, .2, .15), size=(.18, .13), rot=180, frame='wall')
+    m.box('wall', (.27, .03, .27), at=(0, -.2, .05), bevel=0); m.box('wood', (.22, .04, .24), at=(0, -.205, .05), bevel=0); m.beam('plank', (-.09, -.23, .07), (.09, -.23, .27), .022, bevel=0)
+    m.beam('wood', (0, .0, .5), (0, -.46, .5), .05); m.tube('dark', [(0, -.42, .5), (0, -.42, .34)], .01, 4); m.torus('metal:brass', .045, .015, n=8, sides=5, a0=-200, a1=60, stand=True, at=(0, -.42, .3))
     for x, y in ((.24, -.32), (.37, -.29)): m.barrel(at=(x, y, 0), r=.075, height=.18)
     m.crate(at=(-.3, -.3, 0), s=.12)
 
@@ -143,16 +157,18 @@ with building('watchtower') as m:
         with m.move(rot=a): m.win(at=(0, -.13 + (z - .3) * .055, z), size=(.055, .1))
 
 with building('theatre') as m:
-    m.box('stone', (.8, .56, .06), at=(0, .04, 0)); m.steps('stone', .56, 2, at=(0, -.24, 0), run=.06); m.box('wall', (.7, .36, .6), at=(0, .12, .05))
-    m.box('dark', (.6, .02, .54), at=(0, -.07, .06), bevel=0)
-    for s in (-1, 1):
-        for i in range(4): m.lathe('red', [(.05, .06), (.034, .28), (.055, .58)], 6, at=(s * (.115 + i * .058), -.1, 0), jitter=.1)
-    for i in range(5): m.ball('red', .07, at=(-.24 + i * .12, -.11, .56), sides=6, rows=4, squash=.8)
-    m.box('glow:lamp', (.16, .03, .46), at=(0, -.075, .06), bevel=0)
-    for i in range(4):
-        with m.move((-.33 + i * .22, -.2, .06)): m.box('white', (.1, .1, .03), bevel=0); m.lathe('white', [(.04, .02), (.034, .52)], 8); m.box('white', (.1, .1, .035), at=(0, 0, .52), bevel=0)
-    m.box('white', (.82, .6, .07), at=(0, .04, .62)); m.roof('blue', (.6, .9, .22), at=(0, .06, .69), rot=90, wall='white')
-    m.star('metal:gold', .085, .04, at=(0, -.22, .76))
+    m.box('stone', (.84, .74, .05), bevel=0); m.steps('stone', .4, 2, at=(0, -.36, 0), run=.04)
+    m.box('wall', (.52, .42, .42), at=(0, 0, .08), bevel=0)
+    for a, w, d in ((0, .7, .6), (90, .6, .7), (180, .7, .6), (270, .6, .7)):   # занавес и колонны идут по всем сторонам
+        with m.move(rot=a):
+            for s in (-1, 1): m.lathe('red', [(.085, .09), (.05, .27), (.095, .5)], 6, at=(s * w * .2, -d / 2 + .07, 0), jitter=.1)
+            m.box('red', (w * .8, .05, .09), at=(0, -d / 2 + .05, .42), bevel=0)
+            for x in (-.5, -.0) if a % 180 else (-.5, -.17, .17): m.cyl('white', .04, .42, at=(x * w, -d / 2, .09), sides=6)
+    m.extrude('glow:lamp', [(-.07, 0), (.07, 0), (.07, .3), (-.07, .3)], .03, at=(0, -.225, .09))
+    m.box('white', (.82, .72, .07), at=(0, 0, .5), bevel=0); m.box('red', (.75, .65, .035), at=(0, 0, .565), bevel=0)
+    m.lathe('white', [(.29, .6), (.29, .68), (.31, .7)], 12); dome = [(.3 * math.cos(math.pi / 2 * t), .7 + .3 * math.sin(math.pi / 2 * t)) for t in (0, .25, .5, .75, .95)]; m.lathe('royal', dome, 12)
+    for i, _ in m.ring(6, 0): m.tube('metal:gold', [(0, -r - .005, z) for r, z in dome], .014, 4)
+    m.lathe('metal:gold', [(.07, .99), (.05, 1.04), (.075, 1.08), (.03, 1.13), (0, 1.2)], 7)
 
 with building('booth', height=1.02) as m:
     m.lathe('stone', [(.42, 0), (.42, .03)], 12); m.tent(('blue', 'cloth'), [(.36, .03), (.36, .33)], 12); m.tent(('cloth', 'blue'), [(.43, .3), (.42, .37), (.2, .58), (.1, .74)], 12); m.lathe('dark', [(0, .31), (.42, .305), (.42, .31)], 12)
