@@ -38,7 +38,7 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
       if (run.hour < 2) hidden.add('early')
     }
     // Прибор въезжает со щелчком шестерни: игрок повернётся к нему раньше, чем прочтёт записку. Кольца стоят на месте, им щёлкать нечем.
-    if (hidden.size && [...veiled].some((p) => p !== 'ring' && !hidden.has(p))) sound('gear')
+    if (run?.setup.script && guide.enabled && [...veiled].some((p) => p !== 'ring' && !hidden.has(p))) sound('gear')
     veiled = hidden
     host.lock(hidden)
     ui.veil(hidden)
