@@ -41,8 +41,8 @@ export interface House {
 
 interface Ring {
   group: THREE.Group
-  /** На сколько кольцо сейчас повёрнуто глазами относительно своих участков. Пока его не держат, само докатывается до нуля. */
-  offset: number; held: boolean
+  /** На сколько кольцо сейчас повёрнуто глазами относительно своих участков. Пока его не держат, само докатывается до goal: это ноль или поворот клавишами, который ещё не засчитан. */
+  offset: number; goal: number; held: boolean
   /** На сколько секторов оно повёрнуто по правилам с начала забега. Земля под домами крутится вместе с ними. */
   turn: number
   /** Приподнято под мышью: сейчас и куда едет. */
@@ -102,7 +102,7 @@ export class City {
       group.add(plots(l, r, marks, this.tints), buttons)
       yard(l, r, models, group)
       this.root.add(group)
-      this.rings.push({ group, offset: 0, held: false, turn: 0, lift: 0, rise: 0, marks, goals: marksOf(l.sectors), buttons })
+      this.rings.push({ group, offset: 0, goal: 0, held: false, turn: 0, lift: 0, rise: 0, marks, goals: marksOf(l.sectors), buttons })
     }
   }
 
@@ -235,7 +235,7 @@ export class City {
   }
   /** Мягкая тень под каждым домом и тёплое пятно там, где горят окна. */
   warm(fx: Fx) {
-    for (const h of this.houses.values()) if (!h.hidden) fx.ring(this.point(h, 0.06, spot), 0.72 * h.size, { color: '#0a0f1c', band: 0, fill: 0.62, light: 0, y: 0.093 })
+    for (const h of this.houses.values()) if (!h.hidden) fx.ring(this.point(h, 0.06, spot), 0.72 * h.size, { color: '#0a0f1c', band: 0, fill: 0.62, light: 0, y: spot.y + 0.033 })
     for (const h of this.houses.values()) if (h.lit && !h.hidden) fx.ring(this.point(h, 0.06, spot).setZ(spot.z + 0.22 * h.size), 0.78 * h.size, { color: '#ffa94d', fill: 0.42, band: 0, alpha: Math.min(1, h.skin.lamp.value * 0.3) })
   }
 
@@ -262,7 +262,8 @@ export class City {
     this.lampsNow += (this.lamps - this.lampsNow) * (1 - Math.exp(-dt * 7))
     const soon = 1 - Math.exp(-dt * 16)
     for (const [i, r] of this.rings.entries()) {
-      if (r.offset && !r.held) { this.turn(i, settings.calm || Math.abs(r.offset) < 0.002 ? 0 : r.offset * Math.exp(-dt * 15)); busy = true }
+      const rest = r.offset - r.goal
+      if (rest && !r.held) { this.turn(i, settings.calm || Math.abs(rest) < 0.002 ? r.goal : r.goal + rest * Math.exp(-dt * 15)); busy = true }
       if (Math.abs(r.rise - r.lift) > 0.0005) { r.lift += (r.rise - r.lift) * soon; r.group.position.y = r.lift; busy = true }
       r.goals.forEach((g, i) => { const m = r.marks[i]!; if (Math.abs(g.w - m.w) > 0.004) busy = true; if (g.w > 0) { m.x = g.x; m.y = g.y; m.z = g.z } m.w += (g.w - m.w) * soon })
     }

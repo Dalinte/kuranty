@@ -1,8 +1,8 @@
-import type * as THREE from 'three'
 import { settings } from '../app/settings.ts'
 import type { GameEvent } from '../core/types.ts'
 import type { City } from './city.ts'
 import type { Fx } from './fx.ts'
+import { cover, type Box } from './layout.ts'
 import { ease } from './motion.ts'
 import type { Stage } from './stage.ts'
 
@@ -16,9 +16,6 @@ const POP = 0.3, CROWN = 60
 /** Поднос с часами снизу, в пикселях макета от середины экрана и сверху. */
 const TRAY = { half: 500, top: 812 }
 
-/** Прямоугольник в пикселях макета, y растёт вверх. */
-interface Box { x: number; y: number; w: number; h: number }
-const cover = (a: Box, b: Box) => Math.max(0, (a.w + b.w) / 2 - Math.abs(a.x - b.x)) * Math.max(0, (a.h + b.h) / 2 - Math.abs(a.y - b.y))
 
 /**
  * Лучшие здания оборота: суммы над тремя домами, которые принесли больше всех, у первого корона.
@@ -64,11 +61,11 @@ export class Podium {
 
   /** Выбрать каждой табличке место сверху, снизу или сбоку от дома: ни один из трёх домов не закрыт, таблички не лежат друг на друге. */
   private seat(fx: Fx, city: City) {
-    const { stage } = this, k = 1080 / stage.canvas.clientHeight, wide = stage.canvas.clientWidth * k, px = (p: THREE.Vector3) => { const q = stage.project(p); return { x: q.x * k, y: -q.y * k } }
+    const { clientWidth, clientHeight } = this.stage.canvas, wide = (clientWidth / clientHeight) * 1080
     const all = this.best.map(({ uid, coins }, i) => {
       const h = city.houses.get(uid)
       if (!h) return null
-      const { high, digits } = PLACES[i]!, foot = city.rest(h, 0.06), roof = px(city.rest(h, 0.06 + h.height * h.size)), base = px(foot), unit = px(foot.clone().setX(foot.x + 1)).x - base.x
+      const { high, digits } = PLACES[i]!, foot = city.rest(h, 0.06), roof = fx.at(city.rest(h, 0.06 + h.height * h.size)), base = fx.at(foot), unit = fx.at(foot.clone().setX(foot.x + 1)).x - base.x
       const half = 0.4 * h.size * unit, low = base.y - half * 0.62, w = fx.measure(coins, digits, true) + high * 1.42, tall = i ? 0 : CROWN
       const house: Box = { x: roof.x, y: (roof.y + tall + low) / 2, w: half * 2, h: roof.y + tall - low }, mid = (roof.y + low) / 2
       const up = roof.y + tall + 12 + high / 2, down = low - 6 - high / 2, side = half + 8 + w / 2

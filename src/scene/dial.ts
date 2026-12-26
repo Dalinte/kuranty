@@ -23,9 +23,6 @@ import { Probe } from './probe.ts'
 import { Signs } from './signs.ts'
 import type { Stage } from './stage.ts'
 
-/** Чем игрок начинает следующий ход. Чертёж, знак и мастер это ещё награда за прошлый. */
-const ACTS: ReadonlySet<string> = new Set(['build', 'demolish', 'ring'])
-
 /** Циферблат с городом. Собирает части по договору: земля, дома, стрелка с корзиной, показ журнала, мышь. */
 export async function createDial(stage: Stage, game: Game): Promise<Dial> {
   const models = new Models(), world = new THREE.Group(), board = new THREE.Group(), fx = new Fx(stage), light = createLight(stage), clock = buildClock(), camera = createCamera(stage), podium = new Podium(stage)
@@ -62,7 +59,7 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
     const turn = playing ? dt * 0.55 : dt * tick * tick * 1.5
     if (turn) { clock.works.turn(turn); city.idle(turn); for (const n of tower.node.children) if (n.userData.part) n.rotation[(n.userData.part as Part).axis] += turn * (n.userData.part as Part).amount }
     // Когда лучшие здания названы, город вокруг них темнеет ещё немного.
-    const want = playing ? (podium.shown ? 1.25 : 1) : run?.phase === 'lost' ? 1.3 : probe!.dim * 0.85
+    const want = playing ? (podium.shown ? 1.25 : 1) : run?.phase === 'lost' ? 1.3 : probe!.mood
     mood += (want - mood) * (1 - Math.exp(-dt * 6))
     if (Math.abs(mood - want) < 0.004) mood = want
     const own = [moving, load.update(dt), signs.update(dt), probe!.update(dt), podium.update(dt), camera.update(dt), tick > 0, mood !== want].some(Boolean), walks = table.update(dt / (stage.speed || 1)), busy = own || walks
@@ -105,7 +102,8 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
         for (const p of lamps) {
           // Днём фонари погашены.
           const on = night.value ? (p.x < 0.01 ? 1.25 : 0) : 1
-          if (on) { fx.ring(up.copy(p).multiplyScalar(0.96), 0.52, { color: '#ffb45c', fill: 0.42, band: 0, alpha: 0.5 * on }); fx.icon('glow', up.copy(p).setY(0.56), { size: 64 * on, color: '#ffbe6a', light: 1, alpha: 0.8 }) }
+          // Выше приподнятого кольца, иначе под мышью свет гас бы.
+          if (on) { fx.ring(up.copy(p).multiplyScalar(0.96), 0.52, { color: '#ffb45c', fill: 0.42, band: 0, alpha: 0.5 * on, y: 0.18 }); fx.icon('glow', up.copy(p).setY(0.56), { size: 64 * on, color: '#ffbe6a', light: 1, alpha: 0.8 }) }
         }
         city.warm(fx)
         cast!.signs.draw(fx, mood)
@@ -115,7 +113,7 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
       () => probe!.draw(),
       () => { hand.draw(fx); cast!.load.draw(fx) },
       // Под цепочкой и пока награда ищет своё место, таблички не мешают целиться. Потом они вернутся.
-      () => { const { tool } = game.view; if (!probe!.dim && !(tool && !ACTS.has(tool.type))) podium.draw(fx, city) },
+      () => { const { tool, choice } = game.view; if (!probe!.dim && !(tool && choice)) podium.draw(fx, city) },
     )
     board.add(city.root, probe.root, node, hand.root, hand.beam, buildGround(l, split, models.shape('lamp')))
   }
@@ -139,7 +137,8 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
   document.addEventListener('focusin', (e) => { if (!game.view.choice && (e.target as Element).closest('[role=dialog]')) settled() })
 
   game.on((view, change) => {
-    if (change === 'tool' && view.tool && ACTS.has(view.tool.type)) settled()
+    // Чертёж, знак и мастер при выборе это ещё награда за прошлый оборот.
+    if (change === 'tool' && view.tool && !view.choice) settled()
     if (cast && change === 'run' && view.run) { play!.open(); wake() }
     if (cast && (change === 'hover' || change === 'tool' || change === 'state' || change === 'playing' || change === 'chain')) { probe!.sync(view); if (view.chain) { hideTip(world); told = null } wake() }
   })

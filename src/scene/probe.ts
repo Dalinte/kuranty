@@ -1,41 +1,17 @@
 import * as THREE from 'three'
 import type { View } from '../app/contract.ts'
 import { settings } from '../app/settings.ts'
-import type { BuildingId, Cell, Forecast, GoodId } from '../core/types.ts'
-import { kindOf, type City } from './city.ts'
+import type { BuildingId, Cell } from '../core/types.ts'
+import { Chain } from './chain.ts'
+import type { City } from './city.ts'
 import type { Fx } from './fx.ts'
 import { angleOf, fitOf, polar, RAIL, type Layout } from './layout.ts'
 import { skin, type Models } from './models.ts'
 
-// Ответы до щелчка: куда можно поставить, кого это запустит, чей доход изменится, и вся цепочка оборота по Tab.
+// Ответы до щелчка: куда можно поставить, кого это запустит, чей доход изменится. Весь путь оборота по Tab рисует chain.ts.
 // Ничего не считает: берёт готовое из view.preview и view.forecast.
 
 const GOLD = '#ffcf70', GOOD = '#7dff9a', BAD = '#ff4d6d', PALE = '#fff0c4'
-
-/** Что здание делает за оборот: номер, сколько раз сработало и что из этого вышло. */
-interface Stop { uid: number; at: Cell; order: number; runs: number; good: GoodId | null; amount: number; coins: number; chime: number }
-interface Chain { stops: Map<number, Stop>; path: number[]; launches: [from: number, to: number][] }
-
-/** Цепочка из журнала прогноза. Путь это порядок, в котором зданий касается стрелка. */
-function chainOf(f: Forecast): Chain {
-  const stops = new Map<number, Stop>(), path: number[] = [], launches = new Map<string, [number, number]>()
-  let now: Stop | null = null
-  for (const e of f.log.events) {
-    if (e.type === 'activate') {
-      now = stops.get(e.uid) ?? { uid: e.uid, at: e.at, order: e.order, runs: 0, good: null, amount: 0, coins: f.byBuilding[e.uid]?.coins ?? 0, chime: f.byBuilding[e.uid]?.chime ?? 0 }
-      now.runs++; now.at = e.at
-      stops.set(e.uid, now)
-      if (e.by === 'hand') { if (path.at(-1) !== e.uid) path.push(e.uid) } else if (e.source && 'building' in e.source && e.source.building !== e.uid) launches.set(e.source.building + '>' + e.uid, [e.source.building, e.uid])
-    } else if ((e.type === 'put' || e.type === 'convert') && 'building' in e.source) {
-      const s = stops.get(e.source.building)
-      if (!s) continue
-      const [good, amount] = e.type === 'put' ? [e.good, e.amount] : (Object.entries(e.into) as [GoodId, number][]).reduce((a, b) => (b[1] > a[1] ? b : a))
-      if (s.good !== good) { s.good = good; s.amount = 0 }
-      s.amount += amount
-    }
-  }
-  return { stops, path, launches: [...launches.values()] }
-}
 
 export class Probe {
   private readonly l: Layout
@@ -49,8 +25,9 @@ export class Probe {
   private readonly look = skin()
   private ghost: THREE.Object3D | null = null
   private view: View | null = null
-  private chain: Chain | null = null
-  private chainOf: Forecast | null = null
+  /** Что было в руке в прошлый раз: отказ показываем один раз на нажатие. */
+  private tried: View['tool'] = null
+  private readonly chain: Chain
   /** Время с последней перемены: всё проявляется, а не вспыхивает. */
   private age = 0; private time = 0
   private shown = 0
@@ -61,6 +38,7 @@ export class Probe {
     this.gate.position.y = 0.11; this.gate.renderOrder = 4; this.gate.visible = false
     this.look.flash.set(1, 0.86, 0.5, 0.12); this.look.lamp.value = 2
     this.root.add(this.gate)
+    this.chain = new Chain(l, city, fx, (uid, at, part) => this.point(uid, at, part))
   }
 
   /** Точка здания: своё место, а если его ещё нет в городе, участок из примерки. */
@@ -84,7 +62,17 @@ export class Probe {
     this.gate.visible = false
     // Кольцо под рукой приподнято: видно, что его можно взять.
     const free = !view.playing && view.run?.phase === 'build'
-    for (const [r, ring] of city.rings.entries()) ring.rise = !free ? 0 : tool?.type === 'ring' && tool.ring === r ? 0.11 : !tool && view.hoverRing === r ? 0.075 : 0
+    for (const [r, ring] of city.rings.entries()) {
+      const mine = tool?.type === 'ring' && tool.ring === r, near = !tool && !view.chain && view.hoverRing === r
+      ring.rise = !free ? 0 : mine ? 0.11 : near ? 0.075 : 0
+      // Какое кольцо повернут Q и E: по краям его участков бежит едва заметный свет.
+      if (free && near) for (let sector = 0; sector < l.sectors; sector++) city.mark({ ring: r, sector }, PALE, 0.13)
+      // Клавиши крутят кольцо без руки на нём: оно само доезжает до сектора, а без витков дёргается и остаётся на месте.
+      if (!mine) ring.goal = 0
+      else if (p?.ok !== false) ring.goal = tool.steps * l.step
+      else if (tool !== this.tried && !ring.held) city.turn(r, ring.offset + Math.sign(tool.steps) * l.step * 0.25)
+    }
+    this.tried = tool
     if (view.playing || !view.run) return
     // Шестерня может разрешить любой сектор: тогда часы своего времени не навязывают.
     const only = tool?.type === 'build' ? (view.allowed.every((c) => c.sector === tool.sector) ? tool.sector : null) : tool?.type === 'sign' ? hover?.sector ?? null : null
@@ -113,14 +101,17 @@ export class Probe {
     const flows = !settings.calm && (!!on || (!!v && !v.playing && !!v.preview?.ok && v.preview.launches.length > 0 && !!v.tool))
     return this.age < 0.4 || flows || this.shown !== on
   }
-  /** Насколько притушить город: под цепочкой светится только путь товара. */
+  /** Насколько виден путь по Tab. */
   get dim() { return this.shown }
+  /** Насколько притушить город под ним: чем больше зданий, тем темнее. */
+  get mood() { return this.shown * (this.chain.late ? 1.2 : 0.85) }
 
   draw() {
     const v = this.view
     if (!v?.run || v.playing) return
-    if (this.shown > 0) this.drawChain(v)
-    else this.drawTry(v)
+    const f = v.preview?.ok ? v.preview.forecast : v.forecast
+    if (!this.shown) this.drawTry(v)
+    else if (f) this.chain.draw(f, this.shown, this.time, v.hover)
   }
 
   private drawTry(v: View) {
@@ -137,7 +128,7 @@ export class Probe {
       const old = city.at(hover), size = fitOf(this.l, hover.ring)
       // Дом ещё в руке: висит над участком, под ним тень и золотой круг.
       if (!old) fx.ring(home, 0.56 * size, { color: '#0a0f1c', alpha: 0.75 * k, band: 0, fill: 0.7, light: 0, y: 0.094 })
-      fx.ring(home, 0.6 * size, { color: GOLD, alpha: 0.9 * k, band: 0.08 })
+      fx.ring(home, 0.6 * size, { color: GOLD, alpha: 0.9 * k, band: 0.08, y: 0.1 })
       if (old) fx.icon(`level-${Math.min(3, old.level + 1)}`, city.over(old, 1.05), { y: 20, size: 58 * k, top: true })
       // Соседи: по кольцу рядом, в секторе ближе и дальше.
       const n = this.l.sectors
@@ -149,47 +140,10 @@ export class Probe {
     if (tool.type === 'sign') { const q = polar(RAIL, angleOf(this.l, hover.sector)); fx.icon('sign-' + tool.id, new THREE.Vector3(q.x, 0.13, q.z), { size: 0.86 * k, flat: true }) }
     if (tool.type === 'master') { const h = city.at(hover); if (h) fx.icon(`level-${Math.min(3, h.level + 1)}`, city.over(h, 1.05), { y: 20, size: 58 * k, top: true }) }
     // Кого запустит: золотая дуга со стрелкой, штрихи бегут туда, куда уйдёт запуск.
-    if (top) for (const uid of p.launches) { const h = city.houses.get(uid); if (h && uid !== p.uid) this.link(top, city.over(h, 0.95), GOLD, 13, k) }
+    if (top) for (const uid of p.launches) { const h = city.houses.get(uid); if (h && uid !== p.uid) fx.link(top, city.over(h, 0.95), { width: 13, head: k, color: GOLD, flow: this.time * 1.5 }) }
     this.sums(gains, k)
   }
   private sums(gains: [number, number][], k: number) {
     for (const [uid, n] of gains.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).slice(0, 12)) this.fx.text((n > 0 ? '+' : '−') + Math.abs(n), this.city.point(this.city.houses.get(uid)!, 0.1), { y: -26, size: 17, color: n > 0 ? '#b8ffc6' : '#ff9db0', top: true, alpha: k })
-  }
-  /** Дуга с наконечником. Штрихи показывают, в какую сторону идёт дело. */
-  private link(a: THREE.Vector3, b: THREE.Vector3, color: string, width: number, k: number, alpha = 1, flow = true) {
-    const { fx } = this, dist = a.distanceTo(b), height = 0.32 + dist * 0.17, cut = Math.max(0.5, 1 - 0.3 / Math.max(0.4, dist)), at = (u: number) => new THREE.Vector3().lerpVectors(a, b, u).setY(a.y + (b.y - a.y) * u + height * 4 * u * (1 - u))
-    fx.arc(a, b, { height, width, head: cut * k, color, alpha, dash: flow ? Math.max(2, Math.round(dist * 2.4)) : 0, shift: this.time * 1.5 })
-    if (k > 0.6) { const tip = at(cut); fx.icon('arrow', tip, { size: width * 1.9, spin: fx.heading(at(cut - 0.04), tip), color, top: true, alpha }) }
-  }
-
-  private drawChain(v: View) {
-    const f = v.preview?.ok ? v.preview.forecast : v.forecast
-    if (!f) return
-    if (this.chainOf !== f) { this.chain = chainOf(f); this.chainOf = f }
-    const { stops, path, launches } = this.chain!, { fx } = this, k = this.shown, roof = (uid: number) => { const s = stops.get(uid)!; return this.point(uid, s.at, 0.62) }
-    path.forEach((uid, i) => { if (i) this.link(roof(path[i - 1]!), roof(uid), GOLD, 8, k, 0.8 * k, false) })
-    for (const [from, to] of launches) if (stops.has(from) && stops.has(to)) { const a = this.point(from, stops.get(from)!.at, 1), b = this.point(to, stops.get(to)!.at, 1); fx.arc(a, b, { height: 0.5 + a.distanceTo(b) * 0.2, width: 6, head: k, color: '#ffd9ff', alpha: 0.6 * k, dash: 9, shift: this.time * 2 }) }
-    for (const s of stops.values()) {
-      const at = this.point(s.uid, s.at, 1), shop = kindOf(this.city.houses.get(s.uid)?.id ?? '') === 'shop'
-      fx.ring(this.city.houses.has(s.uid) ? this.city.point(this.city.houses.get(s.uid)!) : this.city.point(s.at), 0.6 * fitOf(this.l, s.at.ring), { color: GOLD, alpha: 0.6 * k, band: 0.08, fill: 0.25 })
-      // В тумане видно только, кто за кем: товар и монеты выдали бы прогноз.
-      const marks: [string, number][] = [], fog = f.hidden
-      if (!fog && s.good && !shop) marks.push([s.good, s.amount])
-      if (!fog && s.coins) marks.push(['coin', s.coins])
-      if (!fog && s.chime) marks.push(['chime', s.chime])
-      // Номер порядка стоит слева у крыши, товар и доход справа от него.
-      const x0 = -(marks.length * 23) - 4
-      fx.icon('seal', at, { x: x0, y: 12, size: 36, top: true, alpha: k })
-      fx.text(String(s.order), at, { x: x0, y: 13, size: s.order > 9 ? 16 : 19, color: '#1b2450', top: true, alpha: k, plain: true })
-      if (s.runs > 1 && !fog) fx.text('×' + s.runs, at, { x: x0, y: -12, size: 14, color: '#ffd9ff', top: true, alpha: k })
-      marks.forEach(([name, n], i) => {
-        const x = x0 + 42 + i * 48
-        fx.icon('disc', at, { x, y: 16, size: 46, top: true, alpha: k }); fx.icon(name, at, { x, y: 17, size: 33, top: true, alpha: k })
-        fx.text(name === 'chime' ? '+' + String(Math.round(n * 10) / 10).replace('.', ',') : String(n), at, { x, y: -8, size: 17, color: name === 'coin' ? '#ffe07a' : name === 'chime' ? '#bfe6ff' : '#fff4d6', top: true, alpha: k })
-      })
-    }
-    // Что пропадёт в полдень: серое, у двенадцати.
-    const lost = f.hidden ? [] : Object.entries(f.wasted), end = new THREE.Vector3(0, 0.2, -RAIL)
-    lost.forEach(([id, n], i) => { const x = -70 - i * 52; fx.icon('disc', end, { x, y: 26, size: 46, top: true, alpha: 0.85 * k }); fx.icon(id, end, { x, y: 27, size: 32, color: '#8f8c98', top: true, alpha: k }); fx.icon('forbid', end, { x: x + 15, y: 42, size: 20, top: true, alpha: k }); fx.text(String(n), end, { x, y: 4, size: 16, color: '#d9b8c0', top: true, alpha: k }) })
   }
 }

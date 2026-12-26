@@ -84,7 +84,7 @@ export class Play {
   private ringOut(at: THREE.Vector3, k: number, color = CHIME) {
     const { fx, city } = this.c, reach = 11, life = 0.75
     if (settings.calm) { for (const h of city.houses.values()) city.light(h, 0, 0.5 * k); return }
-    if (this.now - this.lastWave < 0.13 && k < 1.2) { fx.play(0.4, (t) => fx.ring(at, 0.4 + ease.out(t) * 1.4, { color, power: 1.3, alpha: (1 - t) * 0.8, band: 0.1 })); return }
+    if (this.now - this.lastWave < 0.13 && k < 1.2) { fx.play(0.4, (t) => fx.ring(at, 0.4 + ease.out(t) * 1.4, { color, power: 1.3, alpha: (1 - t) * 0.8, band: 0.1, y: 0.13 })); return }
     this.lastWave = this.now
     fx.play(life, (t) => {
       const r = 0.3 + ease.out(t) * reach
@@ -123,7 +123,7 @@ export class Play {
           // Кто заставил стрелку сменить ход: от него к ней бьёт искра.
           const h = this.house(e.source)
           if (h) { city.light(h, 0.9, 1); fx.play(0.36, (k) => fx.arc(city.over(h, 0.8), hand.basket(), { height: 1, width: 15, head: Math.min(1, k * 4), tail: Math.max(0, k * 1.6 - 0.6), color: '#7ff0e4', power: 1.5, alpha: 1 - k * k })) }
-          if (e.how === 'jump') fx.play(0.4, (k) => fx.ring(this.medal(e.to >= l.sectors || e.to < 0 ? 0 : e.to), 0.3 + ease.out(k) * 1.2, { color: '#7ff0e4', power: 1.4, alpha: 1 - k, band: 0.14 }), e.duration * 0.9)
+          if (e.how === 'jump') fx.play(0.4, (k) => fx.ring(this.medal(e.to >= l.sectors || e.to < 0 ? 0 : e.to), 0.3 + ease.out(k) * 1.2, { color: '#7ff0e4', power: 1.4, alpha: 1 - k, band: 0.14, y: 0.13 }), e.duration * 0.9)
         }
         break
       }
@@ -156,7 +156,7 @@ export class Play {
       case 'react': {
         const h = this.house(e.source)
         if (h) { city.color(h, '#ffe3a0'); city.light(h, 0.55, 0.8); fx.play(0.4, (k) => fx.ring(city.point(h), 0.5 * h.size * (1 + k * 0.25), { color: '#ffe3a0', alpha: (1 - k) * 0.75, band: 0.1 })) }
-        else if ('sign' in e.source) { const p = this.medal(e.source.sign); fx.play(0.45, (k) => { fx.ring(p, 0.34 + ease.out(k) * 0.4, { color: '#ffe3a0', power: 1.5, alpha: 1 - k, band: 0.14, fill: (1 - k) * 0.6 }); fx.icon('glow', p, { size: 120, light: 1, color: GOLD, alpha: (1 - k) * 0.7 }) }) }
+        else if ('sign' in e.source) { const p = this.medal(e.source.sign); fx.play(0.45, (k) => { fx.ring(p, 0.34 + ease.out(k) * 0.4, { color: '#ffe3a0', power: 1.5, alpha: 1 - k, band: 0.14, fill: (1 - k) * 0.6, y: 0.13 }); fx.icon('glow', p, { size: 120, light: 1, color: GOLD, alpha: (1 - k) * 0.7 }) }) }
         break
       }
       case 'put': {

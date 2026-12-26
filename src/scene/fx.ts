@@ -170,11 +170,20 @@ export class Fx {
     const [r, g, b] = paint(o.color ?? '#ffd27a'), k = o.power ?? 1
     this.arcs.push([from.x, from.y, from.z, to.x, to.y, to.z, o.height ?? 0, o.width ?? 9, o.tail ?? 0, o.head ?? 1, r * k, g * k, b * k, o.alpha ?? 1, o.dash ?? 0, o.shift ?? 0])
   }
-  /** Круг на земле: band это толщина ободка в долях радиуса, fill заливка внутри. */
+  /** Дуга с наконечником. flow: по ней бегут штрихи туда, куда идёт дело, число это их сдвиг. */
+  link(a: THREE.Vector3, b: THREE.Vector3, o: { width: number; head: number; color: string; alpha?: number; flow?: number; tip?: boolean }) {
+    const { width, head, color, alpha = 1, flow, tip = true } = o, dist = a.distanceTo(b), height = 0.32 + dist * 0.17, cut = Math.max(0.5, 1 - 0.3 / Math.max(0.4, dist))
+    const at = (u: number) => new THREE.Vector3().lerpVectors(a, b, u).setY(a.y + (b.y - a.y) * u + height * 4 * u * (1 - u))
+    this.arc(a, b, { height, width, head: cut * head, color, alpha, dash: flow === undefined ? 0 : Math.max(2, Math.round(dist * 2.4)), shift: flow })
+    if (tip && head > 0.6) { const end = at(cut); this.icon('arrow', end, { size: width * 1.9, spin: this.heading(at(cut - 0.04), end), color, top: true, alpha }) }
+  }
+  /** Круг на земле: band это толщина ободка в долях радиуса, fill заливка внутри. Вместе с приподнятым кольцом поднимается и круг. */
   ring(p: THREE.Vector3, radius: number, o: { color?: THREE.ColorRepresentation; alpha?: number; power?: number; band?: number; fill?: number; light?: number; y?: number }) {
     const [r, g, b] = paint(o.color ?? '#ffd27a'), k = o.power ?? 1
-    this.rings.push([p.x, o.y ?? 0.1, p.z, radius, r * k, g * k, b * k, o.alpha ?? 1, o.band ?? 0.12, o.fill ?? 0, o.light ?? 1])
+    this.rings.push([p.x, o.y ?? Math.max(0.1, p.y + 0.04), p.z, radius, r * k, g * k, b * k, o.alpha ?? 1, o.band ?? 0.12, o.fill ?? 0, o.light ?? 1])
   }
+  /** Где точка сцены на экране, в пикселях макета. y растёт вверх, как у сдвигов значков. */
+  at(p: THREE.Vector3) { const { x, y } = this.stage.project(p), k = 1080 / this.stage.canvas.clientHeight; return { x: x * k, y: -y * k } }
   /** Угол наконечника на экране: куда смотрит путь в точке b, если идти из a. */
   heading(a: THREE.Vector3, b: THREE.Vector3): number {
     const p = this.stage.project(a), q = this.stage.project(b)
