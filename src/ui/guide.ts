@@ -34,7 +34,16 @@ export class Guide {
     if (!this.now) this.next()
   }
   /** Игра сообщает о действии: 'placed', 'launched'. */
-  did(action: string) { if (this.now?.until === action) this.done() }
+  did(action: string) {
+    // Игрок пошёл дальше, не нажав «Понятно»: пояснения перед его действием уже не нужны.
+    // Шаг, который ждёт другого действия, так не пропускается.
+    const steps = [...(this.now ? [this.now] : []), ...this.queue], i = steps.findIndex((s) => s.until)
+    if (steps[i]?.until !== action) return
+    for (const s of steps.slice(0, i)) this.seen.add(s.id)
+    this.now = steps[i]!
+    this.queue = steps.slice(i + 1)
+    this.done()
+  }
   has(id: string) { return this.seen.has(id) }
   get active() { return this.now?.id ?? null }
   /** Пропустить обучение целиком. */
