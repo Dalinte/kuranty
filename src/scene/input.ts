@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import type { Game } from '../app/contract.ts'
 import type { Cell } from '../core/types.ts'
 import type { City } from './city.ts'
-import { polar, sectorAt, spotOf } from './layout.ts'
+import { BEZEL, sectorAt, spotOf } from './layout.ts'
 import type { Stage } from './stage.ts'
 
 const TAU = Math.PI * 2
@@ -19,14 +19,18 @@ export class Hands {
   private readonly game: Game
   private readonly city: () => City | null
 
-  constructor(stage: Stage, game: Game, city: () => City | null) {
-    this.stage = stage; this.game = game; this.city = city
+  /** Кольцо упёрлось: дрожит, пока не затихнет. */
+  private stuck = 0
+  private readonly on: { wake(): void; medal(sector: number | null): boolean }
+
+  constructor(stage: Stage, game: Game, city: () => City | null, on: Hands['on']) {
+    this.stage = stage; this.game = game; this.city = city; this.on = on
     const c = stage.canvas
     c.addEventListener('pointermove', this.move)
     c.addEventListener('pointerdown', this.down)
     c.addEventListener('pointerup', this.up)
     c.addEventListener('pointercancel', this.up)
-    c.addEventListener('pointerleave', () => { if (!this.drag) { game.hoverCell(null); game.hoverRing(null) } })
+    c.addEventListener('pointerleave', () => { if (!this.drag) { game.hoverCell(null); game.hoverRing(null); on.medal(null) } })
     c.addEventListener('contextmenu', (e) => { e.preventDefault(); game.drop() })
   }
 
@@ -51,6 +55,23 @@ export class Hands {
     if (cell) return { ring: cell.ring, angle: g?.angle ?? 0, cell }
     return g ? { ...g, cell: { ring: g.ring, sector: sectorAt(city.l, g.angle, city.rings[g.ring]!.offset) } } : null
   }
+  /** Сектор обода под мышью. */
+  private rim(e: PointerEvent): number | null {
+    const a = this.angle(e), r = Math.hypot(this.point.x, this.point.z), city = this.city()
+    return a === null || !city || r < city.l.outer || r > BEZEL ? null : sectorAt(city.l, a)
+  }
+  private shake(ring: number) {
+    const city = this.city()!, was = this.stuck
+    this.stuck = 1
+    if (was > 0) return
+    this.stage.animate((dt) => {
+      this.stuck -= dt * 3.4
+      const d = this.drag, base = d ? (d.steps + 0.12 * Math.sign(d.raw - d.steps * city.l.step)) * city.l.step : 0
+      if (this.stuck > 0 && d) { city.turn(ring, base + Math.sin(this.stuck * 38) * this.stuck * 0.022); return }
+      this.stuck = 0
+      return false
+    })
+  }
   private angle(e: PointerEvent): number | null {
     const r = this.stage.canvas.getBoundingClientRect()
     this.ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), this.stage.camera)
@@ -71,12 +92,14 @@ export class Hands {
       if (steps !== d.steps) {
         this.game.dragRing(d.ring, steps)
         // Витков не хватило: кольцо упирается на последнем оплаченном секторе.
-        if (this.game.view.preview && !this.game.view.preview.ok) { steps = d.steps; this.game.dragRing(d.ring, steps); d.raw = (steps + 0.35 * Math.sign(d.raw - steps * step)) * step }
+        if (this.game.view.preview && !this.game.view.preview.ok) { steps = d.steps; this.game.dragRing(d.ring, steps); d.raw = (steps + 0.3 * Math.sign(d.raw - steps * step)) * step; this.shake(d.ring) }
         d.steps = steps
       }
       // Мягкое прилипание: у середины сектора кольцо идёт за рукой, у щелчка держится.
       const rest = d.raw / step - d.steps
+      city.rings[d.ring]!.held = true
       city.turn(d.ring, (d.steps + Math.sign(rest) * Math.abs(rest * 2) ** 2.2 / 2) * step)
+      this.on.wake()
       this.stage.canvas.style.cursor = 'grabbing'
       this.stage.invalidate()
       return
@@ -84,8 +107,8 @@ export class Hands {
     const s = this.spot(e), v = this.game.view
     this.game.hoverCell(s?.cell ?? null)
     this.game.hoverRing(s?.ring ?? null)
-    const over = s && !v.playing && v.run?.phase === 'build'
-    this.stage.canvas.style.cursor = !s ? 'default' : v.tool && v.allowed.some((c) => c.ring === s.cell.ring && c.sector === s.cell.sector) ? 'pointer' : over && !v.tool ? 'grab' : 'default'
+    const over = s && !v.playing && v.run?.phase === 'build', medal = !v.tool && !v.playing && this.on.medal(s ? null : this.rim(e))
+    this.stage.canvas.style.cursor = medal ? 'help' : !s ? 'default' : v.tool && v.allowed.some((c) => c.ring === s.cell.ring && c.sector === s.cell.sector) ? 'pointer' : over && !v.tool ? 'grab' : 'default'
   }
   private down = (e: PointerEvent) => {
     if (e.button !== 0) return
@@ -95,15 +118,14 @@ export class Hands {
     else this.game.clickCell(s.cell)
   }
   private up = (e: PointerEvent) => {
-    const d = this.drag
-    if (!d) return
+    const d = this.drag, city = this.city()
+    if (!d || !city) return
     this.drag = null
     this.stage.canvas.style.cursor = ''
-    if (d.moved) { if (d.steps) this.game.releaseRing(); else { this.game.dragRing(d.ring, 0); this.game.releaseRing(); this.settle(d.ring) } return }
+    city.rings[d.ring]!.held = false
+    // Кольцо докатится само: либо к новому сектору, либо обратно.
+    if (d.moved) { if (!d.steps) this.game.dragRing(d.ring, 0); this.game.releaseRing(); this.on.wake(); return }
     const s = this.spot(e)
     if (s) this.game.clickCell(s.cell)
   }
-  /** Вернуть кольцо на место, если поворота не вышло. */
-  settle: (ring: number) => void = () => {}
 }
-export { polar }

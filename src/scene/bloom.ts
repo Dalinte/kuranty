@@ -37,6 +37,8 @@ export class Bloom {
     float grain(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
     void main() {
       vec3 c = texture2D(map, vUv).rgb + texture2D(uGlow, vUv).rgb * uPower;
+      // Тени уходят в синеву, свет в золото: так город и бархат становятся одной картиной.
+      c *= mix(vec3(0.82, 0.93, 1.22), vec3(1.05, 1.0, 0.93), smoothstep(0.015, 0.42, dot(c, vec3(0.3, 0.59, 0.11))));
       vec2 q = (vUv - vec2(0.5, 0.52)) * vec2(1.0, 0.92);
       c *= 1.0 - uEdge * smoothstep(0.32, 0.78, length(q) * 1.18);
       c += (grain(gl_FragCoord.xy) - 0.5) * 0.0035 * (0.25 + sqrt(max(c, vec3(0.0))));

@@ -31,7 +31,7 @@ export class Hand {
     this.l = l
     const arm = models.make(models.has('hand-' + id) ? 'hand-' + id : 'hand-hour', this.metal.material)
     // Рука светится и сама: золото в тени иначе читается коричневым.
-    this.metal.flash.set(1, 0.72, 0.3, 0.32)
+    this.metal.flash.set(1, 0.72, 0.3, 0.05)
     // Длина под циферблат, ширина меньше: рука тонкая, узор узнаётся.
     arm.scale.set(2.9, 2.2, l.outer - 0.02)
     this.arm.add(arm)
@@ -120,7 +120,7 @@ export class Hand {
     s.scale.set(2.5 * (1 + this.bump * 0.12 * k), 2.5 * (1 - this.bump * 0.16 * k), 2.5 * (1 + this.bump * 0.12 * k))
     this.light.uniforms.uPower!.value = this.glowNow
     this.beam.visible = this.glowNow > 0.01
-    this.metal.flash.w = 0.32 + this.glowNow * 0.6
+    this.metal.flash.w = 0.05 + this.glowNow * 0.5
   }
   tint(color: THREE.ColorRepresentation) { (this.light.uniforms.uColor!.value as THREE.Color).set(color) }
 }

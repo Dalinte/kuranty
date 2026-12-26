@@ -7,6 +7,9 @@ const TAU = Math.PI * 2
 const TOP = { r: 6.05, y: -0.24 }, LOW = { r: 7, y: -1.5 }, FLOOR = -2.25
 const slant = Math.hypot(LOW.r - TOP.r, LOW.y - TOP.y), lean = Math.atan2(LOW.r - TOP.r, TOP.y - LOW.y)
 
+/** За стеклом латунь тусклее, чем на ободе. */
+const worn = new THREE.MeshStandardMaterial({ color: '#a87a30', metalness: 0.85, roughness: 0.5 })
+
 /** Зубчатое колесо: зубья трапецией, спицы и ступица. */
 function gearShape(teeth: number, radius: number, spokes: number): THREE.BufferGeometry {
   const s = new THREE.Shape(), high = (radius * 4.4) / teeth, step = TAU / teeth
@@ -40,7 +43,7 @@ class Works {
       this.wheels.push({ size, n: count[size]!++, base: frame.matrix.clone(), way: i % 2 ? -1 : 1 })
       a += (r * 0.86) / ring; i++
     }
-    this.meshes = this.sizes.map(([teeth, radius, spokes], k) => { const m = new THREE.InstancedMesh(gearShape(teeth, radius, spokes), brass, count[k]!); this.group.add(m); return m })
+    this.meshes = this.sizes.map(([teeth, radius, spokes], k) => { const m = new THREE.InstancedMesh(gearShape(teeth, radius, spokes), worn, count[k]!); this.group.add(m); return m })
     this.turn(0)
   }
   turn(by: number) {
@@ -72,7 +75,7 @@ function velvet(): THREE.Mesh {
         vec3 n = normalize(vN), v = normalize(cameraPosition - vP), key = normalize(vec3(-0.55, 0.62, 0.42)), back = normalize(vec3(0.7, 0.35, -0.6));
         float lit = max(0.0, dot(n, key) * 0.75 + 0.25), rim = max(0.0, dot(n, back)), graze = pow(1.0 - max(0.0, dot(n, v)), 2.6);
         float far = length(vP.xz), under = smoothstep(7.0, 10.4, far), away = 1.0 - smoothstep(9.0, 21.0, length(vP.xz * vec2(0.8, 1.0)));
-        vec3 c = vec3(0.0030, 0.0042, 0.021) + vec3(0.011, 0.016, 0.082) * lit * lit + vec3(0.030, 0.042, 0.19) * rim * rim * 0.6 + vec3(0.075, 0.10, 0.40) * graze * lit * 0.8;
+        vec3 c = vec3(0.0036, 0.0040, 0.0165) + vec3(0.013, 0.015, 0.066) * lit * lit + vec3(0.036, 0.042, 0.165) * rim * rim * 0.7 + vec3(0.095, 0.11, 0.40) * graze * lit * 0.9;
         gl_FragColor = vec4(c * mix(0.12, 1.0, under) * mix(0.3, 1.0, away), 1.0);
         #include <colorspace_fragment>
       }`,
@@ -84,14 +87,14 @@ function velvet(): THREE.Mesh {
 /** Огоньки мастерской за часами: крупные, размытые, неяркие. */
 function bokeh(): THREE.Points {
   const g = new THREE.BufferGeometry(), pos: number[] = [], look: number[] = []
-  for (let i = 0; i < 34; i++) { pos.push((noise(i) - 0.5) * 34, -1 + noise(i + 60) * 5.4, -11 - noise(i + 20) * 9); look.push(0.45 + noise(i + 90) * 0.75, noise(i + 120), 0.35 + noise(i + 150) * 0.65) }
+  for (let i = 0; i < 34; i++) { pos.push((noise(i) - 0.5) * 30, -1.6 + noise(i + 60) * 0.8, -6.6 - noise(i + 20) * 6); look.push(0.45 + noise(i + 90) * 0.75, noise(i + 120), 0.35 + noise(i + 150) * 0.65) }
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aLook', new THREE.Float32BufferAttribute(look, 3))
   const m = new THREE.Points(g, new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: 'attribute vec3 aLook; varying vec3 vLook; void main() { vLook = aLook; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = aLook.x * projectionMatrix[1][1] * 480.0 / gl_Position.w; }',
     fragmentShader: `varying vec3 vLook; void main() {
       float r = length(gl_PointCoord - 0.5) * 2.0; float a = smoothstep(1.0, 0.82, r) * (0.55 + 0.45 * smoothstep(0.4, 0.95, r)) * vLook.z;
-      gl_FragColor = vec4(mix(vec3(1.0, 0.56, 0.24), vec3(0.34, 0.46, 1.0), step(0.62, vLook.y)) * a * 0.085, 1.0);
+      gl_FragColor = vec4(mix(vec3(1.0, 0.56, 0.24), vec3(0.34, 0.46, 1.0), step(0.62, vLook.y)) * a * 0.075, 1.0);
       #include <colorspace_fragment>
     }`,
   }))

@@ -7,6 +7,7 @@ import { brass, marksOf, noise, plots, type Marks } from './ground.ts'
 import { angleOf, cellKey, fitOf, polar, radiusOf, type Layout } from './layout.ts'
 import { skin, toy, type Models, type Part, type Skin } from './models.ts'
 import { ease } from './motion.ts'
+import { trim } from './trim.ts'
 
 const tone = new THREE.Color(), spot = new THREE.Vector3()
 const defs = new Map<string, BuildingDef>(buildings.map((b) => [b.id, b]))
@@ -29,12 +30,14 @@ export interface House {
   flash: number; kick: number
   /** У модели есть окна или огонь. */
   lit: boolean
+  /** Кант и флажок уровня. */
+  trim: { level: number; node: THREE.Mesh | null }
 }
 
 interface Ring {
   group: THREE.Group
-  /** На сколько кольцо сейчас повёрнуто глазами относительно своих участков. */
-  offset: number
+  /** На сколько кольцо сейчас повёрнуто глазами относительно своих участков. Пока его не держат, само докатывается до нуля. */
+  offset: number; held: boolean
   /** На сколько секторов оно повёрнуто по правилам с начала забега. Земля под домами крутится вместе с ними. */
   turn: number
   /** Приподнято под мышью: сейчас и куда едет. */
@@ -48,12 +51,12 @@ const button = new THREE.LatheGeometry([[0.17, 0], [0.17, 0.025], [0.13, 0.045],
 
 /** Зелень и камни по краям участков. Места не зависят от застройки: дом встаёт в середину и ничего не сдвигает. */
 function yard(l: Layout, ring: number, models: Models, group: THREE.Group) {
-  const r0 = l.inner + ring * l.depth + 0.12, r1 = r0 + l.depth - 0.24, home = polar(radiusOf(l, ring), l.step / 2), clear = 0.47 * fitOf(l, ring)
+  const r0 = l.inner + ring * l.depth + 0.12, r1 = r0 + l.depth - 0.24, home = polar(radiusOf(l, ring), l.step / 2), clear = 0.4 * fitOf(l, ring)
   const sorts = [['tree', 0.2], ['bush', 0.15], ['stone', 0.12]] as const, list: THREE.Matrix4[][] = [[], [], []], at = new THREE.Object3D()
   for (let s = 0; s < l.sectors; s++) {
     const done: { x: number; z: number; r: number }[] = [], seed = ring * 1000 + s * 37
-    for (let i = 0; i < 40 && done.length < 5; i++) {
-      const pick = noise(seed + i * 3.3), k = pick < 0.34 ? 0 : pick < 0.8 ? 1 : 2, size = 0.95 + noise(seed + i * 5.1) * 0.45, r = sorts[k]![1] * size
+    for (let i = 0; i < 60 && done.length < 6; i++) {
+      const pick = noise(seed + i * 3.3), k = pick < 0.5 ? 0 : pick < 0.86 ? 1 : 2, size = 1 + noise(seed + i * 5.1) * 0.45, r = sorts[k]![1] * size * 0.8
       const far = r0 + r + noise(seed + i * 7.7) * (r1 - r0 - r * 2), side = (noise(seed + i * 9.1) - 0.5) * (l.step - (0.26 + r * 2) / far), p = polar(far, l.step / 2 + side)
       if (Math.hypot(p.x - home.x, p.z - home.z) < clear + r || done.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < q.r + r)) continue
       done.push({ ...p, r })
@@ -81,8 +84,8 @@ export class City {
   readonly houses = new Map<number, House>()
   readonly l: Layout
   /** Яркость окон всего города: растёт вместе со звоном. */
-  lamps = 1.5
-  private lampsNow = 1.5
+  lamps = 2
+  private lampsNow = 2
   private readonly models: Models
   private readonly box = new THREE.Box3()
 
@@ -94,7 +97,7 @@ export class City {
       group.add(plots(l, r, marks, this.tints), buttons)
       yard(l, r, models, group)
       this.root.add(group)
-      this.rings.push({ group, offset: 0, turn: 0, lift: 0, rise: 0, marks, goals: marksOf(l.sectors), buttons })
+      this.rings.push({ group, offset: 0, held: false, turn: 0, lift: 0, rise: 0, marks, goals: marksOf(l.sectors), buttons })
     }
   }
 
@@ -116,14 +119,18 @@ export class City {
     })
   }
 
-  /** Привести дома к состоянию без движения. */
+  /** Привести дома к состоянию без движения. Если кольцо целиком сдвинуто (отмена поворота), земля едет вместе с домами. */
   sync(run: RunState) {
-    const seen = new Set<number>()
+    const seen = new Set<number>(), n = this.l.sectors
+    run.rings.forEach((ring, r) => {
+      const steps = new Set(ring.flatMap((b, s) => { const h = b && this.houses.get(b.uid); return h && h.ring === r && h.id === b.id ? [(s - h.sector + n) % n] : [] })), by = steps.size === 1 ? [...steps][0]! : 0
+      if (by) this.shift(r, by > n / 2 ? by - n : by)
+    })
     run.rings.forEach((ring, r) => ring.forEach((b, s) => { if (b) { seen.add(b.uid); this.put(b, { ring: r, sector: s }) } }))
     for (const uid of [...this.houses.keys()]) if (!seen.has(uid)) this.remove(uid)
-    this.rings.forEach((_, r) => this.turn(r, 0))
     this.vacant()
   }
+  clear() { for (const uid of [...this.houses.keys()]) this.remove(uid); this.rings.forEach((r, i) => { r.turn = 0; this.turn(i, 0) }) }
   /** Оборвать все движения домов. */
   settle() {
     for (const h of this.houses.values()) {
@@ -142,7 +149,7 @@ export class City {
       root.add(body)
       h = {
         uid: b.uid, id: b.id, level: 0, growth: 0, ring: -1, sector: -1, hidden: false, root, body, skin: own, size: 1,
-        height: this.box.setFromObject(body).max.y, hop: null, pop: null, flash: 0, kick: 0, lit: this.models.lit(b.id),
+        height: this.box.setFromObject(body).max.y, hop: null, pop: null, flash: 0, kick: 0, lit: this.models.lit(b.id), trim: { level: 0, node: null },
         parts: body.children.filter((n) => n.userData.part).map((node) => ({ node, part: node.userData.part as Part, rest: node.rotation.clone(), speed: 0, swing: 0 })),
       }
       this.houses.set(b.uid, h)
@@ -163,6 +170,14 @@ export class City {
     h.root.position.set(p.x, 0.06, p.z)
     h.root.scale.setScalar(h.size)
     h.root.rotation.y = -ring.group.rotation.y
+    if (h.trim.level !== h.level) {
+      h.trim.node?.removeFromParent()
+      const node = trim(h.level, lightOf(h.id)), c = tone.set(lightOf(h.id))
+      if (node) h.root.add(node)
+      h.trim = { level: h.level, node }
+      // Мастерство: окна горят цветом гильдии.
+      h.skin.tint.set(c.r, c.g, c.b, h.level > 2 ? 0.7 : 0)
+    }
   }
   remove(uid: number) { const h = this.houses.get(uid); if (h) { h.root.removeFromParent(); h.skin.material.dispose(); this.houses.delete(uid); this.vacant() } }
 
@@ -189,9 +204,18 @@ export class City {
   /** Точка над домом: part это доля его высоты. */
   over(h: House, part = 1, out = new THREE.Vector3()) { return this.point(h, 0.06 + h.height * h.size * part + h.body.position.y * h.size, out) }
 
-  /** Тёплые пятна у домов, где горят окна. Чем ярче окна, тем шире свет. */
+  /** Рост садов: число с ростком у переднего края участка. */
+  growths(fx: Fx) {
+    for (const h of this.houses.values()) if (h.growth > 0 && h.root.visible) {
+      const p = this.point(h, 0.1, spot), text = String(h.growth), w = text.length * 11
+      fx.icon('growth', p.setZ(p.z + 0.42 * h.size), { x: -w / 2 - 3, y: 2, size: 25, top: true })
+      fx.text(text, p, { x: 11, y: 0, size: 16, color: '#d6ff9a', top: true })
+    }
+  }
+  /** Мягкая тень под каждым домом и тёплое пятно там, где горят окна. */
   warm(fx: Fx) {
-    for (const h of this.houses.values()) if (h.lit && h.root.visible) fx.ring(this.point(h, 0.06, spot).setZ(spot.z + 0.22 * h.size), 0.78 * h.size, { color: '#ffa94d', fill: 0.42, band: 0.001, alpha: Math.min(1, h.skin.lamp.value * 0.3) })
+    for (const h of this.houses.values()) if (h.root.visible) fx.ring(this.point(h, 0.06, spot), 0.72 * h.size, { color: '#0a0f1c', band: 0, fill: 0.62, light: 0, y: 0.093 })
+    for (const h of this.houses.values()) if (h.lit && h.root.visible) fx.ring(this.point(h, 0.06, spot).setZ(spot.z + 0.22 * h.size), 0.78 * h.size, { color: '#ffa94d', fill: 0.42, band: 0, alpha: Math.min(1, h.skin.lamp.value * 0.3) })
   }
 
   // ── движение ──
@@ -211,15 +235,16 @@ export class City {
     let busy = Math.abs(this.lamps - this.lampsNow) > 0.004
     this.lampsNow += (this.lamps - this.lampsNow) * (1 - Math.exp(-dt * 7))
     const soon = 1 - Math.exp(-dt * 16)
-    for (const r of this.rings) {
+    for (const [i, r] of this.rings.entries()) {
+      if (r.offset && !r.held) { this.turn(i, settings.calm || Math.abs(r.offset) < 0.002 ? 0 : r.offset * Math.exp(-dt * 15)); busy = true }
       if (Math.abs(r.rise - r.lift) > 0.0005) { r.lift += (r.rise - r.lift) * soon; r.group.position.y = r.lift; busy = true }
       r.goals.forEach((g, i) => { const m = r.marks[i]!; if (Math.abs(g.w - m.w) > 0.004) busy = true; if (g.w > 0) { m.x = g.x; m.y = g.y; m.z = g.z } m.w += (g.w - m.w) * soon })
     }
     for (const h of this.houses.values()) {
       if (h.hop) { h.hop.t += dt; if (h.hop.t > h.hop.time * 1.55) h.hop = null }
       if (h.pop) { h.pop.t += dt; if (h.pop.t >= h.pop.time) { const { end } = h.pop; h.body.scale.setScalar(h.pop.to); h.pop = null; end?.() } }
-      h.flash = h.flash < 0.01 ? 0 : h.flash * Math.exp(-dt * 7)
-      h.kick = h.kick < 0.01 ? 0 : h.kick * Math.exp(-dt * 4)
+      h.flash = h.flash < 0.01 ? 0 : h.flash * Math.exp(-dt * 9)
+      h.kick = h.kick < 0.01 ? 0 : h.kick * Math.exp(-dt * 6)
       for (const p of h.parts) { p.speed = p.speed < 0.05 ? 0 : p.speed * Math.exp(-dt * 1.6); p.swing = p.swing < 0.01 ? 0 : p.swing * Math.exp(-dt * 1.5); if (p.speed || p.swing) busy = true }
       if (h.hop || h.pop || h.flash || h.kick) busy = true
       this.pose(h, dt, time)
@@ -238,7 +263,7 @@ export class City {
     h.body.position.y = y
     h.body.scale.set(wide * grow, tall * grow, wide * grow)
     h.skin.flash.w = h.flash
-    h.skin.lamp.value = this.lampsNow + h.kick * 2.2
+    h.skin.lamp.value = this.lampsNow + h.kick * 1.3
     for (const p of h.parts) {
       const { axis, move, amount } = p.part
       if (move === 'spin') p.node.rotation[axis] += p.speed * dt

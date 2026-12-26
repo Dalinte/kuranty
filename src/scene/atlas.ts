@@ -6,10 +6,10 @@ import { signs } from '../content/signs.ts'
 // Одна картинка на всё плоское в сцене: товары, цифры, медальоны, свечение. Поэтому сотня значков рисуется одним вызовом.
 // Прозрачность в ней умножена на цвет, иначе у краёв появляется тёмная кайма.
 
-const SIZE = 1024, GAP = 4
+const WIDE = 1024, HIGH = 2048, GAP = 2
 export interface Cell { u: number; v: number; w: number; h: number; ratio: number }
 const cells = new Map<string, Cell>(), canvas = document.createElement('canvas'), g = canvas.getContext('2d')!
-canvas.width = canvas.height = SIZE
+canvas.width = WIDE; canvas.height = HIGH
 export const atlas = new THREE.CanvasTexture(canvas)
 atlas.premultiplyAlpha = true
 atlas.anisotropy = 4
@@ -19,10 +19,10 @@ atlas.minFilter = THREE.LinearMipmapLinearFilter
 let x = 0, y = 0, row = 0
 /** Занять место w × h и нарисовать в нём: начало координат в левом верхнем углу места. */
 function draw(name: string, w: number, h: number, paint: (g: CanvasRenderingContext2D) => void) {
-  if (x + w > SIZE) { x = 0; y += row + GAP; row = 0 }
-  if (y + h > SIZE) throw new Error('Атлас сцены полон')
+  if (x + w > WIDE) { x = 0; y += row + GAP; row = 0 }
+  if (y + h > HIGH) throw new Error('Атлас сцены полон')
   g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, w, h); g.clip(); paint(g); g.restore()
-  cells.set(name, { u: x / SIZE, v: 1 - (y + h) / SIZE, w: w / SIZE, h: h / SIZE, ratio: w / h })
+  cells.set(name, { u: x / WIDE, v: 1 - (y + h) / HIGH, w: w / WIDE, h: h / HIGH, ratio: w / h })
   x += w + GAP; row = Math.max(row, h)
 }
 export function cell(name: string): Cell { return cells.get(name) ?? cells.get('glow')! }
@@ -57,18 +57,21 @@ draw('seal', 128, 128, () => {
 /** Подложка под строку: мягкое тёмное пятно, на нём читается любой значок. */
 draw('shade', 128, 128, () => { g.fillStyle = round(64, [[0, 'rgba(6,8,30,.85)'], [0.5, 'rgba(6,8,30,.62)'], [1, 'rgba(6,8,30,0)']]); g.fillRect(0, 0, 128, 128) })
 for (const { id } of goods) draw(id, 128, 128, () => circle(64, 64, 44, goodColor[id] ?? '#fff'))
-for (const id of ['coin', 'chime', 'coil', 'growth', 'forbid']) draw(id, 128, 128, () => circle(64, 64, 44, '#ffc83d'))
+/** Прочие значки интерфейса, которые нужны и в сцене. */
+const EXTRA = ['coin', 'chime', 'coil', 'growth', 'forbid', 'level-2', 'level-3']
+for (const id of EXTRA) draw(id, 128, 128, () => circle(64, 64, 44, '#ffc83d'))
 for (const { id } of signs) draw('sign-' + id, 128, 128, () => circle(64, 64, 60, '#1f2a55'))
 
 const PX = 76
-/** Цифры белые с тёмной обводкой: цвет задаёт тот, кто пишет. */
+/** Цифры белые, цвет задаёт тот, кто пишет. Поверх города нужна тёмная обводка (=), на светлой эмали нет (~). */
 function glyphs() {
-  for (const ch of '0123456789×+−,') {
+  for (const kind of '=~') for (const ch of '0123456789×+−,') {
+    if (kind === '~' && !/\d/.test(ch)) continue
     g.font = `${PX}px Oranienbaum, Georgia, serif`
     const w = Math.ceil(g.measureText(ch).width) + 18
-    draw('=' + ch, w, 92, () => {
+    draw(kind + ch, w, 92, () => {
       g.font = `${PX}px Oranienbaum, Georgia, serif`; g.textBaseline = 'alphabetic'; g.lineJoin = 'round'
-      g.strokeStyle = 'rgba(8,10,34,.95)'; g.lineWidth = 15; g.strokeText(ch, 9, 72)
+      if (kind === '=') { g.strokeStyle = 'rgba(8,10,34,.95)'; g.lineWidth = 15; g.strokeText(ch, 9, 72) }
       g.strokeStyle = g.fillStyle = '#fff'; g.lineWidth = 3.4; g.strokeText(ch, 9, 72); g.fillText(ch, 9, 72)
     })
   }
@@ -82,9 +85,10 @@ export async function loadAtlas(redraw: () => void) {
   await face.load().then((f) => document.fonts.add(f), () => {})
   glyphs()
   atlas.needsUpdate = true
-  for (const name of [...goods.map((x) => x.id), 'coin', 'chime', 'coil', 'growth', 'forbid', ...signs.map((s) => 'sign-' + s.id)]) {
-    const img = new Image(), c = cells.get(name)!
-    img.onload = () => { const px = c.u * SIZE, py = (1 - c.v - c.h) * SIZE; g.clearRect(px, py, 128, 128); g.drawImage(img, px, py, 128, 128); atlas.needsUpdate = true; redraw() }
+  // Значки приходят позже и все разом: холст отправляется на видеокарту один раз.
+  void Promise.all([...goods.map((x) => x.id), ...EXTRA, ...signs.map((s) => 'sign-' + s.id)].map(async (name) => {
+    const img = new Image(), c = cells.get(name)!, px = c.u * WIDE, py = (1 - c.v - c.h) * HIGH
     img.src = `${import.meta.env.BASE_URL}ui/icons/${name}.webp`
-  }
+    await img.decode().then(() => { g.clearRect(px, py, 128, 128); g.drawImage(img, px, py, 128, 128) }, () => {})
+  })).then(() => { atlas.needsUpdate = true; redraw() })
 }

@@ -30,7 +30,7 @@ export const polar = (r: number, a: number) => ({ x: Math.sin(a) * r, z: -Math.c
 
 /** Во сколько раз растянуть здание, чтобы оно заполнило участок. Модель занимает круг диаметром 0,9; дальние от центра кольца чуть крупнее. */
 export function fitOf(l: Layout, ring: number): number {
-  return Math.min(1.8, l.depth * 1.1, radiusOf(l, ring) * l.step * 1.06) * (0.97 + 0.04 * ring)
+  return Math.min(1.95, l.depth * 1.2, radiusOf(l, ring) * l.step * 1.12) * (0.98 + 0.07 * ring)
 }
 
 /** Кольцо и угол под точкой плоскости. null в центре и за городом. */

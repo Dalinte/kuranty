@@ -14,6 +14,8 @@ function room(): THREE.Scene {
   add(new THREE.PlaneGeometry(1.2, 12), '#a9c4ff', 3.4, [13, 6, 2])
   add(new THREE.PlaneGeometry(14, 1), '#ffd9a0', 3, [2, 7, -13])
   add(new THREE.PlaneGeometry(5, 5), '#ffcf90', 1.8, [3, 14, 1])
+  // Это окно видно в горизонтальной латуни: стрелка и кнопки без него кажутся коричневыми.
+  add(new THREE.PlaneGeometry(18, 8), '#ffe2b8', 1.15, [0, 12, -11])
   for (let i = 0; i < 9; i++) { const a = i * 0.7 + 0.3; add(new THREE.PlaneGeometry(0.7, 0.7), i % 3 ? '#ffc070' : '#9db8ff', 9, [Math.sin(a) * 14, 1.5 + (i % 4), Math.cos(a) * 14]) }
   return s
 }
@@ -23,11 +25,11 @@ export function createLight(stage: Stage) {
   const pmrem = new THREE.PMREMGenerator(stage.renderer)
   stage.scene.environment = pmrem.fromScene(room(), 0.02).texture
   pmrem.dispose()
-  const { sun } = stage, moon = new THREE.DirectionalLight('#8fa8ff', 1), sky = new THREE.HemisphereLight('#aebcff', '#4a3a2a', 1)
-  sun.color.set('#ffe6c2'); sun.position.set(-7.5, 12, 7.5)
+  const { sun } = stage, moon = new THREE.DirectionalLight('#8fa8ff', 1), sky = new THREE.HemisphereLight('#b4c4ff', '#3a3348', 1)
+  sun.color.set('#fff0d6'); sun.position.set(-7.5, 12, 7.5)
   const cam = sun.shadow.camera
   cam.left = cam.bottom = -8.2; cam.right = cam.top = 8.2; cam.near = 4; cam.far = 30; cam.updateProjectionMatrix()
-  sun.shadow.radius = 5; sun.shadow.normalBias = 0.02
+  sun.shadow.radius = 3; sun.shadow.normalBias = 0.02
   moon.position.set(9, 6, -9)
   stage.scene.add(moon, sky)
   const bloom = new Bloom()
@@ -39,9 +41,9 @@ export function createLight(stage: Stage) {
     set(k: number) {
       if (Math.abs(k - mood) < 0.001) return
       mood = k
-      sun.intensity = 2.7 - 1.35 * k; moon.intensity = 1.2 - 0.2 * k; sky.intensity = 1.05 - 0.45 * k
-      stage.scene.environmentIntensity = 0.75 - 0.25 * k
-      bloom.strength = 0.6 + 0.4 * k
+      sun.intensity = 2.55 - 1.3 * k; moon.intensity = 1.5 - 0.3 * k; sky.intensity = 0.95 - 0.4 * k
+      stage.scene.environmentIntensity = 0.55 - 0.15 * k
+      bloom.strength = 0.6 + 0.15 * k
     },
     /** Кто-то из отбрасывающих тень сдвинулся. */
     shadows() { stage.renderer.shadowMap.needsUpdate = true },

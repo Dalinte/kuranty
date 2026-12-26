@@ -9,9 +9,10 @@ import type { Fx } from './fx.ts'
 import type { Hand } from './hand.ts'
 import { angleOf, polar, RAIL, type Layout } from './layout.ts'
 import { ease } from './motion.ts'
+import type { Signs } from './signs.ts'
 
 /** Всё, что участвует в показе. */
-export interface Cast { l: Layout; city: City; hand: Hand; load: Load; fx: Fx; tower: Tower }
+export interface Cast { l: Layout; city: City; hand: Hand; load: Load; fx: Fx; signs: Signs; tower: Tower }
 /** Башня в центре: size это обычный масштаб модели, height её высота в сцене. */
 export interface Tower { node: THREE.Object3D; size: number; height: number }
 
@@ -42,13 +43,13 @@ export class Play {
     fx.play(life, (k) => {
       for (let i = 0; i < n; i++) {
         const a = i * 2.399 + n, far = (0.45 + ((i * 7) % 10) / 18) * reach * ease.out(k)
-        fx.icon('spark', p, { x: Math.cos(a) * far, y: Math.sin(a) * far + k * 14, size: size * (1 - k) * (0.7 + ((i * 3) % 5) / 8), spin: a + k * 2, color, power: 1.6, light: 1, alpha: 1 - k, top: true })
+        fx.icon('spark', p, { x: Math.cos(a) * far, y: Math.sin(a) * far + k * 14, size: size * (1 - k) * (0.7 + ((i * 3) % 5) / 8), spin: a + k * 2, color, power: 1.15, light: 1, alpha: 1 - k, top: true })
       }
     })
   }
   private halo(at: Cell, color: string, k = 1) {
     const { fx, city } = this.c, p = city.point(at), r = 0.55 * (city.at(at)?.size ?? 1)
-    fx.play(0.46, (t) => fx.ring(city.point(at, 0.06, p), r * (0.7 + ease.out(t) * 0.95), { color, power: 1.5, alpha: (1 - t) * k, band: 0.16 - t * 0.1, fill: (1 - t) * 0.55 }))
+    fx.play(0.46, (t) => fx.ring(city.point(at, 0.06, p), r * (0.7 + ease.out(t) * 0.95), { color, power: 1.15, alpha: (1 - t) * k, band: 0.16 - t * 0.1, fill: (1 - t) * 0.35 }))
   }
   /** Товар летит дугой. from и to живые: стрелка едет, кольцо крутится. */
   private fly(id: GoodId, n: number, from: () => THREE.Vector3, to: () => THREE.Vector3, o: { delay?: number; life?: number; land?: (share: number) => void } = {}) {
@@ -110,14 +111,14 @@ export class Play {
         const h = city.houses.get(e.uid)
         if (!h) break
         const launched = e.by === 'launch', color = lightOf(h.id), by = this.house(e.source)
-        city.color(h); city.light(h, launched ? 0.8 : 1, 1); city.stir(h)
+        city.color(h); city.light(h, launched ? 0.5 : 0.65, 1); city.stir(h)
         city.jump(h, launched ? 0.24 : 0.42, launched ? 0.27 : 0.34)
         this.halo(e.at, color, launched ? 0.8 : 1)
         if (launched && e.source) {
           const p = this.from(e.source), dist = p.distanceTo(city.point(e.at)), self = by === h
           fx.play(0.34, (k) => {
             const q = city.over(h, 0.85), high = self ? 1.1 : 0.55 + dist * 0.16
-            fx.arc(p, self ? q.clone().add(new THREE.Vector3(0.35, 0, 0)) : q, { height: high, width: 17 * (1 - k * 0.5), tail: soft ? 0 : Math.max(0, k * 1.7 - 0.7), head: soft ? 1 : Math.min(1, k * 5), color: '#ffdf8a', power: 1.9, alpha: 1 - k ** 3 })
+            fx.arc(p, self ? q.clone().add(new THREE.Vector3(0.35, 0, 0)) : q, { height: high, width: 15 * (1 - k * 0.5), tail: soft ? 0 : Math.max(0, k * 1.7 - 0.7), head: soft ? 1 : Math.min(1, k * 5), color: '#ffdf8a', power: 1.25, alpha: 1 - k ** 3 })
           })
           this.burst(city.over(h, 0.9), '#ffe49a', 6, 34, 18, 0.36)
         }
@@ -220,13 +221,8 @@ export class Play {
         city.grow(h, 1, 0, 0.2, () => city.remove(e.uid))
         break
       }
-      case 'rotated': {
-        city.shift(e.ring, e.by)
-        const from = city.rings[e.ring]!.offset
-        if (soft || Math.abs(from) < 0.001) city.turn(e.ring, 0)
-        else fx.play(0.26, (k) => city.turn(e.ring, from * (1 - ease.out(k))), 0, () => city.turn(e.ring, 0))
-        break
-      }
+      case 'rotated': city.shift(e.ring, e.by); break
+      case 'signPlaced': this.c.signs.place(e.sector, e.sign); if (e.sign) this.burst(this.medal(e.sector), '#ffe49a', 10, 60, 26, 0.6); break
       case 'twelve': this.strike(0.5); break
       case 'noon': {
         // Башня бьёт, остаток товара высыпается, корзина пуста.
@@ -240,7 +236,7 @@ export class Play {
     }
   }
   /** Чем выше звон, тем ярче окна: каждое удвоение звона добавляет света. */
-  private lamps(chime: number) { this.c.city.lamps = 1.5 + 0.5 * Math.log2(Math.max(1, chime)) }
+  private lamps(chime: number) { this.c.city.lamps = 2 + 0.5 * Math.log2(Math.max(1, chime)) }
   private smoke(at: Cell) {
     const { fx, city } = this.c, s = city.at(at)?.size ?? 1
     fx.play(0.5, (k) => { const p = city.point(at, 0.2); for (let i = 0; i < 7; i++) { const a = i * 0.9, r = (22 + ease.out(k) * 34) * s; fx.icon('puff', p, { x: Math.cos(a) * r, y: Math.sin(a) * r * 0.55 + k * 10, size: (30 + k * 30) * s, spin: a, color: '#e8dcc0', alpha: (1 - k) * 0.6 }) } })

@@ -62,6 +62,8 @@ export interface Look {
   light?: number
   /** Рисовать поверх домов. */
   top?: boolean
+  /** Лежит на земле: размер и сдвиг тогда в единицах сцены. */
+  flat?: boolean
 }
 interface Live { t: number; life: number; draw: (k: number, t: number) => void; end?: () => void }
 
@@ -82,10 +84,11 @@ export class Fx {
     this.icons = new Batch(quad, [['aPlace', 4], ['aBox', 4], ['aCell', 4], ['aTint', 4], ['aSpin', 2]], 900, { uUnit, map: { value: atlas } }, `
       uniform vec2 uUnit; varying vec2 vUv; varying vec4 vTint; varying float vLight;
       void main() {
-        vec4 p = projectionMatrix * viewMatrix * vec4(aPlace.xyz, 1.0);
-        float c = cos(aSpin.x), s = sin(aSpin.x);
-        p.xy += (mat2(c, s, -s, c) * (position.xy * aBox.zw) + aBox.xy) * uUnit * p.w;
-        if (aPlace.w > 0.5) p.z = -p.w * 0.99;
+        float c = cos(aSpin.x), s = sin(aSpin.x), flat_ = step(1.5, aPlace.w);
+        vec2 q = mat2(c, s, -s, c) * (position.xy * aBox.zw) + aBox.xy;
+        vec4 p = projectionMatrix * viewMatrix * vec4(aPlace.xyz + vec3(q.x, 0.0, -q.y) * flat_, 1.0);
+        p.xy += q * uUnit * p.w * (1.0 - flat_);
+        if (aPlace.w == 1.0) p.z = -p.w * 0.99;
         vUv = aCell.xy + (position.xy + 0.5) * aCell.zw; vTint = aTint; vLight = aSpin.y;
         gl_Position = p;
       }`, `
@@ -132,7 +135,7 @@ export class Fx {
       varying vec2 vAt; varying vec2 vPlace; varying vec4 vTint; varying vec3 vBand;
       void main() {
         float r = length(vAt); if (r > 1.0 || length(vPlace) > ${BEZEL.toFixed(2)}) discard;
-        float ring = smoothstep(1.0 - vBand.x * 2.0, 1.0 - vBand.x, r) * (1.0 - smoothstep(1.0 - vBand.x, 1.0, r));
+        float ring = vBand.x > 0.0 ? smoothstep(1.0 - vBand.x * 2.0, 1.0 - vBand.x, r) * (1.0 - smoothstep(1.0 - vBand.x, 1.0, r)) : 0.0;
         float a = clamp(ring + vBand.y * (1.0 - r * r), 0.0, 1.0) * vTint.a;
         gl_FragColor = vec4(vTint.rgb * a, a * (1.0 - vBand.z));
         #include <colorspace_fragment>
@@ -146,15 +149,15 @@ export class Fx {
 
   icon(name: string, p: THREE.Vector3, o: Look) {
     const c = cell(name), [r, g, b] = paint(o.color ?? '#fff'), k = o.power ?? 1
-    this.icons.push([p.x, p.y, p.z, o.top ? 1 : 0, o.x ?? 0, o.y ?? 0, o.size * c.ratio, o.size, c.u, c.v, c.w, c.h, r * k, g * k, b * k, o.alpha ?? 1, o.spin ?? 0, o.light ?? 0])
+    this.icons.push([p.x, p.y, p.z, o.flat ? 2 : o.top ? 1 : 0, o.x ?? 0, o.y ?? 0, o.size * c.ratio, o.size, c.u, c.v, c.w, c.h, r * k, g * k, b * k, o.alpha ?? 1, o.spin ?? 0, o.light ?? 0])
   }
-  /** Число: size это высота цифр. align: 0 от левого края, 0.5 по центру. Возвращает ширину. */
-  text(s: string, p: THREE.Vector3, o: Look, align = 0.5): number {
-    const k = o.size / line.cap, h = line.line * k, widths = [...s].map((ch) => (cell('=' + ch).ratio * line.line - line.side * 2) * k)
+  /** Число: size это высота цифр, plain без обводки. align: 0 от левого края, 0.5 по центру. Возвращает ширину. */
+  text(s: string, p: THREE.Vector3, o: Look & { plain?: boolean }, align = 0.5): number {
+    const k = o.size / line.cap, h = line.line * k, kind = o.plain ? '~' : '=', widths = [...s].map((ch) => (cell(kind + ch).ratio * line.line - line.side * 2) * k)
     const total = widths.reduce((a, b) => a + b, 0)
     let x = (o.x ?? 0) - total * align
     const y = (o.y ?? 0) + (line.line / 2 - 20 - line.cap / 2) * k
-    ;[...s].forEach((ch, i) => { this.icon('=' + ch, p, { ...o, x: x + widths[i]! / 2, y, size: h }); x += widths[i]! })
+    ;[...s].forEach((ch, i) => { this.icon(kind + ch, p, { ...o, x: x + widths[i]! / 2, y, size: h }); x += widths[i]! })
     return total
   }
   /** Дуга света. tail и head вырезают часть пути. dash: сколько штрихов, shift: сдвиг штрихов. */

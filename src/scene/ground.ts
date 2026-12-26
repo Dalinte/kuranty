@@ -5,7 +5,7 @@ import { BEZEL, polar, type Layout } from './layout.ts'
 import { toy } from './models.ts'
 
 // Земля циферблата: лужайки колец, каменные дорожки, площадь и эмалевый обод с цифрами. Строится один раз на башню.
-export const brass = new THREE.MeshStandardMaterial({ color: '#d9a648', metalness: 1, roughness: 0.3 })
+export const brass = new THREE.MeshStandardMaterial({ color: '#c3913e', metalness: 1, roughness: 0.32 })
 // Блик лампы на латуни ярче всего в кадре. Без потолка ореол от него заливал бы пол-обода.
 brass.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = min(outgoingLight, vec3(1.35, 1.15, 0.85));\n#include <opaque_fragment>') }
 const TAU = Math.PI * 2
@@ -42,7 +42,7 @@ function plotShape(l: Layout, ring: number, gap: number): THREE.Shape {
 
 /** Подсветка участков: цвет и сила на каждый участок кольца. Живёт в самой лужайке, лишних фигур не нужно. */
 export type Marks = THREE.Vector4[]
-export const marksOf = (n: number): Marks => Array.from({ length: n }, () => new THREE.Vector4())
+export const marksOf = (n: number): Marks => Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 0))
 
 /** Лужайки одного кольца одной сеткой: кольцо крутится целиком. tints это краска секторов под знаками, она стоит на месте. */
 export function plots(l: Layout, ring: number, marks: Marks, tints: Marks): THREE.Mesh {
@@ -65,9 +65,9 @@ export function plots(l: Layout, ring: number, marks: Marks, tints: Marks): THRE
         float turn = turnOf(vHere), spot = min(floor(turn), ${(l.sectors - 1).toFixed(1)}), far = length(vHere);
         float edge = min(min(far - uPlot.x, uPlot.y - far), (0.5 - abs(turn - spot - 0.5)) * uPlot.z * far) - 0.06;
         vec4 mark = uMarks[int(spot)], tint = uTints[int(min(floor(turnOf(vThere)), ${(l.sectors - 1).toFixed(1)}))];
-        diffuseColor.rgb *= mix(vec3(0.94, 0.97, 0.93), vec3(1.05, 1.03, 0.98), mod(spot + uOdd, 2.0)) * mix(0.74, 1.0, smoothstep(-0.02, 0.24, edge)) * 1.85;
-        diffuseColor.rgb = mix(diffuseColor.rgb, tint.rgb, tint.a * (0.45 + 0.55 * smoothstep(0.55, 0.0, edge)));`)
-      .replace('#include <emissivemap_fragment>', 'float rim = 1.0 - smoothstep(0.0, 0.3, edge); totalEmissiveRadiance += mark.rgb * mark.a * (0.16 + 1.1 * rim * rim);')
+        diffuseColor.rgb *= mix(vec3(0.94, 0.97, 0.93), vec3(1.05, 1.03, 0.98), mod(spot + uOdd, 2.0)) * mix(0.55, 1.0, smoothstep(-0.02, 0.24, edge)) * 1.02;
+        diffuseColor.rgb = mix(diffuseColor.rgb, tint.rgb, tint.a * (0.35 + 0.65 * smoothstep(0.5, 0.0, edge)));`)
+      .replace('#include <emissivemap_fragment>', 'float rim = 1.0 - smoothstep(0.0, 0.3, edge); totalEmissiveRadiance += mark.rgb * mark.a * (0.06 + 0.95 * rim * rim);')
   }
   const mesh = new THREE.Mesh(shape, material)
   mesh.receiveShadow = true
@@ -96,7 +96,7 @@ function paths(l: Layout): THREE.InstancedMesh {
 function enamel(l: Layout): THREE.CanvasTexture {
   const size = 2048, mid = size / 2, unit = mid / BEZEL, ink = '#1b2450', at = (r: number, a: number): [number, number] => [mid + Math.sin(a) * r * unit, mid - Math.cos(a) * r * unit]
   return painted(size, (g) => {
-    g.fillStyle = '#eddcb0'; g.fillRect(0, 0, size, size)
+    g.fillStyle = '#e8dcbd'; g.fillRect(0, 0, size, size)
     // Потемнение у латуни и пятна времени.
     const f = g.createRadialGradient(mid, mid, 4.95 * unit, mid, mid, BEZEL * unit)
     f.addColorStop(0, 'rgba(120,84,40,.55)'); f.addColorStop(0.16, 'rgba(160,120,70,.08)'); f.addColorStop(0.8, 'rgba(160,120,70,.05)'); f.addColorStop(1, 'rgba(110,76,36,.6)')
