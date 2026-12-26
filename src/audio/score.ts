@@ -88,7 +88,7 @@ export function compose(log: Log, run: RunState, worn = 3, best = 0): Score {
   const tap = (t: number, kind: Tap, gain: number, pan = 0) => taps.push({ t, tap: kind, gain, pan })
   const sourceStep = (s: Source) => { const b = 'building' in s ? town.get(s.building) : undefined; return b ? ownStep(b.id) : null }
 
-  for (const [i, e] of events.entries()) {
+  for (const e of events) {
     switch (e.type) {
       case 'start': chime = e.chime; break
       case 'chime': {
@@ -164,18 +164,12 @@ export function compose(log: Log, run: RunState, worn = 3, best = 0): Score {
         add({ t: e.t, voice: 'harp', step: ownStep(e.building.id).step + 5, gain: 0.16, length: 0.5, pan: side(e.at.sector), role: 'react' })
         break
 
-      case 'twelve': {
-        const noon = events.slice(i).find((x) => x.type === 'noon')
-        if (!noon) break
-        // Разбег к полудню: чем длиннее был оборот, тем длиннее и выше лесенка.
-        const room = Math.round((noon.t - e.t) / unit), top = size < 8 ? 5 : size < 24 ? 10 : 15, count = Math.min(Math.max(2, Math.round(size / 4)), Math.floor(room / 2) - 1, 8)
-        add({ t: e.t, voice: 'bass', step: -7, gain: 0.28, length: noon.t - e.t, role: 'bass' })
-        for (let k = count; k > 0; k--) add({ t: noon.t - k * 2 * unit, voice: top > 5 ? 'box' : 'harp', step: top - k, gain: 0.32 - 0.02 * k, length: 0.3, role: 'run', pan: -0.3 + 0.3 * (1 - k / count) })
-        break
-      }
-
       case 'noon': {
         const small = run.setup.tower === 'kitchen', top = size < 8 ? 5 : size < 24 ? 10 : 15
+        // Разбег к полудню на последних двух долях: чем длиннее был оборот, тем длиннее и выше лесенка.
+        const last = Math.max(0, e.t - 16 * unit), count = Math.min(7, Math.max(2, Math.round(size / 4)))
+        add({ t: last, voice: 'bass', step: -7, gain: 0.28, length: e.t - last, role: 'bass' })
+        for (let k = count; k > 0; k--) add({ t: e.t - k * 2 * unit, voice: top > 5 ? 'box' : 'harp', step: top - k, gain: 0.32 - 0.02 * k, length: 0.3, role: 'run', pan: -0.3 * (k / count) })
         add({ t: e.t, voice: 'bass', step: -10, gain: 0.28, length: 2.4, role: 'noon' })
         for (const [k, step] of [top, top - 2, top - 3].entries()) add({ t: e.t, voice: k ? 'celesta' : 'box', step, gain: k ? 0.17 : 0.22, length: 2, role: 'noon', pan: (k - 1) * 0.3 })
         // Башня бьёт столько раз, какой сейчас час, но не больше четырёх.
@@ -188,19 +182,20 @@ export function compose(log: Log, run: RunState, worn = 3, best = 0): Score {
       }
     }
   }
-  bassLine(notes)
+  const noon = events.find((e) => e.type === 'noon')?.t ?? log.duration
+  bassLine(notes, noon)
   weave(notes)
   for (const n of notes) n.gain *= soften(n.step)
-  return { notes, taps, noon: events.find((e) => e.type === 'noon')?.t ?? log.duration }
+  return { notes, taps, noon }
 }
 
 /** Бас каждой четверти круга берёт ступень самого частого в ней вида, если над ней не спорит мелодия. */
-function bassLine(notes: ScoreNote[]) {
-  const bass = notes.filter((n) => n.role === 'bass'), tunes = notes.filter((n) => n.role === 'main')
+function bassLine(notes: ScoreNote[], noon: number) {
+  const bass = notes.filter((n) => n.role === 'bass').sort((a, b) => a.t - b.t), tunes = notes.filter((n) => n.role === 'main')
   bass.forEach((n, i) => {
     // У последнего баса, перед полднем, ступень уже выбрана.
     if (n.step) return
-    const end = bass[i + 1]?.t ?? Infinity
+    const end = bass[i + 1]?.t ?? noon
     const here = tunes.filter((m) => m.t > n.t - 1e-6 && m.t < end - 1e-6), votes = new Map<VoiceId, number>()
     for (const m of here) votes.set(m.voice, (votes.get(m.voice) ?? 0) + 1)
     const most = Math.max(0, ...votes.values())

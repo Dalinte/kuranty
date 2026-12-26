@@ -2,6 +2,7 @@
 // Всё случается через случайные промежутки, поэтому петли не слышно и за полчаса фон не надоедает.
 import type { Music } from '../app/contract.ts'
 import type { Sound } from './engine.ts'
+import { QUARTERS } from './hands.ts'
 
 export type Where = Parameters<Music['mood']>[0]
 type Layer = 'fire' | 'clock' | 'chords' | 'gears'
@@ -54,11 +55,11 @@ export function createAir(sound: Sound, melody: () => readonly number[]): Air {
       last = pick
       const chord = CHORDS[pick]!, gap = between(0.35, 0.7)
       chord.forEach((step, k) => sound.tone({ voice: 'pad', step, at: at + k * gap, gain: 0.16 - k * 0.022, pan: (k - 1.5) * 0.25, bus: layers!.chords }))
-      // Через раз шкатулка тихо напевает три-пять нот самого города.
-      const tune = melody()
-      if (tune.length > 2 && Math.random() < 0.6) {
-        const from = Math.floor(Math.random() * Math.max(1, tune.length - 3)), pace = between(0.42, 0.6)
-        tune.slice(from, from + 3 + Math.floor(Math.random() * 3)).forEach((step, k) => sound.tone({ voice: 'box', step: step + (step < 3 ? 5 : 0), at: at + 3.2 + k * pace, gain: 0.05, length: 1.2, pan: 0.3, bus: layers!.chords }))
+      // Через раз шкатулка тихо напевает: в городе несколько нот самого города, в меню фразу башенного перезвона.
+      if (Math.random() < 0.6) {
+        const own = melody(), from = Math.floor(Math.random() * Math.max(1, own.length - 3)), pace = between(0.45, 0.65)
+        const tune = own.length > 2 ? own.slice(from, from + 3 + Math.floor(Math.random() * 3)) : QUARTERS[Math.floor(Math.random() * QUARTERS.length)]!
+        tune.forEach((step, k) => sound.tone({ voice: 'box', step: step + (step < 3 ? 5 : 0), at: at + 3.2 + k * pace, gain: 0.05, length: 1.2, pan: 0.3, bus: layers!.chords }))
       }
       return between(15, 27)
     } },

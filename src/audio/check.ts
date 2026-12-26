@@ -87,14 +87,14 @@ function readScore(name: string, score: Score, log: Log) {
     if (now.length < 2) continue
     together++
     const pairs = now.flatMap((a, i) => now.slice(i + 1).filter((b) => clash(a.step, b.step)).map((b) => Math.abs(semi(a.step) - semi(b.step))))
-    // Нона и септима через две октавы мягкие. Режет слух секунда и тритон рядом.
-    if (pairs.some((d) => d < 12)) sour++
+    // Режут слух секунда, большая септима и тритон внутри октавы. Малая септима и всё, что шире октавы, мягкие.
+    if (pairs.some((d) => d < 12 && d !== 10)) sour++
     else if (pairs.length) soft++
   }
   const off = Math.max(0, ...[...notes, ...score.taps].map((n) => Math.abs(n.t / unit - Math.round(n.t / unit)))), c = contour(score), high = Math.max(...notes.map((n) => semi(n.step)))
   console.log(`\n${name}: ${say(log.duration)} с, доля ${say(log.beat, 3)}, нот ${notes.length}, из них мелодия ${c.notes}`)
   console.log(rule(most <= MAX_VOICES, `голосов сразу до ${most}`))
-  console.log(rule(sour / (together || 1) < 0.05, `секунды и тритоны рядом: ${say((sour / (together || 1)) * 100)}% времени, мягкие через октаву: ${say((soft / (together || 1)) * 100)}%`))
+  console.log(rule(sour / (together || 1) < 0.05, `секунды и тритоны рядом: ${say((sour / (together || 1)) * 100)}% времени, мягкие споры: ${say((soft / (together || 1)) * 100)}%`))
   console.log(rule(off < 0.01, `в сетку восьмых попадают все ноты и призвуки, худшее отклонение ${say(off * unit * 1000, 2)} мс`))
   console.log(`  мелодия идёт на ${say(c.slope)} полутона за оборот, последняя треть выше первой на ${say(c.lift)}; самая высокая нота ${Math.round(293.66 * 2 ** (high / 12))} Гц`)
 }

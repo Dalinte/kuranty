@@ -32,8 +32,8 @@ export function playTap(sound: Sound, { tap, gain, pan }: ScoreTap, at: number, 
 /** Монета звенит двумя несозвучными тонами, поэтому её не спутать с нотой. */
 export function coin(sound: Sound, at: number, gain: number, pan = 0, high = 1) {
   const f = (3900 + Math.random() * 900) * high
-  sound.glide({ at, pan, freq: f, type: 'sine', gain, attack: 0.001, decay: 0.16 })
-  sound.glide({ at, pan, freq: f * 1.51, type: 'sine', gain: gain * 0.55, attack: 0.001, decay: 0.1 })
+  sound.glide({ at, pan, freq: f, type: 'sine', gain, attack: 0.003, decay: 0.16 })
+  sound.glide({ at, pan, freq: f * 1.51, type: 'sine', gain: gain * 0.55, attack: 0.003, decay: 0.1 })
 }
 /** Монеты сыплются в башню: чаще в начале, реже к концу. */
 export function pour(sound: Sound, at: number, count: number, gain: number) {

@@ -4,6 +4,12 @@ import type { Glide, Noise, Sound } from './engine.ts'
 import { coin, pour } from './play.ts'
 import type { VoiceId } from './voices.ts'
 
+/**
+ * Старинный перезвон башенных часов, пять фраз из четырёх нот. Он целиком лежит в ладу города, поэтому башня говорит им:
+ * последняя фраза приходит домой, в тонику, а первая повисает без ответа.
+ */
+export const QUARTERS = [[2, 1, 0, -2], [0, 2, 1, -2], [0, 1, 2, 0], [2, 0, 1, -2], [-2, 1, 2, 0]] as const
+
 /** offers: открылись новые часы хода. cuckoo: кукушка унесла здание. */
 export type HandSound = UiSound | 'offers' | 'cuckoo'
 /** Поправки громкости по проверке: щелчки держатся около −24 дБ, крупные действия около −18, редкие события около −15. */
@@ -75,29 +81,31 @@ export function createHands(sound: Sound): (what: HandSound, at?: number) => voi
       hiss(t, { freq: 380, to: 220, q: 1.2, gain: 0.3, attack: 0.05, decay: 0.3 })
       thud(t + 0.3, 92, 0.45, 0.2); click(t + 0.3, 700, 0.34, 0.05, 1.5); click(t + 0.36, 1900, 0.16)
     },
-    // Башня забрала плату: монеты ушли вниз, крышка закрылась.
+    // Башня забрала плату: монеты ушли вниз, крышка закрылась, час отзвонил.
     paid: (t) => {
       pour(sound, t, 13, 0.1 * loud)
-      thud(t + 0.62, 88, 0.4, 0.24); click(t + 0.62, 760, 0.26, 0.05, 1.5)
-      for (const step of [0, 2, 3, 5]) ring(t + 0.62, 'celesta', step, 0.17)
+      thud(t + 0.6, 88, 0.4, 0.24); click(t + 0.6, 760, 0.26, 0.05, 1.5)
+      run(t + 0.6, 'bell', QUARTERS[4], 0.19, 0.24)
     },
     reward: (t) => { run(t, 'celesta', [3, 5, 7, 8, 10], 0.06, 0.24); coin(sound, t + 0.3, 0.05 * loud) },
-    // Пружина вышла: ход всё реже, мелодия спускается и не приходит домой.
+    // Пружина вышла: ход всё реже, перезвон замедляется и обрывается на полуслове.
     lost: (t) => {
       let at = t
       for (let k = 0; k < 7; k++) { click(at, k % 2 ? 1500 : 2000, 0.26 - k * 0.022, 0.035); at += 0.13 * 1.3 ** k }
-      run(t + 0.1, 'reed', [4, 3, 2, 1], 0.42, 0.26, 0.46)
+      QUARTERS[0].forEach((step, k) => ring(t + 0.1 + 0.36 * k + 0.09 * k * k, 'bell', step, 0.34 - k * 0.03))
       slide(t + 0.2, { freq: 150, to: 62, type: 'triangle', gain: 0.09, attack: 0.2, decay: 1.9 })
-      ring(t + 1.9, 'bell', -6, 0.4)
     },
-    // Победа: перезвон по созвучию ре мажора, башня отвечает снизу.
+    // Победа: полный перезвон, потом башня бьёт и город отвечает созвучием ре мажора.
     won: (t) => {
-      run(t, 'bell', [0, 2, 3, 5], 0.17, 0.3)
-      run(t + 0.68, 'bell', [3, 5, 7, 8], 0.17, 0.28)
-      run(t + 1.36, 'box', [5, 7, 8, 10, 12, 13, 15], 0.085, 0.24)
-      for (const step of [0, 2, 3, 5, 10]) ring(t + 1.99, 'celesta', step, 0.2)
-      for (const k of [0, 1.36, 1.99]) ring(t + k, 'tower', -5, 0.4)
-      ring(t + 1.99, 'bass', -10, 0.4)
+      const [, , , ask, answer] = QUARTERS
+      for (const [phrase, late] of [[ask, 0], [answer, 1.12]] as const) {
+        run(t + late, 'bell', phrase, 0.25, 0.32)
+        run(t + late, 'box', phrase.map((s) => s + 10), 0.25, 0.12)
+      }
+      run(t + 2.2, 'box', [5, 7, 8, 10, 12, 13, 15], 0.085, 0.22)
+      for (const step of [0, 2, 3, 5]) ring(t + 2.24, 'celesta', step, 0.18)
+      for (const k of [2.24, 3.24]) ring(t + k, 'tower', -5, 0.4)
+      ring(t + 2.24, 'bass', -10, 0.36)
     },
     // Трое часов раскрылись одни за другими.
     offers: (t) => { for (let k = 0; k < 3; k++) { click(t + k * 0.09, 2300 + k * 350, 0.12, 0.02); ping(t + k * 0.09 + 0.02, 1760 + k * 420, 0.012, 0.16) } },
