@@ -88,7 +88,7 @@ export function demoGame(kind: string, choice: string | null): Game {
     rotate: todo('поворот'), refresh: todo('обновить'), stash: todo('карман'), buyGear: todo('купить'), dropGear: todo('снять'), moveGear: todo('переставить'),
     undo: todo('отмена'), launch: todo('ключ'), payEarly: todo('досрочно'), choose: todo('выбор'),
     showChain(on) { view.chain = on; tell('chain') },
-    newRun: todo('новый забег'), resume: todo('продолжить'), surrender: todo('сдаться'), leave: todo('в меню'),
+    signLayouts: () => null, newRun: todo('новый забег'), resume: todo('продолжить'), surrender: todo('сдаться'), leave: todo('в меню'),
     buyWheel(id) { console.log('demo: колесо', id); return true },
   }
 }

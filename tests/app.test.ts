@@ -1,0 +1,166 @@
+// Управление игрой без браузера: рука, отмена, кольцо, показ, конец забега.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { createGame } from '../src/app/game.ts'
+import type { Slot } from '../src/app/save.ts'
+import * as core from '../src/core/index.ts'
+import * as profiles from '../src/core/profile.ts'
+import type { Profile, Refusal, RunState } from '../src/core/types.ts'
+
+const memory = <T>(value: T | null = null): Slot<T> & { value: T | null } => ({
+  value,
+  load() { return this.value && (JSON.parse(JSON.stringify(this.value)) as T) },
+  save(v) { this.value = JSON.parse(JSON.stringify(v)) as T },
+  clear() { this.value = null },
+})
+function table(o: { run?: RunState; profile?: Profile } = {}) {
+  const run = memory<RunState>(o.run), profile = memory<Profile>(o.profile), refused: Refusal[] = []
+  let done: () => void = () => {}
+  const host = createGame({
+    core, profiles, signLayouts: core.signLayouts, slots: { run, profile }, play: () => new Promise((ok) => { done = ok }), skip: () => done(),
+    emit() {}, sync() {}, refuse: (w) => refused.push(w), sound() {}, seed: () => 'проверка',
+  })
+  return { ...host, run, profile, refused, finish: async () => { done(); await new Promise((r) => setImmediate(r)) } }
+}
+const seasoned: Profile = { ...profiles.fresh(), runs: 5, systems: ['heart', 'silver', 'gears', 'forks', 'signs', 'special'] }
+const choice = { tower: 'kitchen', hand: 'hour', guilds: ['bakers', 'ringers'], step: 0 } as const
+
+test('первый забег учит, а отказ от обучения открывает всё', () => {
+  const a = table()
+  a.game.newRun(choice)
+  assert.deepEqual(a.game.view.run!.offers.map((o) => o?.id), ['mill'])
+  const b = table()
+  b.skipLessons(['heart', 'silver', 'gears', 'forks', 'signs', 'special', 'steps'])
+  b.game.newRun(choice)
+  assert.equal(b.game.view.run!.offers.length, 3)
+  assert.equal(b.game.view.run!.stand.length, 3)
+})
+
+test('взять, примерить, поставить, отменить', () => {
+  const { game, refused } = table()
+  game.newRun(choice)
+  game.pick(0)
+  assert.equal(game.view.tool?.type, 'build')
+  assert.equal(game.view.allowed.length, 14)
+  game.hoverCell({ ring: 0, sector: 3 })
+  assert.ok(game.view.preview?.ok && game.view.preview.diff === 6)
+  game.hoverCell({ ring: 0, sector: 1 })
+  assert.equal(game.view.preview?.ok, false)
+  game.clickCell({ ring: 0, sector: 1 })
+  assert.deepEqual(refused, ['cellTaken'])
+  game.clickCell({ ring: 0, sector: 3 })
+  assert.equal(game.view.run!.rings[0]![3]?.id, 'mill')
+  assert.equal(game.view.tool, null)
+  assert.equal(game.view.forecast!.coins, 9)
+  game.undo()
+  assert.equal(game.view.run!.rings[0]![3], null)
+  assert.equal(game.view.canUndo, false)
+})
+
+test('кольцо: три сектора одним движением, одна отмена, здание остаётся в руке', () => {
+  const { game } = table({ profile: seasoned })
+  game.newRun(choice)
+  const before = game.view.run!.rings[0]!.map((b) => b?.id ?? null)
+  game.pick(0)
+  game.dragRing(0, 1); game.dragRing(0, 2); game.dragRing(0, 3)
+  assert.ok(game.view.preview?.ok)
+  game.releaseRing()
+  assert.equal(game.view.tool?.type, 'build')
+  assert.deepEqual(game.view.run!.rings[0]!.map((b) => b?.id ?? null), before.map((_, i) => before[(i - 3 + 8) % 8]))
+  // Первый поворот часовой стрелки бесплатный, остальные два стоят по витку.
+  assert.equal(game.view.run!.coils, 1)
+  game.undo()
+  assert.deepEqual(game.view.run!.rings[0]!.map((b) => b?.id ?? null), before)
+  assert.equal(game.view.run!.coils, 3)
+})
+
+test('кольцо не уезжает дальше, чем хватает витков', () => {
+  const { game } = table({ profile: seasoned })
+  game.newRun(choice)
+  game.dragRing(1, 7)
+  assert.equal(game.view.preview?.ok, false)
+  game.releaseRing()
+  assert.equal(game.view.run!.rotations, 4)
+  assert.equal(game.view.run!.coils, 0)
+})
+
+test('ключ: пока идёт показ, ввод закрыт, второй ключ пропускает', async () => {
+  const t = table({ profile: seasoned })
+  t.game.newRun(choice)
+  t.game.launch()
+  assert.equal(t.game.view.playing, true)
+  assert.equal(t.game.view.forecast, null)
+  t.game.pick(0)
+  assert.equal(t.game.view.tool, null)
+  // Состояние уже сохранено: перезагрузка откроет второй ход.
+  assert.equal(t.run.value!.turn, 2)
+  t.game.launch()
+  await t.finish()
+  assert.equal(t.game.view.playing, false)
+  assert.ok(t.game.view.forecast)
+})
+
+/** Забег до конца: каждый ход ставит первое, что ставится. */
+async function toEnd(t: ReturnType<typeof table>) {
+  const { game } = t
+  for (let i = 0; i < 200; i++) {
+    const v = game.view, s = v.run!
+    if (s.phase === 'won' || s.phase === 'lost') return
+    if (v.choice) {
+      game.choose(0)
+      if (game.view.tool) { const at = game.view.allowed[0]; if (at) game.clickCell(at); else { game.drop(); game.choose(-1) } }
+      continue
+    }
+    const offer = s.offers.findIndex(Boolean)
+    if (offer >= 0 && s.built === 0) { game.pick(offer); const at = game.view.allowed[0]; if (at) game.clickCell(at); else game.drop() }
+    game.launch()
+    await t.finish()
+  }
+  assert.fail('забег не кончается')
+}
+
+test('конец забега: рубины приходят ровно один раз, сохранение стёрто', async () => {
+  for (const seed of ['раз', 'два', 'три', 'четыре']) {
+    const t = table({ profile: seasoned })
+    t.game.newRun({ ...choice, seed })
+    await toEnd(t)
+    const { profile } = t.game.view
+    assert.equal(profile.runs, 6)
+    assert.equal(profile.rubies, t.game.view.run!.stats.hoursPaid + t.game.view.run!.stats.specialPaid + (t.game.view.run!.phase === 'won' ? 4 : 0))
+    assert.equal(t.run.value, null)
+    t.game.leave()
+    assert.equal(t.game.view.run, null)
+    assert.equal(t.game.view.profile.runs, 6)
+  }
+})
+
+test('страницу закрыли на последнем обороте: рубины не пропали', async () => {
+  const t = table({ profile: seasoned })
+  t.game.newRun(choice)
+  await toEnd(t)
+  const ended = t.game.view.run!, again = table({ run: ended, profile: seasoned })
+  assert.equal(again.game.saved, null)
+  assert.equal(again.game.view.profile.runs, 6)
+})
+
+test('выход в меню и продолжение возвращают тот же ход', async () => {
+  const t = table({ profile: seasoned })
+  t.game.newRun(choice)
+  t.game.launch()
+  await t.finish()
+  const at = JSON.stringify(t.game.view.run)
+  t.game.leave()
+  const back = table({ run: t.run.value!, profile: t.profile.value! })
+  assert.ok(back.game.saved)
+  back.game.resume()
+  assert.equal(JSON.stringify(back.game.view.run), at)
+})
+
+test('Гравёр: две раскладки знаков, выбранная ложится на циферблат', () => {
+  const { game } = table({ profile: { ...seasoned, wheels: ['mainspring', 'townhall', 'signs', 'signpick'] } })
+  const pick = game.signLayouts({ ...choice, tower: 'townhall' })!
+  assert.equal(pick.layouts.length, 2)
+  assert.notDeepEqual(pick.layouts[0], pick.layouts[1])
+  game.newRun({ ...choice, tower: 'townhall', seed: pick.seed, signs: pick.layouts[1] })
+  assert.deepEqual(game.view.run!.signs, pick.layouts[1])
+})

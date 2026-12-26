@@ -22,7 +22,7 @@ export async function start(stage: Stage, root: HTMLElement) {
   let ui: Ui | undefined, music: Music | undefined
   const sound = (s: UiSound) => music?.ui(s)
   const host = createGame({
-    core, profiles, sound,
+    core, profiles, sound, signLayouts: core.signLayouts,
     slots: { run: slot<RunState>('kuranty.run', 1), profile: slot<Profile>('kuranty.profile', 1) },
     play: (log) => { music?.prepare(log, host.game.view); return show.play(log) },
     skip: show.skip,

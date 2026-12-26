@@ -49,6 +49,9 @@ export interface View {
   profile: Profile
 }
 
+/** Что игрок выбрал на сборе забега. */
+export type RunChoice = Pick<RunSetup, 'tower' | 'hand' | 'guilds' | 'step'>
+
 /** Почему пришёл новый view. */
 export type Change = 'run' | 'state' | 'hover' | 'tool' | 'playing' | 'chain' | 'profile'
 
@@ -91,7 +94,9 @@ export interface Game {
   // ── забег и профиль ──
   /** Есть ли сохранённый забег. */
   readonly saved: RunState | null
-  newRun(setup: Pick<RunSetup, 'tower' | 'hand' | 'guilds' | 'step'> & { seed?: string }): void
+  /** Две раскладки знаков на выбор, если куплен Гравёр. Выбранную отдай в newRun вместе с тем же seed. */
+  signLayouts(setup: RunChoice): { seed: string; layouts: readonly (readonly (SignId | null)[])[] } | null
+  newRun(setup: RunChoice & { seed?: string; signs?: readonly (SignId | null)[] }): void
   resume(): void
   surrender(): void
   /** Закрыть итог забега и вернуться в меню. */

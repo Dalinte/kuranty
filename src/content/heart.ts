@@ -68,7 +68,7 @@ export const wheels: readonly WheelDef[] = [
   { id: 'pocket', name: 'Карман', cost: 8, parent: 'fairground', angle: 342, teeth: 20, opens: { feature: 'pocket' },
     text: 'Одно здание можно отложить. В кармане часы стоят, и потом оно встанет в любой сектор.' },
   { id: 'freelook', name: 'Щедрый мастер', cost: 7, parent: 'pocket', angle: 300, teeth: 16, opens: { feature: 'freeLook' },
-    text: 'Первое обновление каждого часа бесплатное.' },
+    text: 'На первом ходу каждого часа одно обновление бесплатное.' },
 
   // знаки
   { id: 'signs', name: 'Новые знаки', cost: 6, parent: 'townhall', angle: 155, teeth: 18, opens: { signs: ['rusty', 'winding', 'mirrored', 'lucky'] },

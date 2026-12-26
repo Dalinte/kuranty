@@ -1,6 +1,6 @@
 // Управление игрой: рука игрока, отмена, показ, сохранение, профиль. Правила считает ядро, картинку рисуют другие.
-import type { Cell, Command, Core, GameEvent, Log, Preview, Profile, Refusal, RunSetup, RunState, System, WheelId } from '../core/types.ts'
-import type { Change, Game, Tool, UiSound, View } from './contract.ts'
+import type { Cell, Command, Core, GameEvent, Log, Preview, Profile, Refusal, RunSetup, RunState, SignId, System, WheelId } from '../core/types.ts'
+import type { Change, Game, RunChoice, Tool, UiSound, View } from './contract.ts'
 import type { Slot } from './save.ts'
 
 export interface ProfileRules {
@@ -17,6 +17,7 @@ export interface Deps {
   core: Core
   profiles: ProfileRules
   slots: { run: Slot<RunState>; profile: Slot<Profile> }
+  signLayouts(setup: RunSetup): readonly (readonly (SignId | null)[])[]
   /** Показать оборот. Обещание исполняется, когда показ закончен или пропущен. */
   play(log: Log): Promise<void>
   skip(): void
@@ -163,6 +164,8 @@ export function createGame(d: Deps): GameHost {
     return Array.from({ length: Math.abs(steps) }, () => ({ type: 'rotate', ring, by }))
   }
 
+  const complete = (c: RunChoice, seed: string, signs?: RunSetup['signs']): RunSetup => ({ tower: c.tower, hand: c.hand, guilds: c.guilds, step: c.step, seed, open: profiles.unlocked(view.profile).open, ...(signs ? { signs } : {}) })
+
   const game: Game = {
     view,
     get saved() { return saved },
@@ -290,9 +293,14 @@ export function createGame(d: Deps): GameHost {
     },
     showChain(on) { if (view.chain !== on) { view.chain = on; tell('chain') } },
 
+    signLayouts(setup) {
+      const seed = d.seed(), full = complete(setup, seed)
+      return full.open.features.includes('signPick') && full.open.systems.includes('signs') ? { seed, layouts: d.signLayouts(full) } : null
+    },
     newRun(setup) {
-      const seed = setup.seed ?? d.seed(), first = view.profile.runs === 0
-      const full: RunSetup = first ? profiles.firstRun(seed) : { ...setup, seed, open: profiles.unlocked(view.profile).open }
+      const seed = setup.seed ?? d.seed(), { runs, systems } = view.profile
+      // Обучение идёт первым забегом. Кто от него отказался, получает все системы сразу.
+      const full = runs === 0 && !systems.length ? profiles.firstRun(seed) : complete(setup, seed, setup.signs)
       const { state, log } = core.start(full)
       begin(state, log)
     },
