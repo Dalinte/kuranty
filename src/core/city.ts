@@ -51,6 +51,8 @@ export class City {
   prices: Partial<Record<string, number>>
   steps: Step[] = []
   launches = 0
+  /** Кто встанет на месте снесённого здания. */
+  haunted: { id: string; source: Source } | null = null
   /** Башня согласилась подождать ещё оборот. */
   delayed = false
   kept: number[]
@@ -264,6 +266,8 @@ export class City {
       case 'buildings': return this.select(o, c.in, ev, level).length
       case 'kinds': return new Set(this.select(o, c.in, ev, level).map((b) => b.def.kind)).size
       case 'growth': return c.in.area === 'self' ? o.b?.growth ?? 0 : this.select(o, c.in, ev, level).reduce((n, b) => n + b.growth, 0)
+      case 'levels': return this.select(o, c.in, ev, level).reduce((n, b) => n + b.level, 0)
+      case 'demolished': return this.s.demolished ?? 0
       case 'empty': {
         if (c.in === 'all') return this.grid.length - this.list.length
         if (c.in === 'near') return o.b ? 2 + +(o.b.ring > 0) + +(o.b.ring + 1 < this.K) - this.near(o.b).length : 0
@@ -336,7 +340,8 @@ export class City {
     this.waiting = ev.b && ev.b === o.b ? null : o
     let now = ev
     if (e.pay) {
-      const eaten = this.pull(e.pay.goods, this.cheap, at(e.pay.amount, level))
+      const { by = 1, goods } = e.pay, have = Math.min(at(e.pay.amount, level), this.total(goods))
+      const eaten = this.pull(goods, this.cheap, have - (have % by))
       if (!eaten) { this.waiting = outerWaiting; return }
       now = { ...ev, paid: eaten.reduce((a, b) => a + b, 0) }
       if (this.tape) this.log({ type: 'take', goods: this.bag(eaten), basket: this.bag(), source: o.source, why: 'pay' })
@@ -471,6 +476,7 @@ export class City {
         if (this.tape) this.log({ type: 'built', building, at: this.cell(w), source })
         break
       }
+      case 'haunt': this.haunted = { id: a.building, source }; break
       case 'level': for (const b of to()) this.raise(b, source); break
       case 'hide':
         for (const b of to()) {

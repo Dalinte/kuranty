@@ -4,11 +4,10 @@
 
 // ── 1. Имена ─────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Алхимики и призраки ждут своей очереди. */
-export type GuildId = 'bakers' | 'ringers' | 'clockmakers' | 'gardeners' | 'lunatics' | 'smugglers'
+export type GuildId = 'bakers' | 'ringers' | 'clockmakers' | 'gardeners' | 'lunatics' | 'smugglers' | 'alchemists' | 'ghosts'
 /** Вид здания: по нему здания узнают друг друга. У здания один вид. */
 export type Kind = 'garden' | 'workshop' | 'shop' | 'bell' | 'device' | 'house'
-export type GoodId = 'grain' | 'flour' | 'bread' | 'pie' | 'fish' | 'apple' | 'honey' | 'watch' | 'dream'
+export type GoodId = 'grain' | 'flour' | 'bread' | 'pie' | 'fish' | 'apple' | 'honey' | 'watch' | 'dream' | 'herb' | 'elixir' | 'gold'
 /** Металл корпуса: медь, серебро, золото. */
 export type Rarity = 'copper' | 'silver' | 'gold'
 export type Level = 1 | 2 | 3
@@ -81,6 +80,7 @@ export type Count =
   | { of: 'buildings'; in: Select }              // сколько зданий
   | { of: 'kinds'; in: Select }                  // сколько разных видов среди них
   | { of: 'growth'; in: Select }                 // сумма их роста
+  | { of: 'levels'; in: Select }                 // сумма их уровней
   | { of: 'empty'; in: 'near' | 'sector' | 'all' } // сколько пустых участков; у шестерни sector это сектор события
   | { of: 'goods'; goods?: Goods }               // сколько товара в корзине
   | { of: 'goodKinds' }                          // сколько разных товаров в корзине
@@ -94,6 +94,7 @@ export type Count =
   | { of: 'rotations' }                          // сколько раз игрок повернул кольца в этот ход
   | { of: 'built' }                              // сколько зданий игрок поставил или улучшил в этот ход
   | { of: 'revolution' }                         // номер оборота с начала забега
+  | { of: 'demolished' }                         // сколько зданий игрок снёс за забег, побеги и привидения не в счёт
 
 export type Test =
   | { count: Count; min?: ByLevel; max?: ByLevel; multiple?: ByLevel }
@@ -112,6 +113,7 @@ export type When =
   | 'twelve'    // последний сектор пройден, звон и корзина ещё целы
   | 'noon'      // полдень: последние эффекты оборота, потом корзина и звон сбрасываются
   | 'build'     // игрок поставил здание
+  | 'demolish'  // игрок снёс здание, оно ещё стоит на месте
   | 'level'     // здание получило уровень
   | 'hour'      // начался новый час
   | 'short'     // на плату не хватило монет
@@ -130,8 +132,8 @@ export interface Effect {
   limit?: ByLevel
   /** Все условия должны выполниться. */
   if?: readonly Test[]
-  /** Забрать из корзины до amount товаров, начиная с дешёвых. Не нашлось ни одного: эффект не случается. */
-  pay?: { goods: Goods; amount: ByLevel }
+  /** Забрать из корзины до amount товаров, начиная с дешёвых, порциями по by. Не нашлось ни одной порции: эффект не случается. */
+  pay?: { goods: Goods; amount: ByLevel; by?: number }
   /** На какие здания действует. У здания по умолчанию self, у шестерни, знака, стрелки и часа source. */
   to?: Select
   do: Action
@@ -178,6 +180,8 @@ export type Action =
   | { type: 'price'; good: GoodId | 'dearestSold'; amount: Num }
   /** Ставит здание на пустой соседний участок. Порядок поиска: right, outer, left, inner. */
   | { type: 'sprout'; building: BuildingId }
+  /** На месте снесённого здания ставит другое того же уровня. Имеет смысл только вместе с событием demolish. */
+  | { type: 'haunt'; building: BuildingId }
   /** Поднимает уровень зданиям из to. */
   | { type: 'level' }
   /** Прячет здания из to до конца часа: они стоят на месте, но не срабатывают и не откликаются. */
@@ -462,6 +466,8 @@ export interface RunState {
   built: number
   rotations: number
   refreshes: number
+  /** Снесено за весь забег. */
+  demolished: number
   /** rings[ring][sector]. */
   rings: readonly (readonly (Building | null)[])[]
   /** null на месте выбранного здания. */

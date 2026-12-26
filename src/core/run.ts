@@ -246,9 +246,16 @@ export function perform(d: Draft, c: Command, tape: Tape | null, trial = false):
       const b = d.rings[c.at.ring]![c.at.sector], price = rules(d).demolishCost
       if (!b) return 'cellEmpty'
       if (price > d.coils) return 'noCoils'
-      d.rings[c.at.ring]![c.at.sector] = null
-      tape?.push({ type: 'demolished', uid: b.uid, at: c.at })
       coils(d, -price, tape)
+      let next: City['haunted'] = null
+      if (!buildingDef(b.id).token) {
+        d.demolished = (d.demolished ?? 0) + 1
+        happen(d, tape, (city) => { city.emit('demolish', city.find(b.uid)); next = city.haunted })
+      }
+      tape?.push({ type: 'demolished', uid: b.uid, at: c.at })
+      const ghost = next as City['haunted'], building: Building | null = ghost && { uid: d.nextUid++, id: ghost.id, level: b.level, growth: 0 }
+      d.rings[c.at.ring]![c.at.sector] = building
+      if (building) tape?.push({ type: 'built', building, at: c.at, source: ghost!.source })
       return null
     }
     case 'buyGear': {
@@ -300,7 +307,7 @@ export function start(setup: RunSetup): { state: RunState; log: Log } {
   const rng = { offers: makeRng(seed, 'offers'), stand: makeRng(seed, 'stand'), fork: makeRng(seed, 'fork'), signs: makeRng(seed, 'signs'), reward: makeRng(seed, 'reward'), hour: makeRng(seed, 'hour') }
   const road = drawRoad(setup, rng.hour)
   const d: Draft = {
-    setup, rng, phase: 'build', choices: [], hour: 1, turn: 1, revolution: 1, coins: 0, coils: startCoils, built: 0, rotations: 0, refreshes: 0,
+    setup, rng, phase: 'build', choices: [], hour: 1, turn: 1, revolution: 1, coins: 0, coils: startCoils, built: 0, rotations: 0, refreshes: 0, demolished: 0,
     rings: Array.from({ length: tower.rings }, () => Array(tower.sectors).fill(null)),
     offers: [], pocket: null, stand: [], shaft: [], signs: setup.signs ? [...setup.signs] : layout(setup, rng.signs), plan: road[0]!, road,
     prices: {}, kept: {}, carried: 0, extraSlots: 0, nextUid: 1,
