@@ -19,8 +19,6 @@ import './look.css'
 import './hud.css'
 import './screens.css'
 
-const SCREENS: ReadonlySet<Anchor> = new Set(['doors', 'heart', 'steps'])
-
 export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   defineTerms(terms)
   const screens = new Screens(root)
@@ -68,6 +66,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   function tryLabel(view: View) {
     const p = view.preview, t = view.tool, at = !p || !t || view.playing ? null : t.type === 'ring' ? mouse : view.hover && dial.place({ cell: view.hover })
     label.classList.toggle('on', !!at)
+    label.classList.remove('denied')
     if (!at || !p) return
     label.classList.toggle('no', !p.ok)
     if (!p.ok) label.replaceChildren(refusals[p.why])
@@ -233,8 +232,9 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     sync,
     event,
     // Под открытым экраном приборы не видны, а предметы самого экрана видны.
-    anchor: (name) => (screens.open && !SCREENS.has(name) ? null : box(anchors[name]?.())),
-    refuse: (why) => refusal(refusals[why], mouse),
+    anchor(name) { const el = anchors[name]?.() ?? null; return screens.top?.contains(el) === false ? null : box(el) },
+    // Примерка уже назвала причину у руки: вторая такая же надпись не нужна, встряхивается первая.
+    refuse(why) { if (label.classList.contains('on') && label.textContent === refusals[why]) kick(label, 'denied'); else refusal(refusals[why], mouse) },
     menu: menu.open,
   }
 }

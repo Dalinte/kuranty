@@ -192,7 +192,7 @@
 .try .ic{width:1.9rem;height:1.9rem}
 .try .try-cost{display:inline-flex;align-items:center;font-size:1.4rem;color:#a5461a;padding-left:.5rem;border-left:.08rem solid #b99250}
 .try .try-cost .ic{width:1.35rem;height:1.35rem}
-.try.no.on{transition-delay:.22s}
+.try.no.on{transition-delay:.22s}.try.denied{transition:none;animation:shake .4s}
 .try.no{background:linear-gradient(#fbe6e4,#eebfc0);font:500 var(--m)/1.2 'Alegreya Sans',sans-serif;color:#8d1233;border-color:#c21f4b}
 .refusal{position:absolute;left:0;top:0;max-width:22rem;padding:.35rem 1rem .45rem;font-weight:700;color:#8d1233;background:linear-gradient(#fdeae8,#f2c9c8);border-color:#c21f4b}
 .fly{position:absolute;left:0;top:0;display:flex;align-items:center;white-space:nowrap;font:400 2.1rem/1 var(--title);color:#ffe28a;-webkit-text-stroke:.32rem #2b1405;paint-order:stroke fill;will-change:transform,opacity}

@@ -24,7 +24,7 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .gift.master{max-width:30rem;justify-content:center;gap:1rem}
 .drawing{display:grid;place-items:center;width:12rem;height:9.6rem;border:.2rem solid #dfe8ff;outline:.3rem solid #2f57a8;rotate:-1.5deg;background:repeating-linear-gradient(#ffffff1c 0 .06rem,#0000 .06rem 1.2rem),repeating-linear-gradient(90deg,#ffffff1c 0 .06rem,#0000 .06rem 1.2rem),#2f57a8}
 .drawing .thumb{height:9rem;width:9rem;object-fit:contain;scale:1.22}
-.choice-foot{display:flex;gap:2.4rem;margin-top:.5rem}
+.choice-foot{position:relative;z-index:1;display:flex;gap:2.4rem;margin-top:.5rem}.fork .choice-foot{margin-top:1.8rem}
 /* Взяли награду в руку или смотрят город: экран уходит, под ним живой циферблат. */
 .choice.held{visibility:hidden;opacity:0;pointer-events:none}
 .choice.aside{background:none;pointer-events:none}
