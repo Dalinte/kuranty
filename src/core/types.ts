@@ -12,7 +12,7 @@ export type GoodId = 'grain' | 'flour' | 'bread' | 'pie' | 'fish' | 'apple' | 'h
 /** Металл корпуса: медь, серебро, золото. */
 export type Rarity = 'copper' | 'silver' | 'gold'
 export type Level = 1 | 2 | 3
-export type TowerId = 'kitchen' | 'townhall' | 'station'
+export type TowerId = 'kitchen' | 'townhall' | 'station' | 'astro'
 export type HandId = 'hour' | 'minute' | 'heavy' | 'lame' | 'reverse' | 'generous' | 'moon'
 /** Имена содержимого. Существование каждого имени проверяет тест. id здания совпадает с именем модели в .glb. */
 export type BuildingId = string
@@ -214,6 +214,7 @@ export interface Rules {
   chimeCarry: number       // доля звона сверх единицы, которая переходит в следующий оборот
   growth: number           // рост каждого сада в полдень
   skipEvery: number        // стрелка проходит мимо каждого N-го сектора, 0 выключает
+  cutoff: number           // сколько последних секторов стрелка проходит мимо
   payFactor: number        // множитель платы
   anyTime: number          // 1 разрешает ставить серебро и золото в любой сектор
   noForecast: number       // 1 прячет прогноз
@@ -312,6 +313,8 @@ export interface TowerDef {
   start: readonly [Cell, Cell, Cell]
   rubies: { hour: number; special: number; win: number }
   mods?: Mods
+  /** Свойство башни, откликается сразу после стрелки. */
+  effects?: readonly Effect[]
 }
 
 /** Ступень сложности. Действуют все ступени до выбранной включительно. */

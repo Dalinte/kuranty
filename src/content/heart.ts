@@ -1,4 +1,22 @@
 import type { Opens, WheelDef } from '../core/types.ts'
+import { secondWave } from './wave.ts'
+
+const second: readonly WheelDef[] = [
+  { id: 'lunatics', name: 'Лунатики', cost: 12, parent: 'clockmakers', angle: 95, teeth: 24, opens: { guilds: ['lunatics'] },
+    text: 'Открывает гильдию лунатиков: они копят днём и тратят [[ночь|ночью]].' },
+  { id: 'smugglers', name: 'Контрабандисты', cost: 14, parent: 'lunatics', angle: 80, teeth: 24, opens: { guilds: ['smugglers'] },
+    text: 'Открывает гильдию контрабандистов: они любят пустые улицы.' },
+  { id: 'astro', name: 'Астрономические часы', cost: 20, parent: 'station', angle: 25, teeth: 30, needsWin: 'station', opens: { towers: ['astro'] },
+    text: 'Открывает башню, где кольца каждый полдень поворачиваются сами.' },
+  { id: 'moon', name: 'Лунная стрелка', cost: 12, parent: 'reverse', angle: 85, teeth: 18, opens: { hands: ['moon'] },
+    text: 'Открывает стрелку, которая дважды проходит [[ночь|ночную]] половину.' },
+  { id: 'nightbox', name: 'Ночной ящик', cost: 10, parent: 'toolbox', angle: 215, teeth: 18, opens: { gears: ['moonstone', 'sunbeam', 'emptypocket', 'lockpick'] },
+    text: 'Добавляет на витрину Лунный камень, Солнечный зайчик, Дырявый карман и Отмычку.' },
+  { id: 'paperbox', name: 'Ящик с бумагами', cost: 9, parent: 'suburb', angle: 250, teeth: 18, opens: { gears: ['penny', 'ledger', 'draft', 'bobbin'] },
+    text: 'Добавляет на витрину Медный грош, Расписку, Черновик и Катушку.' },
+  { id: 'steelbox', name: 'Стальной ящик', cost: 14, parent: 'secretbox', angle: 250, teeth: 20, opens: { gears: ['temper', 'dynamo'] },
+    text: 'Добавляет на витрину золото: Закалённую сталь и Динамо.' },
+]
 
 // Сердце башни: прокачка между забегами. Колесо покупается за рубины, встаёт на ось и цепляется зубьями за родителя.
 // Каждое колесо открывает новое в игре. Прибавок к числам здесь нет.
@@ -75,4 +93,5 @@ export const wheels: readonly WheelDef[] = [
     text: 'Добавляет на циферблат четыре знака: ржавый, заводной, зеркальный и счастливый.' },
   { id: 'signpick', name: 'Гравёр', cost: 8, parent: 'signs', angle: 110, teeth: 16, opens: { feature: 'signPick' },
     text: 'Перед забегом можно выбрать одну раскладку знаков из двух.' },
+  ...(secondWave ? second : []),
 ]

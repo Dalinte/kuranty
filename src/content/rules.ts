@@ -25,6 +25,7 @@ export const base: Rules = {
   chimeCarry: 0,
   growth: 1,
   skipEvery: 0,
+  cutoff: 0,
   payFactor: 1,
   anyTime: 0,
   noForecast: 0,

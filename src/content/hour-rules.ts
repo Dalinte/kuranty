@@ -1,4 +1,20 @@
 import type { HourRuleDef } from '../core/types.ts'
+import { secondWave } from './wave.ts'
+
+const second: readonly HourRuleDef[] = [
+  // Поверни кольца заранее, пока дёшево.
+  { id: 'ice', name: 'Гололёд',
+    text: 'Поворот кольца стоит 3 [[виток|витка]].',
+    mods: { rotateCost: { set: 3 }, payFactor: { times: 1.1 } } },
+  // Копи витки до этого часа.
+  { id: 'miser', name: 'Скупой мастер',
+    text: 'Каждый ход приносит только 1 [[виток]].',
+    mods: { coilsPerTurn: { set: 1 }, payFactor: { times: 1.1 } } },
+  // Перенеси продажу раньше: в последних двух секторах темно.
+  { id: 'patrol', name: 'Комендантский час',
+    text: 'Стрелка проходит мимо двух последних секторов.',
+    mods: { cutoff: { set: 2 }, payFactor: { times: 0.85 } } },
+]
 
 // Особые часы: 8. Каждый бьёт по одной привычке, и к каждому можно подготовиться: правило видно заранее.
 // payFactor уравнивает тяжесть правил. Игроку его не объясняем: он видит готовую сумму платы.
@@ -36,4 +52,5 @@ export const hourRules: readonly HourRuleDef[] = [
   { id: 'short', name: 'Короткий час',
     text: 'До платы остаётся на один оборот меньше.',
     mods: { turnsPerHour: { add: -1 }, payFactor: { times: 0.8 } } },
+  ...(secondWave ? second : []),
 ]

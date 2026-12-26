@@ -1,4 +1,14 @@
 import type { StepDef, TowerDef } from '../core/types.ts'
+import { secondWave } from './wave.ts'
+
+// Порядок здесь меняется сам: внутреннее кольцо догоняет стрелку, внешнее бежит навстречу. Ставь здание туда, где оно окажется завтра.
+const astro: TowerDef = { id: 'astro', name: 'Астрономические часы', sectors: 12, rings: 3,
+  text: 'Каждый полдень внутреннее кольцо поворачивается вперёд, а внешнее назад. Десять плат.',
+  payments: [20, 70, 190, 450, 950, 1900, 3400, 5600, 9000, 14000], special: [5, 10], signs: 5,
+  start: [{ ring: 0, sector: 1 }, { ring: 1, sector: 2 }, { ring: 1, sector: 7 }],
+  rubies: { hour: 1, special: 1, win: 12 },
+  mods: { freeRotations: { add: 1 } },
+  effects: [{ when: 'noon', do: { type: 'rotate', ring: 0, by: 1 } }, { when: 'noon', do: { type: 'rotate', ring: 2, by: -1 } }] }
 
 // Башня это карта забега: размер циферблата, длина и плата. Плату подбирают боты, цели лежат в docs/BALANCE.md.
 export const towers: readonly TowerDef[] = [
@@ -19,6 +29,7 @@ export const towers: readonly TowerDef[] = [
     start: [{ ring: 0, sector: 2 }, { ring: 1, sector: 4 }, { ring: 0, sector: 15 }],
     rubies: { hour: 1, special: 1, win: 12 },
     mods: { gearSlots: { set: 6 }, freeRotations: { add: 2 } } },
+  ...(secondWave ? [astro] : []),
 ]
 
 /** Победа на ступени приносит ещё столько рубинов за каждый её номер. */

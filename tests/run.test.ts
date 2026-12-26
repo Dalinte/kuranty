@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildings, gears, towers } from '../src/content/index.ts'
+import { buildings, gears, towers, wheels } from '../src/content/index.ts'
 import { core, signLayouts } from '../src/core/index.ts'
 import { buyWheel, canBuy, finishRun, firstRun, fresh, remember, unlocked } from '../src/core/profile.ts'
 import { int, makeRng, pick, type RngState } from '../src/core/rng.ts'
@@ -254,6 +254,6 @@ test('профиль: рубины, покупки, открытия', () => {
   const seen = remember(p, start)
   assert.deepEqual(seen.seen.buildings, ['field', 'market', 'mill'])
   assert.equal(remember(seen, start), seen)
-  const all: RunSetup['open'] = unlocked({ ...p, wheels: ['mainspring', 'copperbox', 'silverbox', 'goldbox', 'secretbox', 'toolbox'] }).open
+  const all: RunSetup['open'] = unlocked({ ...p, wheels: wheels.map((w) => w.id) }).open
   assert.equal(all.gears.length, gears.length)
 })

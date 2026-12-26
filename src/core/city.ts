@@ -118,6 +118,7 @@ export class City {
     for (const b of this.list) this.listen({ b, pos: b.pos, source: { building: b.uid } }, b.def.effects, this.heard, b.own)
     s.signs.forEach((id, sector) => { if (id) this.listen({ b: null, pos: this.flip(sector), source: { sign: sector } }, signDef(id).effects, null, this.signs) })
     this.listen({ b: null, pos: -1, source: { hand: true } }, this.hand.effects, this.outer)
+    this.listen({ b: null, pos: -1, source: { hand: true } }, towerDef(s.setup.tower).effects, this.outer)
     s.shaft.forEach((g, i) => {
       const def = gearDef(g.id), real = def.copies ? (i > 0 ? gearDef(s.shaft[i - 1]!.id) : null) : def
       this.listen({ b: null, pos: -1, source: { gear: g.uid } }, real?.effects, this.outer)
@@ -561,7 +562,7 @@ export class City {
     let p = start, how = first
     while (p < end) {
       if (path === 'lame' && (this.flip(p) + 1) % 2 !== odd) { p++; continue }
-      this.passing = skipEvery > 0 && (this.flip(p) + 1) % skipEvery === 0
+      this.passing = (skipEvery > 0 && (this.flip(p) + 1) % skipEvery === 0) || p >= this.N - this.rules.cutoff
       if (this.here !== p) { this.travel(p, how === 'step' && this.passing ? 'pass' : how); this.arrive() }
       how = 'step'
       this.stop = p

@@ -1,6 +1,47 @@
 import type { GearDef } from '../core/types.ts'
+import { secondWave } from './wave.ts'
 
-// Шестерни: 30. Сидят на валу слева направо и в этом порядке откликаются на события.
+/** Вторая волна: 10 шестерён под ночь, пустоту и новые способы играть. */
+const second: readonly GearDef[] = [
+  { id: 'moonstone', name: 'Лунный камень', rarity: 'copper',
+    text: '[[ночь|Ночью]] каждое сработавшее здание приносит ещё {0.amount:coin}.',
+    effects: [{ when: 'activate', if: [{ time: 'night' }], do: { type: 'coins', amount: 1 } }] },
+  // Широкий город из простых зданий вместо одной высокой башни.
+  { id: 'penny', name: 'Медный грош', rarity: 'copper',
+    text: 'Каждое здание первого уровня приносит ещё {0.amount:coin}.',
+    effects: [{ when: 'activate', from: { area: 'all', maxLevel: 1 }, do: { type: 'coins', amount: 1 } }] },
+  // Для тех, кто платит досрочно.
+  { id: 'ledger', name: 'Расписка', rarity: 'copper',
+    text: 'Досрочная плата приносит ещё 4 [[виток|витка]] за каждый оборот.',
+    mods: { earlyCoils: { add: 4 } } },
+  // Собирать товар выгодно на правой половине, до шести часов.
+  { id: 'sunbeam', name: 'Солнечный зайчик', rarity: 'silver',
+    text: 'Днём здание, которое кладёт товар, кладёт ещё {0.amount} такой же.',
+    effects: [{ when: 'put', if: [{ time: 'day' }], do: { type: 'put', good: 'same', amount: 1 } }] },
+  { id: 'emptypocket', name: 'Дырявый карман', rarity: 'silver',
+    text: 'В начале оборота добавляет {0.amount.per:chime} за каждые {0.amount.step} пустых участка города.',
+    effects: [{ when: 'start', do: { type: 'chime', amount: { per: 0.1, step: 3, count: { of: 'empty', in: 'all' } } } }] },
+  // Серебро и золото перестают спорить с порядком.
+  { id: 'lockpick', name: 'Отмычка', rarity: 'silver',
+    text: 'Серебряные и золотые здания можно ставить в любой сектор.',
+    mods: { anyTime: { set: 1 } } },
+  { id: 'draft', name: 'Черновик', rarity: 'silver',
+    text: 'Каждый ход открывает ещё одни часы с зданием.',
+    mods: { offers: { add: 1 } } },
+  // Один большой удар: копишь витки, потом тратишь все на обновление и повороты.
+  { id: 'bobbin', name: 'Катушка', rarity: 'silver',
+    text: 'Пружина хранит на 6 [[виток|витков]] больше и каждый ход получает ещё 1.',
+    mods: { coilsMax: { add: 6 }, coilsPerTurn: { add: 1 } } },
+  { id: 'temper', name: 'Закалённая сталь', rarity: 'gold',
+    text: 'За оборот каждое здание может сработать на один раз больше.',
+    mods: { runsMax: { add: 1 } } },
+  // Город, которому не нужны колокола: каждая продажа ещё и ставит здания на ноги.
+  { id: 'dynamo', name: 'Динамо', rarity: 'gold',
+    text: 'Каждая продажа [[запуск|запускает]] последнее здание на пути стрелки.',
+    effects: [{ when: 'sell', limit: 2, to: { area: 'last' }, do: { type: 'launch' } }] },
+]
+
+// Шестерни: 30 в первой волне. Сидят на валу слева направо и в этом порядке откликаются на события.
 // Простые прибавки помечены словом «простая», их ровно шесть. Остальные меняют то, что выгодно строить.
 export const gears: readonly GearDef[] = [
   // ── медь ──
@@ -122,4 +163,5 @@ export const gears: readonly GearDef[] = [
   { id: 'chisel', name: 'Резец', rarity: 'gold',
     text: 'В начале каждого часа поднимает уровень первого здания на пути стрелки.',
     effects: [{ when: 'hour', to: { area: 'first', maxLevel: 2 }, do: { type: 'level' } }] },
+  ...(secondWave ? second : []),
 ]
