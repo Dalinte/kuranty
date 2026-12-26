@@ -17,7 +17,7 @@ import type { Building, BuildingId, Cell, Command, GuildId, HandId, RunState, To
 
 type Bot = 'novice' | 'smart' | 'master'
 interface Job { tower: TowerId; bot: Bot; hand: HandId; step: number; pair: [GuildId, GuildId]; seed: string; immortal: boolean; love: string[]; once: string; gift: boolean; first?: boolean; keep?: RunState[] }
-export interface Result { pair: string; win: boolean; hour: number; sums: number[]; offered: Record<string, number>; taken: Record<string, number>; gears: Record<string, number>; rotations: number; chime: number; coins: Record<string, number> }
+export interface Result { pair: string; win: boolean; hour: number; sums: number[]; pays: number[]; offered: Record<string, number>; taken: Record<string, number>; gears: Record<string, number>; rotations: number; chime: number; coins: Record<string, number> }
 
 const kindOf = new Map(buildings.map((b) => [b.id, b.kind])), goldBuilding = new Set(buildings.filter((b) => b.rarity === 'gold').map((b) => b.id))
 /** Шестерни, пользы которых не видно в ближайшем обороте: ценим на глаз, долей дохода. */
@@ -214,7 +214,7 @@ function gift(s: RunState, bot: Bot): RunState {
 export function playRun(j: Job): Result {
   love = new Set(j.love)
   once = j.once
-  const rng = makeRng(j.seed, 'bot'), sums: number[] = [], res: Result = { pair: code(j.pair), win: false, hour: 0, sums, offered: {}, taken: {}, gears: {}, rotations: 0, chime: 1, coins: {} }
+  const rng = makeRng(j.seed, 'bot'), sums: number[] = [], pays: number[] = [], res: Result = { pair: code(j.pair), win: false, hour: 0, sums, pays, offered: {}, taken: {}, gears: {}, rotations: 0, chime: 1, coins: {} }
   const note = (kind: 'offered' | 'taken' | 'gears', id: string) => { if (kind === 'taken' && id === once) once = ''; res[kind][id] = (res[kind][id] ?? 0) + 1 }
   let s = start(j.first ? firstRun(j.seed) : { seed: j.seed, tower: j.tower, hand: j.hand, guilds: j.pair, step: j.step, open: all }).state, sum = 0
   if (j.gift) s = gift(s, j.bot)
@@ -225,7 +225,7 @@ export function playRun(j: Job): Result {
     for (const o of s.offers) if (o) note('offered', o.id)
     s = j.bot === 'novice' ? noviceTurn(s, rng, note) : smartTurn(s, j.bot, note)
     res.rotations += s.rotations
-    const f = forecast(s), hour = s.hour
+    const f = forecast(s), hour = s.hour, pay = s.plan.payment
     if (j.immortal) s = { ...s, coins: s.coins + 1e9 }
     res.chime = f.chime
     sum += f.coins
@@ -233,7 +233,7 @@ export function playRun(j: Job): Result {
     const r = apply(s, { type: 'launch' })
     if (!r.ok) throw new Error(`Ключ не завёлся: ${r.why}, зерно ${j.seed}`)
     s = r.state
-    if (s.hour !== hour || s.phase !== 'build') { sums.push(sum); sum = 0 }
+    if (s.hour !== hour || s.phase !== 'build') { sums.push(sum); pays.push(pay); sum = 0 }
   }
   res.win = s.phase === 'won'
   res.hour = s.hour
@@ -247,9 +247,10 @@ const PAIRS: [GuildId, GuildId][] = guilds.flatMap((a, i) => guilds.slice(i + 1)
 if (!isMainThread && workerData?.jobs) {
   for (const j of workerData.jobs as Job[]) parentPort!.postMessage(playRun(j))
 } else if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { values: v } = parseArgs({ options: { tower: { type: 'string', default: 'townhall' }, bot: { type: 'string', default: 'smart' }, runs: { type: 'string', default: '6' }, hand: { type: 'string', default: 'hour' }, step: { type: 'string', default: '0' }, pairs: { type: 'string', default: '' }, from: { type: 'string', default: '0' }, immortal: { type: 'boolean', default: false }, full: { type: 'boolean', default: false }, love: { type: 'string', default: '' }, once: { type: 'string', default: '' }, gift: { type: 'boolean', default: false }, first: { type: 'boolean', default: false }, keep: { type: 'string' } } })
+  const { values: v } = parseArgs({ options: { tower: { type: 'string', default: 'townhall' }, bot: { type: 'string', default: 'smart' }, runs: { type: 'string', default: '6' }, hand: { type: 'string', default: 'hour' }, step: { type: 'string', default: '0' }, pairs: { type: 'string', default: '' }, from: { type: 'string', default: '0' }, immortal: { type: 'boolean', default: false }, full: { type: 'boolean', default: false }, love: { type: 'string', default: '' }, once: { type: 'string', default: '' }, gift: { type: 'boolean', default: false }, json: { type: 'string' }, first: { type: 'boolean', default: false }, keep: { type: 'string' } } })
   const pairs = PAIRS.filter((p) => !v.pairs || v.pairs.split(',').includes(code(p)))
-  const jobs = pairs.flatMap((pair) => Array.from({ length: +v.runs }, (_, i): Job => ({ tower: v.tower as TowerId, bot: v.bot as Bot, hand: v.hand as HandId, step: +v.step, pair, seed: `${v.tower}-${+v.from + i}`, immortal: v.immortal, love: v.love ? v.love.split(',') : [], once: v.once, gift: v.gift, first: v.first })))
+  // У каждой пары своё зерно: с общим 28 пар играли бы один и тот же расклад часов, и замер был бы в 28 раз беднее.
+  const jobs = pairs.flatMap((pair) => Array.from({ length: +v.runs }, (_, i): Job => ({ tower: v.tower as TowerId, bot: v.bot as Bot, hand: v.hand as HandId, step: +v.step, pair, seed: `${v.tower}-${+v.from + i}-${code(pair)}`, immortal: v.immortal, love: v.love ? v.love.split(',') : [], once: v.once, gift: v.gift, first: v.first })))
   if (v.keep) {
     const keep: RunState[] = [], done = playRun({ ...jobs[0]!, keep })
     mkdirSync(dirname(v.keep), { recursive: true })
@@ -262,6 +263,8 @@ if (!isMainThread && workerData?.jobs) {
     const w = new Worker(fileURLToPath(import.meta.url), { workerData: { jobs: jobs.filter((_, i) => i % n === k) } })
     w.on('message', (r: Result) => out.push(r)); w.on('error', bad); w.on('exit', () => ok())
   })))
+  // Доход и плата по часам каждого забега: по бессмертным забегам плату подбирают без новых прогонов.
+  if (v.json) writeFileSync(v.json, JSON.stringify(out.map(({ pair, sums, pays, win }) => ({ pair, sums, pays, win }))))
   const rate = (l: Result[]) => `${Math.round((l.filter((r) => r.win).length / Math.max(1, l.length)) * 100)}%`, mid = (a: number[]) => a.sort((x, y) => x - y)[a.length >> 1] ?? 0
   const lost = out.filter((r) => !r.win).map((r) => r.hour), hours = Math.max(...out.map((r) => r.sums.length))
   console.log(`${v.tower}, ${v.hand}, ступень ${v.step}, ${v.bot}: побед ${rate(out)} из ${out.length} | гибель по часам ${Array.from({ length: hours }, (_, h) => lost.filter((x) => x === h + 1).length).join(' ')} | звон ${mid(out.map((r) => r.chime)).toFixed(1)}, поворотов ${(out.reduce((a, r) => a + r.rotations, 0) / out.length).toFixed(1)} | ${((performance.now() - t0) / 1000).toFixed(0)} с`)
