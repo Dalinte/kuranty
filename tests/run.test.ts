@@ -199,7 +199,7 @@ test('дорога: постоянные особые часы известны 
     assert.notEqual(a!.rules[0], b!.rules[0])
     assert.equal(new Set(c!.rules).size, 2)
     assert.equal(state.road.filter((h) => h).length, 4)
-    assert.equal(state.road[0]!.payment, 35)
+    assert.equal(state.road[0]!.payment, 36)
     assert.equal(state.signs.filter(Boolean).length, 8)
     assert.equal(core.rules(state).coilsMax, 7)
   }
