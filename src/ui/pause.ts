@@ -1,0 +1,60 @@
+// Пауза, настройки и итог забега.
+import type { Game } from '../app/contract.ts'
+import { set, settings, type Settings } from '../app/settings.ts'
+import { openings } from '../content/guide.ts'
+import type { RunState, System } from '../core/types.ts'
+import { h, num, plural } from './dom.ts'
+import { brass, buildingDef, chimeText, hourDef, icon, thumb, towerDef } from './kit.ts'
+import type { Screens } from './screens.ts'
+
+/** Ползунок на латунной рейке. */
+function slider(name: 'music' | 'sfx', label: string, pic: string) {
+  const input = h('input', { type: 'range', min: 0, max: 100, step: 5, 'aria-label': label, oninput: () => { input.style.setProperty('--v', input.value); set({ [name]: Number(input.value) / 100 }) } })
+  input.value = String(Math.round(settings[name] * 100))
+  input.style.setProperty('--v', input.value)
+  return h('label', { class: 'rail' }, icon(pic), h('span', null, label), input)
+}
+/** Латунный тумблер. */
+function toggle(name: 'calm' | 'hints', label: string, note: string) {
+  const b = h('button', { class: 'switch', role: 'switch', 'aria-checked': String(settings[name]), 'data-sound': 'page', onclick: () => { set({ [name]: !settings[name] } as Partial<Settings>); b.setAttribute('aria-checked', String(settings[name])) } }, h('i'), h('span', null, h('b', null, label), h('small', null, note)))
+  return b
+}
+
+export function openPause(game: Game, screens: Screens, o: { book(): void; confirm(title: string, text: string, yes: () => void): void }) {
+  const run = game.view.run
+  const speed = h('div', { class: 'speeds' }, ([1, 2, 4] as const).map((n) => h('button', { class: `speed ${settings.speed === n ? 'on' : ''}`, 'data-sound': 'page', onclick: (e: Event) => { set({ speed: n }); for (const b of speed.children) b.classList.toggle('on', b === e.currentTarget) } }, `×${n}`)))
+  const node: HTMLElement = h('div', { class: 'pause' }, h('h2', { class: 'logo-plate' }, run ? 'Пауза' : 'Настройки'), h('div', { class: 'velvet pause-box' },
+    slider('music', 'Музыка', 'chime'), slider('sfx', 'Звуки', 'kind-bell'),
+    h('div', { class: 'rail' }, icon('tool-speed'), h('span', null, 'Скорость показа'), speed),
+    toggle('calm', 'Меньше движения', 'Предметы появляются на месте и не летают.'), toggle('hints', 'Подсказки новичку', 'Часовщик объясняет новое, когда оно появляется.'),
+    h('div', { class: 'pause-row' },
+      run && brass('Справочник', o.book, '', 'open'),
+      run && brass('Выйти в меню', () => { screens.close(node); game.leave() }, '', 'close'),
+      run && run.phase !== 'won' && run.phase !== 'lost' && brass('Сдаться', () => o.confirm('Сдать часы?', 'Забег закончится. Рубины за оплаченные часы останутся у тебя.', () => { screens.close(node); game.surrender() }))),
+    run && h('small', { class: 'seed' }, `Зерно забега: ${run.setup.seed}`)),
+  brass(run ? 'Продолжить' : 'Готово', () => screens.close(node), 'big', 'close'))
+  screens.show(node)
+}
+
+/** Итог: праздник или снег, рубины, рекорды и то, что открылось. */
+export function openResult(game: Game, screens: Screens, run: RunState, o: { rubies: number; fresh: readonly System[]; gaveUp: boolean }, again: () => void, toMenu: () => void) {
+  const { rubies, fresh } = o, won = run.phase === 'won', s = run.stats, best = s.bestBuilding, rule = run.plan.rules[0], lack = Math.max(0, run.plan.payment - run.coins)
+  const fact = (pic: Node, label: string, value: string) => h('div', { class: 'fact' }, pic, h('span', null, label), h('b', null, value))
+  const NAMES: Record<System, string> = { heart: 'Сердце башни', silver: 'Серебряные и золотые часы', gears: 'Шестерни', forks: 'Развилки', signs: 'Знаки секторов', special: 'Особые часы', steps: 'Ступени' }
+  const PICS: Record<System, string> = { heart: 'ruby', silver: 'watch', gears: 'reward-gear', forks: 'lantern', signs: 'sign-golden', special: 'hour-cuckoo', steps: 'step-1' }
+  const leave = (then: () => void) => () => { screens.close(node); game.leave(); then() }
+  const node: HTMLElement = h('div', { class: `result ${won ? 'won' : 'lost'}` },
+    h('div', { class: 'result-box' },
+      h('h2', null, won ? 'Башня покорена' : 'Часы остановились'),
+      h('p', { class: 'result-sub' }, won ? `${towerDef(run.setup.tower).name} идут точно, город празднует.` : o.gaveUp ? `Ты остановил их сам, шёл час ${run.hour} из ${run.road.length}.` : `Час ${run.hour} из ${run.road.length}${rule ? `, ${hourDef(rule).name.toLowerCase()}` : ''}: не хватило ${num(lack)} ${plural(lack, 'монеты', 'монет', 'монет')}.`),
+      h('div', { class: 'result-row' },
+        h('div', { class: 'result-rubies' }, icon('ruby'), h('b', null, `+${rubies}`), h('span', null, 'за оплаченные часы')),
+        fact(icon('coin'), 'Лучший оборот', num(s.bestRevolution)), fact(icon('chime'), 'Самый громкий звон', chimeText(s.bestChime)),
+        best && fact(thumb(best.id), 'Лучшее здание', `${buildingDef(best.id).name}, ${num(best.coins)}`),
+        fact(icon('done'), 'Оплачено часов', `${s.hoursPaid} из ${run.road.length}`)),
+      fresh.length > 0 && h('div', { class: 'result-new' }, h('span', null, 'Открылось:'), fresh.map((id) => h('span', { class: 'plate' }, icon(PICS[id]), h('b', null, NAMES[id]), h('small', null, openings.find((o) => o.system === id)?.hint.split('. ')[0]?.replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a: string, b: string) => b || a) + '.')))),
+      h('div', { class: 'result-foot' }, brass('К столу часовщика', leave(toMenu), 'big', 'close'), brass('Ещё забег', leave(() => { toMenu(); again() }), 'big', 'key')),
+      h('small', { class: 'seed' }, `Зерно забега: ${run.setup.seed}`)))
+  screens.show(node, { closable: false })
+  return node
+}

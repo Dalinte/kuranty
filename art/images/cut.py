@@ -7,7 +7,7 @@
 import sys
 from pathlib import Path
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image, ImageEnhance, ImageFilter
 
 HERE = Path(__file__).parent
 OUT = HERE.parent.parent / 'public/ui'
@@ -24,6 +24,10 @@ SHEETS = {
 # Одиночные предметы и ширина в игре. Полные сцены (без прозрачности) сохраняем как есть.
 SINGLE = {'card-watch': 512, 'card-watch-copper': 512, 'card-watch-silver': 512, 'counter': 760, 'moon': 560, 'spring': 512, 'key': 512, 'key-plate': 512,
           'tray': 1600, 'stand': 1200, 'tip': 640, 'button': 640, 'door': 720, 'logo': 1100, 'book': 1700}
+# Рама с бархатом для экранов: середина витрины, режется в CSS на девять частей.
+# Кнопка вышла темнее образца, надпись на ней не читалась.
+BRIGHTER = {'button': 1.42}
+CROPS = {'panel': ('stand', (24, 200, 1424, 930), 840)}
 SCENES = {'table': 1920, 'heart': 1920, 'win': 1920, 'lose': 1920}
 
 
@@ -167,10 +171,20 @@ def main():
             im = im.crop(im.getchannel('A').point(lambda v: 255 if v > 20 else 0).getbbox())
         else:
             im = im.convert('RGB')
+        if name in BRIGHTER:
+            a = im.getchannel('A')
+            im = ImageEnhance.Color(ImageEnhance.Brightness(im.convert('RGB')).enhance(BRIGHTER[name])).enhance(0.72).convert('RGBA')
+            im.putalpha(a)
         if im.width > width:
             im = im.resize((width, round(im.height * width / im.width)), Image.LANCZOS)
         im.save(OUT / f'{name}.webp', quality=86, method=4)
         print('предмет', name, im.size)
+    for name, (src, box, width) in CROPS.items():
+        out = OUT / f'{name}.webp'
+        if name in want or (not want and stale(src, out)):
+            im = Image.open(source(src)).convert('RGB').crop(box)
+            im.resize((width, round(im.height * width / im.width)), Image.LANCZOS).save(out, quality=86, method=4)
+            print('рама', name)
     for name in [*SHEETS, *SINGLE, *SCENES]:
         pack(name)
 

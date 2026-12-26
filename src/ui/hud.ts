@@ -2,9 +2,13 @@
 import type { Change, Dial, Game, Ui, View } from '../app/contract.ts'
 import { onSettings, set, settings } from '../app/settings.ts'
 import { refusals, terms } from '../content/words.ts'
-import type { Anchor, GameEvent, Source } from '../core/types.ts'
+import type { Anchor, GameEvent, Source, System } from '../core/types.ts'
+import { openBook } from './book.ts'
 import { createChoice } from './choice.ts'
 import { h } from './dom.ts'
+import { openHeart } from './heart.ts'
+import { createMenu } from './menu.ts'
+import { openPause, openResult } from './pause.ts'
 import { over, pin, pop, rectOf, refusal, send } from './fly.ts'
 import { buildingTip, signTip } from './info.ts'
 import { createCounter, createKey, createMoon, createShaft, createSpring, createStand, createTools, createTray } from './instruments.ts'
@@ -22,9 +26,11 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   const screens = new Screens(root)
   const spring = createSpring(), spend = spring.spend
   const counter = createCounter(game), moon = createMoon(), tools = createTools(game, spend), tray = createTray(game), stand = createStand(game, spend), shaft = createShaft(game, spend)
-  const key = createKey(game, { pause: () => {}, book: () => {} })
+  const book = () => openBook(game, screens), pause = () => openPause(game, screens, { book, confirm: (...a) => menu.confirm(...a) })
+  const key = createKey(game, { pause, book })
   const hud = h('div', { class: 'hud off' }, counter.el, moon.el, shaft.el, stand.el, h('div', { class: 'corner bl' }, spring.el, tools.el), tray.el, key.el)
   const choice = createChoice(game, screens, hud)
+  const menu = createMenu(game, screens, { heart: () => openHeart(game, screens), book, settings: pause })
   const label = h('div', { class: 'plate try' })
   over.append(label)
   root.append(hud, over)
@@ -94,7 +100,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   function event(e: GameEvent, skipped: boolean) {
     const quiet = skipped || !game.view.run
     switch (e.type) {
-      case 'start': Object.assign(now, { earned: 0, chime: e.chime }); counter.forecast(null); counter.chime(e.chime); key.earned(0, e.chime); break
+      case 'start': short = false; Object.assign(now, { earned: 0, chime: e.chime }); counter.forecast(null); counter.chime(e.chime); key.earned(0, e.chime); break
       case 'coins': {
         now.earned = e.total
         const shown = now.coins + e.total
@@ -131,13 +137,24 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
         if (!quiet) { kick(counter.sign, 'swing'); moon.turns(Math.max(0, left - 1)) }
         break
       case 'paid': counter.coins(e.early ? 0 : Math.max(0, now.coins - e.payment)); if (!quiet) { kick(counter.sign, 'swing'); send('coin', rectOf(counter.sign), dial.place({ tower: true }) ?? rectOf(counter.sign), 7, () => {}) } break
-      case 'short': if (!quiet) kick(counter.sign, 'shake'); break
+      case 'won': case 'lost': gain = e.rubies; known = [...game.view.profile.systems]; break
+      case 'short': short = true; if (!quiet) kick(counter.sign, 'shake'); break
     }
+  }
+  /** Забег решён, профиль уже получил рубины: показываем итог. */
+  let gain = 0, known: readonly System[] = [], short = false
+  function finish(view: View) {
+    const run = view.run
+    if (!run || (run.phase !== 'won' && run.phase !== 'lost')) return
+    const fresh = view.profile.systems.filter((s) => !known.includes(s))
+    window.setTimeout(() => openResult(game, screens, run, { rubies: gain, fresh, gaveUp: run.phase === 'lost' && !short }, menu.setup, menu.open), settings.calm ? 0 : 500)
   }
   /** Сколько оборотов оставалось перед запуском: во время показа view уже говорит о следующем ходе. */
   let left = 3
 
   function change(view: View, why: Change) {
+    if (why === 'profile') { menu.refresh(); finish(view) }
+    if (why === 'run' && view.run) menu.close()
     if (why === 'hover' || why === 'tool' || why === 'chain') { if (why === 'tool' && view.run && !view.playing) { tray.tool(view); tools.sync(view); choice.sync(view) } hover(view); return }
     if (view.playing) { hideTip(); hover(view); key.turning(true); tools.sync(view); return }
     sync(view)
@@ -146,7 +163,6 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   game.on(change)
 
   // ── клавиши ──
-  const pause = () => {}
   screens.onEscape = () => { if (!game.drop()) pause() }
   addEventListener('keydown', (e) => {
     if (screens.open || !game.view.run || e.ctrlKey || e.altKey || e.metaKey) return
@@ -157,6 +173,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     else if (code === 'KeyR') game.refresh()
     else if (code === 'KeyX') game.demolishMode()
     else if (code === 'KeyZ') game.undo()
+    else if (code === 'KeyH') book()
     else if (code === 'Space') { e.preventDefault(); game.launch() }
     else if (code === 'KeyF') set({ speed: settings.speed === 1 ? 2 : settings.speed === 2 ? 4 : 1 })
     else if ((code === 'KeyQ' || code === 'KeyE') && ring !== null) game.rotate(ring, code === 'KeyE' ? 1 : -1)
@@ -168,7 +185,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   const anchors: Partial<Record<Anchor, () => Element | null | undefined>> = {
     offers: () => tray.row, offer1: () => tray.row.children[0], forecast: () => key.board, key: () => key.key, moon: () => moon.disk, spring: () => spring.el, refresh: () => tools.refresh,
     coins: () => counter.sign, chime: () => counter.bell, stand: () => stand.el, shaft: () => shaft.el, silver: () => tray.silver(), road: () => moon.road.parentElement,
-    doors: choice.doors,
+    doors: choice.doors, heart: menu.heart, steps: menu.steps,
   }
   return {
     sync,
@@ -176,6 +193,6 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     // Под открытым экраном приборы не видны, а предметы самого экрана видны.
     anchor: (name) => (screens.open && !SCREENS.has(name) ? null : box(anchors[name]?.())),
     refuse: (why) => refusal(refusals[why], mouse),
-    menu: () => {},
+    menu: menu.open,
   }
 }

@@ -25,7 +25,7 @@ h1,h2,h3{margin:0;font:400 var(--xl)/1.1 var(--title)}
 /* Большая пластина с резными углами: подсказка, прогноз, записки. */
 .framed,.tip,.hint{background:none;border:.1rem solid #0000;border-image:url(/ui/tip.webp) 60 fill/1.9rem;border-radius:.5rem;outline:0;box-shadow:0 .5rem 1.3rem #000a}
 /* Латунная кнопка: потёртый металл с фаской. */
-.brass{position:relative;padding:.55rem 1.8rem .65rem;color:#33200a;font:400 var(--l)/1.15 var(--title);text-shadow:0 .06em 0 #ffeab8aa;border:solid transparent;border-width:.95rem 1.5rem;border-image:url(/ui/button.webp) 80 130 fill/1rem 1.6rem;transition:transform .12s,filter .12s;filter:drop-shadow(0 .25rem .3rem #0008)}
+.brass{position:relative;padding:.55rem 1.8rem .65rem;color:#2b1804;font:400 var(--l)/1.15 var(--title);text-shadow:0 .06em 0 #ffeab8cc;border:solid transparent;border-width:.95rem 1.5rem;border-image:url(/ui/button.webp) 80 130 fill/1rem 1.6rem;transition:transform .12s,filter .12s;filter:drop-shadow(0 .25rem .3rem #0008)}
 .brass>span{display:block;margin:-.55rem -.9rem;white-space:nowrap}
 .brass:hover{filter:drop-shadow(0 .35rem .4rem #0008) brightness(1.14);transform:translateY(-.1rem)}
 .brass:active{transform:translateY(.14rem);filter:brightness(.92)}
