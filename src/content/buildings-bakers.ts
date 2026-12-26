@@ -3,12 +3,12 @@ import type { BuildingDef } from '../core/types.ts'
 // Пекари: длинная цепочка товара. Сила в порядке: поле, мельница, пекарня, лавка. Ломается, если звенья перепутать.
 // Каждое звено приносит немного и само по себе: иначе до готовой цепочки ни одно из них не хочется ставить.
 export const bakers: readonly BuildingDef[] = [
-  // Каждое зерно к концу цепочки стоит 6 или 12 монет, поэтому второе поле лучше второго дома.
+  // Поставленное рано кормит всю цепочку: к концу ратуши одно поле кладёт одиннадцать зёрен вместо трёх.
   { id: 'field', name: 'Поле', guild: 'bakers', kind: 'garden', rarity: 'copper', note: 0,
-    text: 'Кладёт {0.amount:grain}.',
+    text: 'Кладёт {0.amount.base:grain} и ещё {0.amount.per} за каждые {0.amount.step} единицы [[рост|роста]].',
     master: 'Когда срабатывает [[сосед|соседний]] сад, кладёт ещё {1.amount:grain}.',
     effects: [
-      { when: 'activate', do: { type: 'put', good: 'grain', amount: [3, 6, 9] } },
+      { when: 'activate', do: { type: 'put', good: 'grain', amount: { base: [3, 6, 9], per: 1, step: 3, count: { of: 'growth', in: { area: 'self' } } } } },
       { master: true, when: 'activate', from: { area: 'near', kind: 'garden' }, do: { type: 'put', good: 'grain', amount: 2 } },
     ] },
   { id: 'mill', name: 'Мельница', guild: 'bakers', kind: 'workshop', rarity: 'copper', note: 2,

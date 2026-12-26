@@ -9,9 +9,9 @@ const order = (s: RunState) => core.forecast(s).steps.map((x) => x.uid)
 const events = <T extends GameEvent['type']>(s: RunState, type: T) => core.forecast(s).log.events.filter((e): e is Extract<GameEvent, { type: T }> => e.type === type)
 const hand = (s: RunState) => events(s, 'hand').filter((e) => e.how !== 'step').map((e) => [e.how, e.from, e.to])
 
-test('пример из GDD, раздел 7: 76 монет', () => {
+test('пример из GDD, раздел 7: 90 монет', () => {
   const f = core.forecast(town([['chapel', 1, 1], ['field', 1, 2], ['mill', 1, 3], ['alarm', 1, 5], ['market', 1, 6], ['field', 2, 1], ['bakery', 2, 3], ['tavern', 2, 5]], {}, { shaft: shaft('scales') }))
-  assert.equal(f.coins, 76)
+  assert.equal(f.coins, 90)
   assert.equal(f.chime, 1.7)
   assert.deepEqual(f.wasted, { bread: 2 })
   assert.deepEqual(f.steps.map((s) => [s.uid, s.by]), [[1, 'hand'], [6, 'hand'], [2, 'hand'], [3, 'hand'], [7, 'hand'], [4, 'hand'], [8, 'launch'], [8, 'hand'], [5, 'hand']])
@@ -90,14 +90,14 @@ test('порядок откликов: здание, знак, другие зд
 })
 
 test('полдень: сначала эффекты, потом рост, товар пропадает, звон падает', () => {
-  const s = town([['field', 1, 1, 1, 4], ['warehouse', 1, 2], ['chapel', 1, 3], ['bed', 1, 5, 1, 2]], {}, { shaft: shaft('broom', 'flywheel') })
+  const s = town([['field', 1, 1, 1, 2], ['warehouse', 1, 2], ['chapel', 1, 3], ['bed', 1, 5, 1, 2]], {}, { shaft: shaft('broom', 'flywheel') })
   const f = core.forecast(s), next = run(s, { type: 'launch' })
   // Склад прячет 2 зерна из 3 раньше, чем метёлка считает непроданное: здания откликаются до шестерён.
   assert.equal(f.coins, 4 + 1)
   assert.deepEqual(f.wasted, { grain: 1 })
   assert.deepEqual(next.kept, { grain: 4 })
   assert.equal(next.carried, 0.13)
-  assert.deepEqual([next.rings[0]![0]!.growth, next.rings[0]![4]!.growth], [5, 3])
+  assert.deepEqual([next.rings[0]![0]!.growth, next.rings[0]![4]!.growth], [3, 3])
   assert.equal(events(next, 'start')[0]!.chime, 1.13)
 })
 

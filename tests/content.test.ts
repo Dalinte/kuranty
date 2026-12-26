@@ -50,8 +50,8 @@ test('шаблоны заполняются на трёх уровнях, тер
   for (const h of [...c.gears, ...c.signs, ...c.hourRules, ...c.hands]) check(h.id, h.text, h.effects)
   for (const x of [...c.guilds, ...c.rewards, ...c.wheels, ...c.towers, ...c.steps.map((s) => ({ id: `ступень ${s.step}`, text: s.text }))]) check(x.id, x.text)
   const text = (id: string, level: Level) => { const b = c.buildings.find((x) => x.id === id)!; return c.describe(b.text, b.effects, level) }
-  assert.equal(text('field', 1), 'Кладёт 3 зерна.')
-  assert.equal(text('field', 2), 'Кладёт 6 зёрен.')
+  assert.equal(text('field', 1), 'Кладёт 3 зерна и ещё 1 за каждые 3 единицы [[рост|роста]].')
+  assert.equal(text('field', 2), 'Кладёт 6 зёрен и ещё 1 за каждые 3 единицы [[рост|роста]].')
   assert.equal(text('chapel', 1), 'Добавляет 0,5 [[звон|звона]].')
   assert.equal(text('post', 1), '[[запуск|Запускает]] здание напротив.')
   assert.equal(text('post', 2), 'Дважды [[запуск|запускает]] здание напротив.')

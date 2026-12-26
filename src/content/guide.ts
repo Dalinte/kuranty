@@ -29,7 +29,7 @@ export const lessons: readonly LessonDef[] = [
 
   { id: 'choose', turn: 2, at: 'offers', until: 'picked', text: 'Теперь выбери одно здание из трёх.' },
   { id: 'try', turn: 2, at: 'cell', until: 'placed', text: 'Веди здание по участкам: число покажет, как изменится доход.' },
-  { id: 'moon', turn: 2, at: 'moon', arrives: true, text: 'Луна показывает, сколько оборотов осталось до платы.' },
+  { id: 'moon', turn: 2, at: 'moon', arrives: true, text: 'Луна показывает, сколько оборотов осталось. Не соберёшь плату к сроку, и часы остановятся.' },
 
   { id: 'chime', turn: 3, at: 'chime', arrives: true, text: 'Часовня добавляет [[звон]]. Он умножает монеты, которые придут позже, поэтому ставь колокол до рынка.' },
   { id: 'undo', turn: 3, at: 'undo', arrives: true, text: 'Передумал? Щёлкни сюда, и последнее действие хода отменится.' },
