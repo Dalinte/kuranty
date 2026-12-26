@@ -3,13 +3,13 @@ import { earlyHint, lessons, openings } from '../content/guide.ts'
 import type { Anchor, LessonDef, RunState, System } from '../core/types.ts'
 import { Guide } from '../ui/guide.ts'
 import type { Place } from '../ui/tip.ts'
-import type { Dial, Ui, View } from './contract.ts'
+import type { Dial, Ui, UiSound, View } from './contract.ts'
 import type { GameHost } from './game.ts'
 
 /** Где стоит подсказка о новой системе. */
 const SPOTS: Record<System, Anchor> = { heart: 'heart', silver: 'silver', gears: 'stand', forks: 'doors', signs: 'sign', special: 'road', steps: 'steps' }
 
-export function createTutorial(host: GameHost, ui: Ui, dial: Dial) {
+export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: UiSound) => void) {
   const { game } = host
   const guide = new Guide([...game.view.profile.hints], (seen) => host.hints(seen))
 
@@ -30,12 +30,16 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial) {
     }
   }
   /** На экране только то, о чём уже рассказано. Прибор въезжает, когда до его записки дошла очередь. */
+  let veiled = new Set<Anchor>()
   function veil(run: RunState | null = game.view.run) {
     const hidden = new Set<Anchor>()
     if (run?.setup.script && guide.enabled) {
       for (const l of lessons) if (l.arrives && !guide.has(l.id) && (l.turn > turn || guide.waits(l.id))) hidden.add(l.at)
       if (run.hour < 2) hidden.add('early')
     }
+    // Прибор въезжает со щелчком шестерни: игрок повернётся к нему раньше, чем прочтёт записку. Кольца стоят на месте, им щёлкать нечем.
+    if (hidden.size && [...veiled].some((p) => p !== 'ring' && !hidden.has(p))) sound('gear')
+    veiled = hidden
     host.lock(hidden)
     ui.veil(hidden)
   }

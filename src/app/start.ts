@@ -47,7 +47,7 @@ export async function start(stage: Stage, root: HTMLElement) {
 
   onSettings((s) => { if (!frozen) stage.speed = s.speed })
   if (ui) {
-    const tutorial = createTutorial(host, ui, dial), { guide } = tutorial
+    const tutorial = createTutorial(host, ui, dial, sound), { guide } = tutorial
     lessonsHear = tutorial.heard
     parts.push({ sync() {}, event(e) { if (e.type === 'noon' || e.type === 'paid') tutorial.heard(e.type, false) } })
     onSettings((s) => {
