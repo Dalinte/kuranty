@@ -3,7 +3,7 @@ import type { StepDef, TowerDef } from '../core/types.ts'
 // Порядок здесь меняется сам: внутреннее кольцо догоняет стрелку, внешнее бежит навстречу. Ставь здание туда, где оно окажется завтра.
 const astro: TowerDef = { id: 'astro', name: 'Астрономические часы', sectors: 12, rings: 3,
   text: 'Каждый полдень внутреннее кольцо поворачивается вперёд, а внешнее назад. Десять плат.',
-  payments: [20, 70, 180, 400, 850, 1650, 2900, 4700, 7500, 11500], special: [5, 10], signs: 5,
+  payments: [20, 70, 185, 425, 900, 1775, 3150, 5150, 8250, 12700], special: [5, 10], signs: 5,
   start: [{ ring: 0, sector: 1 }, { ring: 1, sector: 2 }, { ring: 1, sector: 7 }],
   rubies: { hour: 1, special: 1, win: 12 },
   mods: { freeRotations: { add: 1 } },
