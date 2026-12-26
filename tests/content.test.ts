@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import * as c from '../src/content/index.ts'
+import type { Effect, Level, Opens, Select } from '../src/core/types.ts'
+
+const ids = (list: readonly { id: string }[]) => list.map((x) => x.id)
+const known = { buildings: ids(c.buildings), gears: ids(c.gears), signs: ids(c.signs), guilds: ids(c.guilds), hands: ids(c.hands), towers: ids(c.towers) }
+const exists = (list: readonly string[], id: string, where: string) => assert.ok(list.includes(id), `${where}: нет «${id}»`)
+const holders = [...c.buildings, ...c.gears, ...c.signs, ...c.hourRules, ...c.hands]
+
+test('имена не повторяются', () => {
+  for (const list of [c.buildings, c.gears, c.signs, c.hourRules, c.hands, c.towers, c.guilds, c.wheels, c.goods, c.rewards, c.lessons]) assert.equal(new Set(ids(list)).size, list.length)
+})
+
+test('все ссылки ведут на существующее', () => {
+  const select = (s: Select | undefined, where: string) => { if (s?.id) exists(known.buildings, s.id, where); if (s?.guild) exists(known.guilds, s.guild, where) }
+  for (const h of holders) for (const e of (h.effects ?? []) as readonly Effect[]) {
+    select(e.from, h.id)
+    select(e.to, h.id)
+    if (e.do.type === 'sprout') exists(known.buildings, e.do.building, h.id)
+  }
+  for (const b of c.buildings) if (b.guild) exists(known.guilds, b.guild, b.id)
+  for (const g of c.guilds) exists(known.buildings, g.starter, g.id)
+  for (const t of c.towers) {
+    for (const cell of t.start) assert.ok(cell.ring < t.rings && cell.sector < t.sectors, t.id)
+    for (const h of t.special) assert.ok(h >= 1 && h <= t.payments.length, t.id)
+    assert.equal(new Set(t.start.map((x) => `${x.ring}:${x.sector}`)).size, 3)
+  }
+  for (const w of c.wheels) { if (w.parent) exists(ids(c.wheels), w.parent, w.id); if (w.needsWin) exists(known.towers, w.needsWin, w.id) }
+  for (const offer of c.firstRunOffers) { assert.equal(new Set(offer).size, offer.length); for (const id of offer) exists(c.firstRunPool, id, 'первый забег') }
+  for (const id of c.firstRunPool) { exists(known.buildings, id, 'первый забег'); assert.equal(c.buildings.find((b) => b.id === id)!.rarity, 'copper', id) }
+})
+
+test('колёса открывают каждую шестерню, знак, общее здание, гильдию, башню и стрелку ровно один раз', () => {
+  const opens: Opens[] = [c.startOpen, ...c.wheels.map((w) => w.opens)]
+  for (const key of ['gears', 'signs', 'guilds', 'towers', 'hands'] as const) assert.deepEqual(opens.flatMap((o): readonly string[] => o[key] ?? []).sort(), [...known[key]].sort(), key)
+  assert.deepEqual(opens.flatMap((o) => o.buildings ?? []).sort(), c.buildings.filter((b) => !b.guild).map((b) => b.id).sort())
+})
+
+test('шаблоны заполняются на трёх уровнях, термины есть в словаре, строки короткие', () => {
+  const check = (where: string, text: string, effects?: readonly Effect[], level?: Level) => {
+    const out = c.describe(text, effects, level), plain = out.replace(/\[\[(?:[^\]|]+\|)?([^\]]+)\]\]/g, '$1')
+    for (const [, key] of out.matchAll(/\[\[([^\]|]+)/g)) assert.ok(c.terms[key!], `${where}: нет термина «${key}»`)
+    assert.doesNotMatch(plain, /[{}[\]]|undefined|NaN| {2}| [.,]/, where)
+    assert.ok(plain.length <= 115, `${where}: длинно, ${plain.length}: ${plain}`)
+    if (plain) assert.match(plain[0]!, /[А-ЯЁ0-9]/, where)
+    return out
+  }
+  for (const b of c.buildings) for (const level of [1, 2, 3] as const) { check(b.id, b.text, b.effects, level); check(b.id, b.master, b.effects, level) }
+  for (const h of [...c.gears, ...c.signs, ...c.hourRules, ...c.hands]) check(h.id, h.text, h.effects)
+  for (const x of [...c.guilds, ...c.rewards, ...c.wheels, ...c.towers, ...c.steps.map((s) => ({ id: `ступень ${s.step}`, text: s.text }))]) check(x.id, x.text)
+  const text = (id: string, level: Level) => { const b = c.buildings.find((x) => x.id === id)!; return c.describe(b.text, b.effects, level) }
+  assert.equal(text('field', 1), 'Кладёт 3 зерна.')
+  assert.equal(text('field', 2), 'Кладёт 6 зёрен.')
+  assert.equal(text('chapel', 1), 'Добавляет 0,5 [[звон|звона]].')
+  assert.equal(text('post', 1), '[[запуск|Запускает]] здание напротив.')
+  assert.equal(text('post', 2), 'Дважды [[запуск|запускает]] здание напротив.')
+})

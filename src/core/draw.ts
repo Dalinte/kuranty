@@ -40,9 +40,9 @@ export function drawOffers(d: Draft, rules: Rules): Offer[] {
 }
 
 /** Разные открытые шестерни не с вала. Нет подходящего металла: берём любую из разрешённых. */
-function drawGears(d: Draft, r: RngState, count: number, metals: readonly Rarity[]): GearId[] {
+function drawGears(d: Draft, r: RngState, count: number, metals: readonly Rarity[], taken: readonly GearId[] = []): GearId[] {
   const out: GearId[] = []
-  const rest = () => gears.filter((g) => d.setup.open.gears.includes(g.id) && metals.includes(g.rarity) && !out.includes(g.id) && !d.shaft.some((x) => x.id === g.id))
+  const rest = () => gears.filter((g) => d.setup.open.gears.includes(g.id) && metals.includes(g.rarity) && !out.includes(g.id) && !taken.includes(g.id) && !d.shaft.some((x) => x.id === g.id))
   for (let list = rest(); out.length < count && list.length; list = rest()) {
     let rarity: Rarity | null = roll(r, gearDraw, d.hour), found: typeof list = []
     for (; rarity && !found.length; rarity = lower[rarity]) found = list.filter((g) => g.rarity === rarity)
@@ -123,7 +123,8 @@ export function drawReward(d: Draft, id: RewardId): Choice | null {
   }
 }
 
+/** Подарок приходит, когда витрина уже лежит, поэтому её шестерни не повторяет. */
 export const firstGear = (d: Draft): Choice | null => {
-  const options = drawGears(d, d.rng.reward, 3, ['copper'])
+  const options = drawGears(d, d.rng.reward, 3, ['copper'], d.stand.map((x) => x.id))
   return options.length ? { type: 'gear', options } : null
 }

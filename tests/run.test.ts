@@ -1,0 +1,259 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { buildings, gears, towers } from '../src/content/index.ts'
+import { core, signLayouts } from '../src/core/index.ts'
+import { buyWheel, canBuy, finishRun, firstRun, fresh, remember, unlocked } from '../src/core/profile.ts'
+import { int, makeRng, pick, type RngState } from '../src/core/rng.ts'
+import type { Basket, Command, Log, RunSetup, RunState } from '../src/core/types.ts'
+import { everything, run, setup, shaft, systems, town } from './kit.ts'
+
+const freeze = <T>(x: T): T => { if (x && typeof x === 'object' && !Object.isFrozen(x)) { Object.freeze(x); Object.values(x).forEach(freeze) } return x }
+const refusal = (s: RunState, c: Command) => { const r = core.apply(s, c); return r.ok ? 'ok' : r.why }
+const rich = (s: RunState): RunState => ({ ...s, coins: 1e6 })
+const def = (id: string) => buildings.find((b) => b.id === id)!
+const size = (b: Basket) => Object.values(b).reduce((a, n) => a + n, 0)
+
+// ── случайный игрок ──
+function anything(r: RngState, s: RunState): Command {
+  const at = () => ({ ring: int(r, 0, s.rings.length - 1), sector: int(r, 0, s.rings[0]!.length - 1) })
+  if (s.phase === 'choice') return pick<Command>(r, [{ type: 'choose', option: int(r, -1, 2), at: at(), sector: int(r, 0, s.signs.length - 1) }, { type: 'dropGear', slot: int(r, 0, 5) }])
+  const offer = int(r, 0, 2), o = s.offers[offer]
+  return pick<Command>(r, [
+    { type: 'build', offer, at: { ring: int(r, 0, s.rings.length - 1), sector: o?.sector ?? at().sector } }, { type: 'build', offer: 'pocket', at: at() },
+    { type: 'build', offer, at: at() }, { type: 'stash', offer }, { type: 'rotate', ring: int(r, 0, s.rings.length - 1), by: pick(r, [1, -1] as const) }, { type: 'refresh' },
+    { type: 'demolish', at: at() }, { type: 'buyGear', item: int(r, 0, 3) }, { type: 'dropGear', slot: int(r, 0, 5) }, { type: 'moveGear', from: int(r, 0, 5), to: int(r, 0, 5) },
+    { type: 'launch' }, { type: 'launch' }, { type: 'launch' }, { type: 'payEarly' },
+  ])
+}
+
+function sound(s: RunState) {
+  const rules = core.rules(s), all = s.rings.flat().flatMap((b) => (b ? [b] : [])), uids = [...all, ...s.shaft].map((x) => x.uid)
+  assert.equal(new Set(uids).size, uids.length, 'номера повторяются')
+  assert.ok(uids.every((u) => u < s.nextUid))
+  assert.ok(Number.isInteger(s.coins) && s.coins >= 0 && Number.isInteger(s.coils) && s.coils >= 0, `монеты ${s.coins}, витки ${s.coils}`)
+  assert.ok(size(s.kept) >= 0 && Object.values(s.kept).every((n) => Number.isInteger(n) && n! > 0))
+  assert.ok(all.every((b) => b.level >= 1 && b.level <= 3 && Number.isInteger(b.growth) && b.growth >= 0))
+  for (const b of all) if (def(b.id).rarity === 'gold') assert.equal(all.filter((x) => x.id === b.id).length, 1, b.id)
+  assert.ok(s.shaft.length <= rules.gearSlots && new Set(s.shaft.map((g) => g.id)).size === s.shaft.length)
+  assert.ok(s.stand.length <= rules.standSize)
+  assert.equal(new Set(s.offers.flatMap((o) => (o ? [o.id] : []))).size, s.offers.filter(Boolean).length)
+  assert.ok(s.built <= rules.builds && s.turn >= 1 && s.turn <= rules.turnsPerHour)
+  assert.equal(s.phase === 'choice', s.choices.length > 0)
+}
+
+/** Журнал сходится сам с собой: по нему идут счётчики, сцена и звук. */
+function tells(log: Log, before: RunState, max: number) {
+  let t = 0, total = 0, chime: number | null = null, order = 0, coils = before.coils
+  for (const e of log.events) {
+    assert.ok(e.t >= t - 1e-9 && e.t <= log.duration + 1e-9, `${e.type}: время идёт назад`)
+    t = e.t
+    if (log.beat) { const n = e.t / (log.beat / 8); assert.ok(Math.abs(n - Math.round(n)) < 1e-6, 'мимо восьмой доли') }
+    if (e.type === 'start') chime = e.chime
+    if (e.type === 'chime') { assert.equal(e.before, chime); chime = e.after }
+    if (e.type === 'coins') { total += e.amount; assert.equal(e.total, total); assert.equal(e.chime, chime); assert.equal(e.amount, Math.floor(e.base * e.chime + 1e-6)) }
+    if (e.type === 'activate') assert.equal(e.order, ++order)
+    if (e.type === 'noon') assert.equal(e.coins, total)
+    if (e.type === 'coils') { coils += e.amount; assert.equal(e.total, coils) }
+    if ('basket' in e) assert.ok(size(e.basket) <= max && Object.values(e.basket).every((n) => n! > 0), 'корзина')
+  }
+}
+
+test('2000 случайных команд не ломают правил, прогноз равен обороту, состояние переживает JSON', () => {
+  const r = makeRng('random')
+  let legal = 0, launches = 0, wins = 0
+  for (let game = 0; legal < 2000; game++) {
+    const features = ['pocket', 'wideStand', 'firstGear', 'freeLook'] as const
+    const guilds = pick(r, [['bakers', 'ringers'], ['clockmakers', 'gardeners'], ['gardeners', 'ringers'], ['bakers', 'clockmakers']] as const)
+    let s = core.start(setup({ seed: `g${game}`, tower: pick(r, towers).id, hand: pick(r, ['hour', 'minute', 'heavy', 'lame', 'reverse', 'generous'] as const), guilds, step: int(r, 0, 5), open: { ...everything, features } })).state
+    sound(s)
+    for (let i = 0; i < 1500 && s.phase !== 'won' && s.phase !== 'lost' && legal < 2000; i++) {
+      // Наугад до последнего часа не дойти, поэтому монеты на плату иногда приходят сами.
+      if (s.phase === 'build' && int(r, 0, 9) < 8) s = { ...s, coins: Math.max(s.coins, s.plan.payment) }
+      const c = anything(r, s), text = JSON.stringify(s), out = core.apply(freeze(s), c)
+      assert.equal(JSON.stringify(s), text, `${c.type} изменил переданное состояние`)
+      if (!out.ok) continue
+      legal++
+      sound(out.state)
+      tells(out.log, s, core.rules(s).basketMax)
+      if (c.type === 'launch') {
+        launches++
+        const f = core.forecast(s), noon = out.log.events.find((e) => e.type === 'noon')!
+        assert.equal(f.coins, noon.coins)
+        assert.deepEqual(f.wasted, noon.wasted)
+        assert.deepEqual(f.log.events, out.log.events.slice(0, f.log.events.length))
+        assert.equal(f.steps.length, f.log.events.filter((e) => e.type === 'activate').length)
+      }
+      assert.deepEqual(core.apply(JSON.parse(text), c), out)
+      s = out.state
+    }
+    if (s.phase === 'won') wins++
+  }
+  assert.ok(launches > 200 && wins > 0, `оборотов ${launches}, побед ${wins}`)
+})
+
+test('одинаковое зерно и команды дают одинаковый забег', () => {
+  const play = (seed: string) => {
+    const r = makeRng('same')
+    let s = core.start(setup({ seed })).state
+    for (let i = 0; i < 400; i++) { const out = core.apply(s.phase === 'build' ? rich(s) : s, anything(r, s)); if (out.ok) s = out.state }
+    return s
+  }
+  assert.deepEqual(play('a'), play('a'))
+  assert.notDeepEqual(play('a').offers, play('b').offers)
+})
+
+test('preview не меняет состояние и показывает разницу', () => {
+  const s = freeze(town([['field', 1, 1], ['market', 1, 5], ['alarm', 1, 3]], {}, { built: 0, offers: [{ id: 'mill', sector: null }, { id: 'fair', sector: 6 }, null], coils: 1 })), text = JSON.stringify(s)
+  const build = { type: 'build', offer: 0, at: { ring: 0, sector: 1 } } as const, p = core.preview(s, [build])
+  assert.ok(p.ok)
+  // Витка за безделье больше нет, зато мельница утроила цену зерна.
+  assert.deepEqual([p.diff, p.coils, p.uid, p.gains], [core.forecast(run(s, build)).coins - core.forecast(s).coins, 0, 4, { 2: p.diff }])
+  assert.ok(p.diff > 0)
+  const turn = { type: 'rotate', ring: 0, by: 1 } as const
+  const two = core.preview(s, [turn, turn])
+  assert.ok(two.ok && two.coils === 1) // первый поворот часовой стрелки бесплатный
+  assert.deepEqual(core.preview(s, [turn, turn, turn]), { ok: false, why: 'noCoils' })
+  const alarm = core.preview({ ...s, offers: [{ id: 'alarm', sector: null }] }, [{ ...build, at: { ring: 0, sector: 3 } }])
+  assert.ok(alarm.ok && alarm.launches[0] === 2)
+  assert.equal(JSON.stringify(s), text)
+})
+
+test('отказы', () => {
+  const s = town([['field', 1, 1], ['oven', 1, 2], ['house', 1, 3, 3]], {}, { built: 0, coils: 0, offers: [{ id: 'field', sector: null }, { id: 'oven', sector: 4 }, { id: 'house', sector: null }], rotations: 1 })
+  const build = (offer: number | 'pocket', sector: number): Command => ({ type: 'build', offer, at: { ring: 0, sector } })
+  assert.equal(refusal(s, build(0, 1)), 'cellTaken')
+  assert.equal(refusal(s, build(0, 0)), 'ok')
+  assert.equal(refusal(s, build(1, 4)), 'onlyOne')
+  assert.equal(refusal(s, build(1, 1)), 'ok') // улучшение не ждёт своего сектора
+  assert.equal(refusal(s, build(2, 2)), 'topLevel')
+  assert.equal(refusal(s, build('pocket', 5)), 'noOffer')
+  assert.equal(refusal({ ...s, offers: [{ id: 'fair', sector: 4 }] }, build(0, 5)), 'wrongTime')
+  assert.equal(refusal({ ...s, pocket: 'fair' }, build('pocket', 5)), 'ok')
+  assert.equal(refusal({ ...s, built: 1 }, build(0, 5)), 'noBuildsLeft')
+  assert.equal(refusal(s, { type: 'rotate', ring: 0, by: 1 }), 'noCoils')
+  assert.equal(refusal(s, { type: 'demolish', at: { ring: 2, sector: 0 } }), 'cellEmpty')
+  assert.equal(refusal(s, { type: 'payEarly' }), 'noCoins')
+  assert.equal(refusal(s, { type: 'choose', option: 0 }), 'notNow')
+  assert.equal(refusal({ ...s, shaft: shaft('oil', 'fork', 'loupe', 'can', 'gong'), coils: 9, stand: [{ id: 'broom', price: 4 }] }, { type: 'buyGear', item: 0 }), 'shaftFull')
+})
+
+test('цены: повороты, обновления, шестерни, лишние витки', () => {
+  let s = town([['house', 1, 1]], {}, { built: 0, coils: 10, stand: [{ id: 'broom', price: 4 }] })
+  s = run(s, { type: 'rotate', ring: 0, by: 1 }, { type: 'rotate', ring: 0, by: -1 })
+  assert.equal(s.coils, 9)
+  s = run(s, { type: 'refresh' }, { type: 'refresh' })
+  assert.equal(s.coils, 6)
+  s = run(s, { type: 'buyGear', item: 0 }, { type: 'dropGear', slot: 0 })
+  assert.equal(s.coils, 4)
+  assert.equal(run(s, { type: 'launch' }).coils, 4 + 1 + 3) // виток за ход без стройки и новый ход
+  assert.equal(run({ ...s, coils: 14 }, { type: 'launch' }).coils, 14)
+})
+
+test('плата, досрочная плата, награда, развилка, новый час', () => {
+  const s = core.start(setup()).state
+  assert.equal(s.plan.reward, 'gear')
+  const early = run({ ...s, turn: 2, revolution: 2, coins: 25, coils: 9 }, { type: 'payEarly' })
+  assert.equal(early.coils, 9 + 12)
+  assert.deepEqual(early.choices.map((c) => c.type), ['gear', 'fork'])
+  const fork = run(early, { type: 'choose', option: 0 })
+  assert.equal(fork.shaft.length, 1)
+  assert.equal(refusal(fork, { type: 'choose', option: -1 }), 'badTarget')
+  const [easy, hard] = (fork.choices[0] as Extract<RunState['choices'][number], { type: 'fork' }>).options
+  assert.deepEqual([easy.rules.length, hard.rules.length], [0, 1])
+  const next = run(fork, { type: 'choose', option: 1 })
+  assert.deepEqual([next.phase, next.hour, next.turn, next.coins, next.plan], ['build', 2, 1, 0, hard])
+  assert.equal(next.coils, 21) // запас сверх предела не сгорает и не растёт
+
+  const lost = run({ ...town([]), turn: 3 }, { type: 'launch' })
+  assert.equal(lost.phase, 'lost')
+  const saved = run({ ...town([]), turn: 3, shaft: shaft('fuse') }, { type: 'launch' })
+  assert.deepEqual([saved.phase, saved.turn, saved.shaft.length], ['build', 3, 0])
+  assert.equal(run(saved, { type: 'launch' }).phase, 'lost')
+  const won = run(rich({ ...town([]), hour: 8, turn: 3 }), { type: 'launch' })
+  assert.equal(won.phase, 'won')
+  assert.equal(refusal(won, { type: 'launch' }), 'notNow')
+})
+
+test('награды ставятся в город, примерка чертежа и знака не двигает забег', () => {
+  const wait = (choice: RunState['choices'][number]): RunState => ({ ...town([['house', 1, 1], ['market', 1, 3]]), phase: 'choice', choices: [choice], stats: { ...core.start(setup()).state.stats, hoursPaid: 1 }, road: core.start(setup()).state.road.map((p) => p ?? { payment: 70, rules: [], reward: 'gear' }) })
+  const at = { ring: 0, sector: 0 }
+  const blueprint = wait({ type: 'blueprint', options: ['fair', 'fountain', 'theatre'] })
+  const p = core.preview(blueprint, [{ type: 'choose', option: 1, at: { ring: 1, sector: 5 } }])
+  assert.ok(p.ok && p.uid === 3)
+  assert.deepEqual(core.preview(blueprint, [{ type: 'choose', option: 1, at }]), { ok: false, why: 'cellTaken' })
+  assert.equal(run(blueprint, { type: 'choose', option: 1, at: { ring: 1, sector: 5 } }).rings[1]![5]!.id, 'fountain')
+  const master = wait({ type: 'master' }), up = core.preview(master, [{ type: 'choose', option: 0, at }])
+  assert.ok(up.ok && up.diff === 3)
+  assert.equal(run(master, { type: 'choose', option: 0, at }).rings[0]![0]!.level, 2)
+  const sign = wait({ type: 'sign', options: ['double'] }), twice = core.preview(sign, [{ type: 'choose', option: 0, sector: 0 }])
+  assert.ok(twice.ok && twice.diff === 3)
+  assert.equal(run(sign, { type: 'choose', option: 0, sector: 0 }).signs[0], 'double')
+  assert.equal(run(sign, { type: 'choose', option: -1 }).hour, 2)
+})
+
+test('дорога: постоянные особые часы известны сразу, правила не повторяются, ступени складываются', () => {
+  for (let i = 0; i < 60; i++) {
+    const { state } = core.start(setup({ seed: `d${i}`, tower: 'station', step: 5 }))
+    const [a, b, c] = [3, 7, 11].map((h) => state.road[h]!)
+    assert.deepEqual([a!.rules.length, b!.rules.length, c!.rules.length, c!.reward], [1, 1, 2, null])
+    assert.notEqual(a!.rules[0], b!.rules[0])
+    assert.equal(new Set(c!.rules).size, 2)
+    assert.equal(state.road.filter((h) => h).length, 4)
+    assert.equal(state.road[0]!.payment, 35)
+    assert.equal(state.signs.filter(Boolean).length, 8)
+    assert.equal(core.rules(state).coilsMax, 7)
+  }
+  assert.deepEqual(core.start(setup()).state.signs, signLayouts(setup())[0])
+})
+
+test('системы открываются по одной', () => {
+  const early = (...open: typeof systems) => core.start(setup({ open: { ...everything, systems: open } })).state
+  assert.deepEqual(early('heart', 'silver', 'gears').road.map((h) => h!.reward), ['blueprint', 'gear', 'blueprint', 'gear', 'blueprint', 'gear', 'blueprint', null])
+  const forks = early('heart', 'silver', 'gears', 'forks')
+  assert.ok(forks.signs.every((x) => !x) && forks.road[3] === null)
+  assert.equal(early().stand.length, 0)
+})
+
+test('подаренная шестерня не повторяет витрину', () => {
+  for (let i = 0; i < 60; i++) {
+    const s = core.start(setup({ seed: `f${i}`, open: { ...everything, features: ['firstGear'] } })).state, gift = s.choices[0]
+    assert.ok(s.phase === 'choice' && gift?.type === 'gear' && gift.options.length === 3)
+    assert.ok(gift.options.every((id) => !s.stand.some((x) => x.id === id)))
+    assert.deepEqual([run(s, { type: 'choose', option: 0 }).hour, run(s, { type: 'choose', option: 0 }).phase], [1, 'build'])
+  }
+})
+
+test('первый забег: одно поле, заданные часы, награда чертёж из меди', () => {
+  const first = core.start(firstRun('x')).state
+  assert.deepEqual(first.rings.flat().flatMap((b) => (b ? [b.id] : [])), ['field', 'market'])
+  assert.deepEqual(first.offers, [{ id: 'mill', sector: null }])
+  let s = run(rich({ ...first, turn: 3, revolution: 3 }), { type: 'launch' })
+  assert.equal(s.choices.length, 1)
+  assert.ok(s.choices[0]!.type === 'blueprint' && s.choices[0]!.options.every((id) => def(id).rarity === 'copper'))
+  s = run(s, { type: 'choose', option: -1 })
+  assert.deepEqual(s.offers.map((o) => o!.id), ['barn', 'pier', 'house'])
+})
+
+test('профиль: рубины, покупки, открытия', () => {
+  let p = fresh()
+  assert.deepEqual([unlocked(p).towers, unlocked(p).hands, unlocked(p).guilds], [['kitchen'], ['hour'], ['bakers', 'ringers']])
+  assert.equal(canBuy(p, 'mainspring'), 'owned')
+  assert.equal(canBuy(p, 'station'), 'parent')
+  assert.equal(canBuy(p, 'townhall'), 'win')
+  assert.equal(canBuy(p, 'gardeners'), 'rubies')
+  const start = core.start(firstRun('x')).state, won = { ...start, phase: 'won' as const, revolution: 12, stats: { ...start.stats, hoursPaid: 4 } }
+  const end = finishRun(p, won)
+  assert.equal(end.rubies, 8)
+  assert.deepEqual(end.opened, ['heart', 'silver', 'gears', 'steps'])
+  p = end.profile
+  assert.deepEqual([p.runs, p.rubies, p.wins, p.records.fastestWin, unlocked(p).topStep], [1, 8, { kitchen: 0 }, { kitchen: 11 }, { kitchen: 1 }])
+  const bought = buyWheel(p, 'gardeners')
+  assert.equal(bought.rubies, 2)
+  assert.ok(unlocked(bought).open.buildings.includes('oak') && !unlocked(p).open.buildings.includes('oak'))
+  assert.equal(buyWheel(bought, 'clockmakers'), bought)
+  const seen = remember(p, start)
+  assert.deepEqual(seen.seen.buildings, ['field', 'market', 'mill'])
+  assert.equal(remember(seen, start), seen)
+  const all: RunSetup['open'] = unlocked({ ...p, wheels: ['mainspring', 'copperbox', 'silverbox', 'goldbox', 'secretbox', 'toolbox'] }).open
+  assert.equal(all.gears.length, gears.length)
+})
