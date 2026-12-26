@@ -1,5 +1,5 @@
 import type { StepDef, TowerDef } from '../core/types.ts'
-import { secondWave } from './wave.ts'
+import { secondWave, thirdWave } from './wave.ts'
 
 // Порядок здесь меняется сам: внутреннее кольцо догоняет стрелку, внешнее бежит навстречу. Ставь здание туда, где оно окажется завтра.
 const astro: TowerDef = { id: 'astro', name: 'Астрономические часы', sectors: 12, rings: 3,
@@ -42,4 +42,11 @@ export const steps: readonly StepDef[] = [
   { step: 3, text: 'Пружина хранит 7 витков вместо 10.', mods: { coilsMax: { set: 7 } } },
   { step: 4, text: 'Плата выше ещё на 20%.', mods: { payFactor: { times: 1.2 } } },
   { step: 5, text: 'В последнем часу действуют сразу два правила.', twoRulesAtEnd: true },
+  ...(thirdWave ? [
+    { step: 6, text: 'На витрине лежит на одну шестерню меньше.', mods: { standSize: { add: -1 } } },
+    { step: 7, text: 'Первое обновление каждый ход стоит 2 витка.', mods: { refreshCost: { set: 2 } } },
+    { step: 8, text: 'Плата выше ещё на 10%.', mods: { payFactor: { times: 1.1 } } },
+    { step: 9, text: 'Серебро и золото выпадают вдвое реже.', mods: { rareFactor: { times: 0.5 } } },
+    { step: 10, text: 'Каждый ход приносит на 1 виток меньше.', mods: { coilsPerTurn: { add: -1 } } },
+  ] : []),
 ]
