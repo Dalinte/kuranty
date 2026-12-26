@@ -34,6 +34,8 @@ export class Screens {
     ;(el.querySelector<HTMLElement>('[autofocus]') ?? el).focus({ preventScroll: true })
     return el
   }
+  /** Закрыть всё: пауза или справочник, открытые во время показа, не должны остаться под следующим экраном. */
+  clear() { while (this.open) this.close() }
   close(el?: HTMLElement) {
     const i = el ? this.stack.findIndex((s) => s.el === el) : this.stack.length - 1
     if (i < 0) return

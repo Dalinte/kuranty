@@ -164,7 +164,7 @@
 .fc-row{display:flex;align-items:center;gap:.4rem;font:400 2.5rem/1 var(--title)}
 .fc-row .ic{width:2.6rem;height:2.6rem;margin:-.3rem 0}
 .fc-row.small{font-size:1.6rem;color:#2d4f86}.fc-row.small .ic{width:1.9rem;height:1.9rem}
-.fc-diff{font-size:.72em;color:#4c7a1e}.fc-diff.bad{color:#b01a42}.fc-diff:empty{display:none}
+.fc-diff{font-size:max(14px,.72em);color:#4c7a1e}.fc-diff.bad{color:#b01a42}.fc-diff:empty{display:none}
 .fc-lost{display:flex;align-items:center;gap:.4rem;font-size:var(--s);color:#8a5a2a;line-height:1.1}.fc-lost:empty{display:none}
 .key{position:relative;width:13.2rem;aspect-ratio:1;border-radius:50%;filter:drop-shadow(0 .5rem .6rem #0009);transition:filter .15s}
 /* Пластина темнее и меньше ключа: крылья должны читаться первыми. */

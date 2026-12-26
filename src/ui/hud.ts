@@ -170,7 +170,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     const run = view.run
     if (!run || (run.phase !== 'won' && run.phase !== 'lost')) return
     const fresh = view.profile.systems.filter((s) => !known.includes(s))
-    window.setTimeout(() => openResult(game, screens, run, { rubies: gain, fresh, gaveUp: run.phase === 'lost' && !short }, menu.setup), settings.calm ? 0 : 500)
+    window.setTimeout(() => { screens.clear(); openResult(game, screens, run, { rubies: gain, fresh, gaveUp: run.phase === 'lost' && !short }, menu.setup) }, settings.calm ? 0 : 500)
   }
   /** Сколько оборотов оставалось перед запуском: во время показа view уже говорит о следующем ходе. */
   let left = 3
