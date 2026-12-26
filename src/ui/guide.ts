@@ -114,8 +114,13 @@ export class Guide {
     const w = p.w ?? 0, hgt = p.h ?? 0, bw = this.bubble.offsetWidth, bh = this.bubble.offsetHeight, W = innerWidth, H = innerHeight
     let x: number, y: number
     this.line.classList.toggle('on', !w)
-    if (w) {
-      const gap = 26, above = p.y - bh - gap > 8
+    const gap = 26
+    if (w && p.x + w / 2 < W * 0.2 && p.y + hgt < H * 0.5) {
+      // Счётчик и рычаг стоят друг под другом: записка сбоку не закрывает соседа.
+      x = p.x + w + gap; y = Math.max(12, p.y + hgt / 2 - bh / 2)
+      this.bubble.dataset.side = 'right'
+    } else if (w) {
+      const above = p.y - bh - gap > 8
       // У левого края записка растёт к середине экрана и не закрывает соседние приборы.
       x = Math.max(12, p.x + w / 2 < W * 0.4 ? p.x : 0, Math.min(W - bw - 12, p.x + w / 2 - bw / 2)); y = above ? p.y - bh - gap : Math.min(H - bh - 12, p.y + hgt + gap)
       this.bubble.dataset.side = above ? 'top' : 'bottom'
