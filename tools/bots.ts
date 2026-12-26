@@ -45,6 +45,9 @@ function promise(s: RunState): number {
   return f.coins + rest * f.chime * 0.6
 }
 
+/** Какой прибавки ждёт бот от часов, пока копит на мастера. THRIFT=0.1 значит «не копит». */
+const THRIFT = Number(process.env.THRIFT ?? 0.04)
+
 /** Любимые здания: --love mill,bakery заставляет бота собирать задуманный город. Так меряем силу стратегии, а не вкус бота. */
 let love = new Set<string>()
 /** --once opus: взять это здание при первой встрече в первые три часа. Так видна польза, которую не заметно на ход вперёд. */
@@ -75,9 +78,10 @@ function smartTurn(s0: RunState, bot: Bot, note: (kind: 'offered' | 'taken' | 'g
   let s = s0
   const coil = 0.02
   for (let left = rules(s).builds; left > 0; left--) {
-    const v0 = worth(s, bot)
+    // Когда витки ждёт мастер, часы обновляем, только если предложения совсем плохи.
+    const v0 = worth(s, bot), bar = rules(s).masterCost ? THRIFT : 0.1
     let top = builds(s, bot, coil)
-    for (let guard = 0; guard < 4 && (!top || top.value - v0 < Math.max(2.5, v0 * 0.1)) && s.coils > 1 + s.refreshes; guard++) {
+    for (let guard = 0; guard < 4 && (!top || top.value - v0 < Math.max(2.5, v0 * bar)) && s.coils > 1 + s.refreshes; guard++) {
       const r = apply(s, { type: 'refresh' })
       if (!r.ok) break
       s = r.state
@@ -110,7 +114,19 @@ function smartTurn(s0: RunState, bot: Bot, note: (kind: 'offered' | 'taken' | 'g
     if (!best) break
     s = best.state
   }
-  return shop(s, bot, note)
+  return hire(shop(s, bot, note), bot)
+}
+/** Мастер за витки: уровень зданию, которое прибавит городу больше всех. */
+function hire(s: RunState, bot: Bot): RunState {
+  for (let guard = 0; guard < 2; guard++) {
+    const price = rules(s).masterCost
+    if (!price || price > s.coils) break
+    let best: RunState | null = null, top = worth(s, bot) * 1.02
+    for (const { b, at } of spots(s)) if (b && b.level < 3) { const r = apply(s, { type: 'hire', at }); if (!r.ok) continue; const v = worth(r.state, bot); if (v > top) { top = v; best = r.state } }
+    if (!best) break
+    s = best
+  }
+  return s
 }
 const gearWorth = (s: RunState, x: RunState, id: string, bot: Bot) => worth(x, bot) / Math.max(1, worth(s, bot)) - 1 + (HIDDEN_WORTH[id] ?? 0)
 

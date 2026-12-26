@@ -12,7 +12,7 @@ export const ghosts: readonly BuildingDef[] = [
     ] },
   // Без него снесённое просто исчезает. Один сторож нужен каждому городу призраков.
   { id: 'keeper', name: 'Сторожка', guild: 'ghosts', kind: 'house', rarity: 'copper', note: 3,
-    text: 'Приносит {0.amount:coin}. На месте снесённого здания встаёт привидение того же уровня.',
+    text: 'Приносит {0.amount:coin}. На месте снесённого здания встаёт [[привидение]] того же уровня.',
     master: 'Каждый снос даёт {2.amount:coil}.',
     effects: [
       { when: 'activate', do: { type: 'coins', amount: [2, 4, 6] } },
@@ -21,7 +21,7 @@ export const ghosts: readonly BuildingDef[] = [
     ] },
   { id: 'knell', name: 'Погребальный колокол', guild: 'ghosts', kind: 'bell', rarity: 'copper', note: 10,
     text: 'Добавляет {0.amount.base:chime} и ещё {0.amount.per} за каждое снесённое здание, всего до {0.amount.max}.',
-    master: '[[запуск|Запускает]] одно привидение.',
+    master: '[[запуск|Запускает]] одно [[привидение]].',
     effects: [
       { when: 'activate', do: { type: 'chime', amount: { base: [0.2, 0.4, 0.6], per: 0.1, count: { of: 'demolished' }, max: [1, 1.6, 2.2] } } },
       { master: true, when: 'activate', to: { area: 'all', id: 'ghost', take: 1 }, do: { type: 'launch' } },
@@ -45,14 +45,14 @@ export const ghosts: readonly BuildingDef[] = [
       { master: true, when: 'sell', do: { type: 'coins', amount: { per: 2, count: { of: 'event' } } } },
     ] },
   { id: 'seance', name: 'Сеанс', guild: 'ghosts', kind: 'house', rarity: 'copper', note: 8,
-    text: 'Приносит {0.amount.per:coin} за каждое привидение в городе.',
+    text: 'Приносит {0.amount.per:coin} за каждое [[привидение]] в городе.',
     master: 'Добавляет {1.amount.per:chime} за каждое привидение.',
     effects: [
       { when: 'activate', do: { type: 'coins', amount: { per: [3, 6, 9], count: { of: 'buildings', in: { area: 'all', id: 'ghost' } } } } },
       { master: true, when: 'activate', do: { type: 'chime', amount: { per: 0.2, count: { of: 'buildings', in: { area: 'all', id: 'ghost' } } } } },
     ] },
   { id: 'medium', name: 'Медиум', guild: 'ghosts', kind: 'house', rarity: 'silver', note: 11,
-    text: '[[запуск|Запускает]] все привидения города.',
+    text: '[[запуск|Запускает]] все [[привидение|привидения]] города.',
     master: 'Каждое срабатывание привидения приносит ещё {1.amount:coin}.',
     effects: [
       { when: 'activate', to: { area: 'all', id: 'ghost' }, do: { type: 'launch' } },
@@ -61,7 +61,7 @@ export const ghosts: readonly BuildingDef[] = [
     ] },
   // Привидения без сноса: сами приходят на пустые участки рядом.
   { id: 'mistgarden', name: 'Туманный сад', guild: 'ghosts', kind: 'garden', rarity: 'silver', note: 2,
-    text: 'Раз в {0.if.0.multiple:revolution} зовёт привидение на пустой участок рядом.',
+    text: 'Раз в {0.if.0.multiple:revolution} зовёт [[привидение]] на пустой участок рядом.',
     master: '[[сосед|Соседние]] привидения добавляют {1.amount:chime}.',
     effects: [
       { when: 'noon', if: [{ count: { of: 'revolution' }, multiple: [3, 2, 1] }], do: { type: 'sprout', building: 'ghost' } },
@@ -70,14 +70,14 @@ export const ghosts: readonly BuildingDef[] = [
     ] },
   // Снеси дорогое, и всё, что вокруг галереи, вырастет: лучшая в конце забега.
   { id: 'gallery', name: 'Галерея предков', guild: 'ghosts', kind: 'house', rarity: 'silver', note: 9,
-    text: 'Приносит {0.amount.per:coin} за каждый уровень привидений города.',
+    text: 'Приносит {0.amount.per:coin} за каждый уровень [[привидение|привидений]] города.',
     master: 'Когда сносят здание, улучшает одного [[сосед|соседа]].',
     effects: [
       { when: 'activate', do: { type: 'coins', amount: { per: [2, 4, 6], count: { of: 'levels', in: { area: 'all', id: 'ghost' } } } } },
       { master: true, when: 'demolish', from: { area: 'all' }, limit: 1, to: { area: 'near', maxLevel: 2, take: 1 }, do: { type: 'level' } },
     ] },
   { id: 'ghostball', name: 'Бал привидений', guild: 'ghosts', kind: 'house', rarity: 'gold', note: 12,
-    text: 'Когда стрелка касается привидения, оно срабатывает {0.times:runsWord}.',
+    text: 'Когда стрелка касается [[привидение|привидения]], оно срабатывает {0.times:runsWord}.',
     master: 'И каждое привидение добавляет {1.amount:chime}.',
     effects: [
       { when: 'activate', by: 'hand', from: { area: 'all', id: 'ghost' }, to: { area: 'source' }, do: { type: 'launch', times: [1, 2, 2] } },

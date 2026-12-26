@@ -19,6 +19,7 @@ export type Tool =
   | { type: 'ring'; ring: number; steps: number }
   /** Выбор награды, которой нужно место в городе. */
   | { type: 'blueprint'; option: number; id: BuildingId }
+  /** Мастер из награды или за витки: щёлкает здание. */
   | { type: 'master' }
   | { type: 'sign'; option: number; id: SignId }
 
@@ -64,6 +65,8 @@ export interface Game {
   /** Взять часы номер offer или здание из кармана. Повторно на те же часы: положить обратно. */
   pick(offer: number | 'pocket'): void
   demolishMode(): void
+  /** Взять мастера за витки или отпустить его. */
+  hireMode(): void
   /** Снять выбор. Возвращает false, если рука была пуста. */
   drop(): boolean
   hoverCell(cell: Cell | null): void

@@ -33,6 +33,7 @@ export async function start(stage: Stage, root: HTMLElement) {
     emit: (e) => { if ('source' in e && (e.type === 'built' || e.type === 'leveled' || e.type === 'rotated')) lessonsHear(e.type, !!e.source && 'player' in e.source); show.emit(e) },
     sync: () => { for (const p of parts) p.sync(host.game.view) },
     refuse: (why) => ui?.refuse(why),
+    later: (f, ms) => setTimeout(f, ms),
     seed: () => query.get('seed') ?? Math.random().toString(36).slice(2, 10),
   })
   const { game } = host

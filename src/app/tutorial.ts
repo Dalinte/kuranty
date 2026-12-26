@@ -1,5 +1,5 @@
 // Обучение первого забега и подсказки к новым системам. Тексты лежат в src/content/guide.ts.
-import { earlyHint, lessons, openings } from '../content/guide.ts'
+import { earlyHint, ghostHint, lessons, masterHint, openings } from '../content/guide.ts'
 import type { Anchor, LessonDef, RunState, System } from '../core/types.ts'
 import { Guide } from '../ui/guide.ts'
 import type { Place } from '../ui/tip.ts'
@@ -8,6 +8,9 @@ import type { GameHost } from './game.ts'
 
 /** Где стоит подсказка о новой системе. */
 const SPOTS: Record<System, Anchor> = { heart: 'heart', silver: 'silver', gears: 'stand', forks: 'doors', signs: 'sign', special: 'road', steps: 'steps' }
+
+/** Рычаг досрочной платы в учебном забеге появляется с этого хода: раньше игроку хватает нового. */
+const EARLY = 6
 
 export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: UiSound) => void) {
   const { game } = host
@@ -35,7 +38,7 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
     const hidden = new Set<Anchor>()
     if (run?.setup.script && guide.enabled) {
       for (const l of lessons) if (l.arrives && !guide.has(l.id) && (l.turn > turn || guide.waits(l.id))) hidden.add(l.at)
-      if (run.hour < 2) hidden.add('early')
+      if (run.revolution < EARLY) hidden.add('early')
     }
     // Прибор въезжает со щелчком шестерни: игрок повернётся к нему раньше, чем прочтёт записку. Кольца стоят на месте, им щёлкать нечем.
     if (run?.setup.script && guide.enabled && [...veiled].some((p) => p !== 'ring' && !hidden.has(p))) sound('gear')
@@ -65,7 +68,10 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
         guide.add(...lessons.filter((l) => l.turn === turn).map(step))
       }
       const systems = run.setup.open.systems
-      if (view.canPayEarly && run.hour > 1) guide.add({ id: 'early', text: earlyHint, at: () => at('early') })
+      const fee = view.rules?.masterCost ?? 0
+      if (view.canPayEarly && run.revolution >= EARLY) guide.add({ id: 'early', text: earlyHint, at: () => at('early') })
+      if (fee && run.coils >= fee) guide.add({ id: 'master', text: masterHint, at: () => at('master') })
+      if (run.setup.guilds.includes('ghosts') && run.revolution > 2) guide.add({ id: 'ghosts', text: ghostHint, at: () => at('demolish') })
       if (systems.includes('gears')) open('gears')
       if (run.signs.some(Boolean)) open('signs')
       if (run.offers.some((o) => o && o.sector !== null)) open('silver')

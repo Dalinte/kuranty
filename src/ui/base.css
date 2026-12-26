@@ -20,6 +20,8 @@ p{margin:0}
 /* Подсказки, обучение и экраны: здесь только поведение и нейтральный вид. Игра переодевает их в свои материалы. */
 .tips{position:fixed;left:0;top:0;z-index:90;display:flex;gap:.6rem;align-items:flex-start;pointer-events:none;opacity:0;transition:opacity .12s}
 .tips.on{opacity:1}
+/* Карточка над часами держится за них нижним краем, карточка здания лежит на сукне столбиком. */
+.tips.above{align-items:flex-end}.tips.field{flex-direction:column}
 .tip{max-width:24rem;padding:.9rem 1.1rem;background:var(--tip-bg,#2a2320);color:var(--tip-ink,#f6ead2);border-radius:.6rem;box-shadow:0 .4rem 1.4rem #0008}
 .tip-title{font-weight:700;margin-bottom:.25rem;font-size:max(15px,1.25rem);line-height:1.2}
 .tip p+p{margin-top:.35rem}

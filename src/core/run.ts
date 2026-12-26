@@ -151,6 +151,13 @@ function launch(d: Draft, tape: Tape | null): number {
   return length
 }
 
+/** Мастер поднимает уровень здания: и в награду, и за витки. */
+function raise(d: Draft, at: Cell | undefined, tape: Tape | null): Refusal | number | null {
+  const b = inside(d, at) ? d.rings[at.ring]![at.sector] : null
+  if (!b) return 'cellEmpty'
+  return buildingDef(b.id).token ? 'badTarget' : put(d, b.id, at, null, tape)
+}
+
 /** Ответ на награду или развилку. Забег дальше не двигает: примерке нужен город сразу после выбора. */
 function choose(d: Draft, c: Extract<Command, { type: 'choose' }>, tape: Tape | null): Refusal | number | null {
   const now = d.choices[0]
@@ -161,12 +168,8 @@ function choose(d: Draft, c: Extract<Command, { type: 'choose' }>, tape: Tape | 
     d.road[d.hour] = plan
   } else if (c.option !== -1) {
     let done: Refusal | number | null = null
-    if (now.type === 'master') {
-      const b = inside(d, c.at) ? d.rings[c.at.ring]![c.at.sector] : null
-      if (!b) return 'cellEmpty'
-      if (buildingDef(b.id).token) return 'badTarget'
-      done = put(d, b.id, c.at, null, tape)
-    } else {
+    if (now.type === 'master') done = raise(d, c.at, tape)
+    else {
       const id = now.options[c.option]
       if (!id) return 'badTarget'
       if (now.type === 'gear') done = addGear(d, id, tape)
@@ -257,6 +260,16 @@ export function perform(d: Draft, c: Command, tape: Tape | null, trial = false):
       d.rings[c.at.ring]![c.at.sector] = building
       if (building) tape?.push({ type: 'built', building, at: c.at, source: ghost!.source })
       return null
+    }
+    case 'hire': {
+      const price = rules(d).masterCost
+      if (!price) return 'notNow'
+      if (price > d.coils) return 'noCoils'
+      const done = raise(d, c.at, tape)
+      if (typeof done === 'string') return done
+      d.hired = (d.hired ?? 0) + 1
+      coils(d, -price, tape)
+      return done
     }
     case 'buyGear': {
       const item = d.stand[c.item]

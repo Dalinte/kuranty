@@ -60,6 +60,7 @@ const lower = (s: string) => s.replace(/^(\[\[[^\]|]+\|)?[А-ЯЁ]/, (c) => c.sl
 export function buildingTip(b: Building, forecast: Forecast | null, sign: SignId | null, prices?: Prices): Tip {
   const part = forecast && !forecast.hidden ? forecast.byBuilding[b.uid] : undefined
   return {
+    side: 'field',
     title: buildingDef(b.id).name,
     body: () => h('div', null, traits(b.id), h('div', { class: 'facts' },
       icon(`level-${b.level}`),

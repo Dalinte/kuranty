@@ -1,4 +1,4 @@
-import { base, steps } from '../content/index.ts'
+import { base, masterFrom, steps } from '../content/index.ts'
 import { gearDef, handDef, ruleDef, towerDef } from './defs.ts'
 import type { HourRuleId, Mods, Rules, RunSetup, RunState } from './types.ts'
 
@@ -43,6 +43,8 @@ export function rules(s: RunState): Rules {
   if (features.includes('wideStand')) out.standSize++
   // Счётчика обновлений за час в состоянии нет, поэтому подарок действует на первом ходу часа.
   if (features.includes('freeLook') && s.turn === 1) out.freeRefreshes++
+  // Дороже полной пружины мастер не бывает: иначе его нельзя было бы позвать.
+  out.masterCost = s.setup.script || s.hour < masterFrom ? 0 : Math.min(out.coilsMax, out.masterCost + (s.hired ?? 0))
   return out
 }
 

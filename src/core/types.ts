@@ -205,6 +205,7 @@ export interface Rules {
   refreshCost: number      // цена первого обновления за ход, каждое следующее дороже на 1
   freeRefreshes: number    // бесплатных обновлений за ход
   demolishCost: number
+  masterCost: number       // витки за мастера сейчас, 0 значит «ещё не приходит»; каждый следующий дороже на 1
   idleCoils: number        // витки за ход без стройки
   earlyCoils: number       // витки за каждый оборот, от которого отказались ради досрочной платы
   gearSlots: number        // мест на валу
@@ -386,7 +387,7 @@ export interface LessonDef {
 /** cell, hand, ring и sign показывает сцена, остальное интерфейс. silver: часы с серебряным зданием. heart и steps лежат в меню и на сборе забега. */
 export type Anchor =
   | 'cell' | 'hand' | 'ring' | 'sign'
-  | 'offers' | 'offer1' | 'silver' | 'forecast' | 'key' | 'moon' | 'road' | 'spring' | 'refresh' | 'demolish' | 'undo' | 'speed' | 'book' | 'coins' | 'early' | 'chime' | 'stand' | 'shaft' | 'doors' | 'heart' | 'steps'
+  | 'offers' | 'offer1' | 'silver' | 'forecast' | 'key' | 'moon' | 'road' | 'spring' | 'refresh' | 'demolish' | 'master' | 'undo' | 'speed' | 'book' | 'coins' | 'early' | 'chime' | 'stand' | 'shaft' | 'doors' | 'heart' | 'steps'
 export type LessonAction = 'picked' | 'placed' | 'launched' | 'noon' | 'rotated' | 'refreshed' | 'leveled' | 'paid'
 
 // ── 4. Состояние забега ──────────────────────────────────────────────────────────────────────────────────
@@ -470,6 +471,8 @@ export interface RunState {
   refreshes: number
   /** Снесено за весь забег. */
   demolished: number
+  /** Сколько раз за забег звали мастера. В старых сохранениях поля нет. */
+  hired?: number
   /** rings[ring][sector]. */
   rings: readonly (readonly (Building | null)[])[]
   /** null на месте выбранного здания. */
@@ -515,6 +518,8 @@ export type Command =
   | { type: 'rotate'; ring: number; by: 1 | -1 }
   | { type: 'refresh' }
   | { type: 'demolish'; at: Cell }
+  /** Позвать мастера за витки: он поднимет уровень здания. */
+  | { type: 'hire'; at: Cell }
   | { type: 'buyGear'; item: number }
   | { type: 'dropGear'; slot: number }
   | { type: 'moveGear'; from: number; to: number }

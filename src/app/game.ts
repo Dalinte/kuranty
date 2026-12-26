@@ -30,6 +30,7 @@ export interface Deps {
   refuse(why: Refusal): void
   sound(s: UiSound): void
   seed(): string
+  later(f: () => void, ms: number): ReturnType<typeof setTimeout>
 }
 
 const same = (a: Cell | null, b: Cell | null) => a === b || (!!a && !!b && a.ring === b.ring && a.sector === b.sector)
@@ -89,7 +90,7 @@ export function createGame(d: Deps): GameHost {
       case 'build': return { type: 'build', offer: tool.offer, at }
       case 'demolish': return { type: 'demolish', at }
       case 'blueprint': return { type: 'choose', option: tool.option, at }
-      case 'master': return { type: 'choose', option: 0, at }
+      case 'master': return view.choice ? { type: 'choose', option: 0, at } : { type: 'hire', at }
       case 'sign': return { type: 'choose', option: tool.option, sector: at.sector }
       case 'ring': return null
     }
@@ -123,6 +124,29 @@ export function createGame(d: Deps): GameHost {
     return true
   }
 
+  /** Кольцо в руке, повёрнутое на steps секторов: примерка показывает новый доход. */
+  function turn(ring: number, steps: number) {
+    const s = view.run, was = view.tool
+    if (!s || view.playing || s.phase !== 'build' || locked.has('ring')) return
+    if (was?.type === 'ring' && was.ring === ring && was.steps === steps) return
+    if (was?.type !== 'ring') held = was
+    view.tool = { type: 'ring', ring, steps }
+    view.allowed = []
+    view.preview = steps ? core.preview(s, turns(ring, steps)) : null
+    d.sound(view.preview && !view.preview.ok ? 'ringStuck' : 'ringClick')
+    tell('tool')
+  }
+  /** Поворот клавишей показывает то же, что перетаскивание: кольцо уехало, прибавки видны, а ход засчитан чуть позже. */
+  const SETTLE = 700
+  let turning: ReturnType<Deps['later']> | undefined
+  /** Рука занялась другим: кольцо встаёт на место сразу. */
+  function settle() {
+    if (!turning) return
+    clearTimeout(turning)
+    turning = undefined
+    game.releaseRing()
+  }
+
   function hold(tool: Tool | null) { view.tool = tool; retry(); tell('tool') }
 
   function run(next: RunState | null) {
@@ -133,6 +157,7 @@ export function createGame(d: Deps): GameHost {
 
   /** Команда стройки: события сразу уходят на экран. */
   function act(c: Command, sound = SOUNDS[c.type]): boolean {
+    if (c.type !== 'rotate') settle()
     if (!view.run || view.playing) return false
     const r = core.apply(view.run, c)
     if (!r.ok) { d.refuse(r.why); d.sound('refuse'); return false }
@@ -188,6 +213,7 @@ export function createGame(d: Deps): GameHost {
     on(l) { listeners.add(l); l(view, 'run'); return () => { listeners.delete(l) } },
 
     pick(offer) {
+      settle()
       const s = view.run
       if (!s || view.playing || s.phase !== 'build') return
       if (view.tool?.type === 'build' && view.tool.offer === offer) { game.drop(); return }
@@ -197,12 +223,29 @@ export function createGame(d: Deps): GameHost {
       hold({ type: 'build', offer, id: o.id, sector: o.sector })
     },
     demolishMode() {
+      settle()
       if (!view.run || view.playing || view.run.phase !== 'build' || locked.has('demolish')) return
       if (view.tool?.type === 'demolish') { game.drop(); return }
       d.sound('pick')
       hold({ type: 'demolish' })
     },
+    hireMode() {
+      settle()
+      if (!view.rules?.masterCost || view.playing || view.run?.phase !== 'build') return
+      if (view.tool?.type === 'master') { game.drop(); return }
+      if (view.rules.masterCost > view.run.coils) { d.refuse('noCoils'); d.sound('refuse'); return }
+      d.sound('pick')
+      hold({ type: 'master' })
+    },
     drop() {
+      // Кольцо, повёрнутое клавишей, ещё не встало: отпустить значит вернуть его на место.
+      if (turning && view.tool?.type === 'ring') {
+        clearTimeout(turning)
+        turning = undefined
+        turn(view.tool.ring, 0)
+        game.releaseRing()
+        return true
+      }
       if (!view.tool) return false
       d.sound('drop')
       hold(null)
@@ -227,18 +270,7 @@ export function createGame(d: Deps): GameHost {
       const c = command(tool, cell)
       if (c) act(c, tool.type === 'blueprint' ? 'place' : tool.type === 'master' ? 'levelUp' : 'reward')
     },
-    dragRing(ring, steps) {
-      const s = view.run
-      if (!s || view.playing || s.phase !== 'build' || locked.has('ring')) return
-      const was = view.tool
-      if (was?.type === 'ring' && was.ring === ring && was.steps === steps) return
-      if (was?.type !== 'ring') held = was
-      view.tool = { type: 'ring', ring, steps }
-      view.allowed = []
-      view.preview = steps ? core.preview(s, turns(ring, steps)) : null
-      d.sound(view.preview && !view.preview.ok ? 'ringStuck' : 'ringClick')
-      tell('tool')
-    },
+    dragRing(ring, steps) { settle(); turn(ring, steps) },
     releaseRing() {
       const tool = view.tool, s = view.run
       if (tool?.type !== 'ring' || !s) return
@@ -258,7 +290,14 @@ export function createGame(d: Deps): GameHost {
       for (const e of events) d.emit(e)
       tell('state')
     },
-    rotate(ring, by) { if (!locked.has('ring')) act({ type: 'rotate', ring, by }) },
+    rotate(ring, by) {
+      if (!view.run || view.playing || view.run.phase !== 'build' || locked.has('ring')) return
+      if (turning && view.tool?.type === 'ring' && view.tool.ring !== ring) settle()
+      const steps = (turning && view.tool?.type === 'ring' ? view.tool.steps : 0) + by
+      clearTimeout(turning)
+      turn(ring, steps)
+      turning = d.later(settle, SETTLE)
+    },
 
     refresh() { if (!locked.has('refresh') && !untaught()) act({ type: 'refresh' }) },
     stash(offer) { act({ type: 'stash', offer }) },
@@ -266,6 +305,7 @@ export function createGame(d: Deps): GameHost {
     dropGear(slot) { act({ type: 'dropGear', slot }) },
     moveGear(from, to) { if (from !== to) act({ type: 'moveGear', from, to }) },
     undo() {
+      settle()
       const back = view.playing || locked.has('undo') ? undefined : history.pop()
       if (!back) return
       run(back)
@@ -276,6 +316,7 @@ export function createGame(d: Deps): GameHost {
       tell('state')
     },
     launch() {
+      settle()
       if (view.playing) { d.skip(); return }
       const s = view.run
       if (!s || s.phase !== 'build' || untaught()) return
@@ -324,6 +365,7 @@ export function createGame(d: Deps): GameHost {
     resume() { if (saved) begin(saved, null) },
     surrender() { if (view.run && (view.run.phase === 'build' || view.run.phase === 'choice')) act({ type: 'surrender' }) },
     leave() {
+      settle()
       if (view.run && !over(view.run)) saved = view.run
       view.run = null
       history = []

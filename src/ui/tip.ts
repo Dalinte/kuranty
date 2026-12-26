@@ -11,8 +11,8 @@ export interface Tip {
   foot?: string
   /** Текст уже виден на самом предмете: показать только карточки его терминов. */
   terms?: string
-  /** С какой стороны от предмета встать, если место позволяет. */
-  side?: 'above' | 'below'
+  /** С какой стороны от предмета встать, если место позволяет. field: на сукне слева от циферблата, чтобы не закрывать город. */
+  side?: 'above' | 'below' | 'field'
 }
 export type Place = { x: number; y: number; w?: number; h?: number }
 
@@ -35,11 +35,18 @@ const layer = h('div', { class: 'tips', 'aria-hidden': 'true' })
 let timer = 0, owner: unknown = null
 
 function put(place: Place, side?: Tip['side']) {
+  layer.classList.toggle('field', side === 'field')
+  layer.classList.remove('above')
   const gap = 14, w = layer.offsetWidth, hgt = layer.offsetHeight, bw = place.w ?? 0, bh = place.h ?? 0
+  if (side === 'field') {
+    layer.style.transform = `translate(12px, ${Math.round(Math.max(innerHeight * 0.36, Math.min(innerHeight * 0.79 - hgt, place.y - hgt / 2)))}px)`
+    return
+  }
   let x = place.x + bw / 2 - w / 2, y = place.y - hgt - gap
   // Приборы верхней половины рассказывают о себе снизу: так подсказка не закрывает соседний прибор.
   if (y < 8 || (side ? side === 'below' : bw && place.y + bh / 2 < innerHeight * 0.45)) y = place.y + bh + gap
   if (y + hgt > innerHeight - 8) { y = Math.max(8, Math.min(innerHeight - hgt - 8, place.y + bh / 2 - hgt / 2)); x = place.x + bw + gap + w > innerWidth - 8 ? place.x - w - gap : place.x + bw + gap }
+  layer.classList.toggle('above', y + hgt <= place.y)
   // Пузырь обучения говорит о том же предмете: подсказка отходит в сторону и не закрывает его.
   const hint = document.querySelector('.hint.on')?.getBoundingClientRect()
   if (hint && x < hint.right && x + w > hint.left && y < hint.bottom && y + hgt > hint.top) {
@@ -57,7 +64,7 @@ export function showTip(tip: Tip, place: Place, by: unknown = null) {
   const text = tip.text ? tip.text.split('\n').map((line) => h('p', null, rich(line, found))) : null
   if (tip.terms) rich(tip.terms, found)
   const main = tip.terms ? null : h('div', { class: 'tip' }, tip.title && h('div', { class: 'tip-title' }, tip.title), tip.body?.(), text, tip.foot && h('div', { class: 'tip-foot' }, tip.foot))
-  const side = [...found].slice(0, 3).map((k) => { const t = terms.get(k)!; return h('div', { class: 'tip tip-term' }, h('div', { class: 'tip-title' }, t.title), h('p', null, t.text.replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a, b) => b || a))) })
+  const side = [...found].slice(0, tip.side === 'field' ? 2 : 3).map((k) => { const t = terms.get(k)!; return h('div', { class: 'tip tip-term' }, h('div', { class: 'tip-title' }, t.title), h('p', null, t.text.replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a, b) => b || a))) })
   if (!main && !side.length) return
   layer.replaceChildren(...(main ? [main] : []), ...(side.length ? [h('div', { class: 'tip-side' }, side)] : []))
   layer.classList.add('on')

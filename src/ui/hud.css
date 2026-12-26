@@ -31,7 +31,7 @@
 .bell{position:absolute;left:23.6rem;top:.9rem;display:grid;justify-items:center;filter:drop-shadow(0 .3rem .3rem #0008)}
 .bell::before{content:"";width:.24rem;height:2.6rem;margin:-1.4rem 0 -.7rem;background:repeating-linear-gradient(#f0cb73 0 .3rem,#7a5520 .3rem .45rem)}
 .bell .ic{width:5.2rem;height:5.2rem;transform-origin:50% 0;transition:filter .3s}
-.bell b{margin-top:-.7rem;padding:.02rem .7rem .12rem;border-radius:.6rem;font:400 1.75rem/1.15 var(--title);color:#eaf7ff;background:linear-gradient(#2d3b8c,#141b4d);box-shadow:0 0 0 .14rem var(--brass),0 0 0 .2rem #4a3010}
+.bell b{position:relative;margin-top:-.45rem;padding:.02rem .7rem .12rem;border-radius:.6rem;font:400 1.75rem/1.15 var(--title);color:#eaf7ff;background:linear-gradient(#2d3b8c,#141b4d);box-shadow:0 0 0 .14rem var(--brass),0 0 0 .2rem #4a3010}
 .bell.loud .ic{filter:drop-shadow(0 0 .6rem #8fd3ffcc)}
 .bell.loud b{color:#bfe6ff}
 .bell.ring .ic{animation:ring .5s ease-out}
@@ -64,7 +64,7 @@
 .stop.now.special .ic{width:2.4rem;height:2.4rem}
 .hour-plate{margin-top:-1.1rem;padding:.12rem 1.3rem .22rem;font:400 var(--l)/1.15 var(--title);z-index:1}
 .rules{display:grid;gap:.8rem;margin-top:.6rem}
-.rule{position:relative;display:grid;justify-items:center;width:7rem;padding:.4rem .3rem .5rem;text-align:center;color:var(--enamel);font-size:var(--s);line-height:1.05;border-radius:.7rem;background:linear-gradient(#5d1029,#3a0a1b);box-shadow:0 0 0 .16rem var(--brass),0 0 0 .24rem #4a3010,0 .4rem .7rem #0009}
+.rule{position:relative;display:grid;justify-items:center;min-width:7rem;max-width:11rem;padding:.4rem .7rem .5rem;text-align:center;color:var(--enamel);font-size:var(--s);line-height:1.05;border-radius:.7rem;background:linear-gradient(#5d1029,#3a0a1b);box-shadow:0 0 0 .16rem var(--brass),0 0 0 .24rem #4a3010,0 .4rem .7rem #0009}
 .rule::before{content:"";position:absolute;bottom:100%;height:1.8rem;width:.24rem;background:repeating-linear-gradient(#f0cb73 0 .3rem,#7a5520 .3rem .45rem)}
 .rule .ic{width:4.3rem;height:4.3rem}
 .rule b{font-weight:700}

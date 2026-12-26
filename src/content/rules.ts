@@ -12,6 +12,7 @@ export const base: Rules = {
   refreshCost: 1,
   freeRefreshes: 0,
   demolishCost: 1,
+  masterCost: 6,
   idleCoils: 1,
   earlyCoils: 6,
   gearSlots: 5,
@@ -49,6 +50,12 @@ export const gearDraw = {
   silver: { first: 0.34, perHour: 0 },
   gold: { first: 0.06, perHour: 0.02 },
 }
+
+/**
+ * С этого часа за витки приходит мастер. К середине забега вал уже полон, пружина тоже, а город растёт по одному зданию за ход:
+ * лишние витки должны менять его сразу. В учебном забеге мастера нет.
+ */
+export const masterFrom = 4
 
 /** Витки в начале забега. Первое пополнение приходит на втором ходу. */
 export const startCoils = 3

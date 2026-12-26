@@ -111,7 +111,7 @@ export class Guide {
     this.ring.classList.toggle('on', !!step)
   }
   private put(p: Place) {
-    const w = p.w ?? 0, hgt = p.h ?? 0, bw = this.bubble.offsetWidth, bh = this.bubble.offsetHeight, W = innerWidth, H = innerHeight
+    const top = p.y, w = p.w ?? 0, hgt = p.h ?? 0, bw = this.bubble.offsetWidth, bh = this.bubble.offsetHeight, W = innerWidth, H = innerHeight
     let x: number, y: number
     this.line.classList.toggle('on', !w)
     const gap = 26
@@ -119,7 +119,14 @@ export class Guide {
       // Счётчик и рычаг стоят друг под другом: записка сбоку не закрывает соседа.
       x = p.x + w + gap; y = Math.max(12, p.y + hgt / 2 - bh / 2)
       this.bubble.dataset.side = 'right'
+    } else if (w && hgt > H * 0.4) {
+      // Створки занимают полэкрана: записка стоит слева от них и не закрывает вопрос над ними.
+      x = Math.max(12, p.x - bw - gap); y = p.y + hgt / 2 - bh / 2
+      this.bubble.dataset.side = 'left'
     } else if (w) {
+      // Над ключом, скоростью и справочником висит прогноз: записка поднимается выше него.
+      const board = p.x + w / 2 > W * 0.75 && p.y + hgt / 2 > H * 0.8 && document.querySelector('.forecast:not(.veiled)')
+      if (board) p = { ...p, y: board.getBoundingClientRect().top, h: 0 }
       const above = p.y - bh - gap > 8
       // У левого края записка растёт к середине экрана и не закрывает соседние приборы.
       x = Math.max(12, p.x + w / 2 < W * 0.4 ? p.x : 0, Math.min(W - bw - 12, p.x + w / 2 - bw / 2)); y = above ? p.y - bh - gap : Math.min(H - bh - 12, p.y + hgt + gap)
@@ -135,6 +142,6 @@ export class Guide {
       this.line.style.width = `${Math.max(0, Math.hypot(dx, dy) - 12)}px`
     }
     this.bubble.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`
-    Object.assign(this.ring.style, { left: `${p.x - 8}px`, top: `${p.y - 8}px`, width: `${w + 16}px`, height: `${hgt + 16}px` })
+    Object.assign(this.ring.style, { left: `${p.x - 8}px`, top: `${top - 8}px`, width: `${w + 16}px`, height: `${hgt + 16}px` })
   }
 }

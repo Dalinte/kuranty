@@ -6,6 +6,7 @@ import type { Slot } from '../src/app/save.ts'
 import * as core from '../src/core/index.ts'
 import * as profiles from '../src/core/profile.ts'
 import type { Profile, Refusal, RunState } from '../src/core/types.ts'
+import { setup } from './kit.ts'
 
 const memory = <T>(value: T | null = null): Slot<T> & { value: T | null } => ({
   value,
@@ -18,7 +19,7 @@ function table(o: { run?: RunState; profile?: Profile } = {}) {
   let done: () => void = () => {}
   const host = createGame({
     core, profiles, signLayouts: core.signLayouts, slots: { run, profile }, play: () => new Promise((ok) => { done = ok }), skip: () => done(), still() {},
-    emit() {}, sync() {}, refuse: (w) => refused.push(w), sound() {}, seed: () => 'проверка',
+    emit() {}, sync() {}, refuse: (w) => refused.push(w), sound() {}, seed: () => 'проверка', later: (f) => setTimeout(f, 0),
   })
   return { ...host, run, profile, refused, finish: async () => { done(); await new Promise((r) => setImmediate(r)) } }
 }
@@ -46,6 +47,45 @@ test('первый ход обучения не уходит без мельни
   game.clickCell({ ring: 0, sector: 3 })
   game.launch()
   assert.equal(game.view.run!.revolution, 2)
+})
+
+test('поворот клавишами: примерка, два нажатия подряд одним движением, Esc возвращает', async () => {
+  const { game } = table({ profile: seasoned })
+  game.newRun(choice)
+  const before = game.view.run!, tick = () => new Promise((ok) => setTimeout(ok, 5))
+  game.rotate(0, 1)
+  assert.ok(game.view.tool?.type === 'ring' && game.view.tool.steps === 1 && game.view.preview?.ok)
+  assert.equal(game.view.run, before)
+  game.rotate(0, 1)
+  await tick()
+  assert.deepEqual([game.view.run!.rotations, game.view.tool], [2, null])
+  game.undo()
+  assert.deepEqual(game.view.run!.rings, before.rings)
+  game.rotate(0, 1)
+  assert.equal(game.drop(), true)
+  await tick()
+  assert.equal(game.view.run!.rotations, 0)
+  // Рука занялась другим: поворот засчитан сразу.
+  game.rotate(1, -1)
+  game.pick(0)
+  assert.equal(game.view.run!.rotations, 1)
+})
+
+test('мастер за витки поднимает уровень и дорожает', () => {
+  const s = core.start(setup()).state, at = { ring: 0, sector: s.rings[0]!.findIndex(Boolean) }
+  const { game, refused } = table({ run: { ...s, hour: 4, coils: 10 }, profile: seasoned })
+  game.resume()
+  const level = () => game.view.run!.rings[0]![at.sector]?.level
+  assert.equal(game.view.rules!.masterCost, 6)
+  game.hireMode()
+  game.hoverCell(at)
+  assert.ok(game.view.preview?.ok && game.view.preview.coils === 6)
+  game.clickCell(at)
+  assert.deepEqual([level(), game.view.run!.coils, game.view.rules!.masterCost], [2, 4, 7])
+  game.hireMode()
+  assert.deepEqual(refused, ['noCoils'])
+  game.undo()
+  assert.deepEqual([level(), game.view.run!.coils], [1, 10])
 })
 
 test('взять, примерить, поставить, отменить', () => {
