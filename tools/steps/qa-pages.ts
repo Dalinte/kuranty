@@ -1,5 +1,6 @@
 // Первый забег в выпускной сборке из подпапки /kuranty/: только мышь, клавиши и то, что видно на экране.
 //   tools/heavy node tools/steps/qa-pages.ts     после node tools/pages.ts, он собирает .shots/dist-pages
+//   LINK=https://dalinte.github.io/kuranty/ tools/heavy node tools/steps/qa-pages.ts     то же по ссылке
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 import { extname, resolve, sep } from 'node:path'
@@ -14,7 +15,7 @@ const server = createServer(async (q, r) => {
   } catch { miss.push(q.url ?? ''); r.writeHead(404).end() }
 })
 await new Promise<void>((ok) => server.listen(0, '127.0.0.1', ok))
-const s = await open({ url: `http://127.0.0.1:${(server.address() as { port: number }).port}${base}`, size: [1366, 768] }), { page } = s, wait = (ms: number) => page.waitForTimeout(ms)
+const s = await open({ url: process.env.LINK ?? `http://127.0.0.1:${(server.address() as { port: number }).port}${base}`, size: [1366, 768] }), { page } = s, wait = (ms: number) => page.waitForTimeout(ms)
 const text = (css: string) => page.evaluate((c) => [...document.querySelectorAll(c)].filter((e) => e.checkVisibility()).map((e) => (e as HTMLElement).innerText.replace(/\s+/g, ' ')).join(' | '), css)
 const click = async (css: string, n = 0) => { const b = await page.locator(css).locator('visible=true').nth(n).boundingBox({ timeout: 700 }).catch(() => null); if (b) await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); return !!b }
 try {
