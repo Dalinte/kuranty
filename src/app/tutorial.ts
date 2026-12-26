@@ -1,5 +1,6 @@
 // Обучение первого забега и подсказки к новым системам. Тексты лежат в src/content/guide.ts.
-import { earlyHint, ghostHint, lessons, masterHint, openings } from '../content/guide.ts'
+import { earlyHint, ghostHint, lessons, masterHint, openings, towerHint, towers, wheels } from '../content/index.ts'
+import { canBuy } from '../core/profile.ts'
 import type { Anchor, LessonDef, RunState, System } from '../core/types.ts'
 import { Guide } from '../ui/guide.ts'
 import type { Place } from '../ui/tip.ts'
@@ -57,7 +58,11 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
     if (!run || run.phase === 'won' || run.phase === 'lost') {
       if (!run) turn = 0
       guide.forget()
-      if (!run && view.profile.systems.includes('heart')) open('heart', 'heart')
+      if (!run && view.profile.systems.includes('heart')) {
+        open('heart', 'heart')
+        const next = wheels.find((w) => w.opens.towers?.length && canBuy(view.profile, w.id) === 'yes'), id = next?.opens.towers![0]
+        if (id) guide.add({ id: 'tower-' + id, text: towerHint(towers.find((t) => t.id === id)!.name), at: () => at('heart'), until: 'heart', button: true })
+      }
       return
     }
     if (run.phase === 'build') {

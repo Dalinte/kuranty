@@ -2,7 +2,7 @@
 export { buildings } from './buildings.ts'
 export { describe } from './describe.ts'
 export { advice } from './advice.ts'
-export { earlyHint, firstRunOffers, ghostHint, firstRunPool, lessons, masterHint, openings } from './guide.ts'
+export { earlyHint, firstRunOffers, ghostHint, firstRunPool, lessons, masterHint, openings, towerHint } from './guide.ts'
 export { gears } from './gears.ts'
 export { goods } from './goods.ts'
 export { guilds } from './guilds.ts'
