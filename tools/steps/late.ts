@@ -41,8 +41,8 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move(b.x, b.y, { steps: 12 }); await k.wait(480); k.say('перетаскивание:', await where(), await k.get<string>('JSON.stringify(v.tool)')); await shot('late-drag'); await page.mouse.move(a.x, a.y, { steps: 12 }); await page.mouse.up(); await k.wait(400)
   }
   if (parts.includes('stuck')) {
-    // Витки кончились: кольцо дёргается и остаётся там, докуда их хватило.
-    const { k, s } = await open('station-bc', 12), ring = 1, sector = s.rings[ring]!.findIndex((b) => b), uid = s.rings[ring]![sector]!.uid
+    // Витки кончились: кольцо дёргается и остаётся там, докуда их хватило. Город без бесплатных поворотов.
+    const { k, s } = await open('late', 6), ring = 1, sector = s.rings[ring]!.findIndex((b) => b), uid = s.rings[ring]![sector]!.uid
     const where = async () => { const p = await k.get<{ x: number; y: number }>(`G.dial.place({ building: ${uid} })`); return `${p.x.toFixed(0)},${p.y.toFixed(0)}` }
     await over(k, ring, sector); await page.evaluate('window.game.game.view.run.coils = 1'); k.say('дом стоит', await where())
     for (let i = 1; i <= 3; i++) { await page.keyboard.press('KeyE'); await k.wait(40); const jerk = await where(), ok = await k.get<boolean>('v.preview.ok'); await k.wait(350); k.say('один виток, нажатие', i, ok ? 'можно' : 'нельзя', 'рывок', jerk, 'встало', await where()) }
