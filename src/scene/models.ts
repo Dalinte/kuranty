@@ -1,9 +1,17 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
-import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { splitDay } from './night.ts'
 
-const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+const loader = new GLTFLoader()
+
+/** Сборка кладёт модели сжатыми втрое: GitHub Pages сжимает только текст, поэтому распаковывает их браузер. */
+async function unpack(url: string): Promise<ArrayBuffer> {
+  const r = await fetch(`${url}.gz`)
+  if (!r.ok) throw new Error(`Не загрузились модели: ${url}`)
+  const raw = await r.arrayBuffer(), [a, b] = new Uint8Array(raw, 0, 2)
+  // Иной сервер распаковывает такие файлы сам, тогда модель уже готова.
+  return a === 0x1f && b === 0x8b ? new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : raw
+}
 
 /** Поверхности из Blender: металличность, шероховатость, свечение. Лежат в вершинах, поэтому модель рисуется одним вызовом. */
 const SURFACE: Record<string, [number, number, number]> = { matte: [0, 0.82, 0], metal: [0.62, 0.34, 0], glass: [0.1, 0.12, 0], glow: [0, 0.8, 1] }
@@ -98,7 +106,7 @@ export class Models {
     let done = 0
     const table = urls[0] ? fetch(urls[0].replace(/[^/]+$/, 'parts.json')).then((r) => (r.ok ? r.json() : {})) : {}
     await Promise.all(urls.map(async (url) => {
-      const { scene } = await loader.loadAsync(url)
+      const { scene } = await loader.parseAsync(await unpack(url), '')
       for (const node of scene.children) this.shapes.set(node.name, shared(weld(node)))
       onProgress?.(++done, urls.length)
     }))
