@@ -1,0 +1,132 @@
+{
+ "chapel": [
+  {
+   "part": "chapel-bell",
+   "at": [
+    0.0,
+    0.6408,
+    0.0527
+   ],
+   "axis": "z",
+   "move": "swing",
+   "amount": 24
+  }
+ ],
+ "fair": [
+  {
+   "part": "fair-top",
+   "at": [
+    0.0,
+    0.1114,
+    -0.0
+   ],
+   "axis": "y",
+   "move": "spin",
+   "amount": 1
+  }
+ ],
+ "mill": [
+  {
+   "part": "mill-sails",
+   "at": [
+    0.0,
+    0.6043,
+    0.2399
+   ],
+   "axis": "z",
+   "move": "spin",
+   "amount": 1
+  }
+ ],
+ "alarm": [
+  {
+   "part": "alarm-bell",
+   "at": [
+    0.0,
+    0.8515,
+    -0.0
+   ],
+   "axis": "z",
+   "move": "swing",
+   "amount": 28
+  }
+ ],
+ "greatbell": [
+  {
+   "part": "greatbell-bell",
+   "at": [
+    0.0,
+    0.9212,
+    -0.0
+   ],
+   "axis": "x",
+   "move": "swing",
+   "amount": 5
+  }
+ ],
+ "metronome": [
+  {
+   "part": "metronome-hand",
+   "at": [
+    0.0,
+    0.1573,
+    0.2575
+   ],
+   "axis": "z",
+   "move": "swing",
+   "amount": 22
+  }
+ ],
+ "anchor": [
+  {
+   "part": "anchor-wheel",
+   "at": [
+    0.0,
+    0.448,
+    -0.0
+   ],
+   "axis": "z",
+   "move": "spin",
+   "amount": 1
+  }
+ ],
+ "escapement": [
+  {
+   "part": "escapement-wheel",
+   "at": [
+    0.0,
+    0.5748,
+    -0.0
+   ],
+   "axis": "z",
+   "move": "spin",
+   "amount": 1
+  }
+ ],
+ "turntable": [
+  {
+   "part": "turntable-disk",
+   "at": [
+    0.0,
+    0.08,
+    -0.0
+   ],
+   "axis": "y",
+   "move": "spin",
+   "amount": 1
+  }
+ ],
+ "pendulum": [
+  {
+   "part": "pendulum-disk",
+   "at": [
+    0.0,
+    0.8166,
+    -0.0
+   ],
+   "axis": "z",
+   "move": "swing",
+   "amount": 16
+  }
+ ]
+}

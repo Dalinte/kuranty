@@ -7,9 +7,9 @@ with building('field') as m:
     for i in range(7):
         for j in range(4):
             x, y = -.33 + i * .11, -.13 + j * .125; k = random.uniform(.9, 1.12)
-            with m.move((x, y, .04), tilt=(random.uniform(-7, 7), random.uniform(-7, 7)), scale=k): m.lathe(tint('wheat', random.choice((.88, 1, 1.12))), [(.028, 0), (.036, .2), (.062, .27), (0, .43)], 5)
+            with m.move((x, y, .04), tilt=(random.uniform(-7, 7), random.uniform(-7, 7)), scale=k): m.lathe(tint('wheat', random.choice((.88, 1, 1.12))), [(.028, 0), (.036, .24), (.064, .32), (0, .5)], 5)
     for a, b in (((-.42, -.24, 0), (.42, -.24, 0)), ((-.42, .34, 0), (.42, .34, 0)), ((-.42, -.24, 0), (-.42, .34, 0)), ((.42, -.24, 0), (.42, .34, 0))): m.fence('wood2', a, b, height=.17, gap=.2)
-    for x in (-.24, .22): m.sheaf(at=(x, -.36, 0), h=.36, r=.12)
+    for x in (-.24, .22): m.sheaf(at=(x, -.36, 0), h=.42, r=.13)
 
 with building('mill') as m:
     m.lathe('stone', [(.27, 0), (.26, .1), (.235, .11)], 10); m.lathe('wall', [(.235, .1), (.165, .66)], 10); m.cyl('wood', .2, .035, at=(0, 0, .64), sides=10); m.cap('terra', .23, .3, at=(0, 0, .69), sides=10, ball='metal:gold')
@@ -76,9 +76,9 @@ with building('weighhouse') as m:
         if s < 0: m.sack(at=(x, 0, z - .32), r=.075)
         else: m.sheaf(at=(x, 0, z - .32), h=.2, r=.07)
 
-with building('confectionery') as m:
+with building('confectionery', height=1.02) as m:
     m.cyl('stone', .4, .05, sides=12); m.cyl('wall', .34, .32, at=(0, 0, .04), sides=12); m.entry(at=(0, -.335, .04), size=(.15, .23))
-    for a in (55, -55, 180):
+    for a in (55, -55):
         with m.move(rot=a): m.win(at=(0, -.33, .13), size=(.11, .14))
     # Каждый ярус: корж, глазурь и волна крема по краю.
     for r, z, h in ((.4, .35, .16), (.27, .55, .15)):
@@ -99,7 +99,7 @@ with building('canteen') as m:
     with m.move((0, -.2, 0)):
         for a in circle(.12, 5): m.lathe('glow:fire', [(.045, .02), (.05, .06), (0, .15)], 5, at=(a[0], a[1], 0))
         for a in (0, 60, 120): m.box('wood', (.34, .05, .05), rot=a, bevel=0)
-        m.lathe('#4a4350', [(.12, .11), (.21, .2), (.22, .33), (.19, .4), (.22, .43), (.18, .43)], 12); m.cyl('glow:glow', .185, .01, at=(0, 0, .415), sides=12)
+        m.lathe('#4a4350', [(.12, .11), (.21, .2), (.22, .33), (.19, .4), (.22, .43), (.18, .43)], 12); m.cyl('#f0a03c', .18, .012, at=(0, 0, .424), sides=12)
         for x, y, c in ((-.08, -.05, 'red'), (.07, .07, 'leaf'), (.04, -.09, 'crust')): m.ball(c, .035, at=(x, y, .43), sides=5, rows=3)
         for s in (-1, 1): m.torus('metal:brass', .045, .014, n=8, sides=4, stand=True, at=(s * .25, 0, .33))
         m.tube('metal:brass', [(.02, .0, .4), (.1, -.04, .66), (.2, -.08, .98), (.26, -.1, 1.03), (.3, -.12, .98)], .028, 6)
@@ -113,7 +113,7 @@ with building('apprentice') as m:
         m.lathe('wood', [(.035, 0), (.05, .04), (.035, .12)], 8); m.lathe('crust', [(.08, .12), (.105, .15), (.105, .72), (.08, .75)], 10, jitter=.05); m.lathe('wood', [(.035, .75), (.05, .83), (.035, .88)], 8)
     m.sack(at=(-.36, -.28, 0), r=.08)
 
-with building('oven') as m:
+with building('oven', height=0.9) as m:
     m.lathe('stone', [(.45, 0), (.45, .07), (.42, .09)], 14)
     prof = [(.4 * math.cos(math.pi / 2 * t), .1 + .62 * math.sin(math.pi / 2 * t)) for t in (0, .17, .34, .51, .68, .84)]; prof[0] = (.4, .08)
     m.patch(lambda i, row: 'cloth' if (i + row) % 2 else ('terra', 'wheat')[row % 2], prof, 16)

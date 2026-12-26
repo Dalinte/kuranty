@@ -56,7 +56,7 @@ with building('chapel') as m:
 
 with building('tavern') as m:
     m.box('stone', (.62, .5, .07), taper=1.04); m.box('wall', (.6, .48, .22), at=(0, 0, .06), taper=1.14); m.box('wall', (.684, .547, .2), at=(0, 0, .28), taper=.88)
-    for x in (-.31, .31): m.beam('wood', (x * .97, -.26, .06), (x * 1.08, -.285, .28), .035); m.beam('wood', (x * 1.08, -.285, .28), (x * .95, -.25, .48), .035)
+    for x in (-.31, .31): m.beam('wood', (x * .97, -.26, .06), (x * 1.08, -.285, .28), .035, bevel=0); m.beam('wood', (x * 1.08, -.285, .28), (x * .95, -.25, .48), .035, bevel=0)
     m.roof('blue', (.78, .66, .3), at=(0, 0, .47))
     for x in (-.22, .22): m.win(at=(x, -.275, .19), size=(.13, .15))
     m.entry(at=(0, -.265, .05), size=(.16, .24))
@@ -158,7 +158,7 @@ with building('theatre') as m:
     pts = [(math.sin(math.pi * i / 5) * (.085 if i % 2 == 0 else .036), math.cos(math.pi * i / 5) * (.085 if i % 2 == 0 else .036)) for i in range(10)]
     m.extrude('metal:gold', pts, .04, at=(0, -.22, .76))
 
-with building('booth') as m:
+with building('booth', height=1.02) as m:
     m.lathe('stone', [(.42, 0), (.42, .03)], 12); m.tent(('blue', 'cloth'), [(.36, .03), (.36, .33)], 12); m.tent(('cloth', 'blue'), [(.43, .3), (.42, .37), (.2, .58), (.1, .74)], 12); m.lathe('dark', [(0, .31), (.42, .305), (.42, .31)], 12)
     m.extrude('dark', [(-.1, 0), (.1, 0), (0, .3)], .03, at=(0, -.355, .03)); m.extrude('glow:glow', [(-.065, 0), (.065, 0), (0, .24)], .03, at=(0, -.365, .03))
     for s in (-1, 1): m.extrude('red', [(s * .12, 0), (s * .16, 0), (s * .02, .31), (0, .31)], .05, at=(0, -.365, .03))

@@ -54,6 +54,7 @@ class Building(K.Model):
         s = min(radius / max(math.hypot(c.x, c.y) for c in pts), height / max(c.z for c in pts))
         for bm in [self.bm] + [p.bm for p, *_ in self.parts]:
             for v in bm.verts: v.co *= s
+        for v in self.bm.verts: v.co.z = max(0, v.co.z)   # корни и листья не уходят под землю
         for p, at, axis, move, amount in self.parts:
             at = at * s
             if WHOLE:
@@ -176,6 +177,13 @@ class Building(K.Model):
             if turn: self.roof(roof, (d + over, w + over, peak), at=(0, 0, h), rot=90, wall=wall)
             else: self.roof(roof, (w + over, d + over, peak), at=(0, 0, h), wall=wall)
 
+    def dial(self, r, at, rot=0, tilt=(0, 0), hands=(35, 150), rim='metal:brass'):
+        """Циферблат лицом вверх. tilt=(90, 0) ставит его лицом на -Y."""
+        with self.move(at, rot, tilt):
+            self.lathe(rim, [(r * 1.14, -.02), (r * 1.14, .02), (r, .03)], 16); self.cyl('glow:lamp' if r < .1 else 'white', r, .032, sides=16)
+            for i, _ in self.ring(12 if r > .2 else 4, r * .82): self.box('dark', (r * .07, r * (.2 if i % 3 == 0 else .1), .006), at=(0, 0, .032), bevel=0)
+            for a, L, w in ((hands[0], .5, .13), (hands[1], .74, .09)): self.box('dark', (r * w, r * L, .01), at=(math.sin(math.radians(a)) * r * L / 2, math.cos(math.radians(a)) * r * L / 2, .034), rot=-a, bevel=0)
+
     def bell(self, r, at=(0, 0, 0), paint='metal:bronze', sides=10, crown=True):
         """Колокол висит под точкой at."""
         h = r * 1.55
@@ -183,6 +191,10 @@ class Building(K.Model):
             self.lathe(paint, [(r * .8, -h), (r, -h + r * .06), (r * .94, -h + r * .2), (r * .68, -h + r * .62), (r * .56, -h + r * 1.15), (r * .36, -h + r * 1.38), (0, -h + r * 1.42)], sides)
             self.ball('dark', r * .24, at=(0, 0, -h - r * .04), sides=6, rows=4)
             if crown: self.box('dark', (r * .3, r * .3, r * .2), at=(0, 0, -r * .2), bevel=0)
+
+    def bellet(self, r, at=(0, 0, 0), paint='metal:gold'):
+        """Мелкий колокольчик: та же форма в четыре раза дешевле."""
+        h = r * 1.6; self.lathe(paint, [(r, -h), (r * .62, -h * .55), (r * .5, -h * .15), (0, 0)], 6, at=at); self.box('dark', (r * .5, r * .5, r * .3), at=(at[0], at[1], at[2] - h - r * .28), bevel=0)
 
     def crown(self, r, at=(0, 0, 0), paint='leaf', n=5, squash=.85):
         """Пухлая крона из нескольких шаров."""
@@ -209,3 +221,9 @@ class Building(K.Model):
 @contextmanager
 def building(name, radius=.45, height=1.15):
     m = Building(name); yield m; m.close(radius, height)
+
+
+@contextmanager
+def prop(name):
+    """Предмет сцены в своём размере, без вписывания в участок."""
+    m = Building(name); yield m; m.finish(ground=not name.startswith('hand-')); PROPS.append(name)
