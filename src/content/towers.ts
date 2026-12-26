@@ -39,11 +39,11 @@ export const steps: readonly StepDef[] = [
   { step: 1, text: 'Плата выше на 15%.', mods: { payFactor: { times: 1.15 } } },
   { step: 2, text: 'Шестерни на витрине дороже на 1 виток.', mods: { standExtra: { add: 1 } } },
   { step: 3, text: 'Пружина хранит 7 витков вместо 10.', mods: { coilsMax: { set: 7 } } },
-  { step: 4, text: 'Плата выше ещё на 20%.', mods: { payFactor: { times: 1.2 } } },
+  { step: 4, text: 'Плата выше ещё на 25%.', mods: { payFactor: { times: 1.25 } } },
   { step: 5, text: 'В последнем часу действуют сразу два правила.', twoRulesAtEnd: true },
   { step: 6, text: 'На витрине лежит на одну шестерню меньше.', mods: { standSize: { add: -1 } } },
   { step: 7, text: 'Первое обновление каждый ход стоит 2 витка.', mods: { refreshCost: { set: 2 } } },
-  { step: 8, text: 'Плата выше ещё на 10%.', mods: { payFactor: { times: 1.1 } } },
+  { step: 8, text: 'Плата выше ещё на 20%.', mods: { payFactor: { times: 1.2 } } },
   { step: 9, text: 'Серебро и золото выпадают вдвое реже.', mods: { rareFactor: { times: 0.5 } } },
   { step: 10, text: 'Каждый ход приносит на 1 виток меньше.', mods: { coilsPerTurn: { add: -1 } } },
 ]
