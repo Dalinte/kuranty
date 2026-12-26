@@ -1,5 +1,4 @@
 import type { SignDef } from '../core/types.ts'
-import { thirdWave } from './wave.ts'
 
 const third: readonly SignDef[] = [
   { id: 'magnet', name: 'Магнитный знак',
@@ -68,5 +67,5 @@ export const signs: readonly SignDef[] = [
   { id: 'lucky', name: 'Счастливый знак',
     text: 'Первое здание, построенное здесь, сразу получает второй уровень. Потом знак стирается.',
     effects: [{ when: 'build', once: true, to: { area: 'source' }, do: { type: 'level' } }] },
-  ...(thirdWave ? third : []),
+  ...third,
 ]

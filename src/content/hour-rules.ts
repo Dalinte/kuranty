@@ -1,5 +1,4 @@
 import type { HourRuleDef } from '../core/types.ts'
-import { secondWave } from './wave.ts'
 
 const second: readonly HourRuleDef[] = [
   // Поверни кольца заранее, пока дёшево.
@@ -52,5 +51,5 @@ export const hourRules: readonly HourRuleDef[] = [
   { id: 'short', name: 'Короткий час',
     text: 'До платы остаётся на один оборот меньше.',
     mods: { turnsPerHour: { add: -1 }, payFactor: { times: 0.8 } } },
-  ...(secondWave ? second : []),
+  ...second,
 ]

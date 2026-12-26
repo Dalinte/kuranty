@@ -1,5 +1,4 @@
 import type { GearDef } from '../core/types.ts'
-import { secondWave, thirdWave } from './wave.ts'
 
 const third: readonly GearDef[] = [
   // Призракам снос становится доходом, остальным дешёвой перестройкой.
@@ -183,6 +182,6 @@ export const gears: readonly GearDef[] = [
   { id: 'chisel', name: 'Резец', rarity: 'gold',
     text: 'В начале каждого часа поднимает уровень первого здания на пути стрелки.',
     effects: [{ when: 'hour', to: { area: 'first', maxLevel: 2 }, do: { type: 'level' } }] },
-  ...(secondWave ? second : []),
-  ...(thirdWave ? third : []),
+  ...second,
+  ...third,
 ]

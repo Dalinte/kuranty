@@ -1,5 +1,4 @@
 import type { Opens, WheelDef } from '../core/types.ts'
-import { secondWave, thirdWave } from './wave.ts'
 
 const third: readonly WheelDef[] = [
   { id: 'alchemists', name: 'Алхимики', cost: 16, parent: 'smugglers', angle: 170, teeth: 24, opens: { guilds: ['alchemists'] },
@@ -104,6 +103,6 @@ export const wheels: readonly WheelDef[] = [
     text: 'Добавляет на циферблат четыре знака: ржавый, заводной, зеркальный и счастливый.' },
   { id: 'signpick', name: 'Гравёр', cost: 8, parent: 'signs', angle: 110, teeth: 16, opens: { feature: 'signPick' },
     text: 'Перед забегом можно выбрать одну раскладку знаков из двух.' },
-  ...(secondWave ? second : []),
-  ...(thirdWave ? third : []),
+  ...second,
+  ...third,
 ]

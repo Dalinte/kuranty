@@ -1,5 +1,4 @@
 import type { HandDef } from '../core/types.ts'
-import { secondWave } from './wave.ts'
 
 // Стрелка выбирается перед забегом и решает, каким городом играть.
 export const hands: readonly HandDef[] = [
@@ -26,7 +25,7 @@ export const hands: readonly HandDef[] = [
     text: 'Каждый ход даёт поставить два здания из трёх. Плата вдвое выше.',
     mods: { builds: { add: 1 }, payFactor: { times: 2 } } },
   // Ночной квартал работает дважды. Лунатики её любят, но хватит и обычных лавок на левой половине.
-  ...(secondWave ? [{ id: 'moon', name: 'Лунная', path: 'moon',
+  { id: 'moon', name: 'Лунная', path: 'moon',
     text: 'Проходит круг, а потом ещё раз [[ночь|ночную]] половину. Плата выше на 60%.',
-    mods: { payFactor: { times: 1.6 } } } satisfies HandDef] : []),
+    mods: { payFactor: { times: 1.6 } } },
 ]

@@ -8,6 +8,5 @@ import { ghosts } from './buildings-ghosts.ts'
 import { lunatics } from './buildings-lunatics.ts'
 import { ringers } from './buildings-ringers.ts'
 import { smugglers } from './buildings-smugglers.ts'
-import { secondWave, thirdWave } from './wave.ts'
 
-export const buildings: readonly BuildingDef[] = [...common, ...bakers, ...ringers, ...clockmakers, ...gardeners, ...(secondWave ? [...lunatics, ...smugglers] : []), ...(thirdWave ? [...alchemists, ...ghosts] : [])]
+export const buildings: readonly BuildingDef[] = [...common, ...bakers, ...ringers, ...clockmakers, ...gardeners, ...lunatics, ...smugglers, ...alchemists, ...ghosts]

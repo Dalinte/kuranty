@@ -1,5 +1,4 @@
 import type { StepDef, TowerDef } from '../core/types.ts'
-import { secondWave, thirdWave } from './wave.ts'
 
 // Порядок здесь меняется сам: внутреннее кольцо догоняет стрелку, внешнее бежит навстречу. Ставь здание туда, где оно окажется завтра.
 const astro: TowerDef = { id: 'astro', name: 'Астрономические часы', sectors: 12, rings: 3,
@@ -29,7 +28,7 @@ export const towers: readonly TowerDef[] = [
     start: [{ ring: 0, sector: 2 }, { ring: 1, sector: 4 }, { ring: 0, sector: 15 }],
     rubies: { hour: 1, special: 1, win: 12 },
     mods: { gearSlots: { set: 6 }, freeRotations: { add: 2 } } },
-  ...(secondWave ? [astro] : []),
+  astro,
 ]
 
 /** Победа на ступени приносит ещё столько рубинов за каждый её номер. */
@@ -42,11 +41,9 @@ export const steps: readonly StepDef[] = [
   { step: 3, text: 'Пружина хранит 7 витков вместо 10.', mods: { coilsMax: { set: 7 } } },
   { step: 4, text: 'Плата выше ещё на 20%.', mods: { payFactor: { times: 1.2 } } },
   { step: 5, text: 'В последнем часу действуют сразу два правила.', twoRulesAtEnd: true },
-  ...(thirdWave ? [
-    { step: 6, text: 'На витрине лежит на одну шестерню меньше.', mods: { standSize: { add: -1 } } },
-    { step: 7, text: 'Первое обновление каждый ход стоит 2 витка.', mods: { refreshCost: { set: 2 } } },
-    { step: 8, text: 'Плата выше ещё на 10%.', mods: { payFactor: { times: 1.1 } } },
-    { step: 9, text: 'Серебро и золото выпадают вдвое реже.', mods: { rareFactor: { times: 0.5 } } },
-    { step: 10, text: 'Каждый ход приносит на 1 виток меньше.', mods: { coilsPerTurn: { add: -1 } } },
-  ] : []),
+  { step: 6, text: 'На витрине лежит на одну шестерню меньше.', mods: { standSize: { add: -1 } } },
+  { step: 7, text: 'Первое обновление каждый ход стоит 2 витка.', mods: { refreshCost: { set: 2 } } },
+  { step: 8, text: 'Плата выше ещё на 10%.', mods: { payFactor: { times: 1.1 } } },
+  { step: 9, text: 'Серебро и золото выпадают вдвое реже.', mods: { rareFactor: { times: 0.5 } } },
+  { step: 10, text: 'Каждый ход приносит на 1 виток меньше.', mods: { coilsPerTurn: { add: -1 } } },
 ]
