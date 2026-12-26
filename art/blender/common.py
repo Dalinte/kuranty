@@ -19,6 +19,7 @@ PALETTE = {
     'brass': '#e3b24a', 'bronze': '#d08a3c', 'gold': '#ffcb52', 'steel': '#c9d1da', 'metal': '#e3b24a',
     'red': '#d2332e', 'bread': '#cf8238', 'crust': '#e9a951', 'water': '#4fa9d8', 'foam': '#e6f6fb', 'brick': '#b96a4c',
     'night': '#3a4590', 'night2': '#262d5e', 'moon': '#ffe58a', 'ochre': '#c08a35', 'crimson': '#b3284b', 'sand': '#ecd08c', 'iron': '#4a4658',
+    'purpur': '#c2478c', 'purpur2': '#8f2f68', 'mint': '#74e0b4', 'cold': '#d8fff2', 'spirit': '#6f9c9e', 'spirit2': '#4d7480', 'pale': '#c3d3cc', 'pale2': '#9db3ae', 'bark': '#5b5358',
     'glow': '#ffc766', 'fire': '#ff9a3a', 'lamp': '#ffe2a0', 'pane': '#bfe6e2',
 }
 PARTS, PROPS = {}, []
@@ -225,6 +226,19 @@ class Building(K.Model):
         self.extrude(belly, [(.05, -.03), (.12, -.09), (.26, -.12), (.4, -.05), (.3, -.02)], .085)
         for y in (-.045, .045): self.ball('white', .024, at=(.12, y, .025), sides=6, rows=4)
         for y in (-.055, .055): self.ball('dark', .013, at=(.12, y, .025), sides=5, rows=3)
+
+    def shell(self, paint, profile, sides=12, at=(0, 0, 0), shine=None):
+        """Прозрачное стекло без прозрачности: видна только дальняя стенка изнутри и блики спереди, содержимое остаётся на виду."""
+        self.patch(lambda i, row: paint, profile, sides, at=at, inside=True)
+        for a in shine or ():
+            t = math.radians(a - 90); self.tube('white', [(at[0] + math.cos(t) * r * 1.01, at[1] + math.sin(t) * r * 1.01, at[2] + z) for r, z in profile], .011, 4)
+
+    def flask(self, liquid, r, h, at=(0, 0, 0), kind='round', glass='glass:pane', sides=10):
+        """Колба с зельем: round, cone или tall. Жидкость светится, над ней стекло и пробка."""
+        body = {'round': [(.45, 0), (.9, .16), (1, .34), (.85, .52), (.4, .66), (.32, .9)], 'cone': [(1, 0), (1, .06), (.62, .4), (.36, .64), (.3, .72), (.3, .9)], 'tall': [(.8, 0), (.8, .3), (.8, .55), (.8, .72), (.62, .8), (.62, .9)]}[kind]
+        p = [(a * r, b * h) for a, b in body]; k = 3
+        with self.move(at):
+            self.lathe(liquid, p[:k + 1], sides); self.lathe(glass, p[k:], sides); self.lathe('metal:gold', [(p[-1][0] * 1.25, h * .86), (p[-1][0] * 1.25, h * .92)], sides); self.cyl('wood2', p[-1][0] * .9, h * .1, at=(0, 0, h * .92), sides=7)
 
     def wheel(self, r, at=(0, 0, 0), rot=0, paint='wood'):
         """Колесо телеги лицом на -Y."""

@@ -181,6 +181,45 @@
    "amount": 2
   }
  ],
+ "philosopher": [
+  {
+   "part": "philosopher-stone",
+   "at": [
+    0.0,
+    0.7393,
+    -0.0
+   ],
+   "axis": "y",
+   "move": "spin",
+   "amount": 1
+  }
+ ],
+ "knell": [
+  {
+   "part": "knell-bell",
+   "at": [
+    0.205,
+    0.8979,
+    -0.0
+   ],
+   "axis": "z",
+   "move": "swing",
+   "amount": 26
+  }
+ ],
+ "ghostball": [
+  {
+   "part": "ghostball-chandelier",
+   "at": [
+    0.0,
+    1.0776,
+    -0.0
+   ],
+   "axis": "z",
+   "move": "swing",
+   "amount": 14
+  }
+ ],
  "tower-astro": [
   {
    "part": "tower-astro-outer",

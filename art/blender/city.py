@@ -9,7 +9,7 @@ from slim import slim
 out, only = os.environ.get('OUT') or 'public/models', os.environ.get('ONLY')
 if only and out == 'public/models': sys.exit('ONLY без OUT стёр бы из игры остальные модели')
 K.start(C.PALETTE, metal=(.5, .36))
-for name in only.split(',') if only else ('common_guild', 'bakers', 'ringers', 'clockmakers', 'gardeners', 'lunatics', 'smugglers', 'props'):
+for name in only.split(',') if only else ('common_guild', 'bakers', 'ringers', 'clockmakers', 'gardeners', 'lunatics', 'smugglers', 'alchemists', 'ghosts', 'props'):
     K.random.seed(name); importlib.import_module(name)
 
 for file, names in (('city', [o.name for o in K.MODELS if o.name not in C.PROPS]), ('props', C.PROPS)):
