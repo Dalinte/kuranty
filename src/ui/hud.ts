@@ -82,7 +82,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     const c = view.hover, run = view.run
     hideTip(dial)
     if (c !== muted) muted = null
-    if (!c || !run || view.tool || view.playing || screens.open || muted) return
+    if (!c || !run || view.tool || view.playing || view.chain || screens.open || muted) return
     const b = run.rings[c.ring]?.[c.sector], sign = run.signs[c.sector] ?? null
     if (!b && !sign) return
     wait = window.setTimeout(() => { const at = dial.place({ cell: c }); if (at) showTip(b ? buildingTip(b, view.forecast, sign) : signTip(sign!), at, dial) }, 220)
