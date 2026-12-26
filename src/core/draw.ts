@@ -1,0 +1,129 @@
+// Всё случайное между оборотами: предложения, витрина, знаки, дорога, награды. У каждой цели свой поток.
+import { buildings, draw, gearDraw, gearPrice, gears, rewards } from '../content/index.ts'
+import { buildingDef, type Draft, towerDef } from './defs.ts'
+import { chance, int, makeRng, pick, rand, shuffle, weighted, weightedMany } from './rng.ts'
+import { payment } from './rules.ts'
+import type { BuildingDef, Choice, GearId, GuildId, HourPlan, HourRuleId, Offer, Rarity, RewardId, RngState, Rules, RunSetup, SignId, StandItem } from './types.ts'
+
+const lower: Record<Rarity, Rarity | null> = { gold: 'silver', silver: 'copper', copper: null }
+const has = (setup: RunSetup, system: RunSetup['open']['systems'][number]) => setup.open.systems.includes(system)
+
+function roll(r: RngState, odds: { silver: { first: number; perHour: number }; gold: { first: number; perHour: number } }, hour: number, factor = 1): Rarity {
+  const x = rand(r), gold = (odds.gold.first + odds.gold.perHour * (hour - 1)) * factor
+  return x < gold ? 'gold' : x < gold + (odds.silver.first + odds.silver.perHour * (hour - 1)) * factor ? 'silver' : 'copper'
+}
+
+/** Что вообще может выпасть: открытое, своих гильдий, без побегов и без золота, которое уже выросло до предела. */
+function pool(d: Draft): BuildingDef[] {
+  const { open, guilds } = d.setup, grown = new Set(d.rings.flat().filter((b) => b?.level === 3).map((b) => b!.id))
+  return buildings.filter((b) => !b.token && open.buildings.includes(b.id) && (!b.guild || guilds.includes(b.guild)) &&
+    (b.rarity === 'copper' || has(d.setup, 'silver')) && !(b.rarity === 'gold' && grown.has(b.id)))
+}
+
+export function drawOffers(d: Draft, rules: Rules): Offer[] {
+  const r = d.rng.offers, all = pool(d), out: string[] = []
+  const script = d.refreshes ? undefined : d.setup.script?.[d.revolution - 1]
+  if (script) out.push(...script)
+  else while (out.length < rules.offers && out.length < all.length) {
+    const rest = all.filter((b) => !out.includes(b.id))
+    if (out.length === 2 && chance(r, draw.copyChance)) {
+      const copies = [...new Set(d.rings.flat().flatMap((b) => (b && b.level < 3 ? [b.id] : [])))].filter((id) => rest.some((b) => b.id === id))
+      if (copies.length) { out.push(pick(r, copies)); continue }
+    }
+    const x = rand(r), guild: GuildId | null = x < draw.guildShare / 2 ? d.setup.guilds[0] : x < draw.guildShare ? d.setup.guilds[1] : null
+    let rarity: Rarity | null = roll(r, draw, d.hour, rules.rareFactor), found: BuildingDef[] = []
+    for (; rarity && !found.length; rarity = lower[rarity]) found = rest.filter((b) => b.guild === guild && b.rarity === rarity)
+    out.push(pick(r, found.length ? found : rest).id)
+  }
+  const { sectors } = towerDef(d.setup.tower)
+  return out.map((id) => ({ id, sector: buildingDef(id).rarity === 'copper' ? null : int(r, 0, sectors - 1) }))
+}
+
+/** Разные открытые шестерни не с вала. Нет подходящего металла: берём любую из разрешённых. */
+function drawGears(d: Draft, r: RngState, count: number, metals: readonly Rarity[]): GearId[] {
+  const out: GearId[] = []
+  const rest = () => gears.filter((g) => d.setup.open.gears.includes(g.id) && metals.includes(g.rarity) && !out.includes(g.id) && !d.shaft.some((x) => x.id === g.id))
+  for (let list = rest(); out.length < count && list.length; list = rest()) {
+    let rarity: Rarity | null = roll(r, gearDraw, d.hour), found: typeof list = []
+    for (; rarity && !found.length; rarity = lower[rarity]) found = list.filter((g) => g.rarity === rarity)
+    out.push(pick(r, found.length ? found : list).id)
+  }
+  return out
+}
+const gearRarity = Object.fromEntries(gears.map((g) => [g.id, g.rarity]))
+export const drawStand = (d: Draft, rules: Rules): StandItem[] =>
+  has(d.setup, 'gears') ? drawGears(d, d.rng.stand, rules.standSize, ['copper', 'silver', 'gold']).map((id) => ({ id, price: gearPrice[gearRarity[id]!] + rules.standExtra })) : []
+
+/** Две раскладки знаков для колеса «Гравёр». Первая та же, что выпадет без выбора. */
+export function signLayouts(setup: RunSetup): [(SignId | null)[], (SignId | null)[]] {
+  const r = makeRng(setup.seed, 'signs')
+  return [layout(setup, r), layout(setup, r)]
+}
+export function layout(setup: RunSetup, r: RngState): (SignId | null)[] {
+  const { sectors, signs: count } = towerDef(setup.tower), out: (SignId | null)[] = Array(sectors).fill(null), { signs } = setup.open
+  if (!has(setup, 'signs') || !signs.length) return out
+  // Сначала каждый знак по разу, повторы только когда знаков меньше, чем мест.
+  const kinds = Array.from({ length: Math.ceil(count / signs.length) }, () => shuffle(r, signs)).flat()
+  shuffle(r, out.map((_, i) => i)).slice(0, count).forEach((sector, i) => { out[sector] = kinds[i]! })
+  return out
+}
+
+// ── дорога и награды ──
+
+const rewardPool = (setup: RunSetup, rich: boolean) => rewards.filter((x) => !!x.rich === rich &&
+  (x.id !== 'sign' || (has(setup, 'signs') && setup.open.signs.length > 0)) && (!['gear', 'goldGear', 'tooth'].includes(x.id) || has(setup, 'gears')))
+
+const plan = (setup: RunSetup, hour: number, rules: readonly HourRuleId[], reward: RewardId | null): HourPlan =>
+  ({ payment: payment(setup, hour, rules), rules, reward: hour === towerDef(setup.tower).payments.length ? null : reward })
+
+/** Дорога на начало забега. null: этот час выберут на развилке. */
+export function drawRoad(setup: RunSetup, r: RngState): (HourPlan | null)[] {
+  const tower = towerDef(setup.tower), count = tower.payments.length, open = setup.open.hourRules
+  const forks = has(setup, 'forks'), special = has(setup, 'special') && open.length > 0, both = setup.step >= 5
+  let before: readonly HourRuleId[] = []
+  return tower.payments.map((_, i) => {
+    const hour = i + 1
+    if (special && tower.special.includes(hour)) {
+      const fresh = open.filter((id) => !before.includes(id))
+      before = shuffle(r, fresh.length ? fresh : open).slice(0, both && hour === count ? 2 : 1)
+      return plan(setup, hour, before, weighted(r, rewardPool(setup, true), (x) => x.weight).id)
+    }
+    if (!forks) return plan(setup, hour, [], hour % 2 || !has(setup, 'gears') ? 'blueprint' : 'gear')
+    // Награды в последнем часу нет, поэтому две обычные створки были бы одинаковыми.
+    return hour === 1 ? plan(setup, 1, [], has(setup, 'gears') ? 'gear' : 'blueprint') : hour === count ? plan(setup, hour, [], null) : null
+  })
+}
+
+export function drawFork(d: Draft): Extract<Choice, { type: 'fork' }> {
+  const r = d.rng.fork, { setup } = d, hour = d.hour + 1, poor = weightedMany(r, rewardPool(setup, false), 2, (x) => x.weight)
+  const easy = plan(setup, hour, [], poor[0]!.id)
+  if (!has(setup, 'special') || !setup.open.hourRules.length) return { type: 'fork', options: [easy, plan(setup, hour, [], (poor[1] ?? poor[0]!).id)] }
+  const past = d.road.slice(0, d.hour).findLast((h) => h?.rules.length)?.rules ?? [], next = d.road[hour]?.rules ?? []
+  const all = setup.open.hourRules, fresh = all.filter((id) => !past.includes(id)), best = fresh.filter((id) => !next.includes(id))
+  const rule = pick(r, best.length ? best : fresh.length ? fresh : all)
+  return { type: 'fork', options: [easy, plan(setup, hour, [rule], weighted(r, rewardPool(setup, true), (x) => x.weight).id)] }
+}
+
+/** Выбор для награды или null, если выбирать не из чего. */
+export function drawReward(d: Draft, id: RewardId): Choice | null {
+  const r = d.rng.reward
+  switch (id) {
+    case 'gear': case 'goldGear': {
+      const options = drawGears(d, r, 3, id === 'gear' ? ['copper', 'silver'] : ['silver', 'gold'])
+      return options.length ? { type: 'gear', options } : null
+    }
+    case 'blueprint': {
+      const all = pool(d), rare = all.filter((b) => b.rarity !== 'copper')
+      const options = shuffle(r, rare.length ? rare : all).slice(0, 3).map((b) => b.id)
+      return options.length ? { type: 'blueprint', options } : null
+    }
+    case 'master': return d.rings.some((ring) => ring.some((b) => b && b.level < 3 && !buildingDef(b.id).token)) ? { type: 'master' } : null
+    case 'sign': return { type: 'sign', options: shuffle(r, d.setup.open.signs).slice(0, 3) }
+    case 'spring': case 'tooth': return null
+  }
+}
+
+export const firstGear = (d: Draft): Choice | null => {
+  const options = drawGears(d, d.rng.reward, 3, ['copper'])
+  return options.length ? { type: 'gear', options } : null
+}

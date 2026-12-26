@@ -1,0 +1,51 @@
+import { base, steps } from '../content/index.ts'
+import { gearDef, handDef, ruleDef, towerDef } from './defs.ts'
+import type { HourRuleId, Mods, Rules, RunSetup, RunState } from './types.ts'
+
+type Change = [key: keyof Rules, value: number]
+interface Sorted { set: Change[]; add: Change[]; times: Change[] }
+const cache = new WeakMap<Mods, Sorted>()
+function sorted(mods: Mods): Sorted {
+  let out = cache.get(mods)
+  if (!out) {
+    out = { set: [], add: [], times: [] }
+    for (const [key, m] of Object.entries(mods) as [keyof Rules, { set?: number; add?: number; times?: number }][]) {
+      if (m.set !== undefined) out.set.push([key, m.set])
+      if (m.add !== undefined) out.add.push([key, m.add])
+      if (m.times !== undefined) out.times.push([key, m.times])
+    }
+    cache.set(mods, out)
+  }
+  return out
+}
+
+/** Сначала все set, потом все add, потом все times. */
+function sum(list: readonly (Mods | undefined)[]): Rules {
+  const out = { ...base }, real: Sorted[] = []
+  for (const mods of list) if (mods) real.push(sorted(mods))
+  for (const m of real) for (const [k, v] of m.set) out[k] = v
+  for (const m of real) for (const [k, v] of m.add) out[k] += v
+  for (const m of real) for (const [k, v] of m.times) out[k] *= v
+  return out
+}
+
+const setupMods = (setup: RunSetup) => [towerDef(setup.tower).mods, handDef(setup.hand).mods, ...steps.filter((s) => s.step <= setup.step).map((s) => s.mods)]
+
+export function rules(s: RunState): Rules {
+  const list: (Mods | undefined)[] = setupMods(s.setup)
+  s.shaft.forEach((g, i) => {
+    const def = gearDef(g.id)
+    list.push(def.copies ? i > 0 ? gearDef(s.shaft[i - 1]!.id).mods : undefined : def.mods)
+  })
+  for (const id of s.plan.rules) list.push(ruleDef(id).mods)
+  const out = sum(list), { features } = s.setup.open
+  out.gearSlots += s.extraSlots
+  if (features.includes('wideStand')) out.standSize++
+  // Счётчика обновлений за час в состоянии нет, поэтому подарок действует на первом ходу часа.
+  if (features.includes('freeLook') && s.turn === 1) out.freeRefreshes++
+  return out
+}
+
+/** Плата часа с поправками стрелки, ступени и правил этого часа. */
+export const payment = (setup: RunSetup, hour: number, special: readonly HourRuleId[]) =>
+  Math.round(towerDef(setup.tower).payments[hour - 1]! * sum([...setupMods(setup), ...special.map((id) => ruleDef(id).mods)]).payFactor)
