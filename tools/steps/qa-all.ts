@@ -7,7 +7,7 @@ export default async (page: Page, _: Shot) => {
   // Не больше трёх вкладок сразу: проверке отведено четыре потока.
   const one = async (name: string) => {
     const t = Date.now(), p = await page.context().browser()!.newPage({ viewport: size })
-    const shot: Shot = async (n) => { await p.screenshot({ path: `.shots/qa1-${name}-${n}.png` }) }
+    const shot: Shot = async (n) => { await p.screenshot({ path: `.shots/${process.env.TAG ?? 'qa2'}-${name}-${n}.png` }) }
     p.on('console', (m) => { if (m.type() === 'error') console.log(name, 'КОНСОЛЬ', m.text()) })
     const k = kit(p)
     k.say = (...a: unknown[]) => console.log(name, '·', ...a)
