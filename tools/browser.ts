@@ -21,16 +21,19 @@ function chrome(): string {
   return path
 }
 
+/** У каждого исполнителя своя сборка: WHO=ui npm run shot … Иначе две проверки сразу затрут друг другу файлы. */
+const DIST = '.shots/dist-' + (process.env.WHO ?? 'main')
+
 export interface Session { page: Page; url: string; errors: string[]; finish(): Promise<void> }
 
 export async function open(o: { page?: string; size?: [number, number]; skipBuild?: boolean; url?: string; mode?: string; keepProfile?: string } = {}): Promise<Session> {
   let base = o.url, close = async () => {}
   if (!base) {
-    if (!o.skipBuild || !existsSync('dist')) await build({ logLevel: 'warn', mode: o.mode ?? 'work' })
+    if (!o.skipBuild || !existsSync(DIST)) await build({ logLevel: 'warn', mode: o.mode ?? 'work', build: { outDir: DIST, emptyOutDir: true } })
     const server = createServer(async (req, res) => {
       const path = normalize(decodeURIComponent(new URL(req.url!, 'http://x').pathname)).replace(/^\/+/, '') || 'index.html'
       try {
-        const body = await readFile(join('dist', path))
+        const body = await readFile(join(DIST, path))
         res.writeHead(200, { 'content-type': TYPES[extname(path)] ?? 'application/octet-stream' }).end(body)
       } catch { res.writeHead(404).end() }
     })
