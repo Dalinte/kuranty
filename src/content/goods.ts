@@ -1,4 +1,5 @@
 import type { GoodDef } from '../core/types.ts'
+import { secondWave } from './wave.ts'
 
 // Товар едет в корзине на стрелке. Цена это монеты за штуку до звона. Порядок строк решает спор при равной цене.
 export const goods: readonly GoodDef[] = [
@@ -10,4 +11,5 @@ export const goods: readonly GoodDef[] = [
   { id: 'apple', name: 'Яблоко', price: 2, raw: true },
   { id: 'honey', name: 'Мёд', price: 4 },
   { id: 'watch', name: 'Брегет', price: 5 },
+  ...(secondWave ? [{ id: 'dream', name: 'Сон', price: 3 } as const] : []),
 ]

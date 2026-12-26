@@ -34,7 +34,7 @@ export interface Work {
 interface Owner { b: Work | null; pos: number; source: Source; gone?: boolean }
 interface Hook { owner: Owner; e: Effect; busy: boolean; seen: number; used: number }
 interface Happening { when: When; b: Work | null; pos: number; by?: 'hand' | 'launch'; good: number; sold?: readonly number[]; size: number; paid: number }
-interface Order { move: 'stay' | 'back' | 'jump'; sectors: number; source: Source; b: Work | null }
+interface Order { move: 'stay' | 'back' | 'jump' | 'leap'; sectors: number; source: Source; b: Work | null }
 type Hooks = Partial<Record<When, Hook[]>>
 export interface Step { uid: number; by: 'hand' | 'launch'; coins: number; chime: number }
 
@@ -82,6 +82,9 @@ export class City {
   private stop = -1
   private passing = false
   private over = 0
+  private again = 0
+  /** Срабатывания днём и ночью. */
+  private readonly firedTime = { day: 0, night: 0 }
   private here = -1
   private rush = 0
   private waiting: Owner | null = null
@@ -273,7 +276,8 @@ export class City {
       case 'chime': return Math.floor(this.chime + 1e-9)
       case 'coils': return this.coils
       case 'runs': return (o.b ?? ev.b)?.runs ?? 0
-      case 'fired': return c.kind ? this.firedKind[c.kind] ?? 0 : this.fired
+      case 'fired': return c.time ? this.firedTime[c.time] : c.kind ? this.firedKind[c.kind] ?? 0 : this.fired
+      case 'emptySectors': { let n = 0; for (let p = 0; p < this.N; p++) if (this.bare(p)) n++; return n }
       case 'event': return ev.size
       case 'paid': return ev.paid
       case 'rotations': return this.s.rotations
@@ -289,7 +293,7 @@ export class City {
     return a.max === undefined ? v : Math.min(v, at(a.max, level))
   }
   private holds(o: Owner, t: Test, ev: Happening, level: number): boolean {
-    if ('time' in t) return (t.time === 'day') === ((o.pos >= 0 ? o.pos : ev.pos) < this.N / 2)
+    if ('time' in t) return t.time === this.time(ev.b ? ev.b.pos : o.pos >= 0 ? o.pos : ev.pos)
     const n = this.count(o, t.count, ev, level)
     return !(t.min !== undefined && n < at(t.min, level)) && !(t.max !== undefined && n > at(t.max, level)) && !(t.multiple !== undefined && n % at(t.multiple, level) !== 0)
   }
@@ -386,8 +390,9 @@ export class City {
       case 'convert': {
         const set = goodSet(a.goods), made: [number, number][] = [], from = goodIds.map(() => 0)
         let left = this.num(o, a.amount, ev, level)
-        for (const i of this.dear) {
-          const into = a.into === 'next' ? goodNext[i]! : goodIndex[a.into], n = Math.min(left, this.basket[i]!)
+        const top = this.dear.find((i) => this.basket[i]! > 0) ?? -1
+        for (const i of a.into === 'dearest' ? [...this.dear].reverse() : this.dear) {
+          const into = a.into === 'next' ? goodNext[i]! : a.into === 'dearest' ? (i === top ? -1 : top) : goodIndex[a.into], n = Math.min(left, this.basket[i]!)
           if (!set[i] || into < 0 || n <= 0) continue
           from[i] = n
           left -= n
@@ -429,6 +434,7 @@ export class City {
       case 'hand': {
         const n = a.sectors === undefined ? 0 : at(a.sectors, level)
         if (a.move === 'over') this.over += n
+        else if (a.move === 'again') this.again += n
         else if (this.stop < 0) break
         else if (a.move === 'pass') {
           this.passing = true
@@ -473,10 +479,11 @@ export class City {
         break
       case 'rotate': {
         const old = this.grid, by = this.back ? -a.by : a.by
-        this.grid = old.map((_, i) => old[(i - by * this.K + old.length) % old.length]!)
+        const turned = (i: number) => a.ring === undefined || i % this.K === a.ring
+        this.grid = old.map((b, i) => (turned(i) ? old[(i - by * this.K + old.length) % old.length]! : b))
         this.grid.forEach((b, i) => { if (b) b.pos = Math.floor(i / this.K) })
         this.index()
-        if (this.tape) for (let ring = 0; ring < this.K; ring++) this.log({ type: 'rotated', ring, by: a.by, source })
+        if (this.tape) for (let ring = 0; ring < this.K; ring++) if (turned(ring)) this.log({ type: 'rotated', ring, by: a.by, source })
         break
       }
       case 'lose': {
@@ -518,6 +525,7 @@ export class City {
     }
     this.emit('activate', b, { by })
     this.fired++
+    this.firedTime[this.time(b.pos)]++
     this.firedKind[b.def.kind] = (this.firedKind[b.def.kind] ?? 0) + 1
     this.last = b
     this.steps.push({ uid: b.uid, by, coins: this.coins - before, chime: this.chime })
@@ -544,10 +552,13 @@ export class City {
     if (e?.type === 'hand') this.tape!.wait(e.duration)
   }
 
-  /** Пройти секторы от начала пути до end, касаясь колец с номера ring. */
-  private lap(end: number, ring: number, first: 'step' | 'rim' | 'over') {
+  private time(pos: number): 'day' | 'night' { return this.flip(pos) < this.N / 2 ? 'day' : 'night' }
+  private bare(pos: number) { for (let r = 0; r < this.K; r++) if (this.plot(r, pos)) return false; return true }
+
+  /** Пройти секторы пути от start до end, касаясь колец с номера ring. */
+  private lap(start: number, end: number, ring: number, first: 'step' | 'rim' | 'over') {
     const { path } = this.hand, odd = this.s.revolution % 2, { skipEvery } = this.rules
-    let p = 0, how = first
+    let p = start, how = first
     while (p < end) {
       if (path === 'lame' && (this.flip(p) + 1) % 2 !== odd) { p++; continue }
       this.passing = skipEvery > 0 && (this.flip(p) + 1) % skipEvery === 0
@@ -558,9 +569,11 @@ export class City {
       if (!this.passing) this.touch(p, ring)
       const order = this.orders[p]?.shift()
       if (!order) { p++; continue }
-      const skipped = order.move === 'jump' ? Math.min(order.sectors, end - 1 - p) : 0
-      const to = order.move === 'jump' ? p + order.sectors + 1 : order.move === 'back' ? Math.max(0, p - order.sectors) : p
-      this.travel(to < end ? to : this.N, order.move, order.source)
+      let far = order.sectors
+      if (order.move === 'leap') { far = 0; while (p + far + 1 < end && this.bare(p + far + 1)) far++; if (!far) { p++; continue } }
+      const jump = order.move === 'jump' || order.move === 'leap', skipped = jump ? Math.min(far, end - 1 - p) : 0
+      const to = jump ? p + far + 1 : order.move === 'back' ? Math.max(0, p - far) : p
+      this.travel(to < end ? to : this.N, order.move === 'leap' ? 'jump' : order.move, order.source)
       const move = this.tape?.events.at(-1)
       this.emit('hand', order.b, { pos: p, size: skipped * (this.K - ring) })
       if (move?.type === 'hand') this.tape!.wait(move.duration)
@@ -590,14 +603,19 @@ export class City {
     this.drain()
     tape?.wait(eighths(pace.before))
 
-    this.lap(this.N, 0, 'step')
-    if (path === 'rim') this.lap(this.N, this.K - 1, 'rim')
+    this.lap(0, this.N, 0, 'step')
+    if (path === 'rim') this.lap(0, this.N, this.K - 1, 'rim')
+    if (path === 'moon') this.lap(this.N / 2, this.N, 0, 'rim')
     if (this.here !== this.N) { this.travel(this.N, 'step'); this.arrive() }
     if (tape) this.log({ type: 'twelve' })
     this.emit('twelve', null, { pos: this.N - 1 })
     this.drain()
+    if (this.again) {
+      this.lap(Math.max(0, this.N - this.again), this.N, 0, 'over')
+      if (this.here !== this.N) { this.travel(this.N, 'over'); this.arrive() }
+    }
     if (this.over) {
-      this.lap(Math.min(this.N, this.over), 0, 'over')
+      this.lap(0, Math.min(this.N, this.over), 0, 'over')
       if (this.here !== this.N) { this.travel(this.N, 'over'); this.arrive() }
     }
 

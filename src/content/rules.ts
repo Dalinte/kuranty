@@ -26,6 +26,7 @@ export const base: Rules = {
   growth: 1,
   skipEvery: 0,
   payFactor: 1,
+  anyTime: 0,
   noForecast: 0,
 }
 

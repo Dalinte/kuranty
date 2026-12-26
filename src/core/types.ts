@@ -4,16 +4,16 @@
 
 // ── 1. Имена ─────────────────────────────────────────────────────────────────────────────────────────────
 
-/** Вторая волна добавит lunatics, smugglers, alchemists, ghosts. */
-export type GuildId = 'bakers' | 'ringers' | 'clockmakers' | 'gardeners'
+/** Алхимики и призраки ждут своей очереди. */
+export type GuildId = 'bakers' | 'ringers' | 'clockmakers' | 'gardeners' | 'lunatics' | 'smugglers'
 /** Вид здания: по нему здания узнают друг друга. У здания один вид. */
 export type Kind = 'garden' | 'workshop' | 'shop' | 'bell' | 'device' | 'house'
-export type GoodId = 'grain' | 'flour' | 'bread' | 'pie' | 'fish' | 'apple' | 'honey' | 'watch'
+export type GoodId = 'grain' | 'flour' | 'bread' | 'pie' | 'fish' | 'apple' | 'honey' | 'watch' | 'dream'
 /** Металл корпуса: медь, серебро, золото. */
 export type Rarity = 'copper' | 'silver' | 'gold'
 export type Level = 1 | 2 | 3
 export type TowerId = 'kitchen' | 'townhall' | 'station'
-export type HandId = 'hour' | 'minute' | 'heavy' | 'lame' | 'reverse' | 'generous'
+export type HandId = 'hour' | 'minute' | 'heavy' | 'lame' | 'reverse' | 'generous' | 'moon'
 /** Имена содержимого. Существование каждого имени проверяет тест. id здания совпадает с именем модели в .glb. */
 export type BuildingId = string
 export type GearId = string
@@ -87,7 +87,8 @@ export type Count =
   | { of: 'chime' }                              // целые единицы звона: при ×2,7 это 2
   | { of: 'coils' }                              // витки в запасе
   | { of: 'runs' }                               // какое это срабатывание здания за оборот: 1, 2, 3… У шестерни считается здание события
-  | { of: 'fired'; kind?: Kind }                 // сколько срабатываний было за оборот до этого
+  | { of: 'fired'; kind?: Kind; time?: 'day' | 'night' } // сколько срабатываний было за оборот до этого; time без kind
+  | { of: 'emptySectors' }                       // сколько секторов без единого здания
   | { of: 'event' }                              // размер события: штук товара, пропущенных участков
   | { of: 'paid' }                               // сколько товара забрал pay этого эффекта
   | { of: 'rotations' }                          // сколько раз игрок повернул кольца в этот ход
@@ -96,7 +97,7 @@ export type Count =
 
 export type Test =
   | { count: Count; min?: ByLevel; max?: ByLevel; multiple?: ByLevel }
-  /** День это первая половина круга, ночь вторая. В первой волне не используется, нужно лунатикам. */
+  /** День это правая половина циферблата, от двенадцати до шести, ночь левая. Смотрим туда, где случилось событие. */
   | { time: 'day' | 'night' }
 
 /** Событие, на которое откликается эффект. */
@@ -145,8 +146,11 @@ export type Action =
   | { type: 'coins'; amount: Num }
   /** Кладёт товар. dearest: копия самого дорогого в корзине. same: такой же, как в событии. */
   | { type: 'put'; good: GoodId | 'dearest' | 'same'; amount: Num }
-  /** Превращает товар, начиная с дорогого. next: каждый товар становится на ступень выше (GoodDef.next). */
-  | { type: 'convert'; goods: Goods; into: GoodId | 'next'; amount: Num }
+  /**
+   * Превращает товар, начиная с дорогого. next: каждый товар становится на ступень выше (GoodDef.next).
+   * dearest: самые дешёвые товары становятся самым дорогим из корзины.
+   */
+  | { type: 'convert'; goods: Goods; into: GoodId | 'next' | 'dearest'; amount: Num }
   /**
    * Продаёт, начиная с дорогих. Без amount продаёт всё подходящее. each: amount штук каждого вида.
    * extra прибавляется к цене каждой штуки, times умножает выручку. Звон умножает итог.
@@ -164,9 +168,10 @@ export type Action =
   /**
    * Команда стрелке. stay: сектор срабатывает ещё раз. back: отойти на sectors назад и идти снова.
    * jump: перепрыгнуть sectors секторов. pass: не трогать здания этого сектора.
-   * over: после двенадцати пройти ещё sectors секторов с начала пути.
+   * leap: перелететь через пустые секторы до ближайшего здания, если впереди пусто.
+   * over: после двенадцати пройти ещё sectors секторов с начала пути. again: ещё раз пройти последние sectors секторов.
    */
-  | { type: 'hand'; move: 'stay' | 'back' | 'jump' | 'pass' | 'over'; sectors?: ByLevel }
+  | { type: 'hand'; move: 'stay' | 'back' | 'jump' | 'leap' | 'pass' | 'over' | 'again'; sectors?: ByLevel }
   /** В полдень прячет товар, начиная с дорогого, и возвращает его в начале следующего оборота. times: во сколько раз больше. */
   | { type: 'keep'; goods?: Goods; amount: Num; times?: number }
   /** Поднимает цену товара до конца забега. dearestSold: самый дорогой из проданных за оборот. */
@@ -177,8 +182,8 @@ export type Action =
   | { type: 'level' }
   /** Прячет здания из to до конца часа: они стоят на месте, но не срабатывают и не откликаются. */
   | { type: 'hide' }
-  /** Поворачивает все кольца по ходу стрелки. */
-  | { type: 'rotate'; by: number }
+  /** Поворачивает кольца по ходу стрелки: все или одно, ring 0 у центра. */
+  | { type: 'rotate'; by: number; ring?: number }
   /** Товар выпадает из корзины, начиная с дешёвого. */
   | { type: 'lose'; amount: Num }
   /** Башня ждёт ещё один оборот. Имеет смысл только вместе с событием short. */
@@ -210,6 +215,7 @@ export interface Rules {
   growth: number           // рост каждого сада в полдень
   skipEvery: number        // стрелка проходит мимо каждого N-го сектора, 0 выключает
   payFactor: number        // множитель платы
+  anyTime: number          // 1 разрешает ставить серебро и золото в любой сектор
   noForecast: number       // 1 прячет прогноз
 }
 /** Порядок сложения поправок: сначала все set, потом все add, потом все times. */
@@ -267,13 +273,14 @@ export interface GearDef {
 }
 
 /**
- * Путь стрелки по городу, эти пять случаев считает ядро:
+ * Путь стрелки по городу, эти шесть случаев считает ядро:
  * round: один круг, все кольца. rim: круг, потом ещё раз только внешнее кольцо.
  * tall: в каждом секторе касается одного здания, самого высокого уровня (при равенстве ближнего к центру).
  * lame: в нечётный оборот нечётные секторы, в чётный чётные.
+ * moon: круг, потом ещё раз ночная половина.
  * swing: в нечётный оборот вперёд, в чётный назад; в полдень нечётного оборота корзина и звон не сбрасываются.
  */
-export type Path = 'round' | 'rim' | 'tall' | 'lame' | 'swing'
+export type Path = 'round' | 'rim' | 'tall' | 'lame' | 'swing' | 'moon'
 
 export interface HandDef {
   id: HandId

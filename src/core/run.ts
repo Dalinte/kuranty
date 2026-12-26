@@ -45,7 +45,7 @@ function put(d: Draft, id: BuildingId, at: Cell | undefined, sector: number | nu
   }
   if (old && !buildingDef(old.id).token) return 'cellTaken'
   if (def.rarity === 'gold' && d.rings.some((r) => r.some((b) => b?.id === id))) return 'onlyOne'
-  if (sector !== null && sector !== at.sector) return 'wrongTime'
+  if (sector !== null && sector !== at.sector && !rules(d).anyTime) return 'wrongTime'
   if (old) tape?.push({ type: 'demolished', uid: old.uid, at })
   const b: Building = { uid: d.nextUid++, id, level: 1, growth: isGarden(def) ? 1 : 0 }
   d.rings[at.ring]![at.sector] = b
