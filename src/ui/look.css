@@ -1,0 +1,74 @@
+/* Материалы стола часовщика: шрифты, цвета, эмалевая табличка, латунная кнопка, ценник, подсказка. */
+@font-face{font-family:Oranienbaum;font-display:swap;src:url(@fontsource/oranienbaum/files/oranienbaum-cyrillic-400-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:Oranienbaum;font-display:swap;src:url(@fontsource/oranienbaum/files/oranienbaum-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+2212}
+@font-face{font-family:'Alegreya Sans';font-weight:400;font-display:swap;src:url(@fontsource/alegreya-sans/files/alegreya-sans-cyrillic-400-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Alegreya Sans';font-weight:400;font-display:swap;src:url(@fontsource/alegreya-sans/files/alegreya-sans-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+2212}
+@font-face{font-family:'Alegreya Sans';font-weight:500;font-display:swap;src:url(@fontsource/alegreya-sans/files/alegreya-sans-cyrillic-500-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Alegreya Sans';font-weight:500;font-display:swap;src:url(@fontsource/alegreya-sans/files/alegreya-sans-latin-500-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+2212}
+@font-face{font-family:'Alegreya Sans';font-weight:700;font-display:swap;src:url(@fontsource/alegreya-sans/files/alegreya-sans-cyrillic-700-normal.woff2) format('woff2');unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Alegreya Sans';font-weight:700;font-display:swap;src:url(@fontsource/alegreya-sans/files/alegreya-sans-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+2000-206F,U+2212}
+
+:root{
+  --night:#0b0f2b;--velvet:#141b4d;--velvet-l:#26307a;--enamel:#f4ead2;--enamel-d:#e3d3ae;--ink:#1f2a55;
+  --brass-d:#7a5520;--brass:#c6973f;--brass-l:#f0cb73;--wood:#3a1d18;--wood-l:#5a2e22;
+  --light:#ffc766;--coin:#ffc83d;--chime:#8fd3ff;--coil:#e58b4a;--growth:#a6d65a;--ruby:#c21f4b;
+  --title:Oranienbaum,Georgia,serif;
+  --s:max(14px,1.13rem);--m:max(15px,1.25rem);--l:max(17px,1.5rem);--xl:max(22px,2.1rem);
+}
+body{background:var(--night);color:var(--enamel);font-family:'Alegreya Sans',system-ui,sans-serif;font-size:var(--m);line-height:1.28}
+h1,h2,h3{margin:0;font:400 var(--xl)/1.1 var(--title)}
+.ic{width:1.6em;height:1.6em;object-fit:contain;vertical-align:-.42em;flex:none}
+.none{display:none!important}
+
+/* Эмаль в латунной оправе. Углы не тянутся: картинка режется на девять частей. */
+.plate{color:var(--ink);background:linear-gradient(#f8efd9,#ead9b4);border:.16rem solid var(--brass);border-radius:.6rem;box-shadow:inset 0 0 0 .08rem #7a552088,inset 0 .1rem .5rem #fff8,0 .15rem .4rem #0009;outline:.08rem solid #5b3c12;outline-offset:-.02rem}
+/* Большая пластина с резными углами: подсказка, прогноз, записки. */
+.framed,.tip,.hint{background:none;border:.1rem solid #0000;border-image:url(/ui/tip.webp) 60 fill/1.9rem;border-radius:.5rem;outline:0;box-shadow:0 .5rem 1.3rem #000a}
+/* Латунная кнопка: потёртый металл с фаской. */
+.brass{position:relative;padding:.55rem 1.8rem .65rem;color:#33200a;font:400 var(--l)/1.15 var(--title);text-shadow:0 .06em 0 #ffeab8aa;border:solid transparent;border-width:.95rem 1.5rem;border-image:url(/ui/button.webp) 80 130 fill/1rem 1.6rem;transition:transform .12s,filter .12s;filter:drop-shadow(0 .25rem .3rem #0008)}
+.brass>span{display:block;margin:-.55rem -.9rem;white-space:nowrap}
+.brass:hover{filter:drop-shadow(0 .35rem .4rem #0008) brightness(1.14);transform:translateY(-.1rem)}
+.brass:active{transform:translateY(.14rem);filter:brightness(.92)}
+.brass:disabled,.brass[aria-disabled=true]{filter:grayscale(.75) brightness(.72);transform:none}
+.cost{display:inline-flex;align-items:center;gap:.12em;font-weight:700}
+.cost .ic{width:1.15em;height:1.15em}
+.goods{display:inline-flex;gap:.5em}.goods span{display:inline-flex;align-items:center;font-weight:700}
+
+/* Барабаны счётчика: цифра это лента в окошке, при счёте она прокручивается. */
+.drums{display:inline-flex;gap:.08em;font:400 1em/1 var(--title);color:var(--ink)}
+.drum{position:relative;width:.66em;height:1.06em;overflow:hidden;border-radius:.09em;background:#fbf5e4;box-shadow:0 0 0 .035em #8a6424,0 .05em .1em #0006}
+.drum::after{content:"";position:absolute;inset:0;background:linear-gradient(#1b1408b0,#0000 24%,#fff5 46%,#0000 74%,#1b1408a0)}
+.drum i{display:block;font-style:normal;transform:translateY(calc(var(--d,0)*-10%));transition:transform .32s cubic-bezier(.3,1.3,.5,1)}
+.drum i span{display:grid;place-items:center;height:1.06em}
+.drum.lead i{opacity:.28}
+
+/* Шестерня: обод крутится, предмет стоит. */
+.gear{position:relative;display:grid;place-items:center;width:var(--g,4rem);aspect-ratio:1}
+.gear>*{grid-area:1/1}
+.rim{width:100%;height:100%;filter:drop-shadow(0 .15rem .15rem #0009)}
+.cog{display:block;width:100%;height:100%;overflow:visible}
+.hub{position:relative;z-index:1;width:66%;height:66%;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 38% 30%,#35408f,#141b4d 62%,#0b0f2b);box-shadow:inset 0 .1rem .35rem #000b,0 0 0 .1rem #0006}
+.hub .ic{width:86%;height:86%}
+
+/* Подсказка: эмалевая пластина. Термины лежат рядом на бархатных карточках. */
+.tips{gap:.7rem}
+.tip{max-width:25rem;padding:1rem 1.5rem 1.05rem;color:var(--ink);font-size:var(--m)}
+.tip-title{font:400 max(19px,1.65rem)/1.1 var(--title);margin-bottom:.3rem}
+.tip-foot{color:#7b5a2a;font-size:var(--s);opacity:1;border-top:.06rem solid #b9925077;padding-top:.3rem}
+.term{color:#a5461a}
+.tip-term{max-width:18rem;padding:.6rem .9rem;color:var(--enamel);background:linear-gradient(165deg,#26307a,#141b4d);border:.16rem solid #a87b2c;border-image:none;border-radius:.7rem;font-size:var(--s)}
+.tip-term .tip-title{font-size:max(16px,1.3rem);color:var(--brass-l)}
+.traits,.facts{display:flex;flex-wrap:wrap;gap:.1rem .9rem;margin:.05rem 0 .35rem;font-size:var(--s);color:#5b4a2c}
+.traits span,.facts span{display:inline-flex;align-items:center;gap:.3em;white-space:nowrap}
+.facts{font-weight:700;font-size:var(--m);color:var(--ink)}
+.metal::before{content:"";width:.75em;height:.75em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--mt) 45%,#0006);box-shadow:0 0 0 .08em #0004}
+.copper{--mt:#c07a4b}.silver{--mt:#c9d1da}.gold{--mt:#f2c14e}
+
+/* Обучение: записка часовщика. */
+.hint{max-width:25rem;padding:1.1rem 1.7rem 1.2rem;color:#33260f;box-shadow:0 0 2.2rem #ffc76699,0 .6rem 1.6rem #000a;font-size:max(16px,1.35rem);font-weight:500}
+.hint::after{background:#f4e8cd;border:solid var(--brass);border-width:0 .2rem .2rem 0}
+.hint[data-side=bottom]::after{border-width:.2rem 0 0 .2rem}
+.hint-ok{display:block;margin:.6rem 0 0 auto;padding:.3rem 1.3rem .4rem;color:#33200a;font:400 var(--l)/1.1 var(--title);background:linear-gradient(#f3d58b,#c6973f 55%,#a87b2c);border-radius:.5rem;box-shadow:inset 0 .08rem 0 #fff9,0 .15rem .25rem #0007}
+.hint-ok:hover{background:linear-gradient(#ffe6a4,#d6a84c 55%,#b98a35)}
+.hint-ok:active{transform:translateY(.1rem)}
+.spot{--spot:#ffd873;border-radius:1.2rem}

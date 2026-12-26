@@ -1,0 +1,173 @@
+// Интерфейс игры: приборы вокруг циферблата, подсказки, клавиши и все экраны. Правил не считает: рисует view и журнал событий.
+import type { Change, Dial, Game, Ui, View } from '../app/contract.ts'
+import { onSettings, set, settings } from '../app/settings.ts'
+import { refusals, terms } from '../content/words.ts'
+import type { Anchor, GameEvent, Source } from '../core/types.ts'
+import { h } from './dom.ts'
+import { over, pin, pop, rectOf, refusal, send } from './fly.ts'
+import { buildingTip, signTip } from './info.ts'
+import { createCounter, createKey, createMoon, createShaft, createSpring, createStand, createTools, createTray } from './instruments.ts'
+import { chimeText, icon, kick, signed } from './kit.ts'
+import { Screens } from './screens.ts'
+import { defineTerms, hideTip, showTip, type Place } from './tip.ts'
+import './look.css'
+import './hud.css'
+
+export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
+  defineTerms(terms)
+  const screens = new Screens(root)
+  const spring = createSpring(), spend = spring.spend
+  const counter = createCounter(game), moon = createMoon(), tools = createTools(game, spend), tray = createTray(game), stand = createStand(game, spend), shaft = createShaft(game, spend)
+  const key = createKey(game, { pause: () => {}, book: () => {} })
+  const hud = h('div', { class: 'hud off' }, counter.el, moon.el, shaft.el, stand.el, h('div', { class: 'corner bl' }, spring.el, tools.el), tray.el, key.el)
+  const label = h('div', { class: 'plate try' })
+  over.append(label)
+  root.append(hud, over)
+  onSettings((s) => document.documentElement.classList.toggle('calm', s.calm))
+
+  /** То, что сейчас на экране во время показа: state уже новый, а числа догоняют его по событиям. */
+  const now = { coins: 0, earned: 0, chime: 1, coils: 0 }
+  let mouse: Place = { x: innerWidth / 2, y: innerHeight / 2 }
+  addEventListener('pointermove', (e) => { mouse = { x: e.clientX, y: e.clientY }; if (game.view.tool?.type === 'ring') tryLabel(game.view) }, { passive: true })
+
+  // ── состояние целиком ──
+  function sync(view: View) {
+    const run = view.run
+    hud.classList.toggle('off', !run)
+    if (!run || !view.rules) { hover(view); return }
+    Object.assign(now, { coins: run.coins, earned: 0, chime: 1, coils: run.coils })
+    for (const part of [counter, moon, spring, tools, tray, stand, shaft, key]) part.sync(view)
+    counter.forecast(view.forecast && !view.forecast.hidden ? view.forecast.coins : null)
+    hover(view)
+  }
+
+  // ── примерка и подсказка над зданием ──
+  let wait = 0
+  function hover(view: View) {
+    const p = view.preview, f = view.forecast
+    tryLabel(view)
+    if (view.playing || !view.run) { spend(0); return }
+    if (p?.ok && !(view.tool === null)) { key.show(p.forecast, f); spend(p.coils) }
+    else { key.show(f, null); spend(0) }
+    cellTip(view)
+  }
+  function tryLabel(view: View) {
+    const p = view.preview, t = view.tool, at = !p || !t || view.playing ? null : t.type === 'ring' ? mouse : view.hover && dial.place({ cell: view.hover })
+    label.classList.toggle('on', !!at)
+    if (!at || !p) return
+    label.classList.toggle('no', !p.ok)
+    if (!p.ok) label.replaceChildren(refusals[p.why])
+    else {
+      const hidden = p.forecast.hidden, d = p.diff
+      label.replaceChildren(h('span', { class: hidden || !d ? 'zero' : d > 0 ? 'up' : 'down' }, hidden ? '?' : d ? signed(d) : '0'), icon('coin'), ...(p.coils > 0 ? [h('span', { class: 'try-cost' }, String(p.coils), icon('coil'))] : []))
+    }
+    pin(label, at, t!.type === 'ring' ? 26 : 12)
+  }
+  /** Здание или знак под свободной рукой рассказывают о себе. */
+  function cellTip(view: View) {
+    clearTimeout(wait)
+    const c = view.hover, run = view.run
+    hideTip(dial)
+    if (!c || !run || view.tool || view.playing || screens.open) return
+    const b = run.rings[c.ring]?.[c.sector], sign = run.signs[c.sector] ?? null
+    if (!b && !sign) return
+    wait = window.setTimeout(() => { const at = dial.place({ cell: c }); if (at) showTip(b ? buildingTip(b, view.forecast, sign) : signTip(sign!), at, dial) }, 220)
+  }
+
+  // ── журнал ──
+  const placeOf = (s: Source): Place | null => {
+    if ('building' in s) return dial.place({ building: s.building })
+    if ('sign' in s) return dial.place({ sector: s.sign })
+    if ('gear' in s) { const el = shaft.gear(s.gear); return el && rectOf(el) }
+    if ('hand' in s) return dial.place({ hand: true })
+    return dial.place({ tower: true })
+  }
+  /** Шестерня подаёт знак, что помогла. */
+  const wink = (s: Source) => { if ('gear' in s) { const el = shaft.gear(s.gear); if (el) kick(el, 'pulse') } }
+
+  function event(e: GameEvent, skipped: boolean) {
+    const quiet = skipped || !game.view.run
+    switch (e.type) {
+      case 'start': Object.assign(now, { earned: 0, chime: e.chime }); counter.forecast(null); counter.chime(e.chime); key.earned(0, e.chime); break
+      case 'coins': {
+        now.earned = e.total
+        const shown = now.coins + e.total
+        if (quiet) { counter.coins(shown); break }
+        wink(e.source)
+        const at = placeOf(e.source)
+        pop('+' + e.amount.toLocaleString('ru-RU'), at, '', undefined, e.amount >= 100)
+        key.earned(e.total, now.chime)
+        send('coin', at, rectOf(counter.sign.querySelector('.counter-row')!), Math.min(5, 1 + Math.floor(Math.log2(e.amount + 1) / 2)), () => { if (game.view.playing && shown > counter.value) counter.coins(shown) })
+        break
+      }
+      case 'chime': {
+        now.chime = e.after
+        if (quiet) break
+        counter.chime(e.after); counter.ring(); wink(e.source); key.earned(now.earned, e.after)
+        const d = e.after - e.before
+        if (d) pop((d > 0 ? '+' : '−') + chimeText(Math.abs(Math.round(d * 100) / 100)).slice(1), placeOf(e.source), 'chime', 'chime')
+        break
+      }
+      case 'coils':
+        now.coils = e.total
+        if (quiet) { spring.coils(e.total); break }
+        wink(e.source)
+        if ('player' in e.source) spring.coils(e.total)
+        else { const at = placeOf(e.source), n = e.total; pop('+' + e.amount, at, 'coil', 'coil'); send('coil', at, rectOf(spring.el), 1, () => spring.coils(n)) }
+        break
+      case 'grow': if (!quiet) { wink(e.source); pop('+' + e.amount, dial.place({ building: e.uid }), 'growth', 'growth') } break
+      case 'react': if (!quiet) wink(e.source); break
+      case 'offers': tray.deal(); break
+      case 'gearAdded': { const el = shaft.gear(e.gear.uid); if (el) kick(el, 'fresh'); break }
+      case 'noon':
+        now.coins = e.total
+        counter.coins(e.total); counter.chime(1)
+        if (!quiet) { kick(counter.sign, 'swing'); moon.turns(Math.max(0, left - 1)) }
+        break
+      case 'paid': counter.coins(e.early ? 0 : Math.max(0, now.coins - e.payment)); if (!quiet) { kick(counter.sign, 'swing'); send('coin', rectOf(counter.sign), dial.place({ tower: true }) ?? rectOf(counter.sign), 7, () => {}) } break
+      case 'short': if (!quiet) kick(counter.sign, 'shake'); break
+    }
+  }
+  /** Сколько оборотов оставалось перед запуском: во время показа view уже говорит о следующем ходе. */
+  let left = 3
+
+  function change(view: View, why: Change) {
+    if (why === 'hover' || why === 'tool' || why === 'chain') { if (why === 'tool' && view.run && !view.playing) { tray.tool(view); tools.sync(view) } hover(view); return }
+    if (view.playing) { hideTip(); hover(view); key.turning(true); tools.sync(view); return }
+    sync(view)
+    if (view.run && view.rules) left = view.rules.turnsPerHour - view.run.turn + 1
+  }
+  game.on(change)
+
+  // ── клавиши ──
+  const pause = () => {}
+  screens.onEscape = () => { if (!game.drop()) pause() }
+  addEventListener('keydown', (e) => {
+    if (screens.open || !game.view.run || e.ctrlKey || e.altKey || e.metaKey) return
+    const ring = game.view.hoverRing, code = e.code, digit = /^(?:Digit|Numpad)([0-4])$/.exec(code)
+    if (code === 'Tab') { e.preventDefault(); game.showChain(true); return }
+    if (e.repeat) { if (code === 'Space') e.preventDefault(); return }
+    if (digit) game.pick(digit[1] === '0' ? 'pocket' : Number(digit[1]) - 1)
+    else if (code === 'KeyR') game.refresh()
+    else if (code === 'KeyX') game.demolishMode()
+    else if (code === 'KeyZ') game.undo()
+    else if (code === 'Space') { e.preventDefault(); game.launch() }
+    else if (code === 'KeyF') set({ speed: settings.speed === 1 ? 2 : settings.speed === 2 ? 4 : 1 })
+    else if ((code === 'KeyQ' || code === 'KeyE') && ring !== null) game.rotate(ring, code === 'KeyE' ? 1 : -1)
+  })
+  addEventListener('keyup', (e) => { if (e.code === 'Tab') game.showChain(false) })
+  addEventListener('blur', () => game.showChain(false))
+
+  const box = (el: Element | null | undefined): Place | null => { if (!el?.isConnected || !(el as HTMLElement).offsetParent) return null; const r = rectOf(el); return r.w ? r : null }
+  const anchors: Partial<Record<Anchor, () => Element | null | undefined>> = {
+    offers: () => tray.row, offer1: () => tray.row.children[0], forecast: () => key.board, key: () => key.key, moon: () => moon.disk, spring: () => spring.el, refresh: () => tools.refresh,
+    coins: () => counter.sign, chime: () => counter.bell, stand: () => stand.el, shaft: () => shaft.el, silver: () => tray.silver(), road: () => moon.road.parentElement,
+  }
+  return {
+    sync,
+    event,
+    anchor: (name) => (screens.open ? null : box(anchors[name]?.())),
+    refuse: (why) => refusal(refusals[why], mouse),
+    menu: () => {},
+  }
+}

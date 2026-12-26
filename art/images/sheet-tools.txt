@@ -1,0 +1,19 @@
+Style: antique luxury clock workshop, a cozy toy town living inside a clock face. Warm cream enamel with fine hairline cracks, worn polished brass with soft specular highlights, deep navy blue velvet, dark mahogany. Chunky stylized shapes, hand-painted 3D game render look, soft key light from the upper left, warm golden glow, gentle ambient occlusion, clean readable silhouette. Palette: navy #141B4D, enamel #F4EAD2, brass #C6973F, highlight #F0CB73, warm light #FFC766. No text, no letters, no numbers, no watermark, no people.
+Square image. Sprite sheet, 4x4 grid of equal square cells, exactly 16 items, one item per cell, each item centered in its own cell and filling about 78% of the cell, generous even empty padding between items, nothing touches or crosses a cell border, no grid lines, no frames, no background plates. Fully transparent background, crisp clean edges, no glow or halo around items, no cast shadow on the background. These are small game icons: bold chunky silhouettes, few big details, strong value contrast, readable at 32 pixels.
+Items in reading order, row by row:
+1. a small demolition mallet: dark wooden handle, heavy brass head, diagonal
+2. a brass lever with a round red enamel knob on a small brass base, leaning to the right
+3. a thick curved brass arrow turning back counter-clockwise, almost a full circle
+4. a small wooden pyramid metronome with a brass pendulum rod
+5. a small closed leather-bound book, navy cover with brass corners and a red ribbon bookmark
+6. a round cream enamel button with a brass rim and two raised navy vertical bars (pause symbol)
+7. a small open mahogany drawer with a round brass knob, empty inside
+8. a blank cream paper price tag with a brass eyelet and a short string, the tag hangs vertically
+9. a round empty gear seat: flat brass ring plate with a short polished axle pin in the centre, seen from the front
+10. a blank round medallion: thick ornate brass rim with a smooth empty cream enamel centre
+11. a navy velvet pocket pouch with a brass button, open at the top, empty
+12. a bold golden check mark with a brass edge
+13. a brass lever with a big gold coin as its knob, on a small brass base, upright
+14. a round brass button with a raised crimson enamel X on it
+15. a brass screwdriver crossed with tweezers
+16. a lit candle lantern of brass and glass

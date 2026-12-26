@@ -1,0 +1,19 @@
+Style: antique luxury clock workshop, a cozy toy town living inside a clock face. Warm cream enamel with fine hairline cracks, worn polished brass with soft specular highlights, deep navy blue velvet, dark mahogany. Chunky stylized shapes, hand-painted 3D game render look, soft key light from the upper left, warm golden glow, gentle ambient occlusion, clean readable silhouette. Palette: navy #141B4D, enamel #F4EAD2, brass #C6973F, highlight #F0CB73, warm light #FFC766. No text, no letters, no numbers, no watermark, no people.
+Square image. Sprite sheet, 4x4 grid of equal square cells, exactly 16 items, one item per cell, each item centered in its own cell and filling about 78% of the cell, generous even empty padding between items, nothing touches or crosses a cell border, no grid lines, no frames, no background plates. Fully transparent background, crisp clean edges, no glow or halo around items, no cast shadow on the background. These are small game icons: bold chunky silhouettes, few big details, strong value contrast, readable at 32 pixels.
+Items in reading order, row by row:
+1. GARDEN emblem: a round lush green tree crown with small pink blossoms on a short trunk
+2. WORKSHOP emblem: a stout red-brick factory chimney with one puff of cream smoke
+3. SHOP emblem: a market stall awning with bold red and white stripes on two posts
+4. BELL emblem: a big bronze bell hanging under a small wooden yoke
+5. DEVICE emblem: two meshed brass cogwheels, one large and one small
+6. HOUSE emblem: a tiny cream house with a steep blue roof and one glowing window
+7. guild seal of BAKERS: a round terracotta-red enamel medallion with a brass rim and a golden wheat ear in the middle
+8. guild seal of BELL RINGERS: a round plum-purple enamel medallion with a brass rim and a bronze bell in the middle
+9. guild seal of CLOCKMAKERS: a round teal-patina enamel medallion with a brass rim and a brass clock hand crossing a cogwheel in the middle
+10. guild seal of GARDENERS: a round leaf-green enamel medallion with a brass rim and a pink five-petal flower in the middle
+11. level badge one: a small copper shield-shaped badge with ONE embossed star
+12. level badge two: a small silver shield-shaped badge with TWO embossed stars side by side
+13. level badge three: a small gold shield-shaped badge with THREE embossed stars
+14. a bold crimson enamel X-shaped cross with a thin brass edge
+15. a small hourglass in a brass frame with golden sand
+16. a small navy-blue pennant flag on a brass pole

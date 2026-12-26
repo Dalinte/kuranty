@@ -1,0 +1,20 @@
+Style: antique luxury clock workshop, a cozy toy town living inside a clock face. Warm cream enamel with fine hairline cracks, worn polished brass with soft specular highlights, deep navy blue velvet, dark mahogany. Chunky stylized shapes, hand-painted 3D game render look, soft key light from the upper left, warm golden glow, gentle ambient occlusion, clean readable silhouette. Palette: navy #141B4D, enamel #F4EAD2, brass #C6973F, highlight #F0CB73, warm light #FFC766. No text, no letters, no numbers, no watermark, no people.
+Square image. Sprite sheet, 4x4 grid of equal square cells, exactly 16 items, one item per cell, each item centered in its own cell and filling about 78% of the cell, generous even empty padding between items, nothing touches or crosses a cell border, no grid lines, no frames, no background plates. Fully transparent background, crisp clean edges, no glow or halo around items, no cast shadow on the background. These are small game icons: bold chunky silhouettes, few big details, strong value contrast, readable at 32 pixels.
+Items 1 to 10 are round engraved medallions of equal size: navy-blue enamel disc, thin brass rim, one bold raised golden symbol inside (except where noted). Items 11 to 16 are free-standing objects.
+Items in reading order, row by row:
+1. medallion: two identical interlocked golden rings
+2. medallion: a golden radiant sun
+3. medallion with corroded rusty orange-brown metal instead of navy enamel: half of a broken cogwheel
+4. medallion: a golden bell with sound arcs on both sides
+5. medallion: a golden cornucopia spilling fruit
+6. medallion: a golden butterfly winding key
+7. medallion: a golden cactus on a dune
+8. medallion: a golden open flower with a pink heart
+9. medallion: two golden half-moons mirrored across a vertical line
+10. medallion: a green four-leaf clover with golden edges
+11. a rolled sheet of blueprint paper, deep blue with a white line drawing of a small house
+12. an engraver's burin resting across a blank round brass medallion
+13. an open brass spring barrel with a tightly wound copper spring inside
+14. a master craftsman's medal: gold star with a small hammer on it, on a red ribbon
+15. a shining gold cogwheel lying in an open small box lined with red velvet
+16. a short thick horizontal brass shaft with three round collars, the last collar glowing gold

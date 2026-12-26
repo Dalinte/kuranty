@@ -1,0 +1,19 @@
+Style: antique luxury clock workshop, a cozy toy town living inside a clock face. Warm cream enamel with fine hairline cracks, worn polished brass with soft specular highlights, deep navy blue velvet, dark mahogany. Chunky stylized shapes, hand-painted 3D game render look, soft key light from the upper left, warm golden glow, gentle ambient occlusion, clean readable silhouette. Palette: navy #141B4D, enamel #F4EAD2, brass #C6973F, highlight #F0CB73, warm light #FFC766. No text, no letters, no numbers, no watermark, no people.
+Square image. Sprite sheet, 4x4 grid of equal square cells, exactly 16 items, one item per cell, each item centered in its own cell and filling about 78% of the cell, generous even empty padding between items, nothing touches or crosses a cell border, no grid lines, no frames, no background plates. Fully transparent background, crisp clean edges, no glow or halo around items, no cast shadow on the background. These are small game icons: bold chunky silhouettes, few big details, strong value contrast, readable at 32 pixels.
+Items in reading order, row by row:
+1. a sheaf of ripe golden wheat ears tied with a string
+2. a small open linen sack full of white flour
+3. a golden crusty oval loaf of bread with three cuts on top
+4. a round baked pie with a lattice crust and red cherry filling
+5. one plump silver-blue fish, seen from the side
+6. one shiny red apple with a green leaf
+7. a round glass jar of amber honey with a wooden dipper
+8. a small closed gold pocket watch with a ring on top and a plain engraved lid
+9. a short stack of three thick shiny gold coins with a plain star embossed on the top one
+10. a small bronze hand bell with a light-blue ribbon tied at the handle
+11. one flat copper-orange spiral clock spring, a bold spiral of four thick turns seen from the front
+12. a fresh green sprout with two big leaves growing from a small mound of dark soil
+13. one big faceted deep-red ruby gemstone
+14. an empty round wicker basket with a handle, seen slightly from above
+15. the same round wicker basket with a handle, overflowing with bread, red apples and wheat ears
+16. a small antique brass padlock, closed

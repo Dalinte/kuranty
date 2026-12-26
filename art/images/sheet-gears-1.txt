@@ -1,0 +1,20 @@
+Style: antique luxury clock workshop, a cozy toy town living inside a clock face. Warm cream enamel with fine hairline cracks, worn polished brass with soft specular highlights, deep navy blue velvet, dark mahogany. Chunky stylized shapes, hand-painted 3D game render look, soft key light from the upper left, warm golden glow, gentle ambient occlusion, clean readable silhouette. Palette: navy #141B4D, enamel #F4EAD2, brass #C6973F, highlight #F0CB73, warm light #FFC766. No text, no letters, no numbers, no watermark, no people.
+Square image. Sprite sheet, 4x4 grid of equal square cells, exactly 16 items, one item per cell, each item centered in its own cell and filling about 78% of the cell, generous even empty padding between items, nothing touches or crosses a cell border, no grid lines, no frames, no background plates. Fully transparent background, crisp clean edges, no glow or halo around items, no cast shadow on the background. These are small game icons: bold chunky silhouettes, few big details, strong value contrast, readable at 32 pixels.
+Each item is one small precious workshop trinket. No cogwheel around it, just the object itself.
+Items in reading order, row by row:
+1. a copper butterfly-shaped winding key, wings spread
+2. a copper tuning fork standing upright
+3. a watchmaker's loupe: magnifying glass with a copper rim and short handle
+4. small copper balance scales with two pans
+5. a copper oil can with a long thin spout and one golden oil drop at the tip
+6. a deep copper ladle
+7. a short broom of golden straw with a copper ring on the handle
+8. a wooden ratchet noisemaker rattle with a copper cog on the handle
+9. a mason's trowel with a copper blade and a wooden handle
+10. a square copper garden lattice with diagonal bars
+11. a copper weather vane arrow with a small sail tail on a rod
+12. a copper rooster figurine, proud, side view
+13. a silver bell clapper: a heavy ball on a rod with a ring at the top
+14. a silver watering can with a long spout
+15. a silver carpenter's hand plane with one curled wood shaving
+16. a silver ratchet wheel with slanted saw teeth and a small pawl

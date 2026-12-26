@@ -1,0 +1,19 @@
+Style: antique luxury clock workshop, a cozy toy town living inside a clock face. Warm cream enamel with fine hairline cracks, worn polished brass with soft specular highlights, deep navy blue velvet, dark mahogany. Chunky stylized shapes, hand-painted 3D game render look, soft key light from the upper left, warm golden glow, gentle ambient occlusion, clean readable silhouette. Palette: navy #141B4D, enamel #F4EAD2, brass #C6973F, highlight #F0CB73, warm light #FFC766. No text, no letters, no numbers, no watermark, no people.
+Square image. Sprite sheet, 4x4 grid of equal square cells, exactly 16 items, one item per cell, each item centered in its own cell and filling about 78% of the cell, generous even empty padding between items, nothing touches or crosses a cell border, no grid lines, no frames, no background plates. Fully transparent background, crisp clean edges, no glow or halo around items, no cast shadow on the background. These are small game icons: bold chunky silhouettes, few big details, strong value contrast, readable at 32 pixels.
+Items in reading order, row by row:
+1. a wooden cuckoo bird leaning out of a tiny round window with open shutters
+2. a slow snail whose shell is a round clock face without marks
+3. a dim street lantern half hidden in thick grey fog clouds
+4. a swirl of light-blue wind carrying three autumn leaves
+5. a bronze bell wrapped tight in a thick grey knitted scarf
+6. a wicker basket with a hole in the bottom, two apples falling through
+7. a copper spring squeezed flat in an iron clamp
+8. a short burnt-down candle stub in a brass holder, wax dripping
+9. round dark-red enamel token with a brass rim and ONE golden stud
+10. round dark-red enamel token with a brass rim and TWO golden studs
+11. round dark-red enamel token with a brass rim and THREE golden studs
+12. round dark-red enamel token with a brass rim and FOUR golden studs
+13. round dark-red enamel token with a brass rim and FIVE golden studs
+14. a full moon disc, cream enamel with soft craters
+15. a half moon, left half dark navy, right half cream enamel, full round disc
+16. a thin crescent moon of cream enamel

@@ -1,0 +1,75 @@
+// Общие детали стола часовщика: картинки, цена в витках, барабаны с цифрами, шестерня с предметом внутри.
+import * as content from '../content/index.ts'
+import type { Basket, Rarity } from '../core/types.ts'
+import { cog } from './cog.ts'
+import { h, num, plural } from './dom.ts'
+
+function table<T extends { id: string }>(list: readonly T[]) {
+  const map = new Map<string, T>(list.map((x) => [x.id, x]))
+  return (id: string): T => { const x = map.get(id); if (!x) throw new Error(`Нет «${id}» в содержимом`); return x }
+}
+export const buildingDef = table(content.buildings), gearDef = table(content.gears), signDef = table(content.signs), hourDef = table(content.hourRules)
+export const guildDef = table(content.guilds), rewardDef = table(content.rewards), towerDef = table(content.towers), handDef = table(content.hands), goodDef = table(content.goods)
+
+export const kindName = { garden: 'Сад', workshop: 'Цех', shop: 'Лавка', bell: 'Колокол', device: 'Механизм', house: 'Дом' } as const
+export const metalName: Record<Rarity, string> = { copper: 'Медь', silver: 'Серебро', gold: 'Золото' }
+
+export const picture = (path: string) => `${import.meta.env.BASE_URL}ui/${path}.webp`
+export const icon = (name: string, cls = '') => h('img', { class: `ic ${cls}`, src: picture(`icons/${name}`), alt: '', draggable: 'false' })
+/** Снимок модели здания. Пока его нет, на подушке лежит значок вида. */
+export function thumb(id: string, cls = '') {
+  const el = h('img', { class: `thumb ${cls}`, src: picture(`thumbs/${id}`), alt: '', draggable: 'false' })
+  el.addEventListener('error', () => { el.src = picture(`icons/kind-${buildingDef(id).kind}`); el.classList.add('stub') }, { once: true })
+  return el
+}
+
+export const chimeText = (n: number) => '×' + n.toLocaleString('ru-RU', { maximumFractionDigits: n < 100 ? 2 : 0 })
+export const signed = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + num(Math.abs(n))
+export const coilsText = (n: number) => `${n} ${plural(n, 'виток', 'витка', 'витков')}`
+export const turnsText = (n: number) => `${n} ${plural(n, 'оборот', 'оборота', 'оборотов')}`
+
+/** Цена на ценнике: число и виток. Бесплатное так и подписано. */
+export const cost = (n: number) => h('span', { class: 'cost' }, n > 0 ? [String(n), icon('coil')] : 'даром')
+
+/** Товар значками с числами: «3 зерна, 2 муки» без единого слова. */
+export const goodsRow = (goods: Basket) => h('span', { class: 'goods' }, Object.entries(goods).filter(([, n]) => n).map(([id, n]) => h('span', null, icon(id), String(n))))
+
+/** Счётчик с барабанами: каждая цифра это лента, которая прокручивается в окошке. */
+export function drums(min: number) {
+  const el = h('span', { class: 'drums' })
+  let now = 0
+  return {
+    el,
+    get value() { return now },
+    set(n: number) {
+      now = Math.max(0, Math.round(n))
+      const own = String(now).length, text = String(now).padStart(min, '0')
+      while (el.children.length < text.length) el.prepend(h('span', { class: 'drum' }, h('i', null, '0123456789'.split('').map((d) => h('span', null, d)))))
+      while (el.children.length > text.length) el.firstElementChild!.remove()
+      for (const [i, d] of [...text].entries()) {
+        const drum = el.children[i] as HTMLElement
+        drum.style.setProperty('--d', d)
+        drum.classList.toggle('lead', i < text.length - own)
+      }
+    },
+  }
+}
+
+/** Шестерня забега: зубчатый обод из своего металла, в середине предмет. Обод крутится, предмет стоит ровно. */
+export const TEETH = 14
+export function gearEl(id: string, cls = '') {
+  const def = gearDef(id)
+  const rim = h('span', { class: 'rim' })
+  rim.append(cog({ teeth: TEETH, metal: def.rarity }))
+  return h('span', { class: `gear ${def.rarity} ${cls}` }, rim, h('span', { class: 'hub' }, icon(`gear-${id}`)))
+}
+
+/** Латунная кнопка. sound: каким звуком игра ответит на щелчок. */
+export const brass = (text: string, onclick: () => void, cls = '', sound = 'page') => h('button', { class: `brass ${cls}`, 'data-sound': sound, onclick }, h('span', null, text))
+
+/** Перезапускает CSS-анимацию по имени класса. */
+export function kick(el: Element, cls: string) {
+  el.classList.remove(cls)
+  void (el as HTMLElement).offsetWidth
+  el.classList.add(cls)
+}

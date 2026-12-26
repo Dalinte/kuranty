@@ -1,0 +1,20 @@
+Style: antique luxury clock workshop, a cozy toy town living inside a clock face. Warm cream enamel with fine hairline cracks, worn polished brass with soft specular highlights, deep navy blue velvet, dark mahogany. Chunky stylized shapes, hand-painted 3D game render look, soft key light from the upper left, warm golden glow, gentle ambient occlusion, clean readable silhouette. Palette: navy #141B4D, enamel #F4EAD2, brass #C6973F, highlight #F0CB73, warm light #FFC766. No text, no letters, no numbers, no watermark, no people.
+Square image. Sprite sheet, 4x4 grid of equal square cells, exactly 16 items, one item per cell, each item centered in its own cell and filling about 78% of the cell, generous even empty padding between items, nothing touches or crosses a cell border, no grid lines, no frames, no background plates. Fully transparent background, crisp clean edges, no glow or halo around items, no cast shadow on the background. These are small game icons: bold chunky silhouettes, few big details, strong value contrast, readable at 32 pixels.
+Each item is one small precious workshop trinket. No cogwheel around it, just the object itself.
+Items in reading order, row by row:
+1. a silver piggy bank with a coin slot
+2. a silver lion-head door knocker holding a ring
+3. a silver gong hanging in a small wooden frame
+4. a silver egg-shaped cam disc with a round hole
+5. a round silver hand mirror with an ornate handle
+6. a silver drafting compass, legs spread
+7. a silver tea mug with a wisp of steam
+8. an open silver casket with a hidden false bottom slightly lifted, warm glow inside the gap
+9. two identical gold theatre masks joined together, one light and one dark
+10. a heavy gold flywheel with six thick spokes
+11. a gold royal crown with red gems
+12. a thick old cook book with a golden cover and a small golden pie emblem on it
+13. a gold coil compression spring standing upright, tied with a red ribbon
+14. a gold engraver's chisel with a red wooden handle, diagonal
+15. one plain brass cogwheel with eight chunky teeth and a round hole
+16. one cracked dark iron cogwheel with a broken tooth
