@@ -1,5 +1,16 @@
 import type { Opens, WheelDef } from '../core/types.ts'
-import { secondWave } from './wave.ts'
+import { secondWave, thirdWave } from './wave.ts'
+
+const third: readonly WheelDef[] = [
+  { id: 'alchemists', name: 'Алхимики', cost: 16, parent: 'smugglers', angle: 170, teeth: 24, opens: { guilds: ['alchemists'] },
+    text: 'Открывает гильдию алхимиков: они превращают товар и сами здания.' },
+  { id: 'ghosts', name: 'Призраки', cost: 18, parent: 'alchemists', angle: 100, teeth: 24, opens: { guilds: ['ghosts'] },
+    text: 'Открывает гильдию призраков: снесённые здания продолжают им служить.' },
+  { id: 'moresigns', name: 'Ящик гравёра', cost: 10, parent: 'station', angle: 145, teeth: 16, opens: { signs: ['magnet', 'trade', 'busy', 'solid', 'tailwind', 'hungry'] },
+    text: 'Добавляет на циферблат ещё шесть знаков.' },
+  { id: 'craftbox', name: 'Ящик ремесленника', cost: 11, parent: 'paperbox', angle: 220, teeth: 18, opens: { gears: ['maul', 'thirdeye', 'seal', 'awning', 'bellows'] },
+    text: 'Добавляет на витрину Кувалду, Третий глаз, Сургучную печать, Второй навес и Меха.' },
+]
 
 const second: readonly WheelDef[] = [
   { id: 'lunatics', name: 'Лунатики', cost: 12, parent: 'clockmakers', angle: 95, teeth: 24, opens: { guilds: ['lunatics'] },
@@ -94,4 +105,5 @@ export const wheels: readonly WheelDef[] = [
   { id: 'signpick', name: 'Гравёр', cost: 8, parent: 'signs', angle: 110, teeth: 16, opens: { feature: 'signPick' },
     text: 'Перед забегом можно выбрать одну раскладку знаков из двух.' },
   ...(secondWave ? second : []),
+  ...(thirdWave ? third : []),
 ]

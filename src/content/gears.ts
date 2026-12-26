@@ -1,5 +1,25 @@
 import type { GearDef } from '../core/types.ts'
-import { secondWave } from './wave.ts'
+import { secondWave, thirdWave } from './wave.ts'
+
+const third: readonly GearDef[] = [
+  // Призракам снос становится доходом, остальным дешёвой перестройкой.
+  { id: 'maul', name: 'Кувалда', rarity: 'copper',
+    text: 'Снос ничего не стоит и каждый раз даёт {0.amount:coil}.',
+    mods: { demolishCost: { set: 0 } },
+    effects: [{ when: 'demolish', do: { type: 'coils', amount: 1 } }] },
+  { id: 'thirdeye', name: 'Третий глаз', rarity: 'copper',
+    text: 'Каждое здание второго уровня приносит ещё {0.amount:coin}.',
+    effects: [{ when: 'activate', from: { area: 'all', minLevel: 2, maxLevel: 2 }, do: { type: 'coins', amount: 3 } }] },
+  { id: 'seal', name: 'Сургучная печать', rarity: 'silver',
+    text: 'В начале каждого часа поднимает уровень одного случайного здания.',
+    effects: [{ when: 'hour', to: { area: 'all', maxLevel: 2, order: 'random', take: 1 }, do: { type: 'level' } }] },
+  { id: 'awning', name: 'Второй навес', rarity: 'silver',
+    text: 'Каждая вторая лавка срабатывает дважды.',
+    effects: [{ when: 'activate', by: 'hand', from: { area: 'all', kind: 'shop' }, every: 2, to: { area: 'source' }, do: { type: 'launch' } }] },
+  { id: 'bellows', name: 'Меха', rarity: 'silver',
+    text: 'Каждый третий цех срабатывает дважды.',
+    effects: [{ when: 'activate', by: 'hand', from: { area: 'all', kind: 'workshop' }, every: 3, to: { area: 'source' }, do: { type: 'launch' } }] },
+]
 
 /** Вторая волна: 10 шестерён под ночь, пустоту и новые способы играть. */
 const second: readonly GearDef[] = [
@@ -164,4 +184,5 @@ export const gears: readonly GearDef[] = [
     text: 'В начале каждого часа поднимает уровень первого здания на пути стрелки.',
     effects: [{ when: 'hour', to: { area: 'first', maxLevel: 2 }, do: { type: 'level' } }] },
   ...(secondWave ? second : []),
+  ...(thirdWave ? third : []),
 ]

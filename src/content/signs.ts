@@ -1,4 +1,37 @@
 import type { SignDef } from '../core/types.ts'
+import { thirdWave } from './wave.ts'
+
+const third: readonly SignDef[] = [
+  { id: 'magnet', name: 'Магнитный знак',
+    text: 'Стрелка раз за оборот задерживается здесь: сектор срабатывает снова.',
+    effects: [{ when: 'activate', by: 'hand', limit: 1, do: { type: 'hand', move: 'stay' } }] },
+  { id: 'trade', name: 'Торговый знак',
+    text: 'Лавка здесь срабатывает дважды и добавляет {1.amount:chime}.',
+    effects: [
+      { when: 'activate', by: 'hand', from: { area: 'sector', kind: 'shop' }, to: { area: 'source' }, do: { type: 'launch' } },
+      { when: 'activate', from: { area: 'sector', kind: 'shop' }, do: { type: 'chime', amount: 0.3 } },
+    ] },
+  { id: 'busy', name: 'Рабочий знак',
+    text: 'Цех здесь срабатывает дважды и приносит {1.amount:coin}.',
+    effects: [
+      { when: 'activate', by: 'hand', from: { area: 'sector', kind: 'workshop' }, to: { area: 'source' }, do: { type: 'launch' } },
+      { when: 'activate', from: { area: 'sector', kind: 'workshop' }, do: { type: 'coins', amount: 4 } },
+    ] },
+  // Сюда просится здание третьего уровня.
+  { id: 'solid', name: 'Каменный знак',
+    text: 'Здание здесь приносит ещё {0.amount.per:coin} за каждый свой уровень.',
+    effects: [{ when: 'activate', do: { type: 'coins', amount: { per: 4, count: { of: 'levels', in: { area: 'source' } } } } }] },
+  // Поставь за ним то, чему стрелка не нужна.
+  { id: 'tailwind', name: 'Попутный знак',
+    text: 'Отсюда стрелка перелетает через один сектор и добавляет {1.amount:chime}.',
+    effects: [
+      { when: 'activate', by: 'hand', limit: 1, do: { type: 'hand', move: 'jump', sectors: 1 } },
+      { when: 'activate', by: 'hand', limit: 1, do: { type: 'chime', amount: 1 } },
+    ] },
+  { id: 'hungry', name: 'Голодный знак',
+    text: 'Каждое срабатывание здесь съедает {0.pay.amount:good} и добавляет {0.amount:chime}.',
+    effects: [{ when: 'activate', pay: { goods: 'any', amount: 1 }, do: { type: 'chime', amount: 0.4 } }] },
+]
 
 // Знаки секторов: 10. Знак лежит на циферблате, кольца крутятся над ним. Ради него и поворачивают город.
 export const signs: readonly SignDef[] = [
@@ -35,4 +68,5 @@ export const signs: readonly SignDef[] = [
   { id: 'lucky', name: 'Счастливый знак',
     text: 'Первое здание, построенное здесь, сразу получает второй уровень. Потом знак стирается.',
     effects: [{ when: 'build', once: true, to: { area: 'source' }, do: { type: 'level' } }] },
+  ...(thirdWave ? third : []),
 ]
