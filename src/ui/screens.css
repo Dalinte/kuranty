@@ -75,7 +75,7 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .thing:active:not([aria-disabled=true]) .thing-name{scale:.98}
 .thing:focus-visible{outline:none}
 .thing[aria-disabled=true] .thing-name{filter:brightness(.72) saturate(.6)}
-.at-clock .thing-name{animation:calls 2.6s ease-in-out infinite}
+.at-clock .thing-name,.calls .thing-name{animation:calls 2.6s ease-in-out infinite}
 @keyframes calls{50%{box-shadow:0 0 1.8rem #ffc766cc,0 .15rem .4rem #0009}}
 
 .ask{display:grid;place-items:center;background:#070a1fcc}

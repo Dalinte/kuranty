@@ -26,7 +26,7 @@ export function drawOffers(d: Draft, rules: Rules): Offer[] {
   if (script) out.push(...script)
   else while (out.length < rules.offers && out.length < all.length) {
     const rest = all.filter((b) => !out.includes(b.id))
-    if (out.length === 2 && chance(r, draw.copyChance)) {
+    if (out.length === 2 && chance(r, d.hour < draw.copyFrom ? draw.copyChance : 1)) {
       const copies = [...new Set(d.rings.flat().flatMap((b) => (b && b.level < 3 ? [b.id] : [])))].filter((id) => rest.some((b) => b.id === id))
       if (copies.length) { out.push(pick(r, copies)); continue }
     }

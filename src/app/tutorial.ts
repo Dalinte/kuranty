@@ -78,7 +78,7 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
       const systems = run.setup.open.systems
       const fee = view.rules?.masterCost ?? 0
       if (view.canPayEarly && run.revolution >= EARLY) guide.add({ id: 'early', text: earlyHint, at: () => at('early') })
-      if (ui.anchor('crank')) guide.add({ id: 'crank', text: crankHint, at: () => at('crank') })
+      if (ui.anchor('crank') && !view.forecast?.hidden) guide.add({ id: 'crank', text: crankHint, at: () => at('crank') })
       if (fee && run.coils >= fee) guide.add({ id: 'master', text: masterHint, at: () => at('master') })
       if (run.setup.guilds.includes('ghosts') && run.revolution > 2) guide.add({ id: 'ghosts', text: ghostHint, at: () => at('demolish') })
       if (systems.includes('gears')) open('gears')

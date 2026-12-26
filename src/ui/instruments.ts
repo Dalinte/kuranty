@@ -30,13 +30,13 @@ export function createCounter(game: Game) {
   const early = h('button', { class: 'early', onclick: () => game.payEarly() }, icon('tool-pay'), h('span', { class: 'early-text' }, h('b', null, 'Заплатить сразу'), h('span', null, gain, price)))
   // Тот же рычаг наоборот: монет не хватит, и витки уходят в звон последнего оборота.
   const push = h('span', null), crank = h('button', { class: 'early crank', onclick: () => game.crank() }, icon('reward-spring'), h('span', { class: 'early-text' }, h('b', null, 'Подкрутить пружину'), push))
-  let payment = 1, forecast: number | null = null, last = false, paid = false
+  let payment = 1, forecast: number | null = null, last = false, paid = false, foggy = false
 
   tip(sign, () => ({ title: 'Монеты в башне', text: `Когда обороты кончатся, башня заберёт ${num(payment)}. Лишние монеты в следующий час не переходят.` }))
   tip(bell, () => ({ title: 'Звон', text: 'Умножает монеты, которые придут после него в этом обороте. В полдень звон падает до ×1.' }))
   tip(early, () => ({ title: 'Заплатить сразу', text: 'Монет уже хватает. Заплати сейчас, и вместо оставшихся оборотов получишь витки.' }))
 
-  tip(crank, () => ({ title: 'Подкрутить пружину', text: 'Плату башня заберёт после этого оборота, а монет не хватит. Каждый виток поднимет звон, с которого оборот начнётся.' }))
+  tip(crank, () => ({ title: 'Подкрутить пружину', text: `${foggy ? 'Туман скрывает прогноз. Боишься, что монет не хватит? Подкрути пружину.' : 'Плату башня заберёт после этого оборота, а монет не хватит.'} Каждый виток поднимет звон, с которого оборот начнётся.` }))
 
   function paint() {
     const now = coins.value, then = now + (paid ? 0 : forecast ?? 0), lack = payment - then
@@ -64,8 +64,10 @@ export function createCounter(game: Game) {
       early.classList.toggle('on', v.canPayEarly)
       if (v.canPayEarly) { gain.replaceChildren(`+${rules.earlyCoils * left}`, icon('coil')); price.textContent = ` вместо ${left} ${plural(left, 'оборота', 'оборотов', 'оборотов')}` }
       // Рычаг появляется, только когда стройка этого хода уже не спасла.
+      // В тумане прогноза нет, поэтому рычаг виден всегда и ничего не обещает: спрятать его значило бы выдать прогноз.
       const f = v.forecast, short = run.coins + (f && !f.hidden ? f.coins : 0) < payment
       crank.classList.toggle('on', short && !v.playing && run.phase === 'build' && rules.crank > 0 && run.coils > 0 && (run.built >= rules.builds || run.offers.every((o) => !o)))
+      foggy = !!f?.hidden
       push.replaceChildren('1', icon('coil'), ` даст +${chimeText(rules.crank).slice(1)}`, icon('chime'))
       paint()
     },

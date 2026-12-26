@@ -142,7 +142,7 @@ export function openBench(game: Game, screens: Screens, start: (setup: Parameter
     order.replaceChildren(h('h2', null, 'Собери часы'), line(`${t.name}.`, t.text), line(`${handDef(pick.hand).name} стрелка.`, handDef(pick.hand).text),
       ...pick.guilds.map((id) => h('div', { class: 'sealed' }, h('span', { class: 'wax', 'data-seal': id }, icon(`guild-${id}`)), line(`${guildDef(id).name}.`, guildDef(id).text))),
       ...(full ? [] : [h('div', { class: 'sealed' }, h('span', { class: 'wax blank' }), h('p', null, pick.guilds.length ? 'Поставь вторую печать.' : 'Поставь две печати.'))]),
-      ...(pick.step ? [line(`Ступень ${pick.step}.`, `${content.steps[pick.step - 1]!.text}${pick.step > 1 ? ' Прошлые правила тоже действуют.' : ''}`)] : top ? [h('p', null, 'Зажги рубин на часах, если хочешь сложнее.')] : []),
+      ...(pick.step ? [line(`Ступень ${pick.step}.`, `${content.steps[pick.step - 1]!.text}${pick.step > 1 ? ' Прошлые правила тоже действуют.' : ''}`)] : top ? [h('p', null, 'Зажги рубин на часах: забег станет сложнее, а победа принесёт больше рубинов.')] : []),
       h('div', { class: 'order-foot' }, h('button', { class: 'link', 'data-sound': 'close', onclick: () => screens.close(node) }, 'Вернуться к столу'), go))
     go.setAttribute('aria-disabled', String(!full)); go.disabled = !full
 
@@ -164,7 +164,7 @@ export function openBench(game: Game, screens: Screens, start: (setup: Parameter
     stones.replaceChildren(...at.map((s, i) => {
       const step = i + 1, ok = step <= top, lit = step <= pick.step
       const b = lay(h('button', { class: `pick step ${lit ? 'on' : ''}`, 'data-id': `step${step}`, 'aria-disabled': String(!ok), 'aria-label': `Ступень ${step}`, 'data-sound': ok ? 'ringClick' : 'refuse', style: { '--i': i }, onclick: () => { if (ok) choose(`step${step}`, () => { pick.step = pick.step === step ? step - 1 : step }) } }, shot(lit ? 'ruby' : 'garnet'), !ok && icon('lock', 'locked')), (s.x - x0) / (x1 - x0), (s.y - y0) / (y1 - y0))
-      about(b, () => ({ title: `Ступень ${step}`, text: content.steps.slice(0, step).map((r) => r.text).join('\n'), foot: ok ? (pick.step === step ? 'Щёлкни ещё раз, чтобы погасить.' : undefined) : step === 1 ? 'Откроется после победы на этой башне.' : `Откроется после победы на ступени ${step - 1}.`, side: 'above' }))
+      about(b, () => ({ title: `Ступень ${step}`, text: [...content.steps.slice(0, step).map((r) => r.text), `За победу ещё ${step * content.rubiesPerStep} ${plural(step * content.rubiesPerStep, 'рубин', 'рубина', 'рубинов')}.`].join('\n'), foot: ok ? (pick.step === step ? 'Щёлкни ещё раз, чтобы погасить.' : undefined) : step === 1 ? 'Откроется после победы на этой башне.' : `Откроется после победы на ступени ${step - 1}.`, side: 'above' }))
       return b
     }))
   }
