@@ -3,7 +3,7 @@ import type { StepDef, TowerDef } from '../core/types.ts'
 // Порядок здесь меняется сам: внутреннее кольцо догоняет стрелку, внешнее бежит навстречу. Ставь здание туда, где оно окажется завтра.
 const astro: TowerDef = { id: 'astro', name: 'Астрономические часы', sectors: 12, rings: 3,
   text: 'Каждый полдень внутреннее кольцо поворачивается вперёд, а внешнее назад. Десять плат.',
-  payments: [20, 70, 190, 450, 950, 1900, 3400, 5600, 9000, 14000], special: [5, 10], signs: 5,
+  payments: [20, 70, 180, 400, 850, 1650, 2900, 4700, 7500, 11500], special: [5, 10], signs: 5,
   start: [{ ring: 0, sector: 1 }, { ring: 1, sector: 2 }, { ring: 1, sector: 7 }],
   rubies: { hour: 1, special: 1, win: 12 },
   mods: { freeRotations: { add: 1 } },
@@ -24,7 +24,7 @@ export const towers: readonly TowerDef[] = [
     rubies: { hour: 1, special: 1, win: 8 } },
   { id: 'station', name: 'Вокзал', sectors: 24, rings: 2,
     text: 'Двадцать четыре узких сектора под стеклянной крышей. Двенадцать плат, около получаса.',
-    payments: [25, 90, 250, 550, 1200, 2300, 3900, 6200, 9600, 14500, 21000, 30000], special: [4, 8, 12], signs: 8,
+    payments: [25, 90, 260, 600, 1350, 2700, 4700, 7600, 12000, 18500, 27500, 40000], special: [4, 8, 12], signs: 8,
     start: [{ ring: 0, sector: 2 }, { ring: 1, sector: 4 }, { ring: 0, sector: 15 }],
     rubies: { hour: 1, special: 1, win: 12 },
     mods: { gearSlots: { set: 6 }, freeRotations: { add: 2 } } },
