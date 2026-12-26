@@ -96,7 +96,7 @@ with prop('hand-generous') as m:
     eyelet(m, .15, .04, .018)
 
 with prop('basket') as m:
-    m.lathe('wood', [(.085, 0), (.09, .01)], 12); m.patch(lambda i, row: ('plank', 'wood2')[(i + row) % 2], [(.09, .005), (.112, .045), (.128, .085), (.138, .125)], 14); m.patch(lambda i, row: 'wood', [(.13, .125), (.08, .02), (0, .02)], 14)
+    m.lathe('wood', [(.085, 0), (.09, .01)], 12); m.patch(lambda i, row: ('plank', 'wood2')[(i + row) % 2], [(.09, .005), (.112, .045), (.128, .085), (.138, .125)], 14); m.patch(lambda i, row: 'wood', [(.13, .125), (.08, .02), (0, .02)], 14, inside=True)
     m.torus('crust', .136, .014, n=14, sides=5, at=(0, 0, .128)); m.torus('wood2', .136, .011, n=11, sides=5, a0=0, a1=180, stand=True, at=(0, 0, .13)); m.box('red', (.05, .035, .03), at=(0, 0, .258), bevel=.006)
 
 with prop('lamp') as m: m.lamp(h=.36, k=1.15); m.cone('metal:brass', .02, .05, at=(0, 0, .5), sides=5)
@@ -106,3 +106,25 @@ with prop('bush') as m:
     for x, y, z in ((-.07, -.07, .1), (.05, -.05, .11), (.0, .0, .155)): m.ball('blossom', .016, at=(x, y, z), sides=5, rows=3)
 with prop('stone') as m:
     for x, y, r, h, a in ((-.03, .01, .075, .085, 10), (.065, -.02, .05, .055, 40), (.0, -.065, .032, .03, 0)): m.lathe('stone', [(r, 0), (r * 1.02, h * .45), (r * .6, h)], 6, at=(x, y, 0), rot=a, jitter=.08)
+
+# --- астрономические часы: кольца крутятся навстречу друг другу, знак amount задаёт сторону ---
+with prop('tower-astro') as m:
+    for r, z, h in ((.42, 0, .06), (.35, .055, .06)): m.lathe('white', [(r, z), (r, z + h * .7), (r * .97, z + h)], 16)
+    m.box('white', (.46, .46, .34), at=(0, 0, .11), taper=(.86, .86)); m.box('white', (.5, .5, .05), at=(0, 0, .44)); m.box('night', (.42, .42, .03), at=(0, 0, .485))
+    for a in range(4):
+        with m.move(rot=a * 90): m.dial(.13, (0, -.222, .285), tilt=(85, 0)); m.ball('metal:gold', .032, at=(-.215, -.215, .52), sides=7, rows=5)
+    m.lathe('metal:brass', [(.13, .5), (.05, .56), (.04, .6), (.075, .64), (.04, .67)], 12)
+    c = 1.13   # центр сферы
+    m.torus('metal:brass', .5, .03, n=17, sides=6, a0=180, a1=360, stand=True, at=(0, 0, c)); m.torus('metal:gold', .5, .024, n=24, sides=5, at=(0, 0, c))
+    for i, _ in m.ring(12, .5): m.ball('glow:moon' if i % 3 == 0 else 'night', .036, at=(0, 0, c), sides=6, rows=4)
+    m.cyl('metal:brass', .013, .86, at=(0, 0, c - .43), sides=5); m.ball('glow:moon', .17, at=(0, 0, c), sides=12, rows=8); m.ball('metal:gold', .035, at=(0, 0, c + .45), sides=7, rows=4)
+    with m.part('outer', at=(0, 0, c), axis='z', move='spin', amount=1) as p:
+        p.torus('metal:gold', .43, .032, n=24, sides=6, stand=True)
+        for a in (0, 180): p.ball('night', .062, at=(.43 * math.cos(math.radians(a)), 0, 0), sides=9, rows=6); p.torus('metal:brass', .09, .012, n=10, sides=4, at=(.43 * math.cos(math.radians(a)), 0, 0))
+    with m.part('inner', at=(0, 0, c), axis='x', move='spin', amount=-1) as p:
+        with p.move(tilt=(24, 0)): p.torus('metal:brass', .32, .03, n=20, sides=6); p.ball('crimson', .05, at=(0, -.32, 0), sides=8, rows=5); p.ball('patina', .042, at=(0, .32, 0), sides=8, rows=5)
+
+with prop('hand-moon') as m:
+    hub(m, .08); plate(m, mirror([(.024, -.06), (.026, -.4), (.018, -.72)])); eyelet(m, -.34, .042, .016)
+    m.crescent('metal:gold', .155, .03, at=(0, -.83, 0), turn=-90, flat=True); m.crescent('glow:moon', .125, .04, at=(0, -.835, 0), turn=-90, flat=True)
+    plate(m, mirror([(.012, -.72), (.03, -.86), (.003, -1)])); plate(m, mirror([(.02, .06), (.02, .17)])); m.star('metal:gold', .05, .035, at=(0, .21, .0175), tilt=(90, 0))

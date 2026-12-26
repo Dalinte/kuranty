@@ -128,5 +128,81 @@
    "move": "swing",
    "amount": 16
   }
+ ],
+ "observatory": [
+  {
+   "part": "observatory-dome",
+   "at": [
+    0.0,
+    0.3479,
+    -0.0
+   ],
+   "axis": "y",
+   "move": "swing",
+   "amount": 30
+  }
+ ],
+ "midnight": [
+  {
+   "part": "midnight-bell",
+   "at": [
+    0.0,
+    0.6995,
+    -0.0
+   ],
+   "axis": "z",
+   "move": "swing",
+   "amount": 22
+  }
+ ],
+ "fullmoon": [
+  {
+   "part": "fullmoon-disk",
+   "at": [
+    0.0,
+    0.3588,
+    -0.0
+   ],
+   "axis": "z",
+   "move": "swing",
+   "amount": 9
+  }
+ ],
+ "ferry": [
+  {
+   "part": "ferry-raft",
+   "at": [
+    0.0,
+    0.0422,
+    -2.1099
+   ],
+   "axis": "y",
+   "move": "swing",
+   "amount": 2
+  }
+ ],
+ "tower-astro": [
+  {
+   "part": "tower-astro-outer",
+   "at": [
+    0.0,
+    1.13,
+    -0.0
+   ],
+   "axis": "y",
+   "move": "spin",
+   "amount": 1
+  },
+  {
+   "part": "tower-astro-inner",
+   "at": [
+    0.0,
+    1.13,
+    -0.0
+   ],
+   "axis": "x",
+   "move": "spin",
+   "amount": -1
+  }
  ]
 }

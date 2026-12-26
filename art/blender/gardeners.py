@@ -31,7 +31,7 @@ with building('bed') as m:
                 with m.move((x, y, .21), rot=i * 40, scale=1.2): m.patch(lambda c, _: '#ff8a24' if c % 2 else '#ee7414', [(0, -.075), (.1, -.05), (.115, .01), (.07, .07), (0, .06)], 8); m.cyl('leaf2', .018, .07, at=(0, 0, .05), sides=4)
             else:
                 with m.move((x, y, .19), rot=i * 25):
-                    m.ball('#b4dc74', .085, at=(0, 0, .02), sides=7, rows=4); m.patch(lambda c, _: ('leaf', '#86bb4a')[c % 2], [(.05, -.07), (.135, .0), (.12, .035)], 8)
+                    m.ball('#b4dc74', .085, at=(0, 0, .02), sides=7, rows=4); m.lathe('leaf', [(.05, -.07), (.135, .0), (.125, .035), (.07, .0)], 8, jitter=.1)
     for x in (-.38, .38): m.beam('wood', (x, .36, 0), (x, .36, .6), .03, bevel=0)
     m.beam('wood', (-.4, .36, .56), (.4, .36, .56), .03, bevel=0)
     for i in range(4): m.ball('leaf2' if i % 2 else 'leaf', .09, at=(-.28 + i * .187, .36, .46 + .08 * (i % 2)), sides=6, rows=4)

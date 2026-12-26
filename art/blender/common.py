@@ -7,9 +7,8 @@
 Здание можно рисовать в любом размере: в конце оно само вписывается в круг 0,9 и высоту 1,15.
 Подвижная часть уходит отдельной моделью, её место записывается в PARTS для parts.json.
 """
-import math, os
+import math
 from contextlib import contextmanager
-import bpy
 from mathutils import Matrix, Vector
 import kit as K
 
@@ -19,9 +18,9 @@ PALETTE = {
     'blue': '#3f66bd', 'terra': '#cf4a2c', 'wheat': '#f2c14e', 'plum': '#7f4aa8', 'patina': '#1f9a92', 'leaf': '#6fa53a', 'leaf2': '#4c8434', 'blossom': '#f29bb2',
     'brass': '#e3b24a', 'bronze': '#d08a3c', 'gold': '#ffcb52', 'steel': '#c9d1da', 'metal': '#e3b24a',
     'red': '#d2332e', 'bread': '#cf8238', 'crust': '#e9a951', 'water': '#4fa9d8', 'foam': '#e6f6fb', 'brick': '#b96a4c',
+    'night': '#3a4590', 'night2': '#262d5e', 'moon': '#ffe58a', 'ochre': '#c08a35', 'crimson': '#b3284b', 'sand': '#ecd08c', 'iron': '#4a4658',
     'glow': '#ffc766', 'fire': '#ff9a3a', 'lamp': '#ffe2a0', 'pane': '#bfe6e2',
 }
-WHOLE = bool(os.environ.get('WHOLE'))   # цельные здания с частями на местах: для витрины и карточек
 PARTS, PROPS = {}, []
 THREE_AXIS = {'x': 'x', 'y': 'z', 'z': 'y'}
 
@@ -49,21 +48,20 @@ class Building(K.Model):
         """Гнёт всё, что уже построено: fn(x, y, z) возвращает новую точку."""
         for v in self.bm.verts: v.co = Vector(fn(*v.co))
 
-    def close(self, radius=.45, height=1.15):
+    def fit(self, radius=.45, height=1.15):
+        """Вписывает здание вместе с частями в участок."""
         pts = [v.co for v in self.bm.verts] + [v.co + at for p, at, *_ in self.parts for v in p.bm.verts]
         s = min(radius / max(math.hypot(c.x, c.y) for c in pts), height / max(c.z for c in pts))
         for bm in [self.bm] + [p.bm for p, *_ in self.parts]:
             for v in bm.verts: v.co *= s
         for v in self.bm.verts: v.co.z = max(0, v.co.z)   # корни и листья не уходят под землю
+        self.parts = [(p, at * s, *rest) for p, at, *rest in self.parts]
+
+    def close(self, ground=True):
         for p, at, axis, move, amount in self.parts:
-            at = at * s
-            if WHOLE:
-                mesh = bpy.data.meshes.new('part'); p.bm.to_mesh(mesh); mesh.transform(Matrix.Translation(at)); self.bm.from_mesh(mesh)
-                bpy.data.meshes.remove(mesh); p.bm.free()
-            else:
-                p.finish(ground=False); PROPS.append(p.name)
-                PARTS.setdefault(self.name, []).append({'part': p.name, 'at': [round(at.x, 4), round(at.z, 4), round(-at.y, 4)], 'axis': THREE_AXIS[axis], 'move': move, 'amount': amount})
-        self.finish()
+            p.finish(ground=False); PROPS.append(p.name)
+            PARTS.setdefault(self.name, []).append({'part': p.name, 'at': [round(at.x, 4), round(at.z, 4), round(-at.y, 4)], 'axis': THREE_AXIS[axis], 'move': move, 'amount': amount})
+        self.finish(ground=ground)
 
     # --- линии и поверхности ---------------------------------------------------
     def tube(self, paint, pts, r, sides=6, closed=False, **k):
@@ -85,8 +83,9 @@ class Building(K.Model):
         pts = [(x, 0, y) if stand else (x, y, 0) for x, y in circle(R, n, a0, a1)]
         return self.tube(paint, pts, r, sides, closed=a1 - a0 >= 360, **k)
 
-    def patch(self, fn, profile, sides=12, turn=0, at=(0, 0, 0), **k):
-        """Поверхность вращения, где цвет каждой клетки выбирает fn(столбец, ряд). None оставляет дыру."""
+    def patch(self, fn, profile, sides=12, turn=0, at=(0, 0, 0), inside=False, **k):
+        """Поверхность вращения, где цвет каждой клетки выбирает fn(столбец, ряд). None оставляет дыру.
+        Сцена рисует только лицевую сторону: чашу и раструб изнутри строй отдельно, с inside=True."""
         jobs = {}
         P = lambda i, row: (math.cos(2 * math.pi * (i + turn) / sides) * profile[row][0], math.sin(2 * math.pi * (i + turn) / sides) * profile[row][0], profile[row][1])
         for row in range(len(profile) - 1):
@@ -104,7 +103,7 @@ class Building(K.Model):
             for face in self.bm.faces[old:]:   # отдельные клетки не знают, где наружа
                 face.normal_update(); c = face.calc_center_median() - mid
                 out = c - up * c.dot(up) * .5
-                if face.normal.dot(out) < 0: face.normal_flip()
+                if (face.normal.dot(out) < 0) != inside: face.normal_flip()
 
     # --- крыши -----------------------------------------------------------------
     def roof(self, paint, size, at=(0, 0, 0), rot=0, wall='wall', rows=3, thick=.05):
@@ -211,6 +210,41 @@ class Building(K.Model):
         with self.move(at):
             self.lathe('wheat', [(r * .8, 0), (r * .42, h * .45), (r * 1.15, h * .85), (r * .7, h)], 8, jitter=.1); self.lathe('red', [(r * .5, h * .38), (r * .5, h * .52)], 8)
 
+    def star(self, paint, r, depth, at=(0, 0, 0), **k):
+        pts = [(math.sin(math.pi * i / 5) * r * (.42 if i % 2 else 1), math.cos(math.pi * i / 5) * r * (.42 if i % 2 else 1)) for i in range(10)]
+        self.extrude(paint, pts, depth, at=at, **k)
+
+    def crescent(self, paint, R, depth, at=(0, 0, 0), turn=0, flat=False, **k):
+        """Полумесяц лицом на -Y, рога смотрят на +X. turn поворачивает его в своей плоскости."""
+        pts = circle(R, 14, 51.3, 308.7) + [(x + R * .45, z) for x, z in reversed(circle(R * .8, 11, 77.4, 282.6)[1:-1])]
+        with self.move(at, turn if flat else 0, (0, 0 if flat else -turn)): self.extrude(paint, pts, depth, flat=flat, **k)
+
+    def fish(self, back, belly='steel'):
+        """Крупная рыба носом к нулю, хвост на +X, длина 0,56."""
+        self.extrude(back, [(.03, 0), (.12, .09), (.26, .12), (.4, .05), (.46, .015), (.56, .1), (.53, 0), (.56, -.1), (.46, -.015), (.4, -.05), (.26, -.12), (.12, -.09)], .07)
+        self.extrude(belly, [(.05, -.03), (.12, -.09), (.26, -.12), (.4, -.05), (.3, -.02)], .085)
+        for y in (-.045, .045): self.ball('white', .024, at=(.12, y, .025), sides=6, rows=4)
+        for y in (-.055, .055): self.ball('dark', .013, at=(.12, y, .025), sides=5, rows=3)
+
+    def wheel(self, r, at=(0, 0, 0), rot=0, paint='wood'):
+        """Колесо телеги лицом на -Y."""
+        with self.move(at, rot):
+            self.torus(paint, r * .86, r * .15, n=10, sides=4, stand=True)
+            for a in (0, 60, 120): self.box('wood2', (r * .16, .025, r * 1.6), at=(math.sin(math.radians(a)) * -r * .8, 0, math.cos(math.radians(a)) * -r * .8), tilt=(0, a), bevel=0)
+            self.cyl('metal:brass', r * .22, .07, at=(0, .035, 0), sides=6, tilt=(90, 0))
+
+    def chest(self, w=.3, at=(0, 0, 0), rot=0, open=False, paint='wood2'):
+        """Сундук с латунными полосами. В открытом лежит золото."""
+        d, h = w * .62, w * .42; lid = [(-d / 2, 0), (d / 2, 0), (d * .42, h * .42), (d * .2, h * .66), (-d * .2, h * .66), (-d * .42, h * .42)]
+        with self.move(at, rot):
+            self.box(paint, (w, d, h), bevel=.008)
+            for x in (-.36, .36): self.box('metal:brass', (w * .1, d * 1.05, h * 1.02), at=(x * w, 0, 0), bevel=0)
+            with self.move((0, d / 2, h), tilt=(-105 if open else 0, 0)):
+                with self.move((0, -d / 2, 0), rot=90): self.extrude(paint, lid, w); [self.extrude('metal:brass', [(x * 1.06, z * 1.06) for x, z in lid], w * .1, at=(0, y * w, 0)) for y in (-.36, .36)]
+            if open:
+                self.lathe('metal:gold', [(w * .34, h * .8), (w * .27, h * 1.15), (0, h * 1.55)], 9, at=(0, 0, 0), jitter=.08)
+            self.box('metal:gold', (w * .16, .03, w * .16), at=(0, -d / 2, h * .72), bevel=0)
+
     def flag(self, paint, at=(0, 0, 0), h=.16, w=.1):
         with self.move(at): self.cyl('dark', .008, h, sides=4); self.extrude(paint, [(0, h * .45), (0, h), (w, h * .72)], .01)
 
@@ -220,10 +254,10 @@ class Building(K.Model):
 
 @contextmanager
 def building(name, radius=.45, height=1.15):
-    m = Building(name); yield m; m.close(radius, height)
+    m = Building(name); yield m; m.fit(radius, height); m.close()
 
 
 @contextmanager
 def prop(name):
     """Предмет сцены в своём размере, без вписывания в участок."""
-    m = Building(name); yield m; m.finish(ground=not name.startswith('hand-')); PROPS.append(name)
+    m = Building(name); yield m; m.close(ground=not name.startswith('hand-')); PROPS.append(name)

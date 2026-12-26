@@ -38,10 +38,7 @@ with building('pier') as m:
     m.beam('wood', (-.12, .3, .1), (-.12, .3, .95), .06); m.beam('wood', (-.12, .3, .9), (.24, .1, .9), .05); m.beam('wood', (-.12, .3, .68), (.04, .21, .9), .035)
     with m.move((.2, .1, .84), rot=-15, tilt=(0, 90)):
         m.tube('dark', [(-.06, 0, 0), (.04, 0, 0)], .008, 4)
-        fish = [(.03, 0), (.12, .09), (.26, .12), (.4, .05), (.46, .015), (.56, .1), (.53, 0), (.56, -.1), (.46, -.015), (.4, -.05), (.26, -.12), (.12, -.09)]
-        m.extrude('#5f93e0', fish, .07); m.extrude('steel', [(.05, -.03), (.12, -.09), (.26, -.12), (.4, -.05), (.3, -.02)], .085)
-        for y in (-.045, .045): m.ball('white', .024, at=(.12, y, .025), sides=6, rows=4)
-        for y in (-.055, .055): m.ball('dark', .013, at=(.12, y, .025), sides=5, rows=3)
+        m.fish('#5f93e0')
 
 with building('chapel') as m:
     m.box('stone', (.44, .6, .06), at=(0, .06, 0)); m.box('white', (.34, .4, .26), at=(0, .16, .05)); m.roof('blue', (.44, .46, .18), at=(0, .18, .3), rot=90, wall='white')
@@ -155,8 +152,7 @@ with building('theatre') as m:
     for i in range(4):
         with m.move((-.33 + i * .22, -.2, .06)): m.box('white', (.1, .1, .03), bevel=0); m.lathe('white', [(.04, .02), (.034, .52)], 8); m.box('white', (.1, .1, .035), at=(0, 0, .52), bevel=0)
     m.box('white', (.82, .6, .07), at=(0, .04, .62)); m.roof('blue', (.6, .9, .22), at=(0, .06, .69), rot=90, wall='white')
-    pts = [(math.sin(math.pi * i / 5) * (.085 if i % 2 == 0 else .036), math.cos(math.pi * i / 5) * (.085 if i % 2 == 0 else .036)) for i in range(10)]
-    m.extrude('metal:gold', pts, .04, at=(0, -.22, .76))
+    m.star('metal:gold', .085, .04, at=(0, -.22, .76))
 
 with building('booth', height=1.02) as m:
     m.lathe('stone', [(.42, 0), (.42, .03)], 12); m.tent(('blue', 'cloth'), [(.36, .03), (.36, .33)], 12); m.tent(('cloth', 'blue'), [(.43, .3), (.42, .37), (.2, .58), (.1, .74)], 12); m.lathe('dark', [(0, .31), (.42, .305), (.42, .31)], 12)

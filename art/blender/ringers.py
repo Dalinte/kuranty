@@ -54,7 +54,7 @@ with building('cloister') as m:
             for x in (-.22, 0, .22) if a == 0 else (0,): m.win(at=(x, -.37, .07), size=(.13, .14), arch=True, frame='stone')
             if a != 0:
                 for x in (-.11, .02, .15): m.box('white', (.035, .035, .2), at=(x, -.235, .04), bevel=0)
-    k = math.sqrt(2); m.patch(lambda i, row: ('plum', tint('plum', 1.1), 'plum')[row], [(.42 * k, .22), (.42 * k, .25), (.31 * k, .33), (.22 * k, .25)], 4, turn=.5)
+    k = math.sqrt(2); m.patch(lambda i, row: ('plum', tint('plum', 1.1))[row], [(.42 * k, .22), (.42 * k, .25), (.31 * k, .33)], 4, turn=.5); m.patch(lambda i, row: 'plum', [(.31 * k, .33), (.22 * k, .25)], 4, turn=.5, inside=True)
     with m.move((-.25, .25, 0)):
         m.box('wall', (.24, .24, .66), at=(0, 0, .04)); m.box('stone', (.29, .29, .04), at=(0, 0, .68)); m.cap('plum', .17, .3, at=(0, 0, .74), ball='metal:gold')
         for a in (0, 90): m.win(at=(.12 if a else 0, 0 if a else -.12, .44), size=(.1, .16), rot=a, arch=True)
@@ -64,7 +64,7 @@ with building('echo') as m:
     for x, y, r, h, a in ((0, .08, .36, .26, 0), (.24, -.14, .2, .16, 20), (-.25, -.08, .22, .2, 50), (.06, .26, .22, .36, 10)): m.lathe('stone2', [(r, 0), (r * .92, h * .6), (r * .5, h)], 6, at=(x, y, 0), rot=a, jitter=.09)
     with m.move((0, .22, .28), tilt=(38, 0)):
         m.patch(lambda i, row: tint('wall2', (1, .94)[i % 2]), [(.07, -.06), (.09, .16), (.14, .36), (.24, .52), (.38, .64)], 12); m.torus('metal:bronze', .385, .035, n=12, sides=6, at=(0, 0, .65))
-        m.patch(lambda i, row: ('plum', tint('plum', .75), 'dark')[row], [(.37, .65), (.23, .56), (.11, .4), (0, .28)], 12)
+        m.patch(lambda i, row: ('plum', tint('plum', .75), 'dark')[row], [(.37, .65), (.23, .56), (.11, .4), (0, .28)], 12, inside=True)
         for z, r in ((.14, .1), (.34, .145)): m.lathe('metal:bronze', [(r, z), (r + .02, z + .02), (r + .006, z + .05)], 12)
     m.crown(.09, at=(-.3, -.27, .08), paint='leaf2', n=3); m.crown(.07, at=(.32, -.24, .06), paint='leaf2', n=3)
 
