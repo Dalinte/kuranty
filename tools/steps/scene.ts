@@ -13,6 +13,8 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   await page.evaluate('window.game.game.view.run || window.game.game.resume()')
   await page.waitForTimeout(900)
   const run = (code: string) => page.evaluate(code)
+  // BARE=1 убирает приборы, чтобы смотреть на одну сцену.
+  if (process.env.BARE) await run(`document.querySelector('#ui').style.display = 'none'`)
   if (part === 'rest') { await shot(`scene-${fix}-rest`); return }
   if (part === 'play') {
     // Показ останавливается в нужный миг: так снимок не зависит от скорости машины.
