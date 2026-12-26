@@ -35,7 +35,7 @@ function goodsLine(id: BuildingId, change: Prices = {}) {
   look(buildingDef(id).effects)
   if (named.has('next')) for (const g of goods) if (named.has(g.id) && g.next) named.add(g.next)
   const list = goods.filter((g) => named.has(g.id)).sort((a, b) => a.price - b.price)
-  return list.length > 0 && h('div', { class: 'facts prices' }, list.map((g) => h('span', null, icon(g.id), num(g.price + (change[g.id] ?? 0)))), h('small', null, 'монет за штуку'))
+  return list.length > 0 && h('div', { class: 'facts prices' }, list.map((g) => h('span', null, icon(g.id), num(g.price + (change[g.id] ?? 0)))), h('small', null, 'цена за штуку'))
 }
 
 /** Здание на подносе, в награде или в кармане. have: уровень такого же здания, которое уже стоит в городе. */
