@@ -17,14 +17,13 @@ import { town, type Plot } from '../../tests/kit.ts'
 import { pace } from '../content/rules.ts'
 import { open } from '../../tools/browser.ts'
 import type { HandSound } from './hands.ts'
-import type { Job } from './offline.ts'
+import type { Heard, Job } from './offline.ts'
 import { clash, compose, MAX_VOICES, semi, type Score } from './score.ts'
 
 const { values: v, positionals } = parseArgs({ allowPositionals: true, options: { notes: { type: 'boolean', default: false }, only: { type: 'string', default: '' }, live: { type: 'boolean', default: false } } })
-const OUT = '.shots/audio', RATE = 44100
+const OUT = '.shots/audio'
 mkdirSync(OUT, { recursive: true })
 const mean = (a: readonly number[]) => a.reduce((s, x) => s + x, 0) / (a.length || 1)
-const db = (x: number) => 20 * Math.log10(x + 1e-9)
 const say = (n: number, digits = 1) => n.toFixed(digits).replace('.', ',')
 let bad = 0
 const rule = (ok: boolean, text: string) => { if (!ok) bad++; return `${ok ? '  ' : '✗ '}${text}` }
@@ -147,50 +146,11 @@ if (!first || !('output' in first)) throw new Error('Сборка проверк
 const s = await open({ url: 'about:blank' })
 await s.page.addScriptTag({ content: first.output[0].code })
 
-async function listen(job: Job): Promise<[Float32Array, Float32Array]> {
-  const text = await s.page.evaluate((j) => (window as unknown as { offline: { play(j: unknown): Promise<string> } }).offline.play(j), job as unknown as Record<string, never>)
-  const bytes = Buffer.from(text, 'base64'), all = new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength)), half = all.length / 2
-  return [all.subarray(0, half), all.subarray(half)]
-}
-/** Громкость по слуху: фильтр K из BS.1770, низ почти не считается, верх чуть громче. */
-function heard(x: Float32Array): Float32Array {
-  const pass = (b: number[], a: number[], src: Float32Array) => {
-    const out = new Float32Array(src.length)
-    let x1 = 0, x2 = 0, y1 = 0, y2 = 0
-    for (let i = 0; i < src.length; i++) { const y = b[0]! * src[i]! + b[1]! * x1 + b[2]! * x2 - a[0]! * y1 - a[1]! * y2; x2 = x1; x1 = src[i]!; y2 = y1; y1 = y; out[i] = y }
-    return out
-  }
-  return pass([1, -2, 1], [-1.98916967, 0.98919159], pass([1.53084123, -2.65097999, 1.16907559], [-1.66365511, 0.71259543], x))
-}
-function measure([l, r]: [Float32Array, Float32Array], span = 1) {
-  const kl = heard(l), kr = heard(r), rows: { peak: number; loud: number }[] = [], size = RATE * span
-  for (let from = 0; from + size / 2 < l.length; from += size) {
-    let peak = 0, sum = 0
-    const to = Math.min(l.length, from + size)
-    for (let i = from; i < to; i++) { peak = Math.max(peak, Math.abs(l[i]!), Math.abs(r[i]!)); sum += kl[i]! ** 2 + kr[i]! ** 2 }
-    rows.push({ peak: db(peak), loud: 10 * Math.log10(sum / (to - from) + 1e-9) - 0.69 })
-  }
-  // Щелчок виден как скачок между соседними отсчётами, которого нет у обычного звука.
-  let jump = 0
-  for (let i = 1; i < l.length; i++) jump = Math.max(jump, Math.abs(l[i]! - l[i - 1]!))
-  const live = rows.filter((x) => x.loud > -60)
-  return { rows, jump, peak: Math.max(...rows.map((x) => x.peak)), loud: 10 * Math.log10(mean(live.map((x) => 10 ** (x.loud / 10))) + 1e-9), top: Math.max(...rows.map((x) => x.loud)) }
-}
-function wav(path: string, [l, r]: [Float32Array, Float32Array]) {
-  const b = Buffer.alloc(44 + l.length * 4)
-  b.write('RIFF', 0); b.writeUInt32LE(36 + l.length * 4, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(2, 22)
-  b.writeUInt32LE(RATE, 24); b.writeUInt32LE(RATE * 4, 28); b.writeUInt16LE(4, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(l.length * 4, 40)
-  for (let i = 0; i < l.length; i++) { b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, l[i]!)) * 32767), 44 + i * 4); b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, r[i]!)) * 32767), 46 + i * 4) }
-  writeFileSync(path, b)
-}
-async function picture(path: string, [l]: [Float32Array, Float32Array], score: Score | null, title: string) {
-  const text = Buffer.from(l.buffer, l.byteOffset, l.byteLength).toString('base64')
-  const url = await s.page.evaluate(([b, sc, name]) => {
-    const raw = atob(b as string), bytes = new Uint8Array(raw.length)
-    for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i)
-    return (window as unknown as { offline: { draw(a: Float32Array, s: unknown, t: string): string } }).offline.draw(new Float32Array(bytes.buffer), sc, name as string)
-  }, [text, score as unknown as Record<string, never> | null, title] as const)
-  writeFileSync(path, Buffer.from(url.split(',')[1]!, 'base64'))
+/** Посчитать звук в странице. Если дано имя, запись и спектрограмма ложатся в .shots/audio. */
+async function listen(job: Job): Promise<Heard> {
+  const got = await s.page.evaluate((j) => (window as unknown as { offline: { play(j: unknown): Promise<unknown> } }).offline.play(j), job as unknown as Record<string, never>) as Heard
+  if (job.title) { writeFileSync(`${OUT}/${job.title}.wav`, Buffer.from(got.wav!, 'base64')); writeFileSync(`${OUT}/${job.title}.png`, Buffer.from(got.png!, 'base64')) }
+  return got
 }
 /** Страница считает записи сразу, каждую своим потоком: так проверка укладывается в полминуты. */
 const all = <T, R>(list: readonly T[], work: (x: T) => Promise<R>) => Promise.all(list.map(work))
@@ -202,10 +162,7 @@ try {
   const levels = new Map<string, number>()
   await all(cases.filter((x) => wants(x.name)), async (c) => {
     const { score } = c, { duration } = c.log
-    const [got, loudest, fast] = await Promise.all([listen({ score, seconds: duration + 3.5 }), listen({ score, seconds: duration + 1.5, music: 1, sfx: 1 }), listen({ score, seconds: duration / 4 + 1.5, speed: 4 })])
-    const m = measure(got), max = measure(loudest), quick = measure(fast)
-    wav(`${OUT}/${c.name}.wav`, got)
-    await picture(`${OUT}/${c.name}.png`, got, score, c.name)
+    const [m, max, quick] = await Promise.all([listen({ score, seconds: duration + 3.5, title: c.name }), listen({ score, seconds: duration + 1.5, music: 1, sfx: 1 }), listen({ score, seconds: duration / 4 + 1.5, speed: 4 })])
     levels.set(c.name, mean(m.rows.slice(1, Math.floor(duration)).map((x) => x.loud)))
     console.log([
       `\n${c.name}, звук: ${OUT}/${c.name}.wav и .png`,
@@ -220,17 +177,14 @@ try {
   if (few !== undefined && many !== undefined) console.log('\n' + rule(many - few < 3, `35 срабатываний громче пяти на ${say(many - few)} дБ`))
   if (!positionals.length && wants('hands')) {
     const rows = await all(HANDS, async (hand) => {
-      const got = await listen({ hand, seconds: hand === 'won' || hand === 'lost' ? 5 : 1.6 }), m = measure(got, 0.1)
-      wav(`${OUT}/hand-${hand}.wav`, got)
+      const m = await listen({ hand, seconds: hand === 'won' || hand === 'lost' ? 5 : 1.6, span: 0.1 })
       return rule(m.peak < -1 && m.top < -12, `${hand.padEnd(10)} ${say(m.peak).padStart(6)} ${say(m.top).padStart(6)} ${say(m.jump, 3).padStart(6)}`)
     })
     console.log('\nЗвуки рук: пик, громкость самой громкой десятой доли секунды, резкость\n' + rows.join('\n'))
   }
   if (!positionals.length && wants('air')) {
     const rows = await all(PLACES, async ([air, limit]) => {
-      const got = await listen({ air, seconds: 24 }), m = measure(got)
-      wav(`${OUT}/air-${air}.wav`, got)
-      await picture(`${OUT}/air-${air}.png`, got, null, 'фон: ' + air)
+      const m = await listen({ air, seconds: 24, title: 'air-' + air })
       return rule(m.top < limit, `${air.padEnd(7)} ${say(m.peak).padStart(6)} ${say(m.loud).padStart(6)} ${say(m.top).padStart(6)}`)
     })
     console.log('\nФон, 24 секунды: пик, громкость, самая громкая секунда\n' + rows.join('\n'))

@@ -6,10 +6,12 @@ import { playNote, playTap } from './play.ts'
 import { semi, type Score } from './score.ts'
 
 const RATE = 44100
-export interface Job { score?: Score; hand?: HandSound; air?: Where; seconds: number; speed?: number; music?: number; sfx?: number }
+/** span: длина одного замера в секундах. title: нарисовать спектрограмму и отдать запись. */
+export interface Job { score?: Score; hand?: HandSound; air?: Where; seconds: number; speed?: number; music?: number; sfx?: number; span?: number; title?: string }
+/** Громкость в LUFS, пик в дБ, jump: самый резкий скачок между отсчётами, по нему видны щелчки. */
+export interface Heard { rows: { peak: number; loud: number }[]; peak: number; loud: number; top: number; jump: number; wav?: string; png?: string }
 
-/** Отдаёт два канала подряд строкой base64: так большие массивы быстро проходят из страницы в Node. */
-export async function play(job: Job): Promise<string> {
+export async function play(job: Job): Promise<Heard> {
   const ctx = new OfflineAudioContext(2, Math.ceil(job.seconds * RATE), RATE), sound = new Sound(ctx), speed = job.speed ?? 1
   sound.volume('music', job.music ?? 0.5)
   sound.volume('sfx', job.sfx ?? 0.8)
@@ -23,17 +25,46 @@ export async function play(job: Job): Promise<string> {
     for (let t = 0.5; t < job.seconds; t += 0.5) void ctx.suspend(t).then(() => { air.plan(t + 1.5); return ctx.resume() })
   }
   if (job.hand) createHands(sound)(job.hand, 0.05)
-  const got = await ctx.startRendering(), all = new Float32Array(got.length * 2)
-  all.set(got.getChannelData(0)); all.set(got.getChannelData(1), got.length)
-  const bytes = new Uint8Array(all.buffer)
+  const got = await ctx.startRendering(), l = got.getChannelData(0), r = got.getChannelData(1)
+  return { ...measure(l, r, job.span ?? 1), ...(job.title && { wav: wave(l, r), png: draw(l, job.score ?? null, job.title) }) }
+}
+
+/** Громкость по слуху: фильтр K из BS.1770, низ почти не считается, верх чуть громче. */
+function heard(x: Float32Array): Float32Array {
+  const pass = (src: Float32Array, b0: number, b1: number, b2: number, a1: number, a2: number) => {
+    const out = new Float32Array(src.length)
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0
+    for (let i = 0; i < src.length; i++) { const y = b0 * src[i]! + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = src[i]!; y2 = y1; y1 = y; out[i] = y }
+    return out
+  }
+  return pass(pass(x, 1.53084123, -2.65097999, 1.16907559, -1.66365511, 0.71259543), 1, -2, 1, -1.98916967, 0.98919159)
+}
+function measure(l: Float32Array, r: Float32Array, span: number): Heard {
+  const kl = heard(l), kr = heard(r), rows: Heard['rows'] = [], size = Math.round(RATE * span)
+  let jump = 0
+  for (let from = 0; from + size / 2 < l.length; from += size) {
+    const to = Math.min(l.length, from + size)
+    let peak = 0, sum = 0
+    for (let i = from; i < to; i++) { peak = Math.max(peak, Math.abs(l[i]!), Math.abs(r[i]!)); sum += kl[i]! ** 2 + kr[i]! ** 2; if (i) jump = Math.max(jump, Math.abs(l[i]! - l[i - 1]!)) }
+    rows.push({ peak: 20 * Math.log10(peak + 1e-9), loud: 10 * Math.log10(sum / (to - from) + 1e-9) - 0.69 })
+  }
+  const live = rows.filter((x) => x.loud > -60).map((x) => 10 ** (x.loud / 10))
+  return { rows, jump, peak: Math.max(...rows.map((x) => x.peak)), top: Math.max(...rows.map((x) => x.loud)), loud: 10 * Math.log10(live.reduce((a, b) => a + b, 0) / (live.length || 1) + 1e-9) }
+}
+/** Готовый файл WAV строкой base64: так он быстро проходит из страницы в Node. */
+function wave(l: Float32Array, r: Float32Array): string {
+  const bytes = new Uint8Array(44 + l.length * 4), v = new DataView(bytes.buffer), word = (at: number, text: string) => [...text].forEach((c, i) => v.setUint8(at + i, c.charCodeAt(0)))
+  word(0, 'RIFF'); v.setUint32(4, 36 + l.length * 4, true); word(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true)
+  v.setUint32(24, RATE, true); v.setUint32(28, RATE * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); word(36, 'data'); v.setUint32(40, l.length * 4, true)
+  for (let i = 0; i < l.length; i++) { v.setInt16(44 + i * 4, Math.max(-1, Math.min(1, l[i]!)) * 32767, true); v.setInt16(46 + i * 4, Math.max(-1, Math.min(1, r[i]!)) * 32767, true) }
   let text = ''
   for (let i = 0; i < bytes.length; i += 32768) text += String.fromCharCode(...bytes.subarray(i, i + 32768))
   return btoa(text)
 }
 
-/** Спектрограмма сверху, партитура клавишным рулоном снизу. Возвращает картинку в data:URL. */
-export function draw(sound: Float32Array, score: Score | null, title: string): string {
-  const W = 1500, H = 520, ROLL = score ? 300 : 0, PAD = 52, seconds = sound.length / RATE
+/** Спектрограмма сверху, партитура клавишным рулоном снизу. */
+function draw(sound: Float32Array, score: Score | null, title: string): string {
+  const W = 1200, H = 480, ROLL = score ? 300 : 0, PAD = 52, seconds = sound.length / RATE
   const canvas = document.createElement('canvas'), g = canvas.getContext('2d')!
   canvas.width = W + PAD; canvas.height = H + ROLL + 44
   g.fillStyle = '#0b0f2b'; g.fillRect(0, 0, canvas.width, canvas.height)
@@ -66,7 +97,7 @@ export function draw(sound: Float32Array, score: Score | null, title: string): s
     }
     g.globalAlpha = 1
   }
-  return canvas.toDataURL('image/png')
+  return canvas.toDataURL('image/png').split(',')[1]!
 }
 
 function fft(re: Float64Array, im: Float64Array) {
