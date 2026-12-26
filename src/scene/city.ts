@@ -4,8 +4,8 @@ import { buildings } from '../content/buildings.ts'
 import type { Building, BuildingDef, Cell, RunState } from '../core/types.ts'
 import type { Fx } from './fx.ts'
 import { brass, marksOf, noise, plots, type Marks } from './ground.ts'
-import { angleOf, cellKey, fitOf, polar, radiusOf, type Layout } from './layout.ts'
-import { skin, toy, type Models, type Part, type Skin } from './models.ts'
+import { angleOf, fitOf, polar, radiusOf, type Layout } from './layout.ts'
+import { shared, skin, toy, type Models, type Part, type Skin } from './models.ts'
 import { ease } from './motion.ts'
 import { night } from './night.ts'
 import { trim } from './trim.ts'
@@ -17,6 +17,9 @@ const defs = new Map<string, BuildingDef>(buildings.map((b) => [b.id, b]))
 const LIGHT: Record<string, string> = { bakers: '#ff8a52', ringers: '#c08bff', clockmakers: '#4fe3d6', gardeners: '#a8e65a', lunatics: '#ffe48a', smugglers: '#ffb25a', alchemists: '#ff86c8', ghosts: '#b8fff0' }
 export const lightOf = (id: string) => LIGHT[defs.get(id)?.guild ?? ''] ?? '#8fb4ff'
 export const kindOf = (id: string) => defs.get(id)?.kind
+
+/** Чья сила зависит от роста: у них число видно всегда, у прочих садов только рядом с садовниками. */
+const growing = new Set(buildings.filter((b) => JSON.stringify(b.effects).includes('"growth"')).map((b) => b.id))
 
 /** Здание на циферблате. root стоит на участке, body прыгает и сжимается, не трогая место. */
 export interface House {
@@ -30,8 +33,8 @@ export interface House {
   /** Появление и рост уровня: масштаб от from до обычного. */
   pop: { t: number; time: number; from: number; to: number; end?: () => void } | null
   flash: number; kick: number
-  /** У модели есть окна или огонь. */
-  lit: boolean
+  /** Яркость окон с поправкой на их площадь: большая луна не должна слепить. 0, если светить нечему. */
+  lit: number
   /** Кант и флажок уровня. */
   trim: { level: number; node: THREE.Mesh | null }
 }
@@ -49,7 +52,7 @@ interface Ring {
   /** Латунные кнопки пустых участков. */
   buttons: THREE.InstancedMesh
 }
-const button = new THREE.LatheGeometry([[0.17, 0], [0.17, 0.025], [0.13, 0.045], [0.125, 0.035], [0.1, 0.035], [0.085, 0.07], [0.045, 0.092], [0, 0.098]].map(([x, y]) => new THREE.Vector2(x, y)), 24)
+const button = shared(new THREE.LatheGeometry([[0.17, 0], [0.17, 0.025], [0.13, 0.045], [0.125, 0.035], [0.1, 0.035], [0.085, 0.07], [0.045, 0.092], [0, 0.098]].map(([x, y]) => new THREE.Vector2(x, y)), 24))
 
 /** Зелень и камни по краям участков. Места не зависят от застройки: дом встаёт в середину и ничего не сдвигает. */
 function yard(l: Layout, ring: number, models: Models, group: THREE.Group) {
@@ -166,8 +169,10 @@ export class City {
   /** Спрятанное здание занимает участок, поэтому не исчезает, а стоит бледной тенью. */
   veil(h: House) {
     const m = h.skin.material
-    if (m.transparent === h.hidden) return
-    m.transparent = h.hidden; m.opacity = h.hidden ? 0.3 : 1; m.needsUpdate = true
+    // Привидение тоже просвечивает, но заметно: оно работает.
+    const pale = h.hidden || h.id === 'ghost', opacity = h.hidden ? 0.3 : 0.75
+    if (m.transparent === pale && (!pale || m.opacity === opacity)) return
+    m.transparent = pale; m.opacity = pale ? opacity : 1; m.needsUpdate = true
     h.body.traverse((o) => { o.castShadow = !h.hidden })
   }
   place(h: House, at: Cell) {
@@ -185,7 +190,7 @@ export class City {
       if (node) h.root.add(node)
       h.trim = { level: h.level, node }
       // Мастерство: окна горят цветом гильдии.
-      h.skin.tint.set(c.r, c.g, c.b, h.level > 2 ? 0.7 : 0)
+      h.skin.tint.set(c.r, c.g, c.b, h.level > 2 ? 0.55 : 0)
     }
   }
   remove(uid: number) { const h = this.houses.get(uid); if (h) { h.root.removeFromParent(); h.skin.material.dispose(); this.houses.delete(uid); this.vacant() } }
@@ -217,12 +222,13 @@ export class City {
 
   /** Верх трубы в координатах модели. */
   vent(h: House) { let v = vents.get(h.id); if (v === undefined) vents.set(h.id, (v = this.models.top(h.id))); return v }
-  /** Рост садов: число с ростком у переднего края участка. */
-  growths(fx: Fx) {
-    for (const h of this.houses.values()) if (h.growth > 0 && !h.hidden) {
-      const p = this.point(h, 0.1, spot), text = String(h.growth), w = text.length * 11
-      fx.icon('growth', p.setZ(p.z + 0.42 * h.size), { x: -w / 2 - 3, y: 2, size: 25, top: true })
-      fx.text(text, p, { x: 11, y: 0, size: 16, color: '#d6ff9a', top: true })
+  /** Рост садов: число с ростком. all: в забеге есть садовники. */
+  growths(fx: Fx, all: boolean) {
+    for (const h of this.houses.values()) if (h.growth > 0 && !h.hidden && (all || growing.has(h.id))) {
+      // Число прижато к самому саду справа внизу: перед ним стоит соседний дом, и там оно казалось бы чужим.
+      const p = this.point(h, 0.12, spot), text = String(h.growth), x = 26 * h.size
+      fx.icon('growth', p.setZ(p.z + 0.12 * h.size), { x: x - 11, y: 2, size: 25, top: true })
+      fx.text(text, p, { x: x + 2, y: 0, size: 16, color: '#d6ff9a', top: true }, 0)
     }
   }
   /** Мягкая тень под каждым домом и тёплое пятно там, где горят окна. */
@@ -239,12 +245,14 @@ export class City {
     h.hop = settings.calm ? null : { t, time, high }
   }
   light(h: House, flash = 1, kick = 1) { h.flash = Math.max(h.flash, flash); h.kick = Math.max(h.kick, kick) }
-  grow(h: House, from: number, to = 1, time = 0.36, end?: () => void) { h.pop = { t: 0, time: settings.calm ? 0.01 : time, from, to, end } }
+  grow(h: House, from: number, to = 1, time = 0.36, end?: () => void, delay = 0) { h.pop = { t: -delay, time: settings.calm ? 0.01 : time, from, to, end } }
   /** Подвижные части отзываются на срабатывание. */
   stir(h: House, k = 1) { for (const p of h.parts) { if (p.part.move === 'spin') p.speed = Math.max(p.speed, 9 * k); else p.swing = Math.max(p.swing, k) } }
 
-  /** Такт механизма: крылья и колёса чуть поворачиваются, маятники качаются. */
-  idle(turn: number) { for (const h of this.houses.values()) for (const p of h.parts) if (p.part.move === 'spin') p.node.rotation[p.part.axis] += turn * 1.4; else p.swing = Math.max(p.swing, 0.22) }
+  /** Такт механизма в покое, от 1 до 0: маятники чуть качаются и сразу замирают. */
+  breath = 0
+  /** Крылья и колёса поворачиваются вместе с шестернями. */
+  idle(turn: number) { for (const h of this.houses.values()) for (const p of h.parts) if (p.part.move === 'spin') p.node.rotation[p.part.axis] += turn * 1.4 }
 
   /** Возвращает false, когда всё успокоилось. */
   update(dt: number, time: number): boolean {
@@ -270,23 +278,23 @@ export class City {
   private pose(h: House, dt: number, time = 0) {
     let y = 0, tall = 1, wide = 1
     if (h.hop) {
-      const k = h.hop.t / h.hop.time
+      const t = h.hop.t / h.hop.time
       // Сначала вытянулось в полёте, потом присело при посадке.
-      if (k < 1) { const s = Math.sin(k * Math.PI); y = s * h.hop.high; tall = 1 + s * 0.13; wide = 1 - s * 0.07 }
-      else { const s = Math.sin(((k - 1) / 0.55) * Math.PI); tall = 1 - s * 0.15; wide = 1 + s * 0.09 }
+      if (t < 1) { const s = Math.sin(t * Math.PI); y = s * h.hop.high; tall = 1 + s * 0.13; wide = 1 - s * 0.07 }
+      else { const s = Math.sin(((t - 1) / 0.55) * Math.PI); tall = 1 - s * 0.15; wide = 1 + s * 0.09 }
     }
-    const grow = h.pop ? h.pop.from + (h.pop.to - h.pop.from) * (h.pop.to > h.pop.from ? ease.back(h.pop.t / h.pop.time) : ease.in(h.pop.t / h.pop.time)) : 1
+    const p = h.pop, k = p ? Math.max(0, p.t / p.time) : 1, grow = p ? p.from + (p.to - p.from) * (p.to > p.from ? ease.back(k) : ease.in(k)) : 1
     h.body.position.y = y
     h.body.scale.set(wide * grow, tall * grow, wide * grow)
+    h.trim.node?.scale.setScalar(grow)
     h.skin.flash.w = h.flash
-    h.skin.lamp.value = h.hidden ? 0.1 : this.lampsNow * (night.value ? (this.west(h) ? 1.35 : 0.45) : 1) + h.kick * 1.3
+    h.skin.lamp.value = h.hidden ? 0.1 : (this.lampsNow * (night.value ? (this.west(h) ? 1.35 : 0.45) : 1) + h.kick * 1.3) * (h.lit || 1)
     for (const p of h.parts) {
       const { axis, move, amount } = p.part
       if (move === 'spin') p.node.rotation[axis] += p.speed * dt
-      else p.node.rotation[axis] = p.rest[axis] + Math.sin(time * 9) * p.swing * THREE.MathUtils.degToRad(amount)
+      else p.node.rotation[axis] = p.rest[axis] + Math.sin(time * 9) * Math.max(p.swing, this.breath * 0.25) * THREE.MathUtils.degToRad(amount)
     }
   }
   /** Цвет вспышки: свет гильдии или особый. */
   color(h: House, color = lightOf(h.id)) { const c = new THREE.Color(color); h.skin.flash.set(c.r, c.g, c.b, h.skin.flash.w) }
 }
-export { cellKey }

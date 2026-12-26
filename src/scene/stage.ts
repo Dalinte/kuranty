@@ -10,6 +10,7 @@ export interface StageOptions {
   fov?: number
 }
 
+export type Task = (dt: number, time: number) => boolean | void | 'still'
 /** Последний проход кадра: берёт сцену с яркостью больше единицы и рисует её на холст. */
 export interface Finish { setSize(w: number, h: number): void; render(renderer: THREE.WebGLRenderer, from: THREE.WebGLRenderTarget): void }
 
@@ -32,7 +33,7 @@ export class Stage {
   private finish: Finish | null = null
   /** Кадр до последнего прохода. Четыре байта на точку: встроенной видеокарте памяти не хватает раньше, чем вычислений. */
   private readonly buffer = new THREE.WebGLRenderTarget(1, 1, { samples: 4, format: THREE.RGBFormat, type: THREE.UnsignedInt101111Type, resolveDepthBuffer: false })
-  private readonly tasks = new Set<(dt: number, time: number) => boolean | void>()
+  private readonly tasks = new Set<Task>()
   private readonly resizeHooks = new Set<(w: number, h: number) => void>()
   private dirty = true
   private last = 0
@@ -73,8 +74,8 @@ export class Stage {
 
   invalidate() { this.dirty = true }
 
-  /** Функция вызывается каждый кадр, пока не вернёт false. Возвращает отмену. */
-  animate(task: (dt: number, time: number) => boolean | void): () => void {
+  /** Функция вызывается каждый кадр, пока не вернёт false. 'still' значит «работаю, но рисовать нечего». Возвращает отмену. */
+  animate(task: Task): () => void {
     this.tasks.add(task)
     return () => { this.tasks.delete(task); this.dirty = true }
   }
@@ -112,7 +113,8 @@ export class Stage {
     requestAnimationFrame(this.frame)
     const ms = now - this.last, dt = Math.min(0.05, ms / 1000) * this.speed
     this.last = now
-    if (this.tasks.size && this.speed && ms < 200) this.pace(ms)
+    // Проверки в браузере без окна идут на занятой машине: по ним чёткость не меняем.
+    if (this.tasks.size && this.speed && ms < 200 && !navigator.webdriver) this.pace(ms)
     if (!document.hidden) this.step(dt)
   }
   /** Среднее время кадра и сколько кадров подряд за ним следим. */
@@ -120,31 +122,17 @@ export class Stage {
   /** Видеокарта не успевает: картинка становится чуть мельче. Плавность важнее резкости. */
   private pace(ms: number) {
     this.slow += (ms - this.slow) * 0.04
-    if (++this.seen < 90 || this.slow < 27 || this.sharp < 0.65) return
+    if (++this.seen < 90 || this.slow < 27 || this.sharp < 0.75) return
     this.sharp *= 0.82; this.seen = 0; this.slow = 16
     this.resize()
   }
   /** Один шаг времени. Проверки ставят speed = 0 и шагают сами, поэтому снимок не зависит от скорости машины. */
   step(dt: number) {
-    if (this.tasks.size) {
+    // На паузе время стоит, и рисовать нечего.
+    if (this.tasks.size && dt) {
       this.time += dt
-      for (const task of [...this.tasks]) if (task(dt, this.time) === false) this.tasks.delete(task)
-      this.dirty = true
+      for (const task of [...this.tasks]) { const r = task(dt, this.time); if (r === false) this.tasks.delete(task); if (r !== 'still') this.dirty = true }
     }
     if (this.dirty) this.renderNow()
-  }
-}
-
-/** Луч из мыши в сцену: ближайший объект из списка или null. */
-export class Picker {
-  private readonly ray = new THREE.Raycaster()
-  private readonly point = new THREE.Vector2()
-  private readonly stage: Stage
-  constructor(stage: Stage) { this.stage = stage }
-  at(e: { clientX: number; clientY: number }, targets: THREE.Object3D[]): THREE.Intersection | null {
-    const r = this.stage.canvas.getBoundingClientRect()
-    this.point.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1)
-    this.ray.setFromCamera(this.point, this.stage.camera)
-    return this.ray.intersectObjects(targets, true)[0] ?? null
   }
 }

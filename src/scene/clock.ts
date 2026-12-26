@@ -13,7 +13,7 @@ const worn = new THREE.MeshStandardMaterial({ color: '#a87a30', metalness: 0.85,
 /** Зубчатое колесо: зубья трапецией, спицы и ступица. */
 function gearShape(teeth: number, radius: number, spokes: number): THREE.BufferGeometry {
   const s = new THREE.Shape(), high = (radius * 4.4) / teeth, step = TAU / teeth
-  for (let i = 0; i < teeth; i++) for (const [k, r] of [[0.06, 0], [0.2, 1], [0.44, 1], [0.58, 0]] as const) { const a = (i + k) * step, d = radius - high / 2 + r * high; if (!i && !k) s.moveTo(Math.cos(a) * d, Math.sin(a) * d); else s.lineTo(Math.cos(a) * d, Math.sin(a) * d) }
+  for (let i = 0; i < teeth; i++) for (const [k, r] of [[0.06, 0], [0.2, 1], [0.44, 1], [0.58, 0]] as const) { const a = (i + k) * step, d = radius - high / 2 + r * high; if (!i && !r && k < 0.1) s.moveTo(Math.cos(a) * d, Math.sin(a) * d); else s.lineTo(Math.cos(a) * d, Math.sin(a) * d) }
   s.closePath()
   const r0 = radius * 0.24, r1 = radius * 0.74, gap = 0.2
   for (let i = 0; i < spokes; i++) {
@@ -117,8 +117,8 @@ export interface Clock { root: THREE.Group; works: Works }
 export function buildClock(): Clock {
   const root = new THREE.Group(), works = new Works()
   const wood = new THREE.MeshStandardMaterial({ map: painted(512, (g, s) => {
-    g.fillStyle = '#5a2418'; g.fillRect(0, 0, s, s)
-    for (let i = 0; i < 260; i++) { const y = noise(i) * s; g.strokeStyle = i % 3 ? `rgba(34,10,6,${0.12 + noise(i + 5) * 0.22})` : `rgba(168,82,48,${0.06 + noise(i + 9) * 0.14})`; g.lineWidth = 1 + noise(i + 2) * 3; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(s * 0.3, y + noise(i + 12) * 26 - 13, s * 0.7, y + noise(i + 14) * 26 - 13, s, y); g.stroke() }
+    g.fillStyle = '#48200f'; g.fillRect(0, 0, s, s)
+    for (let i = 0; i < 260; i++) { const y = noise(i) * s; g.strokeStyle = i % 3 ? `rgba(26,8,4,${0.14 + noise(i + 5) * 0.26})` : `rgba(150,84,46,${0.08 + noise(i + 9) * 0.16})`; g.lineWidth = 1 + noise(i + 2) * 3; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(s * 0.3, y + noise(i + 12) * 26 - 13, s * 0.7, y + noise(i + 14) * 26 - 13, s, y); g.stroke() }
   }), roughness: 0.3 })
   wood.map!.repeat.set(10, 1)
   const inside = new THREE.Mesh(new THREE.CylinderGeometry(TOP.r - 0.5, LOW.r - 0.55, TOP.y - LOW.y + 0.1, 96, 1, true).translate(0, (TOP.y + LOW.y) / 2, 0), new THREE.MeshStandardMaterial({ color: '#1c2560', roughness: 0.7, emissive: '#1a2470', emissiveIntensity: 0.35 }))

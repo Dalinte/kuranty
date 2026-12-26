@@ -9,7 +9,7 @@ const TAU = Math.PI * 2
 const wrap = (a: number) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI
 
 /** Мышь на циферблате: наведение, щелчок и перетаскивание кольца с прилипанием к секторам. */
-export class Hands {
+export class Mouse {
   /** Кольцо, которое сейчас тянут. */
   drag: { ring: number; from: number; last: number; raw: number; steps: number; moved: boolean } | null = null
   private readonly ray = new THREE.Raycaster()
@@ -23,7 +23,7 @@ export class Hands {
   private stuck = 0
   private readonly on: { wake(): void; medal(sector: number | null): boolean }
 
-  constructor(stage: Stage, game: Game, city: () => City | null, on: Hands['on']) {
+  constructor(stage: Stage, game: Game, city: () => City | null, on: Mouse['on']) {
     this.stage = stage; this.game = game; this.city = city; this.on = on
     const c = stage.canvas
     c.addEventListener('pointermove', this.move)

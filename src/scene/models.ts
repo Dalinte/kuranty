@@ -24,11 +24,15 @@ export function skin(o: THREE.MeshStandardMaterialParameters = {}): Skin {
   const flash = new THREE.Vector4(1, 0.8, 0.4, 0), tint = new THREE.Vector4(1, 0.8, 0.4, 0), lamp = { value: 1 }
   material.onBeforeCompile = (s) => {
     s.uniforms.uFlash = { value: flash }; s.uniforms.uTint = { value: tint }; s.uniforms.uLamp = lamp
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 surface;\nvarying vec3 vSurface;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurface = surface;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 surface;\nvarying vec3 vSurface;\nvarying vec3 vShape;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurface = surface; vShape = position;')
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSurface;\nuniform vec4 uFlash;\nuniform vec4 uTint;\nuniform float uLamp;')
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSurface;\nvarying vec3 vShape;\nuniform vec4 uFlash;\nuniform vec4 uTint;\nuniform float uLamp;')
       .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 lampColor = mix(diffuseColor.rgb, uTint.rgb, uTint.a);\ndiffuseColor.rgb *= 1.0 - 0.75 * vSurface.z;')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vSurface.y;')
+      .replace('#include <roughnessmap_fragment>', `
+        // Металл потёртый: пятна чуть темнее и глаже, иначе большие плоскости стрелки выглядят крашеным картоном.
+        float wear = sin(vShape.x * 47.0 + sin(vShape.z * 21.0) * 2.4) * sin(vShape.z * 33.0 + sin(vShape.x * 17.0 + vShape.y * 29.0) * 2.0) * vSurface.x;
+        diffuseColor.rgb *= 1.0 + 0.16 * wear;
+        float roughnessFactor = clamp(vSurface.y + 0.14 * wear, 0.05, 1.0);`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurface.x;')
       .replace('#include <emissivemap_fragment>', `
         float edge = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
@@ -40,6 +44,19 @@ export function skin(o: THREE.MeshStandardMaterialParameters = {}): Skin {
 }
 /** Общий материал всего, что не вспыхивает само по себе: деревья, фонари, башня, витрина. */
 export const toy = skin()
+
+/** Форма живёт до конца игры: при смене башни её не выбрасывают. */
+export function shared<T extends THREE.BufferGeometry>(g: T): T { g.userData.shared = true; return g }
+/** Освободить видеопамять всего, что собрано под прошлую башню. */
+export function discard(root: THREE.Object3D) {
+  root.traverse((o) => {
+    if (!(o instanceof THREE.Mesh)) return
+    if (!o.geometry.userData.shared) o.geometry.dispose()
+    if (o instanceof THREE.InstancedMesh) o.dispose()
+    const { map } = o.material as THREE.MeshStandardMaterial
+    if (map?.userData.own) map.dispose()
+  })
+}
 
 /** Подвижная часть здания: крылья, колокол, колесо. spin крутится, swing качается на amount градусов. */
 export interface Part { part: string; at: [number, number, number]; axis: 'x' | 'y' | 'z'; move: 'spin' | 'swing'; amount: number }
@@ -82,7 +99,7 @@ export class Models {
     const table = urls[0] ? fetch(urls[0].replace(/[^/]+$/, 'parts.json')).then((r) => (r.ok ? r.json() : {})) : {}
     await Promise.all(urls.map(async (url) => {
       const { scene } = await loader.loadAsync(url)
-      for (const node of scene.children) this.shapes.set(node.name, weld(node))
+      for (const node of scene.children) this.shapes.set(node.name, shared(weld(node)))
       onProgress?.(++done, urls.length)
     }))
     this.parts = (await table) as Record<string, Part[]>
@@ -92,8 +109,17 @@ export class Models {
   has(name: string) { return this.shapes.has(name) }
   /** Подвижные части сами по себе не модели, их показывает здание. */
   names() { const inner = new Set(Object.values(this.parts).flat().map((p) => p.part)); return [...this.shapes.keys()].filter((n) => !inner.has(n)) }
-  /** Есть ли у модели светящиеся окна. */
-  lit(name: string) { const s = this.shapes.get(name)?.attributes.surface; if (s) for (let i = 0; i < s.count; i++) if (s.getZ(i) > 0.5) return true; return false }
+  /** Сколько света давать окнам модели: 0 если их нет, 1 для обычных окон, меньше для больших светящихся поверхностей. */
+  lit(name: string): number {
+    const g = this.shapes.get(name), s = g?.attributes.surface, p = g?.attributes.position, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3()
+    if (!g?.index || !s || !p) return 0
+    let area = 0
+    for (let i = 0; i < g.index.count; i += 3) {
+      const [x, y, z] = [g.index.getX(i), g.index.getX(i + 1), g.index.getX(i + 2)]
+      if (s.getZ(x) > 0.5) area += b.fromBufferAttribute(p, y).sub(a.fromBufferAttribute(p, x)).cross(c.fromBufferAttribute(p, z).sub(a)).length() / 2
+    }
+    return area ? 1 / (1 + Math.max(0, area - 0.12) * 2.6) : 0
+  }
   /** Самая высокая точка модели, у двух одинаковых труб правая: оттуда идёт дым. */
   top(name: string): THREE.Vector3 | null {
     const p = this.shapes.get(name)?.attributes.position
@@ -121,11 +147,4 @@ export class Models {
     box.name = name
     return box
   }
-}
-
-/** Призрак постройки: одна полупрозрачная окраска поверх формы модели. */
-export function ghost(object: THREE.Object3D, color: THREE.ColorRepresentation, opacity = 0.55): THREE.Object3D {
-  const material = new THREE.MeshStandardMaterial({ color, transparent: true, opacity, emissive: color, emissiveIntensity: 0.35, depthWrite: false })
-  object.traverse((o) => { if (o instanceof THREE.Mesh) { o.material = material; o.castShadow = false } })
-  return object
 }

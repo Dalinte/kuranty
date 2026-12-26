@@ -81,7 +81,7 @@ export class Fx {
   constructor(stage: Stage) {
     this.stage = stage
     const quad = new THREE.PlaneGeometry(1, 1), uUnit = { value: this.unit }
-    this.icons = new Batch(quad, [['aPlace', 4], ['aBox', 4], ['aCell', 4], ['aTint', 4], ['aSpin', 2]], 900, { uUnit, map: { value: atlas } }, `
+    this.icons = new Batch(quad, [['aPlace', 4], ['aBox', 4], ['aCell', 4], ['aTint', 4], ['aSpin', 2]], 1400, { uUnit, map: { value: atlas } }, `
       uniform vec2 uUnit; varying vec2 vUv; varying vec4 vTint; varying float vLight;
       void main() {
         float c = cos(aSpin.x), s = sin(aSpin.x), flat_ = step(1.5, aPlace.w);
@@ -104,7 +104,7 @@ export class Fx {
     const steps = 28, strip = new THREE.BufferGeometry(), pos: number[] = [], index: number[] = []
     for (let i = 0; i <= steps; i++) { pos.push(i / steps, -1, 0, i / steps, 1, 0); if (i < steps) index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 2, i * 2 + 1, i * 2 + 3) }
     strip.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); strip.setIndex(index)
-    this.arcs = new Batch(strip, [['aFrom', 3], ['aTo', 3], ['aShape', 4], ['aTint', 4], ['aDash', 2]], 200, { uUnit }, `
+    this.arcs = new Batch(strip, [['aFrom', 3], ['aTo', 3], ['aShape', 4], ['aTint', 4], ['aDash', 2]], 320, { uUnit }, `
       uniform vec2 uUnit; varying vec2 vAt; varying vec4 vTint; varying vec2 vDash;
       vec3 curve(float u) { return mix(aFrom, aTo, u) + vec3(0.0, aShape.x * 4.0 * u * (1.0 - u), 0.0); }
       void main() {
@@ -125,7 +125,7 @@ export class Fx {
         gl_FragColor = vec4(vTint.rgb * a * (1.0 + core * cut * 0.8), a * core * cut * 0.35);
         #include <colorspace_fragment>
       }`)
-    this.rings = new Batch(quad, [['aSpot', 4], ['aTint', 4], ['aBand', 3]], 160, {}, `
+    this.rings = new Batch(quad, [['aSpot', 4], ['aTint', 4], ['aBand', 3]], 480, {}, `
       varying vec2 vAt; varying vec2 vPlace; varying vec4 vTint; varying vec3 vBand;
       void main() {
         vec4 p = vec4(aSpot.xyz + vec3(position.x, 0.0, -position.y) * 2.0 * aSpot.w, 1.0);

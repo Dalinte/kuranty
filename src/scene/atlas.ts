@@ -26,13 +26,12 @@ function draw(name: string, w: number, h: number, paint: (g: CanvasRenderingCont
   x += w + GAP; row = Math.max(row, h)
 }
 export function cell(name: string): Cell { return cells.get(name) ?? cells.get('glow')! }
-export const has = (name: string) => cells.has(name)
 
 const round = (r: number, stops: [number, string][]) => { const f = g.createRadialGradient(r, r, 0, r, r, r); for (const [k, c] of stops) f.addColorStop(k, c); return f }
 const circle = (cx: number, cy: number, r: number, fill: string | CanvasGradient) => { g.fillStyle = fill; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill() }
 
 /** Цвет товара: кружок, пока значок не загрузился, и след за летящим товаром. */
-export const goodColor: Record<string, string> = { grain: '#ffcf5a', flour: '#fff2dc', bread: '#f0a04a', pie: '#ff7a5c', fish: '#8fc4ff', apple: '#ff5a5a', honey: '#ffb92e', watch: '#ffe08a' }
+export const goodColor: Record<string, string> = { grain: '#ffcf5a', flour: '#fff2dc', bread: '#f0a04a', pie: '#ff7a5c', fish: '#8fc4ff', apple: '#ff5a5a', honey: '#ffb92e', watch: '#ffe08a', dream: '#c9b8ff', herb: '#93e06a', elixir: '#ff8ad8', gold: '#ffd23a' }
 
 draw('glow', 128, 128, () => { g.fillStyle = round(64, [[0, '#fff'], [0.16, 'rgba(255,255,255,.72)'], [0.42, 'rgba(255,255,255,.22)'], [0.72, 'rgba(255,255,255,.05)'], [1, 'rgba(255,255,255,0)']]); g.fillRect(0, 0, 128, 128) })
 draw('puff', 128, 128, () => { for (let i = 0; i < 9; i++) { const a = i * 2.4, r = i ? 26 : 0; g.save(); g.translate(64 + Math.cos(a) * r - 34, 64 + Math.sin(a) * r - 34); g.fillStyle = round(34, [[0, 'rgba(255,255,255,.5)'], [0.6, 'rgba(255,255,255,.22)'], [1, 'rgba(255,255,255,0)']]); g.fillRect(0, 0, 68, 68); g.restore() } })

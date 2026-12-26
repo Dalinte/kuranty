@@ -23,6 +23,8 @@ export class Load {
     this.have = b
     for (const [id, n] of Object.entries(coming ?? {}) as [GoodId, number][]) this.air[id] = (this.air[id] ?? 0) + n
   }
+  /** Высыпалось: в корзине остаётся остальное. Обратная стрелка на развороте не теряет ничего. */
+  drop(b: Basket) { this.have = Object.fromEntries((Object.entries(this.have) as [GoodId, number][]).map(([id, n]) => [id, Math.max(0, n - (b[id] ?? 0))])) }
   /** Долетело. */
   land(id: GoodId, n: number) { this.air[id] = Math.max(0, (this.air[id] ?? 0) - n); this.pop[id] = 1; this.hand.catch() }
   count(id: GoodId) { return Math.max(0, Math.round((this.have[id] ?? 0) - (this.air[id] ?? 0))) }

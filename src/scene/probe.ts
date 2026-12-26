@@ -46,8 +46,9 @@ export class Probe {
   readonly root = new THREE.Group()
   private readonly gate: THREE.Mesh
   private readonly ghosts = new Map<BuildingId, THREE.Object3D>()
-  private readonly look = skin({ transparent: true, opacity: 0.88 })
+  private readonly look = skin()
   private ghost: THREE.Object3D | null = null
+  private over: Cell | null = null
   private view: View | null = null
   private chain: Chain | null = null
   private chainOf: Forecast | null = null
@@ -59,7 +60,7 @@ export class Probe {
     this.l = l; this.city = city; this.fx = fx; this.models = models
     this.gate = new THREE.Mesh(new THREE.RingGeometry(4.99, 5.72, 24, 1, Math.PI / 2 - l.step / 2, l.step).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: GOLD, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }))
     this.gate.position.y = 0.11; this.gate.renderOrder = 4; this.gate.visible = false
-    this.look.flash.set(1, 0.86, 0.5, 0.16); this.look.lamp.value = 2
+    this.look.flash.set(1, 0.86, 0.5, 0.12); this.look.lamp.value = 2
     this.root.add(this.gate)
   }
 
@@ -69,6 +70,9 @@ export class Probe {
     return h ? this.city.over(h, part) : this.city.point(at, 0.06 + 0.8 * fitOf(this.l, at.ring) * part)
   }
 
+  /** Высота крыши призрака над участком: метка с прибавкой встаёт над домом, а не поверх него. */
+  roof(at: Cell): number | null { const g = this.ghost, c = this.over; return g && c && c.ring === at.ring && c.sector === at.sector ? 0.16 + (g.userData.tall as number) * g.scale.y : null }
+
   /** Новый вид: переставить призрак и подсветку участков. */
   sync(view: View) {
     this.view = view; this.age = 0
@@ -76,21 +80,24 @@ export class Probe {
     city.unmark()
     this.ghost?.removeFromParent(); this.ghost = null
     this.gate.visible = false
+    // Кольцо под рукой приподнято: видно, что его можно взять.
+    const free = !view.playing && view.run?.phase === 'build'
+    for (const [r, ring] of city.rings.entries()) ring.rise = !free ? 0 : tool?.type === 'ring' && tool.ring === r ? 0.11 : !tool && view.hoverRing === r ? 0.075 : 0
     if (view.playing || !view.run) return
-    for (const [r, ring] of city.rings.entries()) ring.rise = !tool && view.hoverRing === r && view.run.phase === 'build' ? 0.075 : tool?.type === 'ring' && tool.ring === r ? 0.11 : 0
-    const only = tool?.type === 'build' ? tool.sector : tool?.type === 'sign' ? hover?.sector ?? null : null
+    // Шестерня может разрешить любой сектор: тогда часы своего времени не навязывают.
+    const only = tool?.type === 'build' ? (view.allowed.every((c) => c.sector === tool.sector) ? tool.sector : null) : tool?.type === 'sign' ? hover?.sector ?? null : null
     if (only !== null) { this.gate.visible = true; this.gate.rotation.y = -angleOf(l, only) }
     if (!tool || tool.type === 'ring') { if (hover && !tool && city.at(hover)) city.mark(hover, PALE, 0.3); return }
     const color = tool.type === 'demolish' ? BAD : GOLD
     if (tool.type === 'sign') { if (hover) for (let ring = 0; ring < l.rings; ring++) city.mark({ ring, sector: hover.sector }, GOLD, 0.6) }
     else for (const c of view.allowed) city.mark(c, color, only !== null ? 0.55 : tool.type === 'demolish' ? 0.22 : 0.3)
     if (!hover || tool.type === 'sign') return
-    city.mark(hover, p?.ok ? (tool.type === 'demolish' ? BAD : '#ffe9b0') : BAD, p?.ok ? 0.75 : 0.8)
+    city.mark(hover, p?.ok ? (tool.type === 'demolish' ? BAD : '#ffe9b0') : BAD, p?.ok ? 0.5 : 0.8)
     if (build && p?.ok && !city.at(hover)) {
       let g = this.ghosts.get(build.id)
-      if (!g) { g = this.models.make(build.id, this.look.material); g.traverse((o) => { o.castShadow = false }); this.ghosts.set(build.id, g) }
-      g.position.copy(city.point(hover, 0.08)); g.scale.setScalar(fitOf(l, hover.ring))
-      this.root.add((this.ghost = g))
+      if (!g) { g = this.models.make(build.id, this.look.material); g.traverse((o) => { o.castShadow = false }); g.userData.tall = new THREE.Box3().setFromObject(g).max.y; this.ghosts.set(build.id, g) }
+      g.position.copy(city.point(hover, 0.16)); g.scale.setScalar(fitOf(l, hover.ring) * 1.02)
+      this.root.add((this.ghost = g)); this.over = hover
     }
   }
 
@@ -126,7 +133,9 @@ export class Probe {
     const home = city.point(hover, 0.14), top = p.uid === null ? null : this.point(p.uid, hover, 0.95)
     if (tool.type === 'build' || tool.type === 'blueprint') {
       const old = city.at(hover), size = fitOf(this.l, hover.ring)
-      fx.ring(home, 0.6 * size, { color: GOLD, alpha: 0.9 * k, band: 0.08, fill: 0.1 })
+      // Дом ещё в руке: висит над участком, под ним тень и золотой круг.
+      if (!old) fx.ring(home, 0.56 * size, { color: '#0a0f1c', alpha: 0.75 * k, band: 0, fill: 0.7, light: 0, y: 0.094 })
+      fx.ring(home, 0.6 * size, { color: GOLD, alpha: 0.9 * k, band: 0.08 })
       if (old) fx.icon(`level-${Math.min(3, old.level + 1)}`, city.over(old, 1.05), { y: 20, size: 58 * k, top: true })
       // Соседи: по кольцу рядом, в секторе ближе и дальше.
       const n = this.l.sectors

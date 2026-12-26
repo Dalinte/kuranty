@@ -71,6 +71,8 @@ export function plots(l: Layout, ring: number, marks: Marks, tints: Marks): THRE
       .replace('#include <emissivemap_fragment>', 'float rim = 1.0 - smoothstep(0.0, 0.3, edge); totalEmissiveRadiance += mark.rgb * mark.a * (0.06 + 0.95 * rim * rim);')
     splitDay(s)
   }
+  // Число секторов вписано в текст шейдера, поэтому у каждой башни своя программа.
+  material.customProgramCacheKey = () => 'plots' + l.sectors
   const mesh = new THREE.Mesh(shape, material)
   mesh.receiveShadow = true
   return mesh
@@ -176,7 +178,9 @@ export function buildGround(l: Layout, split: boolean, lamp?: THREE.BufferGeomet
   const soil = new THREE.Mesh(new THREE.CircleGeometry(4.95, 96).rotateX(-Math.PI / 2), dayAndNight(new THREE.MeshStandardMaterial({ color: '#5a564c', roughness: 1 })))
   soil.position.y = 0.012; soil.receiveShadow = true
   // Эмаль чуть выпуклая, поэтому по ней идёт длинный блик.
-  const face = lathe(Array.from({ length: 9 }, (_, i): [number, number] => [4.95 + (i / 8) * (BEZEL - 4.95), 0.045 + Math.sin((i / 8) * Math.PI) * 0.045]), new THREE.MeshStandardMaterial({ map: enamel(l, split), roughness: 0.36 }))
+  const picture = enamel(l, split)
+  picture.userData.own = true
+  const face = lathe(Array.from({ length: 9 }, (_, i): [number, number] => [4.95 + (i / 8) * (BEZEL - 4.95), 0.045 + Math.sin((i / 8) * Math.PI) * 0.045]), new THREE.MeshStandardMaterial({ map: picture, roughness: 0.36 }))
   const p = face.geometry.attributes.position!, uv = face.geometry.attributes.uv!
   for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + p.getX(i) / BEZEL / 2, 0.5 - p.getZ(i) / BEZEL / 2)
   face.castShadow = false

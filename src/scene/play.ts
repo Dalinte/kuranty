@@ -20,7 +20,7 @@ const ORDER = goodDefs.map((g) => g.id)
 const GOLD = '#ffc766', CHIME = '#8fd3ff', GREEN = '#b7f06a'
 const UP = new THREE.Vector3(0, 1, 0)
 /** У кого самая высокая точка модели это труба. */
-const SMOKY = new Set(['bakery', 'house', 'tavern', 'apprentice', 'foundry', 'oven'])
+const SMOKY = new Set(['bakery', 'house', 'tavern', 'apprentice', 'foundry', 'oven', 'burrow', 'gallery'])
 const list = (b: Basket) => ORDER.filter((id) => b[id]).map((id): [GoodId, number] => [id, b[id]!])
 
 /** Журнал в движение. Правил не знает: кто, куда и сколько, всё написано в событии. */
@@ -43,6 +43,7 @@ export class Play {
   // ── кирпичики показа ──
   private burst(p: THREE.Vector3, color: string, n: number, reach = 46, size = 22, life = 0.5) {
     const { fx } = this.c
+    if (settings.calm) return
     fx.play(life, (k) => {
       for (let i = 0; i < n; i++) {
         const a = i * 2.399 + n, far = (0.45 + ((i * 7) % 10) / 18) * reach * ease.out(k)
@@ -58,6 +59,11 @@ export class Play {
   private fly(id: GoodId, n: number, from: () => THREE.Vector3, to: () => THREE.Vector3, o: { delay?: number; life?: number; land?: (share: number) => void } = {}) {
     const { fx } = this.c, items = Math.min(6, n > 3 ? 2 + Math.ceil(n / 3) : n), life = o.life ?? 0.46, a = new THREE.Vector3()
     let left = n
+    if (settings.calm) {
+      // Без движения: значок проявляется над местом, а число в корзине просто меняется.
+      fx.play(life, (k) => fx.icon(id, from(), { y: 26, size: 40, alpha: Math.min(1, (1 - k) * 2.5), top: true }), o.delay, () => o.land?.(n))
+      return
+    }
     for (let i = 0; i < items; i++) {
       const share = i === items - 1 ? left : Math.max(1, Math.floor(n / items)), side = ((i * 5) % 7) / 7 - 0.43, high = 0.85 + ((i * 3) % 5) * 0.13
       left -= share
@@ -77,6 +83,7 @@ export class Play {
   /** Волна звона: кольцо от колокола по всему городу, окна вспыхивают, когда она до них дошла. */
   private ringOut(at: THREE.Vector3, k: number, color = CHIME) {
     const { fx, city } = this.c, reach = 11, life = 0.75
+    if (settings.calm) { for (const h of city.houses.values()) city.light(h, 0, 0.5 * k); return }
     if (this.now - this.lastWave < 0.13 && k < 1.2) { fx.play(0.4, (t) => fx.ring(at, 0.4 + ease.out(t) * 1.4, { color, power: 1.3, alpha: (1 - t) * 0.8, band: 0.1 })); return }
     this.lastWave = this.now
     fx.play(life, (t) => {
@@ -90,17 +97,27 @@ export class Play {
     }
   }
 
+  /** Начало забега: стрелка обегает круг, и город поднимается следом за ней. */
+  open() {
+    const { city, hand, fx } = this.c, time = 0.8
+    if (settings.calm) return
+    hand.sweep(time)
+    for (const h of city.houses.values()) city.grow(h, 0, 1, 0.34, undefined, (time * h.sector) / this.c.l.sectors + h.ring * 0.05)
+    fx.after(time, () => { hand.glow = 0 })
+  }
+
   // ── события ──
   event(e: GameEvent) {
     const { city, hand, load, fx, l } = this.c, soft = settings.calm
     switch (e.type) {
       case 'start':
-        load.set(e.basket); hand.glow = 0.55; hand.tint(GOLD); this.lamps(e.chime)
+        load.set(e.basket); hand.tint(GOLD); this.lamps(e.chime)
         fx.play(0.6, (t) => fx.ring(new THREE.Vector3(), l.inner * (0.8 + ease.out(t) * 0.5), { power: 1.4, alpha: (1 - t) * 0.8, band: 0.1 }))
         break
       case 'hand': {
         hand.move(e)
-        hand.glow = e.how === 'pass' ? 0.18 : e.how === 'step' ? 0.8 : 1.25
+        // На двенадцати сектора нет, поэтому и свет под стрелкой гаснет.
+        hand.glow = e.to < 0 || e.to >= l.sectors ? 0 : e.how === 'pass' ? 0.18 : e.how === 'step' ? 0.8 : 1.25
         hand.tint(e.how === 'step' || e.how === 'pass' ? GOLD : e.how === 'rim' || e.how === 'over' ? '#ffe9a8' : '#5fe6da')
         if (e.how === 'stay' || e.how === 'back' || e.how === 'jump') {
           // Кто заставил стрелку сменить ход: от него к ней бьёт искра.
@@ -235,17 +252,17 @@ export class Play {
       case 'noon': {
         // Башня бьёт, остаток товара высыпается, корзина пуста.
         this.strike(1)
-        this.spill(e.wasted)
-        load.change({})
+        this.spill(e.wasted); load.drop(e.wasted)
         hand.glow = 0; this.lamps(1)
         break
       }
       case 'paid': this.strike(1); this.burst(this.top(), '#ffc83d', 18, 130, 34, 0.9); break
     }
   }
+  smokes(h: House) { return SMOKY.has(h.id) && !h.hidden }
   /** Дым из трубы, если она у дома есть. */
   puff(h: House) {
-    const { fx, city } = this.c, top = SMOKY.has(h.id) && !h.hidden ? city.vent(h) : null
+    const { fx, city } = this.c, top = this.smokes(h) ? city.vent(h) : null
     if (!top || settings.calm) return
     for (let i = 0; i < 3; i++) fx.play(1.5, (k) => {
       const p = city.over(h, 0), out = Math.min(1, k * 5)
@@ -257,11 +274,13 @@ export class Play {
   private lamps(chime: number) { this.c.city.lamps = 2 + 0.5 * Math.log2(Math.max(1, chime)) }
   private smoke(at: Cell) {
     const { fx, city } = this.c, s = city.at(at)?.size ?? 1
+    if (settings.calm) return
     fx.play(0.5, (k) => { const p = city.point(at, 0.2); for (let i = 0; i < 7; i++) { const a = i * 0.9, r = (22 + ease.out(k) * 34) * s; fx.icon('puff', p, { x: Math.cos(a) * r, y: Math.sin(a) * r * 0.55 + k * 10, size: (30 + k * 30) * s, spin: a, color: '#e8dcc0', alpha: (1 - k) * 0.6 }) } })
   }
   /** Товар падает мимо корзины и гаснет. */
   private spill(b: Basket) {
     const { fx, hand } = this.c, p = hand.basket()
+    if (settings.calm) return
     list(b).flatMap(([id, n]) => Array<GoodId>(Math.min(4, n)).fill(id)).slice(0, 12).forEach((id, i) => {
       const side = ((i * 5) % 9) - 4
       fx.play(0.7, (k) => fx.icon(id, p, { x: side * 13 * k * 1.6, y: 60 * k - 150 * k * k, size: 34, spin: side * k, color: '#b9b4c4', alpha: Math.min(1, (1 - k) * 2.2), top: true }), i * 0.03)

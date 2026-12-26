@@ -9,22 +9,6 @@ export const ease = {
   back: (t: number) => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2,
 }
 
-/** Плавное изменение от 0 до 1 за seconds. Ждать через await. */
-export function tween(stage: Stage, seconds: number, step: (k: number) => void, curve = ease.out): Promise<void> {
-  return new Promise((done) => {
-    let t = 0
-    step(0)
-    stage.animate((dt) => {
-      t += dt
-      const k = seconds <= 0 ? 1 : Math.min(1, t / seconds)
-      step(curve(k))
-      if (k >= 1) { done(); return false }
-    })
-  })
-}
-
-export const wait = (stage: Stage, seconds: number) => tween(stage, seconds, () => {}, ease.linear)
-
 /**
  * Проигрывает журнал событий ядра по времени: у каждого события есть t в секундах.
  * onTime получает текущее время каждый кадр (стрелка, путь кубика), onEvent вызывается в свой момент.

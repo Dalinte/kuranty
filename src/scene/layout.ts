@@ -1,5 +1,5 @@
 import { towers } from '../content/towers.ts'
-import type { Cell, TowerId } from '../core/types.ts'
+import type { TowerId } from '../core/types.ts'
 
 // Геометрия циферблата: где лежит участок и какой участок под точкой. Двенадцать смотрит от камеры (-Z), стрелка идёт вправо.
 export interface Layout {
@@ -12,8 +12,8 @@ export interface Layout {
   /** Угол одного сектора. */
   step: number
 }
-/** Внешний край эмалевого обода и всего корпуса. */
-export const BEZEL = 5.75, BODY = 6.15
+/** Внешний край эмалевого обода. */
+export const BEZEL = 5.75
 /** По этому радиусу корзина едет по ободу. */
 export const RAIL = 5.36
 const TAU = Math.PI * 2
@@ -41,4 +41,3 @@ export function spotOf(l: Layout, x: number, z: number): { ring: number; angle: 
 }
 /** offset: насколько кольцо сейчас повёрнуто относительно своих участков. */
 export const sectorAt = (l: Layout, angle: number, offset = 0) => Math.floor((((angle - offset) % TAU) + TAU) % TAU / l.step) % l.sectors
-export const cellKey = (c: Cell) => c.ring * 100 + c.sector

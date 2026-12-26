@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { settings } from '../app/settings.ts'
 import type { GameEvent, HandId } from '../core/types.ts'
+import type { Fx } from './fx.ts'
 import { brass } from './ground.ts'
 import { angleOf, polar, RAIL, type Layout } from './layout.ts'
 import { skin, type Models } from './models.ts'
@@ -8,6 +9,18 @@ import { ease } from './motion.ts'
 
 const TAU = Math.PI * 2
 type Move = Extract<GameEvent, { type: 'hand' }>
+
+/** Верх руки плоский. Нормали, наклонённые от середины к краям, делают из него выпуклый полированный металл. */
+function swell(o: THREE.Object3D) {
+  const v = new THREE.Vector3()
+  o.traverse((m) => {
+    if (!(m instanceof THREE.Mesh)) return
+    const g = m.geometry.clone() as THREE.BufferGeometry, p = g.attributes.position!, n = g.attributes.normal!
+    for (let i = 0; i < p.count; i++) if (n.getY(i) > 0.8) { v.set(THREE.MathUtils.clamp(p.getX(i) * 9, -1, 1) * 0.85, 1, 0.12).normalize(); n.setXYZ(i, v.x, v.y, v.z) }
+    g.userData = {}
+    m.geometry = g
+  })
+}
 
 /** Стрелка с корзиной. Лежит на земле, дома стоят над ней, поэтому она никого не закрывает. */
 export class Hand {
@@ -32,8 +45,9 @@ export class Hand {
     const arm = models.make(models.has('hand-' + id) ? 'hand-' + id : 'hand-hour', this.metal.material)
     // Рука светится и сама: золото в тени иначе читается коричневым.
     this.metal.flash.set(1, 0.72, 0.3, 0.05)
+    swell(arm)
     // Длина под циферблат, ширина меньше: рука тонкая, узор узнаётся.
-    arm.scale.set(2.9, 2.2, l.outer - 0.02)
+    arm.scale.set(2.35, 2.4, l.outer - 0.02)
     this.arm.add(arm)
     const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.36, 0.07, 28), brass)
     plate.castShadow = plate.receiveShadow = true
@@ -84,10 +98,20 @@ export class Hand {
     if (Math.abs(lag) < 1) from += lag
     this.go = { from, to, t: 0, time: Math.max(0.05, e.duration * (e.how === 'step' ? 1.15 : 1)), how: e.how }
   }
+  /** Полный круг без остановок. */
+  sweep(time: number) { this.go = { from: 0, to: TAU, t: 0, time, how: 'rim' }; this.glow = 0.7 }
   /** Товар упал в корзину: она вздрагивает. */
   catch() { this.bump = 1 }
   /** Точка над корзиной. */
   basket(out = new THREE.Vector3(), y = 0.55) { const p = polar(RAIL, this.angle); return out.set(p.x, y + this.arm.position.y, p.z) }
+
+  /** На показе остриё горит: взгляд сразу находит, где стрелка. */
+  draw(fx: Fx) {
+    if (this.glowNow < 0.05) return
+    const p = polar(this.l.outer - 0.12, this.angle), at = new THREE.Vector3(p.x, 0.2 + this.arm.position.y, p.z), k = Math.min(1, this.glowNow)
+    fx.icon('glow', at, { size: 150, color: '#ffc766', light: 1, alpha: 0.55 * k })
+    fx.icon('spark', at, { size: 46, color: '#fff0c0', light: 1, alpha: 0.8 * k, spin: this.angle })
+  }
 
   update(dt: number): boolean {
     this.glowNow += (this.glow - this.glowNow) * (1 - Math.exp(-dt * 9))
@@ -120,7 +144,7 @@ export class Hand {
     s.scale.set(2.5 * (1 + this.bump * 0.12 * k), 2.5 * (1 - this.bump * 0.16 * k), 2.5 * (1 + this.bump * 0.12 * k))
     this.light.uniforms.uPower!.value = this.glowNow
     this.beam.visible = this.glowNow > 0.01
-    this.metal.flash.w = 0.05 + this.glowNow * 0.5
+    this.metal.flash.w = 0.05 + this.glowNow * 0.2
   }
   tint(color: THREE.ColorRepresentation) { (this.light.uniforms.uColor!.value as THREE.Color).set(color) }
 }
