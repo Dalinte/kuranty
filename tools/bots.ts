@@ -169,7 +169,7 @@ const all = { buildings: buildings.filter((b) => !b.token).map((b) => b.id), gea
 
 export function playRun(j: Job): Result {
   love = new Set(j.love)
-  const rng = makeRng(j.seed, 'bot'), sums: number[] = [], res: Result = { pair: j.pair.map((g) => g[0]).join(''), win: false, hour: 0, sums, offered: {}, taken: {}, gears: {}, rotations: 0, chime: 1, coins: {} }
+  const rng = makeRng(j.seed, 'bot'), sums: number[] = [], res: Result = { pair: code(j.pair), win: false, hour: 0, sums, offered: {}, taken: {}, gears: {}, rotations: 0, chime: 1, coins: {} }
   const note = (kind: 'offered' | 'taken' | 'gears', id: string) => { res[kind][id] = (res[kind][id] ?? 0) + 1 }
   let s = start({ seed: j.seed, tower: j.tower, hand: j.hand, guilds: j.pair, step: j.step, open: all }).state, sum = 0
   for (let guard = 0; guard < 400; guard++) {
@@ -193,13 +193,15 @@ export function playRun(j: Job): Result {
   return res
 }
 
+/** Пара гильдий двумя буквами: призраки это h, потому что g занята садовниками. */
+const code = (p: readonly GuildId[]) => p.map((g) => (g === 'ghosts' ? 'h' : g[0])).join('')
 const PAIRS: [GuildId, GuildId][] = guilds.flatMap((a, i) => guilds.slice(i + 1).map((b): [GuildId, GuildId] => [a.id, b.id]))
 
 if (!isMainThread && workerData?.jobs) {
   for (const j of workerData.jobs as Job[]) parentPort!.postMessage(playRun(j))
 } else if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { values: v } = parseArgs({ options: { tower: { type: 'string', default: 'townhall' }, bot: { type: 'string', default: 'smart' }, runs: { type: 'string', default: '6' }, hand: { type: 'string', default: 'hour' }, step: { type: 'string', default: '0' }, pairs: { type: 'string', default: '' }, from: { type: 'string', default: '0' }, immortal: { type: 'boolean', default: false }, full: { type: 'boolean', default: false }, love: { type: 'string', default: '' } } })
-  const pairs = PAIRS.filter((p) => !v.pairs || v.pairs.split(',').includes(p.map((g) => g[0]).join('')))
+  const pairs = PAIRS.filter((p) => !v.pairs || v.pairs.split(',').includes(code(p)))
   const jobs = pairs.flatMap((pair) => Array.from({ length: +v.runs }, (_, i): Job => ({ tower: v.tower as TowerId, bot: v.bot as Bot, hand: v.hand as HandId, step: +v.step, pair, seed: `${v.tower}-${+v.from + i}`, immortal: v.immortal, love: v.love ? v.love.split(',') : [] })))
   const n = Math.min(4, availableParallelism(), jobs.length), out: Result[] = [], t0 = performance.now()
   await Promise.all(Array.from({ length: n }, (_, k) => new Promise<void>((ok, bad) => {
@@ -209,7 +211,7 @@ if (!isMainThread && workerData?.jobs) {
   const rate = (l: Result[]) => `${Math.round((l.filter((r) => r.win).length / Math.max(1, l.length)) * 100)}%`, mid = (a: number[]) => a.sort((x, y) => x - y)[a.length >> 1] ?? 0
   const lost = out.filter((r) => !r.win).map((r) => r.hour), hours = Math.max(...out.map((r) => r.sums.length))
   console.log(`${v.tower}, ${v.hand}, ступень ${v.step}, ${v.bot}: побед ${rate(out)} из ${out.length} | гибель по часам ${Array.from({ length: hours }, (_, h) => lost.filter((x) => x === h + 1).length).join(' ')} | звон ${mid(out.map((r) => r.chime)).toFixed(1)}, поворотов ${(out.reduce((a, r) => a + r.rotations, 0) / out.length).toFixed(1)} | ${((performance.now() - t0) / 1000).toFixed(0)} с`)
-  console.log('  пары: ' + pairs.map((p) => p.map((g) => g[0]).join('')).map((p) => `${p} ${rate(out.filter((r) => r.pair === p))}`).join('  '))
+  console.log('  пары: ' + pairs.map(code).map((p) => `${p} ${rate(out.filter((r) => r.pair === p))}`).join('  '))
   console.log('  доход часа, середина: ' + Array.from({ length: hours }, (_, h) => Math.round(mid(out.flatMap((r) => (r.sums[h] === undefined ? [] : [r.sums[h]!]))))).join(' '))
   if (v.full) {
     const sum = (k: 'offered' | 'taken' | 'gears' | 'coins') => { const m: Record<string, number> = {}; for (const r of out) for (const [id, x] of Object.entries(r[k])) m[id] = (m[id] ?? 0) + x; return m }
