@@ -1,0 +1,323 @@
+// Управление игрой: рука игрока, отмена, показ, сохранение, профиль. Правила считает ядро, картинку рисуют другие.
+import type { Cell, Command, Core, GameEvent, Log, Preview, Profile, Refusal, RunSetup, RunState, System, WheelId } from '../core/types.ts'
+import type { Change, Game, Tool, UiSound, View } from './contract.ts'
+import type { Slot } from './save.ts'
+
+export interface ProfileRules {
+  fresh(): Profile
+  unlocked(p: Profile): { open: RunSetup['open'] }
+  canBuy(p: Profile, id: WheelId): string
+  buyWheel(p: Profile, id: WheelId): Profile
+  firstRun(seed: string): RunSetup
+  finishRun(p: Profile, run: RunState): { profile: Profile; rubies: number; opened: System[] }
+  remember(p: Profile, run: RunState): Profile
+}
+
+export interface Deps {
+  core: Core
+  profiles: ProfileRules
+  slots: { run: Slot<RunState>; profile: Slot<Profile> }
+  /** Показать оборот. Обещание исполняется, когда показ закончен или пропущен. */
+  play(log: Log): Promise<void>
+  skip(): void
+  /** Разослать событие стройки сцене и интерфейсу. */
+  emit(e: GameEvent): void
+  /** Картинку надо привести к состоянию без движения. */
+  sync(): void
+  refuse(why: Refusal): void
+  sound(s: UiSound): void
+  seed(): string
+}
+
+const same = (a: Cell | null, b: Cell | null) => a === b || (!!a && !!b && a.ring === b.ring && a.sector === b.sector)
+const key = (c: Cell) => c.ring * 100 + c.sector
+const SOUNDS: Partial<Record<Command['type'], UiSound>> = { rotate: 'ringClick', refresh: 'refresh', demolish: 'demolish', buyGear: 'gear', dropGear: 'gearDrop', moveGear: 'gearDrop', stash: 'drop', payEarly: 'paid' }
+
+/** hints: сохранить показанные подсказки. skipLessons: игрок отказался от обучения, все системы открыты сразу. */
+export interface GameHost { game: Game; hints(seen: string[]): void; skipLessons(all: readonly System[]): void }
+
+export function createGame(d: Deps): GameHost {
+  const { core, profiles, slots } = d
+  const listeners = new Set<(view: View, change: Change) => void>()
+  /** Состояния этого хода для отмены. Обновление часов и запуск их стирают. */
+  let history: RunState[] = []
+  /** Примерка каждого участка для того, что в руке: считается один раз, наведение только достаёт готовое. */
+  let tries = new Map<number, Preview>()
+  let saved = slots.run.load()
+  /** Что было в руке до того, как взялись за кольцо: здание остаётся в руке. */
+  let held: Tool | null = null
+
+  const view: View = {
+    run: null, rules: null, forecast: null, tool: null, hover: null, hoverRing: null, allowed: [], preview: null,
+    playing: false, chain: false, canUndo: false, canPayEarly: false, choice: null, profile: slots.profile.load() ?? profiles.fresh(),
+  }
+  // Страницу закрыли во время последнего оборота: забег уже решён, рубины ещё не выданы.
+  if (saved && over(saved)) { finish(saved); saved = null }
+
+  const tell = (change: Change) => { for (const l of [...listeners]) l(view, change) }
+  const cells = (run: RunState) => run.rings.flatMap((r, ring) => r.map((_, sector): Cell => ({ ring, sector })))
+
+  function over(s: RunState) { return s.phase === 'won' || s.phase === 'lost' }
+  function finish(s: RunState) {
+    slots.run.clear()
+    setProfile(profiles.finishRun(profiles.remember(view.profile, s), s).profile)
+  }
+  function setProfile(p: Profile) { view.profile = p; slots.profile.save(p) }
+
+  /** Пересчитать всё, что зависит от состояния. */
+  function refreshView() {
+    const run = view.run
+    view.rules = run ? core.rules(run) : null
+    view.forecast = run?.phase === 'build' && !view.playing ? core.forecast(run) : null
+    view.choice = !view.playing && run?.phase === 'choice' ? run.choices[0] ?? null : null
+    view.canUndo = history.length > 0 && !view.playing
+    view.canPayEarly = !!run && !view.playing && core.apply(run, { type: 'payEarly' }).ok
+    retry()
+  }
+
+  /** Что будет, если применить руку к участку. null: к этому участку она не относится. */
+  function command(tool: Tool, at: Cell): Command | null {
+    switch (tool.type) {
+      case 'build': return { type: 'build', offer: tool.offer, at }
+      case 'demolish': return { type: 'demolish', at }
+      case 'blueprint': return { type: 'choose', option: tool.option, at }
+      case 'master': return { type: 'choose', option: 0, at }
+      case 'sign': return { type: 'choose', option: tool.option, sector: at.sector }
+      case 'ring': return null
+    }
+  }
+  function retry() {
+    tries = new Map()
+    const run = view.run, tool = view.tool
+    view.allowed = []
+    if (run && tool && tool.type !== 'ring') {
+      const ok: Cell[] = []
+      for (const at of cells(run)) {
+        const c = command(tool, at)!, p = core.preview(run, [c])
+        tries.set(key(at), p)
+        if (p.ok) ok.push(at)
+      }
+      view.allowed = ok
+    }
+    look()
+  }
+  function look() {
+    if (view.tool?.type === 'ring') return
+    view.preview = view.hover ? tries.get(key(view.hover)) ?? null : null
+  }
+
+  function hold(tool: Tool | null) { view.tool = tool; retry(); tell('tool') }
+
+  function run(next: RunState | null) {
+    view.run = next
+    if (next) slots.run.save(next)
+    else slots.run.clear()
+  }
+
+  /** Команда стройки: события сразу уходят на экран. */
+  function act(c: Command, sound = SOUNDS[c.type]): boolean {
+    if (!view.run || view.playing) return false
+    const r = core.apply(view.run, c)
+    if (!r.ok) { d.refuse(r.why); d.sound('refuse'); return false }
+    // Обновление показывает новое, а выбор меняет час: обратно не возвращаемся.
+    if (c.type === 'refresh' || c.type === 'choose' || c.type === 'payEarly' || c.type === 'surrender') history = []
+    else history.push(view.run)
+    run(r.state)
+    const leveled = r.log.events.some((e) => e.type === 'leveled' && 'player' in e.source)
+    const s = c.type === 'build' ? (leveled ? 'levelUp' : 'place') : sound
+    if (s) d.sound(s)
+    if (c.type !== 'rotate') view.tool = null
+    refreshView()
+    for (const e of r.log.events) d.emit(e)
+    tell('state')
+    after()
+    return true
+  }
+
+  /** Забег закончился: рубины и открытия уходят в профиль ровно один раз. */
+  function after() {
+    const now = view.run
+    if (!now) return
+    if (!over(now)) { setProfile(profiles.remember(view.profile, now)); return }
+    if (slots.run.load() === null) return
+    finish(now)
+    d.sound(now.phase === 'won' ? 'won' : 'lost')
+    tell('profile')
+  }
+
+  function begin(state: RunState, log: Log | null) {
+    history = []
+    saved = null
+    Object.assign(view, { tool: null, hover: null, hoverRing: null, playing: false, chain: false })
+    run(state)
+    refreshView()
+    d.sync()
+    tell('run')
+    for (const e of log?.events ?? []) if (e.type !== 'built') d.emit(e)
+    after()
+  }
+
+  /** Сколько из желаемых секторов кольцо пройдёт на имеющиеся витки. */
+  function turns(ring: number, steps: number): Command[] {
+    const by = steps > 0 ? 1 : -1
+    return Array.from({ length: Math.abs(steps) }, () => ({ type: 'rotate', ring, by }))
+  }
+
+  const game: Game = {
+    view,
+    get saved() { return saved },
+    on(l) { listeners.add(l); l(view, 'run'); return () => { listeners.delete(l) } },
+
+    pick(offer) {
+      const s = view.run
+      if (!s || view.playing || s.phase !== 'build') return
+      if (view.tool?.type === 'build' && view.tool.offer === offer) { game.drop(); return }
+      const o = offer === 'pocket' ? (s.pocket ? { id: s.pocket, sector: null } : null) : s.offers[offer]
+      if (!o) return
+      d.sound('pick')
+      hold({ type: 'build', offer, id: o.id, sector: o.sector })
+    },
+    demolishMode() {
+      if (!view.run || view.playing || view.run.phase !== 'build') return
+      if (view.tool?.type === 'demolish') { game.drop(); return }
+      d.sound('pick')
+      hold({ type: 'demolish' })
+    },
+    drop() {
+      if (!view.tool) return false
+      d.sound('drop')
+      hold(null)
+      return true
+    },
+    hoverCell(cell) {
+      if (same(cell, view.hover)) return
+      view.hover = cell
+      if (cell) view.hoverRing = cell.ring
+      look()
+      if (view.tool && view.preview?.ok) d.sound('hover')
+      tell('hover')
+    },
+    hoverRing(ring) {
+      if (ring === view.hoverRing) return
+      view.hoverRing = ring
+      tell('hover')
+    },
+    clickCell(cell) {
+      const tool = view.tool
+      if (!tool || tool.type === 'ring' || view.playing) return
+      const c = command(tool, cell)
+      if (c) act(c, tool.type === 'blueprint' ? 'place' : tool.type === 'master' ? 'levelUp' : 'reward')
+    },
+    dragRing(ring, steps) {
+      const s = view.run
+      if (!s || view.playing || s.phase !== 'build') return
+      const was = view.tool
+      if (was?.type === 'ring' && was.ring === ring && was.steps === steps) return
+      if (was?.type !== 'ring') held = was
+      view.tool = { type: 'ring', ring, steps }
+      view.allowed = []
+      view.preview = steps ? core.preview(s, turns(ring, steps)) : null
+      d.sound(view.preview && !view.preview.ok ? 'ringStuck' : 'ringClick')
+      tell('tool')
+    },
+    releaseRing() {
+      const tool = view.tool, s = view.run
+      if (tool?.type !== 'ring' || !s) return
+      let list = turns(tool.ring, tool.steps)
+      while (list.length && !core.preview(s, list).ok) list = list.slice(1)
+      view.tool = held
+      held = null
+      if (!list.length) { retry(); d.sync(); tell('tool'); return }
+      // Все секторы одного движения отменяются вместе.
+      const before = view.run!
+      let state = before
+      const events: GameEvent[] = []
+      for (const c of list) { const r = core.apply(state, c); if (!r.ok) break; state = r.state; events.push(...r.log.events) }
+      history.push(before)
+      run(state)
+      refreshView()
+      for (const e of events) d.emit(e)
+      tell('state')
+    },
+    rotate(ring, by) { act({ type: 'rotate', ring, by }) },
+
+    refresh() { act({ type: 'refresh' }) },
+    stash(offer) { act({ type: 'stash', offer }) },
+    buyGear(item) { act({ type: 'buyGear', item }) },
+    dropGear(slot) { act({ type: 'dropGear', slot }) },
+    moveGear(from, to) { if (from !== to) act({ type: 'moveGear', from, to }) },
+    undo() {
+      const back = view.playing ? undefined : history.pop()
+      if (!back) return
+      run(back)
+      view.tool = null
+      refreshView()
+      d.sound('drop')
+      d.sync()
+      tell('state')
+    },
+    launch() {
+      if (view.playing) { d.skip(); return }
+      const s = view.run
+      if (!s || s.phase !== 'build') return
+      const r = core.apply(s, { type: 'launch' })
+      if (!r.ok) { d.refuse(r.why); return }
+      history = []
+      d.sound('key')
+      view.tool = null
+      view.playing = true
+      // Состояние сохраняется до показа: перезагрузка посреди оборота откроет следующий ход.
+      run(r.state)
+      refreshView()
+      tell('playing')
+      void d.play(r.log).then(() => {
+        view.playing = false
+        refreshView()
+        d.sync()
+        tell('playing')
+        tell('state')
+        after()
+      })
+    },
+    payEarly() { act({ type: 'payEarly' }) },
+    choose(option) {
+      const c = view.choice
+      if (!c || view.playing) return
+      if (option >= 0 && c.type === 'blueprint') { hold({ type: 'blueprint', option, id: c.options[option]! }); return }
+      if (option >= 0 && c.type === 'sign') { hold({ type: 'sign', option, id: c.options[option]! }); return }
+      if (option >= 0 && c.type === 'master') { hold({ type: 'master' }); return }
+      act({ type: 'choose', option }, c.type === 'fork' ? 'door' : option < 0 ? 'close' : 'reward')
+    },
+    showChain(on) { if (view.chain !== on) { view.chain = on; tell('chain') } },
+
+    newRun(setup) {
+      const seed = setup.seed ?? d.seed(), first = view.profile.runs === 0
+      const full: RunSetup = first ? profiles.firstRun(seed) : { ...setup, seed, open: profiles.unlocked(view.profile).open }
+      const { state, log } = core.start(full)
+      begin(state, log)
+    },
+    resume() { if (saved) begin(saved, null) },
+    surrender() { if (view.run && (view.run.phase === 'build' || view.run.phase === 'choice')) act({ type: 'surrender' }) },
+    leave() {
+      if (view.run && !over(view.run)) saved = view.run
+      view.run = null
+      history = []
+      view.tool = null
+      refreshView()
+      d.sync()
+      tell('run')
+    },
+    buyWheel(id) {
+      if (profiles.canBuy(view.profile, id) !== 'yes') { d.sound('refuse'); return false }
+      setProfile(profiles.buyWheel(view.profile, id))
+      d.sound('wheel')
+      tell('profile')
+      return true
+    },
+  }
+  return {
+    game,
+    hints(seen) { setProfile({ ...view.profile, hints: seen }) },
+    skipLessons(all) { setProfile({ ...view.profile, systems: all }); tell('profile') },
+  }
+}

@@ -367,7 +367,10 @@ export interface LessonDef {
   at: Anchor
   until?: LessonAction
 }
-export type Anchor = 'offers' | 'offer1' | 'cell' | 'forecast' | 'key' | 'hand' | 'moon' | 'ring' | 'spring' | 'refresh' | 'coins' | 'chime' | 'stand' | 'shaft'
+/** cell, hand, ring и sign показывает сцена, остальное интерфейс. silver: часы с серебряным зданием. heart и steps лежат в меню и на сборе забега. */
+export type Anchor =
+  | 'cell' | 'hand' | 'ring' | 'sign'
+  | 'offers' | 'offer1' | 'silver' | 'forecast' | 'key' | 'moon' | 'road' | 'spring' | 'refresh' | 'coins' | 'chime' | 'stand' | 'shaft' | 'doors' | 'heart' | 'steps'
 export type LessonAction = 'picked' | 'placed' | 'launched' | 'noon' | 'rotated' | 'refreshed' | 'leveled' | 'paid'
 
 // ── 4. Состояние забега ──────────────────────────────────────────────────────────────────────────────────
