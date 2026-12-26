@@ -72,8 +72,8 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     label.classList.toggle('no', !p.ok)
     if (!p.ok) label.replaceChildren(refusals[p.why])
     else {
-      const hidden = p.forecast.hidden, d = p.diff
-      label.replaceChildren(h('span', { class: hidden || !d ? 'zero' : d > 0 ? 'up' : 'down' }, hidden ? '?' : d ? signed(d) : '0'), icon('coin'), ...(p.coils > 0 ? [h('span', { class: 'try-cost' }, String(p.coils), icon('coil'))] : []))
+      const hidden = p.forecast.hidden, d = p.diff, below = view.hover && view.run?.rings[view.hover.ring]?.[view.hover.sector], up = below && ['build', 'blueprint', 'master'].includes(t!.type) ? below.level + 1 : 0
+      label.replaceChildren(...(up ? [icon(`level-${up}`)] : []), h('span', { class: hidden || !d ? 'zero' : d > 0 ? 'up' : 'down' }, hidden ? '?' : d ? signed(d) : '0'), icon('coin'), ...(p.coils > 0 ? [h('span', { class: 'try-cost' }, String(p.coils), icon('coil'))] : []))
     }
     pin(label, at, t!.type === 'ring' ? 26 : 12)
   }

@@ -68,7 +68,9 @@ export function openHeart(game: Game, screens: Screens) {
       st === 'owned' ? null : st === 'far' ? null : h('span', { class: `plate wheel-price ${st}` }, canBuy(game.view.profile, s.def.id) === 'win' ? icon('lock') : [String(s.def.cost), icon('ruby')]))
     if (st === 'owned') spin(rim, s)
     else rim.style.rotate = `${s.turn}deg`
-    tip(el, () => ({ title: s.def.name, text: [s.def.text, reason(s.def)].filter(Boolean).join('\n') }))
+    el.addEventListener('pointerenter', () => { if (just !== s.def.id) just = '' })
+    // Только что купленное колесо рассказывает о себе табличкой, вторая подсказка закрыла бы механизм.
+    tip(el, () => (just === s.def.id ? null : { title: s.def.name, text: [s.def.text, reason(s.def)].filter(Boolean).join('\n') }))
     wheels.get(s.def.id)?.replaceWith(el)
     if (!el.isConnected) wall.append(el)
     wheels.set(s.def.id, el)
@@ -81,10 +83,12 @@ export function openHeart(game: Game, screens: Screens) {
     a.startTime = 0
   }
 
+  let just = ''
   function buy(s: Spot) {
     if (state(s.def.id) !== 'ready') { const el = wheels.get(s.def.id); if (el && state(s.def.id) !== 'owned') kick(el, 'nope'); return }
     hideTip()
     if (!game.buyWheel(s.def.id)) return
+    just = s.def.id
     draw()
     const el = wheels.get(s.def.id)!, lift = el.querySelector<HTMLElement>('.wheel-lift')!
     if (!settings.calm) {

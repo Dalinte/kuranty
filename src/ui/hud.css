@@ -94,7 +94,7 @@
 .tool.held{transform:translateY(-.6rem);filter:drop-shadow(0 0 .8rem #ffc766) brightness(1.12)}
 
 /* ── поднос ── */
-.tray{position:absolute;left:50%;bottom:-.9rem;width:63rem;height:12.6rem;translate:-50% 0;display:flex;justify-content:center;align-items:flex-end;gap:1rem;padding:0 3rem 2.1rem;background:url(/ui/tray.webp) center/100% 100%;filter:drop-shadow(0 .4rem .6rem #0009)}
+.tray{position:absolute;left:50%;bottom:-.9rem;width:63rem;height:12.6rem;translate:-50% 0;display:flex;justify-content:center;align-items:flex-end;gap:1rem;padding:0 3rem 2.1rem;background:url(/ui/tray.webp) center/100% 100%}
 .watches{display:flex;justify-content:space-around;flex:1}
 .watch{position:relative;width:10.6rem;aspect-ratio:512/718;transition:transform .16s cubic-bezier(.3,1.5,.5,1),filter .16s}
 .watch .case{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
@@ -136,7 +136,7 @@
 .price .ic{width:1.35rem;height:1.35rem}
 .price.dear{color:#b01a42}
 @keyframes turn{to{rotate:360deg}}
-.shaft{position:absolute;left:1.4rem;top:22.6rem;--seat:min(5.3rem,calc(24.5rem/var(--n,5)))}
+.shaft{position:absolute;left:1.4rem;top:20.2rem;--seat:min(5.3rem,calc(23rem/var(--n,5)))}
 .rod{position:absolute;left:-1rem;right:3.4rem;top:calc(var(--seat)/2 - .45rem);height:.9rem;border-radius:.45rem;background:linear-gradient(#fff0b8,#c6973f 40%,#6b461a);box-shadow:0 .25rem .4rem #0009}
 .seats{position:relative;display:flex;margin-right:4.4rem;touch-action:none}
 .seat{position:relative;width:var(--seat);height:var(--seat);display:grid;place-items:center}

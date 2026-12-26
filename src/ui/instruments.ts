@@ -363,7 +363,7 @@ export function createKey(game: Game, open: { pause(): void; book(): void }) {
   tip(book, () => ({ title: 'Справочник', text: 'Здесь записано всё, что ты уже видел.', foot: 'Клавиша H' }))
   tip(pause, () => ({ title: 'Пауза и настройки', foot: 'Клавиша Esc' }))
   tip(key, () => (game.view.playing ? { title: 'Пропустить показ', foot: 'Пробел' } : { title: 'Завести ключ', text: game.view.run!.built ? 'Стрелка пойдёт по кругу и запустит здания.' : `Стрелка пойдёт по кругу. В этот ход ты ещё ничего не поставил: за пропуск стройки дают ${coilsText(game.view.rules!.idleCoils)}.`, foot: 'Пробел' }))
-  tip(board, () => ({ title: 'Прогноз оборота', text: 'Столько монет придёт, если завести ключ сейчас. Ниже звон к полудню и товар, который не успеет продаться.' }))
+  tip(board, () => ({ title: 'Прогноз оборота', text: 'Столько монет придёт, если завести ключ сейчас. Ниже звон к полудню и товар, который не успеет продаться.', foot: 'Зажми Tab, и увидишь порядок зданий и путь товара' }))
 
   function show(f: Forecast | null, was: Forecast | null) {
     const hidden = !!f?.hidden
