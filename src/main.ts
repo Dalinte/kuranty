@@ -22,6 +22,19 @@ function flatDial(game: Game): Dial {
   }
 }
 
+const loading = document.querySelector<HTMLElement>('#loading')!
+/** Заставка уходит, когда стол уже нарисован: иначе он проступал бы кусками. */
+async function ready() {
+  await document.querySelector<HTMLImageElement>('.menu-table')?.decode().catch(() => {})
+  loading.classList.add('done')
+  window.setTimeout(() => loading.remove(), 600)
+}
+function broken(e: unknown) {
+  console.error(e)
+  loading.classList.add('broken')
+  loading.querySelector('p')!.textContent = 'Часы не завелись. Обнови страницу, а если не поможет, открой игру в другом браузере.'
+}
+
 const stage = () => new Stage(document.querySelector<HTMLCanvasElement>('#scene')!, { background: '#101741', ambient: 0.5 })
 
 if (import.meta.env.MODE === 'work' && query.has('demo')) {
@@ -34,7 +47,11 @@ if (import.meta.env.MODE === 'work' && query.has('demo')) {
   dial.sync(game.view)
   game.on((view) => ui?.sync(view))
   ;(window as { demo?: unknown }).demo = { game, dial, ui }
+  await ready()
 } else {
-  const { start } = await import('./app/start.ts')
-  await start(stage(), root)
+  try {
+    const { start } = await import('./app/start.ts')
+    await start(stage(), root)
+    await ready()
+  } catch (e) { broken(e) }
 }

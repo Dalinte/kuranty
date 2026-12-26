@@ -2,14 +2,32 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Куранты</title>
+<meta name="description" content="Город стоит на циферблате, стрелка идёт по кругу и запускает здания. Градостроительный рогалик в браузере.">
+<meta name="theme-color" content="#101741">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="stylesheet" href="/src/ui/base.css">
+<style>
+/* Заставка живёт до первого кадра игры, поэтому не ждёт ни шрифтов, ни картинок. */
+#loading{position:fixed;inset:0;z-index:100;display:grid;place-content:center;justify-items:center;gap:22px;background:radial-gradient(circle at 50% 42%,#1c2766,#0a0f2e 70%);color:#f3e6c4;font:400 22px/1.4 Oranienbaum,Georgia,serif;text-align:center;transition:opacity .5s}
+#loading.done{opacity:0;pointer-events:none}
+#loading svg{width:132px;height:132px;filter:drop-shadow(0 10px 18px #0009)}
+#loading .hand{transform-origin:50px 50px;animation:tick 12s steps(12) infinite}
+#loading.broken .hand{animation:none}
+@keyframes tick{to{rotate:360deg}}
+#small{display:none}
+@media (max-width:899px),(max-height:499px){#small{display:grid;place-content:center;position:fixed;inset:0;z-index:101;padding:28px;background:#0a0f2e;color:#f3e6c4;font:400 21px/1.45 Georgia,serif;text-align:center}}
+</style>
 </head>
 <body>
 <canvas id="scene"></canvas>
 <div id="ui"></div>
+<div id="loading" role="status">
+<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" fill="#8a5a1c"/><circle cx="50" cy="50" r="45" fill="#e9b95a"/><circle cx="50" cy="50" r="38" fill="#f8efd9"/><g stroke="#1f2a55" stroke-width="3" stroke-linecap="round"><path d="M50 16v6M50 78v6M16 50h6M78 50h6"/></g><g class="hand"><path d="M50 56V24" stroke="#b01a42" stroke-width="5" stroke-linecap="round"/></g><circle cx="50" cy="50" r="5" fill="#1f2a55"/></svg>
+<p>Часовщик заводит часы</p>
+</div>
+<div id="small"><p>Циферблату здесь тесно. Открой игру на компьютере или растяни окно.</p></div>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
