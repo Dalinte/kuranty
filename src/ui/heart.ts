@@ -17,17 +17,21 @@ const FEATURE: Record<Feature, string> = { pocket: 'pocket', wideStand: 'reward-
 const PACE = 7
 interface Spot { def: WheelDef; x: number; y: number; r: number; /** Угол в нулевой момент и скорость. */ turn: number; speed: number }
 
-/** Место и угол каждого колеса. Угол подобран так, чтобы зуб ребёнка попадал во впадину родителя. */
-function layout(): Map<string, Spot> {
+const span = (list: Iterable<Spot>) => { const b = [...list]; return { x0: Math.min(...b.map((s) => s.x - s.r)), x1: Math.max(...b.map((s) => s.x + s.r)), y0: Math.min(...b.map((s) => s.y - s.r)), y1: Math.max(...b.map((s) => s.y + s.r)) } }
+
+/** Место и угол каждого колеса. Угол подобран так, чтобы зуб ребёнка попадал во впадину родителя. tilt поворачивает весь механизм. */
+function layout(tilt = 0): Map<string, Spot> {
   const out = new Map<string, Spot>()
   for (const def of content.wheels) {
     const r = (def.teeth * content.toothModule) / 2, p = def.parent ? out.get(def.parent) : undefined
     if (!p) { out.set(def.id, { def, x: 0, y: 0, r, turn: 0, speed: PACE }); continue }
     // На экране ось Y смотрит вниз, поэтому угол берём с минусом.
-    const a = -def.angle, rad = (a * Math.PI) / 180, k = p.def.teeth / def.teeth
+    const a = -def.angle - tilt, rad = (a * Math.PI) / 180, k = p.def.teeth / def.teeth
     out.set(def.id, { def, x: p.x + Math.cos(rad) * (p.r + r), y: p.y + Math.sin(rad) * (p.r + r), r, turn: a + 180 + (a - p.turn) * k - 180 / def.teeth, speed: -p.speed * k })
   }
-  return out
+  // Экран шире, чем выше: высокий механизм кладём набок, и колёса остаются крупными.
+  const { x0, x1, y0, y1 } = span(out.values())
+  return tilt || y1 - y0 < (x1 - x0) * 1.1 ? out : layout(-90)
 }
 
 /** Что открыло колесо: значки и имена для таблички. */
@@ -44,7 +48,7 @@ const face = (w: WheelDef) => opened(w.opens)[0]?.[0] ?? icon(w.opens.feature ? 
 
 export function openHeart(game: Game, screens: Screens) {
   const spots = layout(), box = [...spots.values()], wheels = new Map<string, HTMLElement>()
-  const x0 = Math.min(...box.map((s) => s.x - s.r)), x1 = Math.max(...box.map((s) => s.x + s.r)), y0 = Math.min(...box.map((s) => s.y - s.r)), y1 = Math.max(...box.map((s) => s.y + s.r))
+  const { x0, x1, y0, y1 } = span(box)
   const rubies = h('b', null), wall = h('div', { class: 'works', style: { '--w': x1 - x0, '--h': y1 - y0 } }), found = h('div', { class: 'framed found' })
   const node = h('div', { class: 'heart' }, wall,
     h('div', { class: 'heart-side' }, h('h2', null, 'Сердце башни'), h('div', { class: 'heart-rubies' }, icon('ruby'), rubies), h('p', null, 'Рубины приходят за каждый оплаченный час. Купи колесо, и в игре откроется новое.')),

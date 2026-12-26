@@ -105,7 +105,7 @@ export function createMenu(game: Game, screens: Screens, open: MenuParts) {
           tip(b, () => ({ title: `${x.name} стрелка`, text: ok ? x.text : 'Эту стрелку открывает колесо в сердце башни.' }))
           return b
         })), h('p', { class: 'about' }, rich(content.hands.find((x) => x.id === pick.hand)!.text))),
-        h('section', { class: 'velvet guilds' }, h('h3', null, 'Две гильдии'), row(content.guilds.length > 4 ? 3 : content.guilds.length, content.guilds.map((x) => {
+        h('section', { class: `velvet guilds ${content.guilds.length > 4 ? 'dense' : ''}` }, h('h3', null, 'Две гильдии'), row(content.guilds.length > 4 ? Math.ceil(content.guilds.length / 2) : content.guilds.length, content.guilds.map((x) => {
           const ok = have.guilds.includes(x.id), on = pick.guilds.includes(x.id)
           const b = h('button', { class: `pick guild ${on ? 'on' : ''}`, 'aria-disabled': String(!ok), 'data-sound': 'page', onclick: () => {
             if (!ok) return
@@ -116,7 +116,7 @@ export function createMenu(game: Game, screens: Screens, open: MenuParts) {
           tip(b, () => (ok ? { title: x.name, text: x.text } : { title: x.name, text: 'Эту гильдию открывает колесо в сердце башни.' }))
           return b
         })), h('p', { class: 'about' }, full ? `В часах будут здания двух гильдий и общие.` : 'Выбери две печати.')),
-        h('section', { class: 'velvet steps' }, h('h3', null, 'Ступень'), row(steps.length + 1, Array.from({ length: steps.length + 1 }, (_, n) => {
+        h('section', { class: 'velvet steps' }, h('h3', null, 'Ступень'), row(layouts ? 3 : steps.length + 1, Array.from({ length: steps.length + 1 }, (_, n) => {
           const ok = n <= top, b = h('button', { class: `pick step ${pick.step === n ? 'on' : ''}`, 'aria-disabled': String(!ok), 'data-sound': 'page', onclick: () => { if (ok) { pick.step = n; draw() } } }, n ? icon(`step-${n}`) : icon('medallion'), !ok && icon('lock', 'locked'))
           tip(b, () => ({ title: n ? `Ступень ${n}` : 'Без ступени', text: n ? steps.slice(0, n).map((s) => s.text).join('\n') : 'Обычная плата, никаких помех.', foot: ok ? undefined : n === 1 ? 'Откроется после победы на этой башне.' : `Откроется после победы на ступени ${n - 1}.` }))
           return b

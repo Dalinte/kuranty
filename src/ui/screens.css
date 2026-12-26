@@ -106,9 +106,11 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .tower-dial .thumb{position:absolute;left:19%;top:2%;width:62%;height:74%;object-fit:contain;filter:drop-shadow(0 .3rem .3rem #0009)}
 .hands .row{--pick:7.6rem}.hand .thumb{width:100%;height:8.2rem;object-fit:contain;scale:1.35}
 .guilds .row{--pick:12rem}.guild .ic{width:min(7.4rem,100%);height:auto;aspect-ratio:1}
-/* Шесть печатей лежат в два ряда. */
-.guilds .row[style*="3"] .guild{padding:.3rem .2rem .4rem}.guilds .row[style*="3"] .guild .ic{width:5rem}.guilds .row[style*="3"] .guild b{font-size:max(15px,1.3rem)}
-.three .guild .ic{width:5.6rem}
+/* Шесть и восемь печатей лежат в два ряда. */
+.dense .guild{padding:.3rem .2rem .4rem}.dense .guild .ic{width:4.9rem}.dense .guild b{font-size:max(15px,1.3rem)}
+.three>.guilds:not(.dense) .guild .ic{width:5.6rem}
+/* Рядом с раскладкой знаков гильдиям нужно больше места, чем ступеням. */
+.three>.guilds{grid-column:span 5}.three>.steps{grid-column:span 3}
 .guild.on .ic,.step.on .ic{filter:drop-shadow(0 0 .7rem #ffc766)}
 .steps .row{--pick:6.4rem}.step .ic{width:min(5.2rem,100%);height:auto;aspect-ratio:1}
 .pick .ic.locked{position:absolute;left:50%;top:38%;translate:-50% -50%;width:2.6rem;height:2.6rem}.pick.step .ic.locked{top:50%;width:2.1rem;height:2.1rem}
@@ -118,7 +120,7 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 
 /* ── сердце башни ── */
 .heart{background:#120c14 url(/ui/heart.webp) center/100% 100%;overflow:hidden}
-.works{--u:min(4.2rem,calc(62rem/var(--h)));position:absolute;left:58.5%;top:47.5%;width:calc(var(--w)*var(--u));height:calc(var(--h)*var(--u));translate:-50% -50%}
+.works{--u:min(4.2rem,calc(62rem/var(--h)),calc(75rem/var(--w)));position:absolute;left:58.5%;top:47.5%;width:calc(var(--w)*var(--u));height:calc(var(--h)*var(--u));translate:-50% -50%}
 .wheel{position:absolute;left:calc(var(--x)*var(--u));top:calc(var(--y)*var(--u));width:calc(var(--d)*var(--u));aspect-ratio:1;translate:-50% -50%;border-radius:50%}
 .wheel-lift{position:absolute;inset:0;display:grid;place-items:center}
 .wheel-lift>*{grid-area:1/1}
@@ -144,7 +146,7 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .wheel.nope{animation:shake .4s}
 .wheel.joined .wheel-hub{animation:pulse .5s}
 .spark{position:absolute;left:50%;top:50%;width:.6rem;height:.6rem;margin:-.3rem;border-radius:50%;background:#fff1b8;box-shadow:0 0 .6rem .2rem #ffc766;pointer-events:none}
-.heart-side{position:absolute;left:12.5%;top:33%;width:19rem;display:grid;gap:.5rem;text-shadow:0 .15rem .4rem #000}
+.heart-side{position:absolute;left:12.5%;top:33%;width:17.4rem;display:grid;gap:.5rem;text-shadow:0 .15rem .4rem #000}
 .heart-side h2{color:#ffe7ae;font-size:max(24px,2.9rem)}
 .heart-rubies{display:flex;align-items:center;gap:.4rem;font:400 max(26px,3.2rem)/1 var(--title);color:#ff9db4}.heart-rubies .ic{width:3.4rem;height:3.4rem}
 .heart-back{position:absolute;left:12.5%;bottom:13%}

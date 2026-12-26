@@ -1,0 +1,19 @@
+Style: antique luxury clock workshop, a cozy toy town living inside a clock face. Warm cream enamel with fine hairline cracks, worn polished brass with soft specular highlights, deep navy blue velvet, dark mahogany. Chunky stylized shapes, hand-painted 3D game render look, soft key light from the upper left, warm golden glow, gentle ambient occlusion, clean readable silhouette. Palette: navy #141B4D, enamel #F4EAD2, brass #C6973F, highlight #F0CB73, warm light #FFC766. No text, no letters, no numbers, no watermark, no people.
+Square image. Sprite sheet, 4x4 grid of equal square cells, exactly 16 items, one item per cell, each item centered in its own cell and filling about 78% of the cell, generous even empty padding between items, nothing touches or crosses a cell border, no grid lines, no frames, no background plates. Fully transparent background, crisp clean edges, no glow or halo around items, no cast shadow on the background. These are small game icons: bold chunky silhouettes, few big details, strong value contrast, readable at 32 pixels.
+Items in reading order, row by row:
+1. a small bunch of green healing herbs with tiny white flowers, tied with a string
+2. a round glass flask of glowing green potion with a cork
+3. one thick shiny gold ingot bar
+4. guild seal of ALCHEMISTS: a round bright magenta-purple enamel medallion with a brass rim and a golden round-bottom flask with bubbles in the middle
+5. guild seal of GHOSTS: a round pale-turquoise enamel medallion with a brass rim and a friendly white sheet ghost with two dark eyes in the middle
+6. round engraved medallion, navy-blue enamel disc with a thin brass rim and one bold raised golden symbol inside: a horseshoe magnet
+7. round engraved medallion, navy-blue enamel disc with a thin brass rim and one bold raised golden symbol inside: merchant balance scales with two pans
+8. round engraved medallion, navy-blue enamel disc with a thin brass rim and one bold raised golden symbol inside: a blacksmith anvil with a hammer resting on it
+9. round engraved medallion, navy-blue enamel disc with a thin brass rim and one bold raised golden symbol inside: a square stone block with a small crown on top
+10. round engraved medallion, navy-blue enamel disc with a thin brass rim and one bold raised golden symbol inside: a bird wing with a curl of wind
+11. round engraved medallion, navy-blue enamel disc with a thin brass rim and one bold raised golden symbol inside: a wide open funnel-shaped mouth with teeth
+12. a heavy sledgehammer with an iron head and a long wooden handle, diagonal
+13. a brass triangle amulet with one open blue enamel eye in the middle
+14. a red wax seal with a star imprint and two short ribbon tails
+15. a small striped awning, bold red and white stripes with a scalloped edge
+16. blacksmith bellows of brown leather and wood with a brass nozzle

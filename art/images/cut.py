@@ -21,6 +21,7 @@ SHEETS = {
     'sheet-hours': 'hour-cuckoo hour-lagging hour-fog hour-gust hour-hush hour-leaky hour-tight hour-short step-1 step-2 step-3 step-4 step-5 moon-full moon-half moon-new',
     'sheet-tools': 'tool-hammer tool-refresh tool-undo tool-speed tool-book tool-pause tool-drawer tag seat medallion pocket done tool-pay close tool-settings lantern',
     'sheet-wave2': 'guild-lunatics guild-smugglers dream gear-moonstone gear-penny gear-ledger gear-sunbeam gear-emptypocket gear-lockpick gear-draft gear-bobbin gear-temper gear-dynamo hour-ice hour-miser hour-patrol',
+    'sheet-wave3': 'herb elixir gold guild-alchemists guild-ghosts sign-magnet sign-trade sign-busy sign-solid sign-tailwind sign-hungry gear-maul gear-thirdeye gear-seal gear-awning gear-bellows',
 }
 # Одиночные предметы и ширина в игре. Полные сцены (без прозрачности) сохраняем как есть.
 SINGLE = {'card-watch': 512, 'card-watch-copper': 512, 'card-watch-silver': 512, 'counter': 760, 'moon': 560, 'spring': 512, 'key': 512, 'key-plate': 512,
@@ -158,7 +159,7 @@ def pack(name):
 
 
 def retouch(names):
-    """Две картинки читались не так, как задумано, и правятся без новой генерации."""
+    """Эти картинки читались не так, как задумано, и правятся без новой генерации."""
     icons = OUT / 'icons'
     load = lambda n: Image.open(icons / f'{n}.webp').convert('RGBA')
     if 'guild-lunatics' in names:
@@ -181,6 +182,22 @@ def retouch(names):
         out.alpha_composite(shade.filter(ImageFilter.GaussianBlur(2)), (34, 38))
         out.alpha_composite(hammer, (32, 34))
         out.save(icons / 'reward-master.webp', quality=88, method=4)
+    if 'gear-seal' in names:
+        # На сургуче вышла красная пятиконечная звезда: заливаем её воском и ставим оттиск шестерни.
+        a = np.asarray(load('gear-seal')).astype(float)
+        yy, xx = np.mgrid[0:128, 0:128]
+        r = np.hypot(xx - 64, yy - 50)
+        wax = a[(r > 27) & (r < 30)][:, :3].mean(0)
+        light = (1.12 - (xx + yy - 114) * 0.004)[..., None]
+        cover = np.clip((29 - r) / 3, 0, 1)[..., None]
+        a[..., :3] = a[..., :3] * (1 - cover) + wax * light * cover
+        out = Image.fromarray(a.clip(0, 255).astype('uint8'), 'RGBA')
+        stamp = load('reward-gear').getchannel('A').resize((44, 44), Image.LANCZOS)
+        for shift, colour in ((2, (70, 6, 12)), (-1, (236, 104, 96)), (0, (150, 20, 28))):
+            layer = Image.new('RGBA', (44, 44), (*colour, 0))
+            layer.putalpha(stamp)
+            out.alpha_composite(layer, (42 + shift, 28 + shift))
+        out.save(icons / 'gear-seal.webp', quality=88, method=4)
 
 
 def main():
