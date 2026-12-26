@@ -9,6 +9,8 @@ export interface Tip {
   body?: () => Node
   /** Мелкая строка внизу: клавиша или цена. */
   foot?: string
+  /** Текст уже виден на самом предмете: показать только карточки его терминов. */
+  terms?: string
 }
 export type Place = { x: number; y: number; w?: number; h?: number }
 
@@ -35,6 +37,12 @@ function put(place: Place) {
   let x = place.x + bw / 2 - w / 2, y = place.y - hgt - gap
   if (y < 8) y = place.y + bh + gap
   if (y + hgt > innerHeight - 8) { y = Math.max(8, Math.min(innerHeight - hgt - 8, place.y + bh / 2 - hgt / 2)); x = place.x + bw + gap + w > innerWidth - 8 ? place.x - w - gap : place.x + bw + gap }
+  // Пузырь обучения говорит о том же предмете: подсказка отходит в сторону и не закрывает его.
+  const hint = document.querySelector('.hint.on')?.getBoundingClientRect()
+  if (hint && x < hint.right && x + w > hint.left && y < hint.bottom && y + hgt > hint.top) {
+    const free = hint.right + 10 + w < innerWidth - 8 ? hint.right + 10 : hint.left - w - 10
+    if (free > 8) x = free
+  }
   layer.style.transform = `translate(${Math.round(Math.max(8, Math.min(innerWidth - w - 8, x)))}px, ${Math.round(y)}px)`
 }
 
@@ -44,9 +52,11 @@ export function showTip(tip: Tip, place: Place, by: unknown = null) {
   if (!layer.isConnected) document.body.append(layer)
   const found = new Set<string>()
   const text = tip.text ? tip.text.split('\n').map((line) => h('p', null, rich(line, found))) : null
-  const main = h('div', { class: 'tip' }, tip.title && h('div', { class: 'tip-title' }, tip.title), tip.body?.(), text, tip.foot && h('div', { class: 'tip-foot' }, tip.foot))
+  if (tip.terms) rich(tip.terms, found)
+  const main = tip.terms ? null : h('div', { class: 'tip' }, tip.title && h('div', { class: 'tip-title' }, tip.title), tip.body?.(), text, tip.foot && h('div', { class: 'tip-foot' }, tip.foot))
   const side = [...found].slice(0, 3).map((k) => { const t = terms.get(k)!; return h('div', { class: 'tip tip-term' }, h('div', { class: 'tip-title' }, t.title), h('p', null, t.text.replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a, b) => b || a))) })
-  layer.replaceChildren(main, ...(side.length ? [h('div', { class: 'tip-side' }, side)] : []))
+  if (!main && !side.length) return
+  layer.replaceChildren(...(main ? [main] : []), ...(side.length ? [h('div', { class: 'tip-side' }, side)] : []))
   layer.classList.add('on')
   put(place)
 }

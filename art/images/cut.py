@@ -23,7 +23,7 @@ SHEETS = {
 }
 # Одиночные предметы и ширина в игре. Полные сцены (без прозрачности) сохраняем как есть.
 SINGLE = {'card-watch': 512, 'card-watch-copper': 512, 'card-watch-silver': 512, 'counter': 760, 'moon': 560, 'spring': 512, 'key': 512, 'key-plate': 512,
-          'tray': 1600, 'stand': 720, 'tip': 640, 'button': 640, 'door': 720, 'logo': 1100, 'book': 1700}
+          'tray': 1600, 'stand': 1200, 'tip': 640, 'button': 640, 'door': 720, 'logo': 1100, 'book': 1700}
 SCENES = {'table': 1920, 'heart': 1920, 'win': 1920, 'lose': 1920}
 
 

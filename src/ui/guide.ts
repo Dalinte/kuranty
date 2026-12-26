@@ -60,7 +60,9 @@ export class Guide {
       this.bubble.classList.toggle('on', !!p)
       this.ring.classList.toggle('on', !!p)
       if (!p) return
-      const w = p.w ?? 0, hgt = p.h ?? 0, bw = this.bubble.offsetWidth, bh = this.bubble.offsetHeight, gap = 26
+      const w = p.w ?? 0, hgt = p.h ?? 0, bw = this.bubble.offsetWidth, bh = this.bubble.offsetHeight
+      // У точки на циферблате над участком висит метка примерки, пузырь стоит выше неё.
+      const gap = w ? 26 : innerHeight * 0.085
       const above = p.y - bh - gap > 8, x = Math.max(12, Math.min(innerWidth - bw - 12, p.x + w / 2 - bw / 2)), y = above ? p.y - bh - gap : Math.min(innerHeight - bh - 12, p.y + hgt + gap)
       this.bubble.dataset.side = above ? 'top' : 'bottom'
       this.bubble.style.setProperty('--tail', `${Math.max(24, Math.min(bw - 24, p.x + w / 2 - x))}px`)

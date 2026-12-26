@@ -3,6 +3,7 @@ import type { Change, Dial, Game, Ui, View } from '../app/contract.ts'
 import { onSettings, set, settings } from '../app/settings.ts'
 import { refusals, terms } from '../content/words.ts'
 import type { Anchor, GameEvent, Source } from '../core/types.ts'
+import { createChoice } from './choice.ts'
 import { h } from './dom.ts'
 import { over, pin, pop, rectOf, refusal, send } from './fly.ts'
 import { buildingTip, signTip } from './info.ts'
@@ -12,6 +13,9 @@ import { Screens } from './screens.ts'
 import { defineTerms, hideTip, showTip, type Place } from './tip.ts'
 import './look.css'
 import './hud.css'
+import './screens.css'
+
+const SCREENS: ReadonlySet<Anchor> = new Set(['doors', 'heart', 'steps'])
 
 export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   defineTerms(terms)
@@ -20,6 +24,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   const counter = createCounter(game), moon = createMoon(), tools = createTools(game, spend), tray = createTray(game), stand = createStand(game, spend), shaft = createShaft(game, spend)
   const key = createKey(game, { pause: () => {}, book: () => {} })
   const hud = h('div', { class: 'hud off' }, counter.el, moon.el, shaft.el, stand.el, h('div', { class: 'corner bl' }, spring.el, tools.el), tray.el, key.el)
+  const choice = createChoice(game, screens, hud)
   const label = h('div', { class: 'plate try' })
   over.append(label)
   root.append(hud, over)
@@ -38,6 +43,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     Object.assign(now, { coins: run.coins, earned: 0, chime: 1, coils: run.coils })
     for (const part of [counter, moon, spring, tools, tray, stand, shaft, key]) part.sync(view)
     counter.forecast(view.forecast && !view.forecast.hidden ? view.forecast.coins : null)
+    choice.sync(view)
     hover(view)
   }
 
@@ -132,7 +138,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   let left = 3
 
   function change(view: View, why: Change) {
-    if (why === 'hover' || why === 'tool' || why === 'chain') { if (why === 'tool' && view.run && !view.playing) { tray.tool(view); tools.sync(view) } hover(view); return }
+    if (why === 'hover' || why === 'tool' || why === 'chain') { if (why === 'tool' && view.run && !view.playing) { tray.tool(view); tools.sync(view); choice.sync(view) } hover(view); return }
     if (view.playing) { hideTip(); hover(view); key.turning(true); tools.sync(view); return }
     sync(view)
     if (view.run && view.rules) left = view.rules.turnsPerHour - view.run.turn + 1
@@ -162,11 +168,13 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   const anchors: Partial<Record<Anchor, () => Element | null | undefined>> = {
     offers: () => tray.row, offer1: () => tray.row.children[0], forecast: () => key.board, key: () => key.key, moon: () => moon.disk, spring: () => spring.el, refresh: () => tools.refresh,
     coins: () => counter.sign, chime: () => counter.bell, stand: () => stand.el, shaft: () => shaft.el, silver: () => tray.silver(), road: () => moon.road.parentElement,
+    doors: choice.doors,
   }
   return {
     sync,
     event,
-    anchor: (name) => (screens.open ? null : box(anchors[name]?.())),
+    // Под открытым экраном приборы не видны, а предметы самого экрана видны.
+    anchor: (name) => (screens.open && !SCREENS.has(name) ? null : box(anchors[name]?.())),
     refuse: (why) => refusal(refusals[why], mouse),
     menu: () => {},
   }
