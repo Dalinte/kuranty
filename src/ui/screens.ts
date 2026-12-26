@@ -8,6 +8,8 @@ export class Screens {
   private readonly root: HTMLElement
   /** Что делать по Esc, когда закрывать нечего: обычно пауза. */
   onEscape: () => void = () => {}
+  /** Экранов стало больше или меньше. */
+  onChange: () => void = () => {}
 
   constructor(root: HTMLElement) {
     this.root = root
@@ -25,6 +27,7 @@ export class Screens {
     hideTip()
     this.stack.at(-1)?.el.setAttribute('inert', '')
     this.stack.push({ el, back: document.activeElement, closable: o.closable ?? true, onClose: o.onClose })
+    this.onChange()
     el.classList.add('screen')
     el.setAttribute('role', 'dialog')
     this.root.append(el)
@@ -41,6 +44,7 @@ export class Screens {
     if (i < 0) return
     hideTip()
     const [entry] = this.stack.splice(i, 1)
+    this.onChange()
     entry!.el.classList.remove('on')
     entry!.el.setAttribute('inert', '')
     window.setTimeout(() => entry!.el.remove(), 260)

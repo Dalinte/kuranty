@@ -21,11 +21,15 @@ export async function start(stage: Stage, root: HTMLElement) {
   const query = new URLSearchParams(location.search), parts: Performer[] = [], show = createShow(stage, () => parts)
   let ui: Ui | undefined, music: Music | undefined
   const sound = (s: UiSound) => music?.ui(s)
+  /** Пауза посреди показа останавливает время сцены, а не только ввод. */
+  let frozen = false
+  function hush(on: boolean) { frozen = on; stage.speed = on ? 0 : settings.speed }
   const host = createGame({
     core, profiles, sound, signLayouts: core.signLayouts,
     slots: { run: slot<RunState>('kuranty.run', 1), profile: slot<Profile>('kuranty.profile', 1) },
     play: (log) => { music?.prepare(log, host.game.view); return show.play(log) },
-    skip: show.skip,
+    skip: () => { hush(false); show.skip() },
+    still: hush,
     emit: (e) => { if ('source' in e && (e.type === 'built' || e.type === 'leveled' || e.type === 'rotated')) lessonsHear(e.type, !!e.source && 'player' in e.source); show.emit(e) },
     sync: () => { for (const p of parts) p.sync(host.game.view) },
     refuse: (why) => ui?.refuse(why),
@@ -41,7 +45,7 @@ export async function start(stage: Stage, root: HTMLElement) {
   music = (await musicFile['../audio/music.ts']?.())?.createMusic(game)
   if (music) parts.push(music)
 
-  onSettings((s) => { stage.speed = s.speed })
+  onSettings((s) => { if (!frozen) stage.speed = s.speed })
   if (ui) {
     const tutorial = createTutorial(host, ui, dial), { guide } = tutorial
     lessonsHear = tutorial.heard

@@ -21,6 +21,8 @@ export interface Deps {
   /** Показать оборот. Обещание исполняется, когда показ закончен или пропущен. */
   play(log: Log): Promise<void>
   skip(): void
+  /** Остановить или продолжить время показа. */
+  still(on: boolean): void
   /** Разослать событие стройки сцене и интерфейсу. */
   emit(e: GameEvent): void
   /** Картинку надо привести к состоянию без движения. */
@@ -283,6 +285,7 @@ export function createGame(d: Deps): GameHost {
       })
     },
     payEarly() { act({ type: 'payEarly' }) },
+    still(on) { d.still(on && view.playing) },
     choose(option) {
       const c = view.choice
       if (!c || view.playing) return

@@ -17,7 +17,7 @@ function table(o: { run?: RunState; profile?: Profile } = {}) {
   const run = memory<RunState>(o.run), profile = memory<Profile>(o.profile), refused: Refusal[] = []
   let done: () => void = () => {}
   const host = createGame({
-    core, profiles, signLayouts: core.signLayouts, slots: { run, profile }, play: () => new Promise((ok) => { done = ok }), skip: () => done(),
+    core, profiles, signLayouts: core.signLayouts, slots: { run, profile }, play: () => new Promise((ok) => { done = ok }), skip: () => done(), still() {},
     emit() {}, sync() {}, refuse: (w) => refused.push(w), sound() {}, seed: () => 'проверка',
   })
   return { ...host, run, profile, refused, finish: async () => { done(); await new Promise((r) => setImmediate(r)) } }

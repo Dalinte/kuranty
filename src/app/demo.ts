@@ -86,7 +86,7 @@ export function demoGame(kind: string, choice: string | null): Game {
     dragRing(ring, steps) { view.tool = { type: 'ring', ring, steps }; view.preview = { ok: true, forecast: { ...forecast, coins: forecast.coins + steps * 11 }, diff: steps * 11, coils: Math.abs(steps), uid: null, launches: [], gains: {} }; tell('tool') },
     releaseRing() { this.drop() },
     rotate: todo('поворот'), refresh: todo('обновить'), stash: todo('карман'), buyGear: todo('купить'), dropGear: todo('снять'), moveGear: todo('переставить'),
-    undo: todo('отмена'), launch: todo('ключ'), payEarly: todo('досрочно'), choose: todo('выбор'),
+    undo: todo('отмена'), launch: todo('ключ'), payEarly: todo('досрочно'), still() {}, choose: todo('выбор'),
     showChain(on) { view.chain = on; tell('chain') },
     signLayouts: () => null, newRun: todo('новый забег'), resume: todo('продолжить'), surrender: todo('сдаться'), leave: todo('в меню'),
     buyWheel(id) { console.log('demo: колесо', id); return true },

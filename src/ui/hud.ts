@@ -194,6 +194,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
 
   // ── клавиши ──
   const finished = () => game.view.run?.phase === 'won' || game.view.run?.phase === 'lost'
+  screens.onChange = () => game.still(screens.open)
   screens.onEscape = () => { if (!game.drop() && (game.view.playing || !finished())) pause() }
   // Правая кнопка снимает выбор, пустая рука открывает паузу. Шестерня на валу снимается сама.
   addEventListener('contextmenu', (e) => {

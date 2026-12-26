@@ -87,6 +87,8 @@ export interface Game {
   /** Завести ключ. Во время показа пропускает его. */
   launch(): void
   payEarly(): void
+  /** Поверх города открыт экран: показ оборота замирает, пока его не закроют. */
+  still(on: boolean): void
   /** Награда или створка. Чертёж, мастер и знак берутся в руку и ждут щелчка по циферблату. -1: отказаться. */
   choose(option: number): void
   showChain(on: boolean): void
