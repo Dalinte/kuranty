@@ -1,4 +1,29 @@
-import { Stage } from './scene/stage.ts'
+// Точка входа. Собирает игру из частей по договору src/app/contract.ts.
+import type { Dial, Game, Ui } from './app/contract.ts'
 
-// Точка входа. Координатор игры заменяет её своей сборкой: загрузка, меню, забег.
-new Stage(document.querySelector<HTMLCanvasElement>('#scene')!)
+const query = new URLSearchParams(location.search)
+const root = document.querySelector<HTMLElement>('#ui')!
+
+/** Пока сцены нет, интерфейс работает с заглушкой: участки стоят по кругу в середине окна. */
+function flatDial(game: Game): Dial {
+  const at = (ring: number, sector: number) => {
+    const rings = game.view.run?.rings ?? [[]], n = rings[0]!.length || 12, a = ((sector + 0.5) / n) * Math.PI * 2, unit = Math.min(innerWidth, innerHeight) * 0.36, r = unit * (0.35 + (0.65 * (ring + 0.5)) / rings.length)
+    return { x: innerWidth / 2 + Math.sin(a) * r * 1.35, y: innerHeight * 0.45 - Math.cos(a) * r * 0.8 }
+  }
+  return {
+    sync() {}, event() {}, visible() {},
+    place(what) {
+      if ('cell' in what) return at(what.cell.ring, what.cell.sector)
+      if ('building' in what) { const rings = game.view.run?.rings ?? []; for (const [r, ring] of rings.entries()) { const s = ring.findIndex((b) => b?.uid === what.building); if (s >= 0) return at(r, s) } return null }
+      return { x: innerWidth / 2, y: innerHeight * 0.45 }
+    },
+  }
+}
+
+if (import.meta.env.MODE === 'work' && query.has('demo')) {
+  const { demoGame } = await import('./app/demo.ts')
+  const game = demoGame(query.get('demo')!, query.get('choice')), dial = flatDial(game)
+  const parts = import.meta.glob<{ createUi(root: HTMLElement, game: Game, dial: Dial): Ui }>('./ui/hud.ts')
+  const ui = (await parts['./ui/hud.ts']?.())?.createUi(root, game, dial)
+  game.on((view) => ui?.sync(view))
+}
