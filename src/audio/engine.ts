@@ -38,7 +38,7 @@ export const pitch = (step: number) => degree(ROOT, PENTATONIC, step)
 
 /** Подобрано проверкой: на обычных ползунках оборот звучит около −21 LUFS, лимитер почти не работает. */
 const MASTER = 1.5
-const WET: Record<Bus, number> = { music: 0.24, sfx: 0.1 }
+const WET: Record<Bus, number> = { music: 0.95, sfx: 0.35 }
 /** Больше стольких нот сразу не звучит: старые гаснут первыми. */
 const VOICES = 14
 /** Посчитанные ноты, одни на все контексты. */

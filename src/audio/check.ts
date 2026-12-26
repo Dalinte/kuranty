@@ -3,21 +3,24 @@
 //   node src/audio/check.ts мой-журнал.json …        свои журналы: { before, log, after }
 //   node src/audio/check.ts --notes                  только партитура, без браузера, одна секунда
 //   node src/audio/check.ts --only late              один город; --only hands звуки рук; --only air фон
+//   node src/audio/check.ts --live                   настоящая игра: ложатся ли ноты в сетку, что звучит при пропуске
 // WAV и спектрограммы ложатся в .shots/audio.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename } from 'node:path'
 import { parseArgs } from 'node:util'
 import { build } from 'vite'
+import { buildings } from '../content/buildings.ts'
 import { core } from '../core/index.ts'
 import { makeRng, shuffle } from '../core/rng.ts'
 import type { Log, RunState } from '../core/types.ts'
 import { town, type Plot } from '../../tests/kit.ts'
+import { pace } from '../content/rules.ts'
 import { open } from '../../tools/browser.ts'
 import type { HandSound } from './hands.ts'
 import type { Job } from './offline.ts'
 import { clash, compose, MAX_VOICES, semi, type Score } from './score.ts'
 
-const { values: v, positionals } = parseArgs({ allowPositionals: true, options: { notes: { type: 'boolean', default: false }, only: { type: 'string', default: '' } } })
+const { values: v, positionals } = parseArgs({ allowPositionals: true, options: { notes: { type: 'boolean', default: false }, only: { type: 'string', default: '' }, live: { type: 'boolean', default: false } } })
 const OUT = '.shots/audio', RATE = 44100
 mkdirSync(OUT, { recursive: true })
 const mean = (a: readonly number[]) => a.reduce((s, x) => s + x, 0) / (a.length || 1)
@@ -25,6 +28,47 @@ const db = (x: number) => 20 * Math.log10(x + 1e-9)
 const say = (n: number, digits = 1) => n.toFixed(digits).replace('.', ',')
 let bad = 0
 const rule = (ok: boolean, text: string) => { if (!ok) bad++; return `${ok ? '  ' : '✗ '}${text}` }
+
+// ── настоящая игра ──
+
+/** Собирает игру, проходит первый ход и записывает, на какой момент назначена каждая нота. */
+async function live() {
+  process.env.WHO ??= 'sound'
+  const s = await open({ page: '?play&seed=1', size: [1280, 720] }), run = (code: string) => s.page.evaluate(code) as Promise<never>
+  try {
+    await s.page.waitForFunction('window.game?.music && window.game.game.view.run', undefined, { timeout: 20000 })
+    await run(`(() => {
+      window.notes = []
+      const start = AudioBufferSourceNode.prototype.start
+      AudioBufferSourceNode.prototype.start = function (when = 0, ...rest) { if (!this.loop) window.notes.push({ now: this.context.currentTime, when }); return start.call(this, when, ...rest) }
+    })()`)
+    await s.page.mouse.click(5, 5)
+    await s.page.waitForTimeout(300)
+    await run('(() => { const g = window.game.game; g.pick(0); g.clickCell({ ring: 0, sector: 3 }) })()')
+    await s.page.waitForTimeout(400)
+    console.log(rule((await run('window.notes.length')) > 0, 'дом поёт свою ноту, когда встаёт на место'))
+    // Доля известна из настроек темпа: маленький город играет на самой медленной.
+    const plays: number[][] = [], unit = pace.beat.slowest / 8
+    for (const speed of [1, 4]) {
+      await run(`(() => { window.notes.length = 0; Object.assign(window.game.settings, { speed: ${speed} }); window.game.stage.speed = ${speed}; window.game.game.launch() })()`)
+      await s.page.waitForFunction('!window.game.game.view.playing', undefined, { timeout: 30000 })
+      const got: { now: number; when: number }[] = await run('window.notes'), late = got.filter((n) => n.when <= n.now).length
+      plays.push([...new Set(got.map((n) => n.when * speed))].sort((a, b) => a - b))
+      console.log(rule(got.length > 8 && late === 0, `скорость ×${speed}: нот ${got.length}, опоздавших ${late}`))
+    }
+    // Город один и тот же, поэтому обе скорости обязаны дать один ритм. Сравниваем промежутки до полудня.
+    const gaps = plays.map((t) => t.slice(1, 11).map((x, i) => x - t[i]!)), worst = Math.max(...gaps[0]!.map((g) => Math.abs(g - Math.round(g / unit) * unit) * 1000)), drift = Math.max(...gaps[0]!.map((g, i) => Math.abs(g - gaps[1]![i]!) * 1000))
+    console.log(rule(worst < 10, `промежутки между нотами лежат в сетке, худшее отклонение ${say(worst)} мс`))
+    console.log(rule(drift / 4 < 10, `ритм на ×4 тот же, что на ×1, худшее расхождение ${say(drift / 4)} мс`))
+    await run(`(() => { Object.assign(window.game.settings, { speed: 1 }); window.game.stage.speed = 1; window.game.game.launch() })()`)
+    await s.page.waitForTimeout(700)
+    await run('(() => { window.notes.length = 0; window.game.game.launch() })()')
+    await s.page.waitForTimeout(400)
+    const chord = new Set((await run('window.notes') as { when: number }[]).map((n) => n.when.toFixed(3)))
+    console.log(rule(chord.size > 0 && chord.size <= 2, `при пропуске звучит один аккорд полудня`))
+  } finally { await s.finish() }
+}
+if (v.live) { await live(); process.exit(bad ? 1 : 0) }
 
 // ── партитура ──
 
@@ -67,6 +111,11 @@ function shuffled(seed: number): Plot[] {
   const cells = shuffle(makeRng(String(seed), 'check'), plan.map(([, ring, sector]) => [ring, sector] as const))
   return plan.map(([id, , , level, growth], i) => [id, cells[i]![0], cells[i]![1], level, growth])
 }
+/** Край: полный циферблат случайных зданий третьего уровня, самый быстрый темп и длинные очереди запусков. */
+function crowded(): Plot[] {
+  const ids = shuffle(makeRng('край', 'check'), buildings.filter((b) => !b.token).map((b) => b.id))
+  return Array.from({ length: 36 }, (_, i) => [ids[i % ids.length]!, (i % 3) + 1, Math.floor(i / 3) + 1, 3])
+}
 interface Case { name: string; log: Log; run: RunState; score: Score }
 function spin(name: string, plots: Plot[]): Case {
   const r = core.apply(town(plots, {}, { hour: 3, turn: 2, revolution: 8 }), { type: 'launch' })
@@ -85,7 +134,7 @@ if (!positionals.length) {
   console.log(`Город по порядку: мелодия поднимается на ${say(mine.slope)} полутона за оборот, конец выше начала на ${say(mine.lift)}.`)
   console.log(`Тот же город вперемешку, 40 раскладок: в среднем ${say(mean(slopes))} (от ${say(slopes[0]!)} до ${say(slopes.at(-1)!)}), конец выше начала на ${say(mean(worse.map((c) => contour(c.score).lift)))}.`)
   console.log(rule(mine.slope > mean(slopes) + 4, `порядок слышен: разница ${say(mine.slope - mean(slopes))} полутона`))
-  cases.push(good, worse[0]!)
+  cases.push(good, worse[0]!, spin('polny-krug', crowded()))
 }
 for (const c of cases.filter((x) => wants(x.name))) readScore(c.name, c.score, c.log)
 if (v.notes) process.exit(bad ? 1 : 0)
@@ -143,9 +192,6 @@ async function picture(path: string, [l]: [Float32Array, Float32Array], score: S
   }, [text, score as unknown as Record<string, never> | null, title] as const)
   writeFileSync(path, Buffer.from(url.split(',')[1]!, 'base64'))
 }
-/** Журнал ссылается на свои события, а странице нужны только числа. */
-const slim = (score: Score): Score => ({ notes: score.notes.map((n) => ({ ...n, cue: { t: 0, type: 'twelve' } })), taps: score.taps.map((n) => ({ ...n, cue: { t: 0, type: 'twelve' } })) })
-
 /** Страница считает записи сразу, каждую своим потоком: так проверка укладывается в полминуты. */
 const all = <T, R>(list: readonly T[], work: (x: T) => Promise<R>) => Promise.all(list.map(work))
 const HANDS: HandSound[] = ['hover', 'pick', 'drop', 'place', 'levelUp', 'demolish', 'ringClick', 'ringStuck', 'refresh', 'gear', 'gearDrop', 'coils', 'key', 'refuse', 'page', 'open', 'close', 'wheel', 'door', 'paid', 'lost', 'won', 'reward', 'offers', 'cuckoo']
@@ -155,7 +201,7 @@ const PLACES = [['menu', -31], ['build', -31], ['play', -46], ['heart', -31], ['
 try {
   const levels = new Map<string, number>()
   await all(cases.filter((x) => wants(x.name)), async (c) => {
-    const score = slim(c.score), { duration } = c.log
+    const { score } = c, { duration } = c.log
     const [got, loudest, fast] = await Promise.all([listen({ score, seconds: duration + 3.5 }), listen({ score, seconds: duration + 1.5, music: 1, sfx: 1 }), listen({ score, seconds: duration / 4 + 1.5, speed: 4 })])
     const m = measure(got), max = measure(loudest), quick = measure(fast)
     wav(`${OUT}/${c.name}.wav`, got)

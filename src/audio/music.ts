@@ -6,35 +6,51 @@ import { createAir } from './air.ts'
 import { Sound } from './engine.ts'
 import { createHands } from './hands.ts'
 import { playNote, playTap } from './play.ts'
-import { compose, ownStep, parts, type ScoreNote, type ScoreTap } from './score.ts'
+import { compose, ownStep, parts, type Score, type ScoreNote, type ScoreTap } from './score.ts'
+import type { VoiceId } from './voices.ts'
 
-/** Кадр опаздывает до 17 мс, поэтому всё играет чуть позже события: так каждая нота успевает лечь точно на сетку. */
-const LATE = 0.035
+/** Ноты назначаются хотя бы на столько секунд вперёд: долгий кадр сцены не рвёт ритм. */
+const AHEAD = 0.08
+/** Часы звука идут сами. Разошлись с картинкой больше чем на SLACK секунд: подтягиваются, меняя темп на полтора процента, этого не слышно. */
+const SLACK = 0.04, PULL = 0.015
+/** Октавы, в которых живёт каждый голос. */
+const RANGE: Partial<Record<VoiceId, number[]>> = { harp: [0, 5, 10], wood: [0, 5, 10], celesta: [5, 10], box: [5, 10, 15], bell: [0, 5, 10], reed: [-5, 0, 5], bass: [-10, -5], tower: [-5] }
 
 export function createMusic(game: Game): Music {
   const sound = new Sound(), hand = createHands(sound)
   onSettings((s) => { sound.volume('music', s.music); sound.volume('sfx', s.sfx) })
 
-  const air = createAir(sound, () => {
-    const { run, forecast } = game.view, town = new Map(run?.rings.flat().map((b) => [b?.uid, b?.id]))
-    return forecast?.steps.filter((s) => s.by === 'hand').map((s) => ownStep(town.get(s.uid) ?? '').step) ?? []
-  })
-  setInterval(() => { if (!document.hidden) air.plan(sound.now + 1.5) }, 500)
+  const nameOf = (uid: number) => game.view.run?.rings.flat().find((b) => b?.uid === uid)?.id ?? ''
+  const air = createAir(sound, () => game.view.forecast?.steps.filter((s) => s.by === 'hand').map((s) => ownStep(nameOf(s.uid)).step) ?? [])
+  // Голоса считаем понемногу, пока игрок строит первый город: показ начнётся без заминки.
+  const stock = Object.entries(RANGE).flatMap(([voice, steps]) => steps.map((step) => ({ voice: voice as VoiceId, step })))
+  setInterval(() => {
+    if (document.hidden || !sound.ctx) return
+    air.plan(sound.now + 1.5)
+    sound.warm(stock.splice(0, 2))
+  }, 500)
 
-  /** Что играть на каждое событие показа. Событий стройки здесь нет. */
-  let cues = new Map<GameEvent, { notes: ScoreNote[]; taps: ScoreTap[] }>()
-  /** Время начала журнала по часам звука. */
-  let zero = 0, speed = 0, struck = false
+  // ── показ ──
+  let shown = new Set<GameEvent>(), moments: number[] = [], score: Score | null = null, queue: (ScoreNote | ScoreTap)[] = []
+  /** Начало журнала по часам звука и скорость, на которой оно посчитано. */
+  let zero = 0, speed = 0, last = 0, struck = false
 
-  /** Момент события по часам звука. Кадры приходят неровно, поэтому считаем от начала журнала, а не от кадра. */
-  function moment(t: number): number {
-    const now = sound.now, want = zero + t / speed
-    if (speed === settings.speed && want >= now && want < now + LATE * 2) return want
-    speed = settings.speed
-    zero = now + LATE - t / speed
-    return now + LATE
+  const clock = (t: number) => zero + t / speed
+  function follow(t: number) {
+    const late = sound.now - t / settings.speed - zero
+    if (speed !== settings.speed || Math.abs(late) > 0.25) {
+      // Начало, новая скорость или возврат с паузы: часы ставятся заново.
+      speed = settings.speed
+      zero += late + 0.04
+    } else if (Math.abs(late) > SLACK) zero += Math.sign(late) * ((t - last) / speed) * PULL
+    last = t
+  }
+  function send(n: ScoreNote | ScoreTap) {
+    if ('voice' in n) playNote(sound, n, clock(n.t), speed)
+    else playTap(sound, n, clock(n.t), speed)
   }
 
+  // ── стройка ──
   /** Собственная нота здания: её слышно, когда часы берут в руку и когда дом встаёт на место. */
   function sing(id: string, gain: number, late: number, up = 0) {
     const { step, kind } = ownStep(id)
@@ -46,8 +62,13 @@ export function createMusic(game: Game): Music {
     if (id && id !== held) sing(id, 0.13, 0.07)
     held = id
   })
-
-  /** События, которые звучат одинаково на показе и в стройке. Щелчки самого игрока уже сыграл ui(). */
+  /** Щелчки и стук самого игрока уже сыграл ui(). */
+  function outside(e: GameEvent) {
+    if (e.type === 'built') sing(e.building.id, 0.34, 0.06)
+    if (e.type === 'leveled') { sing(nameOf(e.uid), 0.32, 0.06); sing(nameOf(e.uid), 0.24, 0.15, 5) }
+    aside(e, sound.now + 0.02)
+  }
+  /** Что звучит одинаково на показе и в стройке. */
   function aside(e: GameEvent, at: number) {
     switch (e.type) {
       case 'coils': if (e.amount > 0) hand('coils', at); break
@@ -58,44 +79,32 @@ export function createMusic(game: Game): Music {
       case 'short': sound.tone({ voice: 'tower', step: -6, at, gain: 0.4 }); break
     }
   }
-  /** Стройка: дом встал на камень или получил уровень. */
-  function outside(e: GameEvent) {
-    if (e.type === 'built') sing(e.building.id, 0.34, 0.06)
-    if (e.type === 'leveled') {
-      const id = game.view.run?.rings[e.at.ring]?.[e.at.sector]?.id
-      if (id) { sing(id, 0.32, 0.06); sing(id, 0.24, 0.15, 5) }
-    }
-    aside(e, sound.now + 0.02)
-  }
 
   return {
     sync() {},
     prepare(log, view) {
-      cues = new Map(log.events.map((e) => [e, { notes: [], taps: [] }]))
+      sound.hush()
+      shown = new Set(log.events)
+      moments = [...new Set(log.events.map((e) => e.t))]
+      score = view.run && log.beat ? compose(log, view.run, view.rules?.runsMax) : null
+      queue = score ? [...score.notes, ...score.taps].sort((a, b) => a.t - b.t) : []
       speed = 0
       struck = false
-      sound.hush()
-      if (!view.run || !log.beat) return
-      const { notes, taps } = compose(log, view.run, view.rules?.runsMax)
-      for (const n of notes) cues.get(n.cue)!.notes.push(n)
-      for (const p of taps) cues.get(p.cue)!.taps.push(p)
-      sound.warm(notes)
+      if (score) sound.warm(score.notes)
     },
     event(e, skipped) {
-      const cue = cues.get(e)
-      if (!cue) { outside(e); return }
+      if (!shown.has(e)) { outside(e); return }
       if (skipped) {
-        if (struck) return
-        struck = true
-        sound.hush()
-        for (const [noon, { notes }] of cues) if (noon.type === 'noon') for (const n of notes) if (n.t === noon.t) playNote(sound, n, sound.now + 0.02, 1)
+        // Показ пропускают: всё начатое гаснет, звучит один аккорд полудня.
+        if (!struck && score) { struck = true; sound.hush(); for (const n of score.notes) if (n.t === score.noon) playNote(sound, n, sound.now + 0.02, 1) }
+        queue = []
         return
       }
       if (e.type === 'noon') struck = true
-      const at = moment(e.t)
-      for (const n of cue.notes) playNote(sound, n, at + (n.t - e.t) / speed, speed)
-      for (const p of cue.taps) playTap(sound, p, at + (p.t - e.t) / speed, speed)
-      aside(e, at)
+      follow(e.t)
+      const until = Math.max(moments.find((t) => t > e.t) ?? Infinity, e.t + AHEAD * speed)
+      while (queue[0] && queue[0].t <= until) send(queue.shift()!)
+      aside(e, clock(e.t))
     },
     ui: (what) => hand(what),
     mood: air.mood,

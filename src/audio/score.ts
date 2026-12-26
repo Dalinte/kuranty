@@ -1,6 +1,6 @@
 // Партитура оборота: журнал превращается в ноты заранее, целиком. Про сам звук здесь ничего нет, поэтому её проверяет обычный Node.
 import { buildings } from '../content/buildings.ts'
-import type { Building, GameEvent, Kind, Log, RunState, Source } from '../core/types.ts'
+import type { Building, Kind, Log, RunState, Source } from '../core/types.ts'
 import { PENTATONIC, semitones } from './engine.ts'
 import type { VoiceId } from './voices.ts'
 
@@ -9,8 +9,6 @@ export type Role = 'main' | 'chord' | 'react' | 'bass' | 'run' | 'noon'
 export interface ScoreNote {
   /** Секунды от начала журнала на скорости ×1. */
   t: number
-  /** Событие, в чей момент нота играет. */
-  cue: GameEvent
   voice: VoiceId
   /** Ступень пентатоники от ре первой октавы. */
   step: number
@@ -23,8 +21,9 @@ export interface ScoreNote {
 }
 /** Призвуки без высоты: ход стрелки, монеты, стук пустой пружины. */
 export type Tap = 'tick' | 'back' | 'jump' | 'stay' | 'coin' | 'dead' | 'pour'
-export interface ScoreTap { t: number; cue: GameEvent; tap: Tap; gain: number; pan: number }
-export interface Score { notes: ScoreNote[]; taps: ScoreTap[] }
+export interface ScoreTap { t: number; tap: Tap; gain: number; pan: number }
+/** noon: когда бьёт полдень. */
+export interface Score { notes: ScoreNote[]; taps: ScoreTap[]; noon: number }
 
 /**
  * Голос вида. shift разводит виды по этажам: дома поют октавой ниже, у колокола ступень звучит верхним звоном, а удар на две октавы ниже.
@@ -86,7 +85,7 @@ export function compose(log: Log, run: RunState, worn = 3): Score {
   let chime = 1, main: ScoreNote | null = null, echoes = 0, quarter = -1, order = 0, dead = -1, ticks = 0
   const lift = () => Math.min(MAX_LIFT, Math.max(0, Math.floor(chime + 1e-6) - 1))
   const add = (n: Omit<ScoreNote, 'pan'> & { pan?: number }) => { const note = { pan: 0, ...n }; notes.push(note); return note }
-  const tap = (cue: GameEvent, kind: Tap, gain: number, pan = 0, late = 0) => taps.push({ t: cue.t + late, cue, tap: kind, gain, pan })
+  const tap = (t: number, kind: Tap, gain: number, pan = 0) => taps.push({ t, tap: kind, gain, pan })
   const sourceStep = (s: Source) => { const b = 'building' in s ? town.get(s.building) : undefined; return b ? ownStep(b.id) : null }
 
   for (const [i, e] of events.entries()) {
@@ -96,16 +95,16 @@ export function compose(log: Log, run: RunState, worn = 3): Score {
         const was = lift()
         chime = e.after
         // Звон дошёл до следующей ступени: тихий отблеск двумя октавами выше предупреждает, что мелодия поднялась.
-        if (lift() > was && main) add({ t: e.t, cue: e, voice: 'box', step: Math.min(17, main.step + 10), gain: 0.1 * light, length: 0.3, pan: main.pan, role: 'react' })
+        if (lift() > was && main) add({ t: e.t, voice: 'box', step: Math.min(17, main.step + 10), gain: 0.1 * light, length: 0.3, pan: main.pan, role: 'react' })
         break
       }
 
       case 'hand': {
-        tap(e, e.how === 'back' || e.how === 'jump' || e.how === 'stay' ? e.how : 'tick', (e.how === 'pass' ? 0.4 : 1) * (ticks++ % 2 ? 0.8 : 1), side(Math.max(0, Math.min(sectors - 1, e.to))))
+        tap(e.t, e.how === 'back' || e.how === 'jump' || e.how === 'stay' ? e.how : 'tick', (e.how === 'pass' ? 0.4 : 1) * (ticks++ % 2 ? 0.8 : 1), side(Math.max(0, Math.min(sectors - 1, e.to))))
         const q = Math.floor((e.to * 4) / sectors)
         if (e.to < 0 || e.to >= sectors || q === quarter) break
         quarter = q
-        notes.push({ t: e.t + e.duration, cue: e, voice: 'bass', step: 0, gain: 0.27, length: 60, pan: 0, role: 'bass' })
+        notes.push({ t: e.t + e.duration, voice: 'bass', step: 0, gain: 0.27, length: 60, pan: 0, role: 'bass' })
         break
       }
 
@@ -118,7 +117,7 @@ export function compose(log: Log, run: RunState, worn = 3): Score {
         if (main && main.step === step) step += step + 5 > part.top ? -5 : 5
         const dull = e.runs >= worn
         main = add({
-          t: e.t, cue: e, voice: part.voice, step, pan: side(e.at.sector), role: 'main',
+          t: e.t, voice: part.voice, step, pan: side(e.at.sector), role: 'main',
           gain: part.gain * (launched ? (trill ? 0.45 : 0.66) : 1) * light * (dull ? 0.85 : 1),
           length: part.length * (launched ? (trill ? 0.35 : 0.6) : 1) * (0.4 + 0.6 * brisk * brisk),
           ...(dull && { dull: 620 }),
@@ -130,7 +129,7 @@ export function compose(log: Log, run: RunState, worn = 3): Score {
       case 'sell': {
         const root = main && same(main.t, e.t) ? main.step : (sourceStep(e.source)?.step ?? 5) + lift()
         const later = main && !same(main.t, e.t)
-        for (const step of chordOn(root).slice(later ? 0 : 1)) add({ t: e.t, cue: e, voice: 'celesta', step, gain: 0.32 * light, length: 1.1 * brisk, pan: main?.pan ?? 0, role: 'chord' })
+        for (const step of chordOn(root).slice(later ? 0 : 1)) add({ t: e.t, voice: 'celesta', step, gain: 0.32 * light, length: 1.1 * brisk, pan: main?.pan ?? 0, role: 'chord' })
         break
       }
 
@@ -145,22 +144,22 @@ export function compose(log: Log, run: RunState, worn = 3): Score {
           step = near.reduce((a, b) => (Math.abs(b - want) < Math.abs(a - want) ? b : a))
         }
         while (step > 15) step -= 5
-        add({ t: e.t, cue: e, voice: own ? parts[own.kind].voice : 'box', step, gain: 0.18 * light, length: 0.24, pan: base.pan, role: 'react' })
+        add({ t: e.t, voice: own ? parts[own.kind].voice : 'box', step, gain: 0.18 * light, length: 0.24, pan: base.pan, role: 'react' })
         break
       }
 
       case 'blocked':
-        if (e.t !== dead) tap(e, 'dead', 1, side(e.at.sector))
+        if (e.t !== dead) tap(e.t, 'dead', 1, side(e.at.sector))
         dead = e.t
         break
 
       // Мелкая выручка звенит одной монетой, крупная тремя.
       case 'coins':
-        for (let k = 0; k < Math.min(3, Math.max(1, Math.floor(Math.log10(e.amount + 1)))); k++) tap(e, 'coin', light * 0.7 ** k, main?.pan ?? 0, (k + 1) * unit)
+        for (let k = 0; k < Math.min(3, Math.max(1, Math.floor(Math.log10(e.amount + 1)))); k++) tap(e.t + (k + 1) * unit, 'coin', light * 0.7 ** k, main?.pan ?? 0)
         break
 
       case 'built':
-        add({ t: e.t, cue: e, voice: 'harp', step: ownStep(e.building.id).step + 5, gain: 0.16, length: 0.5, pan: side(e.at.sector), role: 'react' })
+        add({ t: e.t, voice: 'harp', step: ownStep(e.building.id).step + 5, gain: 0.16, length: 0.5, pan: side(e.at.sector), role: 'react' })
         break
 
       case 'twelve': {
@@ -168,21 +167,21 @@ export function compose(log: Log, run: RunState, worn = 3): Score {
         if (!noon) break
         // Разбег к полудню: чем длиннее был оборот, тем длиннее и выше лесенка.
         const room = Math.round((noon.t - e.t) / unit), top = size < 8 ? 5 : size < 24 ? 10 : 15, count = Math.min(Math.max(2, Math.round(size / 4)), Math.floor(room / 2) - 1, 8)
-        add({ t: e.t, cue: e, voice: 'bass', step: -7, gain: 0.28, length: noon.t - e.t, role: 'bass' })
-        for (let k = count; k > 0; k--) add({ t: noon.t - k * 2 * unit, cue: e, voice: top > 5 ? 'box' : 'harp', step: top - k, gain: 0.32 - 0.02 * k, length: 0.3, role: 'run', pan: -0.3 + 0.3 * (1 - k / count) })
+        add({ t: e.t, voice: 'bass', step: -7, gain: 0.28, length: noon.t - e.t, role: 'bass' })
+        for (let k = count; k > 0; k--) add({ t: noon.t - k * 2 * unit, voice: top > 5 ? 'box' : 'harp', step: top - k, gain: 0.32 - 0.02 * k, length: 0.3, role: 'run', pan: -0.3 + 0.3 * (1 - k / count) })
         break
       }
 
       case 'noon': {
         const small = run.setup.tower === 'kitchen', top = size < 8 ? 5 : size < 24 ? 10 : 15
-        add({ t: e.t, cue: e, voice: 'bass', step: -10, gain: 0.32, length: 2.4, role: 'noon' })
-        for (const [k, step] of [top, top - 2, top - 3].entries()) add({ t: e.t, cue: e, voice: k ? 'celesta' : 'box', step, gain: k ? 0.2 : 0.26, length: 2, role: 'noon', pan: (k - 1) * 0.3 })
+        add({ t: e.t, voice: 'bass', step: -10, gain: 0.28, length: 2.4, role: 'noon' })
+        for (const [k, step] of [top, top - 2, top - 3].entries()) add({ t: e.t, voice: k ? 'celesta' : 'box', step, gain: k ? 0.17 : 0.22, length: 2, role: 'noon', pan: (k - 1) * 0.3 })
         // Башня бьёт столько раз, какой сейчас час, но не больше четырёх.
         const next = events.find((x) => x.type === 'hour'), hour = next ? next.hour - 1 : run.hour, gap = Math.round(1.25 / log.beat) * log.beat
-        for (let k = 0; k < Math.min(4, Math.max(1, hour)); k++) add({ t: e.t + k * gap, cue: e, voice: small ? 'bell' : 'tower', step: small ? 0 : -5, gain: 0.5 * 0.78 ** k, length: 4, role: 'noon' })
+        for (let k = 0; k < Math.min(4, Math.max(1, hour)); k++) add({ t: e.t + k * gap, voice: small ? 'bell' : 'tower', step: small ? 0 : -5, gain: 0.4 * 0.78 ** k, length: 4, role: 'noon' })
         // Лучший оборот забега: шкатулка взлетает ещё на октаву.
-        if (run.revolution > 3 && e.coins > 0 && e.coins === run.stats.bestRevolution) for (let k = 1; k <= 5; k++) add({ t: e.t + k * 3 * unit, cue: e, voice: 'box', step: top + [0, 2, 3, 5, 7][k - 1]! - (top > 10 ? 5 : 0), gain: 0.17, length: 0.8, role: 'run', pan: 0.12 * k })
-        if (e.coins > 0) tap(e, 'pour', Math.min(1, 0.35 + Math.log10(e.coins) * 0.16))
+        if (run.revolution > 3 && e.coins > 0 && e.coins === run.stats.bestRevolution) for (let k = 1; k <= 5; k++) add({ t: e.t + k * 3 * unit, voice: 'box', step: top + [0, 2, 3, 5, 7][k - 1]! - (top > 10 ? 5 : 0), gain: 0.17, length: 0.8, role: 'run', pan: 0.12 * k })
+        if (e.coins > 0) tap(e.t, 'pour', Math.min(1, 0.35 + Math.log10(e.coins) * 0.16))
         break
       }
     }
@@ -190,7 +189,7 @@ export function compose(log: Log, run: RunState, worn = 3): Score {
   bassLine(notes)
   weave(notes)
   for (const n of notes) n.gain *= soften(n.step)
-  return { notes, taps }
+  return { notes, taps, noon: events.find((e) => e.type === 'noon')?.t ?? log.duration }
 }
 
 /** Бас каждой четверти круга берёт ступень самого частого в ней вида, если над ней не спорит мелодия. */
@@ -198,7 +197,7 @@ function bassLine(notes: ScoreNote[]) {
   const bass = notes.filter((n) => n.role === 'bass'), tunes = notes.filter((n) => n.role === 'main')
   bass.forEach((n, i) => {
     const end = bass[i + 1]?.t ?? Infinity
-    if (n.cue.type !== 'hand') return
+    if (n.step) return
     const here = tunes.filter((m) => m.t > n.t - 1e-6 && m.t < end - 1e-6), votes = new Map<VoiceId, number>()
     for (const m of here) votes.set(m.voice, (votes.get(m.voice) ?? 0) + 1)
     const most = Math.max(0, ...votes.values())
@@ -214,6 +213,14 @@ function bassLine(notes: ScoreNote[]) {
       if (score > best) { best = score; n.step = d - 10 }
     }
     n.length = Math.min(end - n.t, 3)
+    // Струна гаснет за три секунды: в долгой четверти бас берёт ту же ноту ещё раз, вместе с мелодией.
+    for (let from = n; ; ) {
+      const again = here.find((m) => m.t > from.t + 2.2 && m.t < end - 1 && !clash(m.step, n.step))
+      if (!again) break
+      from.length = again.t - from.t
+      from = { ...n, t: again.t, gain: n.gain * 0.8, length: Math.min(3, end - again.t) }
+      notes.push(from)
+    }
   })
 }
 
@@ -225,8 +232,12 @@ function weave(notes: ScoreNote[]) {
   const cut = (v: ScoreNote, t: number) => { v.length = t - v.t; live.splice(live.indexOf(v), 1) }
   for (const n of [...notes]) {
     live = live.filter((v) => v.t + v.length > n.t + 1e-6)
-    // Отклик подстраивается под то, что уже звучит, и никого не глушит.
-    if (n.role === 'react') n.step += [0, 1, -1, 2, -2].find((d) => live.every((v) => !clash(v.step, n.step + d))) ?? 0
+    // Отклик подстраивается под то, что уже звучит, и никого не глушит. Если места нет, он молчит.
+    if (n.role === 'react') {
+      const shift = [0, 1, -1, 2, -2, 5].find((d) => live.every((v) => v.step !== n.step + d && !clash(v.step, n.step + d)))
+      if (shift === undefined) { notes.splice(notes.indexOf(n), 1); continue }
+      n.step += shift
+    }
     for (const v of [...live]) if (v.t < n.t - 1e-6 && v.role !== 'bass' && n.role !== 'bass' && (clash(v.step, n.step) || v.step === n.step)) cut(v, n.t)
     if (live.length >= MAX_VOICES) {
       const old = live.filter((v) => v.t < n.t - 1e-6 && v.role !== 'bass').sort((a, b) => rank[b.role] - rank[a.role] || a.t - b.t)[0]
