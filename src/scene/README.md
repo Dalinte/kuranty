@@ -33,4 +33,4 @@
     WHO=scene FIX=late,kitchen,station,astro PART=rest,try,ring,chain,play npm run shot -- --query "?play" --steps tools/steps/scene.ts
 `AT=0.5,2.1` это моменты показа в секундах, `BARE=1` убирает приборы, `FOG=1` включает туман. `PART=fps` меряет кадры показа, `PART=idle` кадры в покое. На встроенной видеокарте кадр 1920×1080 занимает около 9 мс.
 
-Поздние города: `WHO=scene CITY=station-gl,late HOW=show,skip,fast,leave npm run shot -- --size 1366x768 --steps tools/steps/best.ts`. Сукно в окнах разной ширины: `tools/steps/table.ts`, `SHADE=1` дождётся тени часовщика.
+Поздние города: `WHO=scene CITY=station-gl,late HOW=show,skip,fast,leave,pay npm run shot -- --size 1366x768 --steps tools/steps/best.ts`. Сукно: `tools/steps/table.ts` считает для двенадцати размеров окна, не легли ли вещи под приборы, `SHADE=1` снимает проход тени и считает кадры, `CALM=1` проверяет «Меньше движения».

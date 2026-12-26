@@ -10,7 +10,7 @@ import { gearShape, solid } from './shapes.ts'
 // Места заданы в сцене, а не на экране: слева вещи лежат в пустом поле под валом и при 16:9, дальние видны только в широком окне.
 
 /** Где лежат вещи: середина и радиус. Складок бархата там нет. */
-export const SPOTS: readonly (readonly [x: number, z: number, r: number])[] = [[-10.1, 1.4, 2.9], [-14.8, 1.6, 2.7], [9.7, 0.9, 2.5], [14.6, 1.6, 2.7]]
+export const SPOTS: readonly (readonly [x: number, z: number, r: number])[] = [[-10.1, 1.4, 2.9], [-14.8, 1.6, 2.7], [9.7, 0.9, 2.5]]
 /** Силуэт тени: голова и плечи с мягким краем. Тот же расчёт есть ниже для самих вещей. */
 export const SHADE = `
   float shadeAt(vec2 p) {
@@ -66,15 +66,16 @@ const tweezers = (): Thing => ({
 })
 const gear = (teeth: number, r: number): Thing => ({ parts: [solid(gearShape(teeth, r, 4).rotateX(-Math.PI / 2).translate(0, 0.02, 0), BRASS, 0.9, 0.4)], under: [[0, r * 2.9, r * 2.7]] })
 
+const small = ({ parts, under }: Thing, k: number): Thing => ({ parts: parts.map((g) => g.scale(k, k, k)), under: under.map(([mid, long, wide]) => [mid * k, long * k, wide * k]) })
+
 type Lay = [thing: Thing, x: number, z: number, turn: number]
 const LEFT = (): Lay[] => [
   [loupe(), -10.75, -0.1, -0.58], [screwdriver(), -11.55, 3.05, 0.2], [gear(12, 0.3), -9.2, -0.95, 0.4],
   [screw(true), -11.75, 1.35, 0], [screw(false), -11.2, 1.85, 0.9], [screw(false), -10.55, 1.6, -0.7], [screw(true), -10.1, 2.15, 0], [screw(false), -9.35, 1.95, 2.3], [screw(true), -9.0, 3.35, 0], [screw(false), -10.05, 3.5, 1.7],
-  [tweezers(), -15.9, 0.4, -0.35], [spring(), -15.6, 2.6, 0.5], [gear(16, 0.42), -13.7, 2.9, 0.2], [screw(true), -14.1, 1.7, 0], [screw(false), -13.5, 0.9, 1.2],
+  [small(screwdriver(), 0.78), -16.3, 1.0, -0.4], [gear(16, 0.42), -13.7, 2.9, 0.2], [gear(22, 0.6), -15.5, 2.9, 0.1], [screw(true), -14.3, 0.4, 0], [screw(false), -13.4, 1.3, 1.2], [screw(false), -16.2, 0.1, 2.6],
 ]
 const RIGHT = (): Lay[] => [
   [tweezers(), 8.75, 2.1, 0.75], [spring(), 9.7, -0.9, -0.4], [gear(14, 0.36), 10.75, 0.9, 0.1], [screw(false), 9.4, 2.35, 0.6], [screw(true), 10.3, 2.0, 0], [screw(false), 8.95, -0.2, 2.1],
-  [screwdriver(), 13.2, 2.9, 0.35], [gear(20, 0.5), 14.3, 0.5, 0.3], [screw(true), 15.4, 1.4, 0], [screw(false), 13.4, 1.4, -0.5],
 ]
 
 const PASS = 13
@@ -88,7 +89,8 @@ export class Table {
   private walk = -1
 
   constructor() {
-    this.sides = ([[LEFT(), SPOTS[0]!, 1.55], [RIGHT(), SPOTS[2]!, 2.24]] as const).map(([lay, [x, z], from]) => {
+    this.root.name = 'table'
+    this.sides = ([[LEFT(), SPOTS[0]!, 1.55], [RIGHT(), SPOTS[2]!, 2.3]] as const).map(([lay, [x, z], from]) => {
       const { material } = skin(), parts = lay.flatMap(([thing, px, pz, turn]) => thing.parts.map((g) => g.rotateY(turn).translate(px, FLOOR + 0.03, pz)))
       const mesh = new THREE.Mesh(mergeGeometries(parts)!, material)
       // Вещи спокойнее часов: тот же металл, но вполсилы.
