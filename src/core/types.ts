@@ -518,11 +518,28 @@ export interface Core {
   apply(state: RunState, command: Command): Result
   /** Что принесёт оборот, если завести ключ прямо сейчас. Считает тот же код, что и launch. */
   forecast(state: RunState): Forecast
-  /** Прогноз после команды и разница с нынешним. null, если команда не пройдёт. */
-  preview(state: RunState, command: Command): { forecast: Forecast; diff: number; touched: readonly number[] } | null
+  /** Прогноз после нескольких команд подряд (поворот на три сектора это три команды). */
+  preview(state: RunState, commands: readonly Command[]): Preview
   /** Действующие числа правил со всеми поправками. */
   rules(state: RunState): Rules
 }
+
+export type Preview =
+  | { ok: false; why: Refusal }
+  | {
+      ok: true
+      forecast: Forecast
+      /** На сколько монет изменится оборот. */
+      diff: number
+      /** Сколько витков это стоит. */
+      coils: number
+      /** Поставленное или улучшенное здание. */
+      uid: number | null
+      /** Кого оно запустит за оборот. */
+      launches: readonly number[]
+      /** Как изменится доход других зданий, только ненулевое. */
+      gains: Readonly<Record<number, number>>
+    }
 
 export interface Forecast {
   /** Скрыт туманом: числа есть, но интерфейс их не показывает. */
@@ -542,8 +559,14 @@ export interface Forecast {
 // ── 6. Журнал событий ────────────────────────────────────────────────────────────────────────────────────
 // t: секунды от начала журнала на скорости ×1. Одинаковое t бывает у событий, которые видны вместе.
 // Сцена, счётчики и звук берут всё нужное отсюда и сами ничего не считают.
+// Все t оборота лежат на сетке в восьмую часть доли beat, поэтому город играет в ритм (правила темпа: pace в rules.ts).
 
-export interface Log { events: readonly GameEvent[]; duration: number }
+export interface Log {
+  events: readonly GameEvent[]
+  duration: number
+  /** Длина одной доли в секундах. У журнала стройки 0: там ритма нет. */
+  beat: number
+}
 
 /** Кто это сделал. */
 export type Source = { building: number } | { gear: number } | { sign: number } | { hand: true } | { hourRule: HourRuleId } | { player: true }

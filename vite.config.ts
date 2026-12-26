@@ -1,0 +1,12 @@
+import { defineConfig } from 'vite'
+
+// base './' нужен для GitHub Pages: игра лежит не в корне домена.
+export default defineConfig(({ mode }) => ({
+  base: './',
+  build: {
+    target: 'es2023',
+    chunkSizeWarningLimit: 900,
+    // Витрина моделей нужна только в рабочей сборке, в выпуск она не попадает.
+    rollupOptions: { input: mode === 'work' ? ['index.html', 'models.html'] : ['index.html'] },
+  },
+}))

@@ -1,0 +1,39 @@
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#101218;color:#f3ead8;-webkit-font-smoothing:antialiased}
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none}
+/* Слой интерфейса пропускает мышь к сцене, сами элементы её ловят. */
+#ui{position:fixed;inset:0;pointer-events:none;user-select:none}
+#ui>*{pointer-events:auto}
+button{font:inherit;color:inherit;background:none;border:0;padding:0}
+button,[role=button],a,label,select,input[type=range],input[type=checkbox]{cursor:pointer}
+button:disabled,[aria-disabled=true]{cursor:not-allowed}
+:focus-visible{outline:3px solid #ffd76a;outline-offset:3px;border-radius:6px}
+img{-webkit-user-drag:none}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* Размеры интерфейса пишем в rem: 1rem это 16px на 1920×1080, меньше экран — меньше всё вместе.
+   Текст не мельче 14px: font-size: max(14px, 1.1rem). */
+html{font-size:clamp(10px,min(calc(100vw / 120),calc(100vh / 67.5)),30px)}
+body{font-size:max(14px,1.1rem);line-height:1.4}
+p{margin:0}
+
+/* Подсказки, обучение и экраны: здесь только поведение и нейтральный вид. Игра переодевает их в свои материалы. */
+.tips{position:fixed;left:0;top:0;z-index:90;display:flex;gap:.6rem;align-items:flex-start;pointer-events:none;opacity:0;transition:opacity .12s}
+.tips.on{opacity:1}
+.tip{max-width:24rem;padding:.9rem 1.1rem;background:var(--tip-bg,#2a2320);color:var(--tip-ink,#f6ead2);border-radius:.6rem;box-shadow:0 .4rem 1.4rem #0008}
+.tip-title{font-weight:700;margin-bottom:.25rem;font-size:max(15px,1.25rem);line-height:1.2}
+.tip p+p{margin-top:.35rem}
+.tip-foot{margin-top:.45rem;opacity:.75;font-size:max(13px,1rem)}
+.tip-side{display:grid;gap:.4rem}.tip-term{max-width:17rem;font-size:max(13px,1rem);opacity:.96}
+.term{color:var(--term,#ffd27a);font-weight:700}
+.hint{position:fixed;left:0;top:0;z-index:80;max-width:25rem;padding:1rem 1.3rem;background:var(--hint-bg,#fff4d9);color:var(--hint-ink,#3a2a18);border-radius:.8rem;box-shadow:0 .5rem 1.8rem #0009;opacity:0;pointer-events:none;transition:opacity .2s}
+.hint.on{opacity:1;pointer-events:auto}
+.hint .term{color:var(--hint-term,#a5561a)}
+.hint::after{content:"";position:absolute;left:var(--tail,50%);width:1.2rem;height:1.2rem;margin-left:-.6rem;background:inherit;rotate:45deg}
+.hint[data-side=top]::after{bottom:-.5rem}.hint[data-side=bottom]::after{top:-.5rem}
+.hint-ok{margin-top:.6rem;padding:.35rem 1rem;border-radius:.5rem;background:#0002;font-weight:700}.hint-ok:hover{background:#0003}
+.spot{position:fixed;z-index:70;border-radius:.9rem;pointer-events:none;opacity:0;transition:opacity .2s;box-shadow:0 0 0 .2rem var(--spot,#ffd76a),0 0 1.6rem var(--spot,#ffd76a)}
+.spot.on{opacity:1;animation:spot 1.4s ease-in-out infinite}
+.spot.dim{box-shadow:0 0 0 .2rem var(--spot,#ffd76a),0 0 0 200vmax #0008}
+@keyframes spot{50%{opacity:.55}}.spot.dim.on{animation:none}
+.screen{position:fixed;inset:0;z-index:50;opacity:0;transition:opacity .24s}.screen.on{opacity:1}

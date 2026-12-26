@@ -1,0 +1,141 @@
+// Договор между приложением, сценой, интерфейсом и звуком. Правит только координатор игры.
+//
+// Игра (src/app/game.ts) одна знает состояние и правила ввода. Сцена, интерфейс и звук её слушают:
+//   sync(view)    привести картинку к состоянию сразу, без движения: начало забега, загрузка, отмена, конец показа
+//   event(e)      событие журнала в свой момент: анимация, счётчик, нота
+// Во время показа view.run уже новый, а на экране старое меняется событиями. После показа приходит sync.
+// Сами они состояние не меняют и правил не считают: зовут методы Game и рисуют то, что в view.
+import type {
+  Anchor, BuildingId, Cell, Choice, Forecast, GameEvent, GearId, Log, Preview, Profile, Refusal, Rules, RunSetup, RunState, SignId, WheelId,
+} from '../core/types.ts'
+import type { Place } from '../ui/tip.ts'
+
+/** Что игрок держит в руке. Пока рука занята, участки циферблата отвечают на наведение. */
+export type Tool =
+  /** sector: единственный сектор, куда здание можно поставить. null: любой. */
+  | { type: 'build'; offer: number | 'pocket'; id: BuildingId; sector: number | null }
+  | { type: 'demolish' }
+  /** Кольцо тянут мышью. steps: на сколько секторов уже оттянули, со знаком. */
+  | { type: 'ring'; ring: number; steps: number }
+  /** Выбор награды, которой нужно место в городе. */
+  | { type: 'blueprint'; option: number; id: BuildingId }
+  | { type: 'master' }
+  | { type: 'sign'; option: number; id: SignId }
+
+export interface View {
+  run: RunState | null
+  /** Действующие числа правил: цены, запас, число построек. */
+  rules: Rules | null
+  /** Прогноз, если завести ключ сейчас. null вне стройки. */
+  forecast: Forecast | null
+  tool: Tool | null
+  /** Участок под мышью. */
+  hover: Cell | null
+  /** Кольцо под мышью: его крутят Q и E. */
+  hoverRing: number | null
+  /** Участки, куда сейчас можно применить то, что в руке. */
+  allowed: readonly Cell[]
+  /** Примерка: что будет, если отпустить здесь. null, если примерять нечего. */
+  preview: Preview | null
+  /** Идёт показ журнала: ввод закрыт, кроме пропуска, скорости и паузы. */
+  playing: boolean
+  /** Зажат Tab: показать номера цепочки, вклад зданий и путь товара. */
+  chain: boolean
+  canUndo: boolean
+  /** Монет уже хватает, можно заплатить досрочно. */
+  canPayEarly: boolean
+  /** Награда или развилка, которую ждёт игра. */
+  choice: Choice | null
+  profile: Profile
+}
+
+/** Почему пришёл новый view. */
+export type Change = 'run' | 'state' | 'hover' | 'tool' | 'playing' | 'chain' | 'profile'
+
+export interface Game {
+  readonly view: View
+  /** Сразу зовёт подписчика с текущим видом. Возвращает отписку. */
+  on(listener: (view: View, change: Change) => void): () => void
+
+  // ── рука ──
+  /** Взять часы номер offer или здание из кармана. Повторно на те же часы: положить обратно. */
+  pick(offer: number | 'pocket'): void
+  demolishMode(): void
+  /** Снять выбор. Возвращает false, если рука была пуста. */
+  drop(): boolean
+  hoverCell(cell: Cell | null): void
+  hoverRing(ring: number | null): void
+  /** Щелчок по участку: ставит, сносит, улучшает или кладёт знак, смотря что в руке. */
+  clickCell(cell: Cell): void
+  /** Кольцо тянут: steps секторов от места, где взяли. Прогноз обновляется на каждом щелчке. */
+  dragRing(ring: number, steps: number): void
+  /** Отпустили кольцо: оттянутое становится командами поворота. */
+  releaseRing(): void
+  /** Повернуть сразу на сектор: клавиши Q и E. */
+  rotate(ring: number, by: 1 | -1): void
+
+  // ── действия хода ──
+  refresh(): void
+  stash(offer: number): void
+  buyGear(item: number): void
+  dropGear(slot: number): void
+  moveGear(from: number, to: number): void
+  undo(): void
+  /** Завести ключ. Во время показа пропускает его. */
+  launch(): void
+  payEarly(): void
+  /** Награда или створка. Чертёж, мастер и знак берутся в руку и ждут щелчка по циферблату. -1: отказаться. */
+  choose(option: number): void
+  showChain(on: boolean): void
+
+  // ── забег и профиль ──
+  /** Есть ли сохранённый забег. */
+  readonly saved: RunState | null
+  newRun(setup: Pick<RunSetup, 'tower' | 'hand' | 'guilds' | 'step'> & { seed?: string }): void
+  resume(): void
+  surrender(): void
+  /** Закрыть итог забега и вернуться в меню. */
+  leave(): void
+  buyWheel(id: WheelId): boolean
+}
+
+/** Общее у сцены, интерфейса и звука. */
+export interface Performer {
+  sync(view: View): void
+  /** skipped: показ пропускают, движение не начинать. */
+  event(e: GameEvent, skipped: boolean): void
+}
+
+/** src/scene/dial.ts: export function createDial(stage: Stage, game: Game): Promise<Dial>. Ловит мышь на холсте. */
+export interface Dial extends Performer {
+  /** Где предмет сцены на экране, в пикселях окна. null, если его не видно. Дёшево: зовётся каждый кадр. */
+  place(what: { cell: Cell } | { building: number } | { ring: number } | { sector: number } | { hand: true } | { tower: true }): Place | null
+  /** Показать или убрать циферблат: в меню и в сердце башни его нет. */
+  visible(on: boolean): void
+}
+
+/** src/ui/hud.ts: export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui. Циферблатные приборы и все экраны. */
+export interface Ui extends Performer {
+  /** Предмет интерфейса для подсказок обучения. */
+  anchor(name: Anchor): Place | null
+  /** Действие не прошло: показать фразу у руки. */
+  refuse(why: Refusal): void
+  /** Открыть главное меню. */
+  menu(): void
+}
+
+/** Звуки интерфейса и стройки. */
+export type UiSound =
+  | 'hover' | 'pick' | 'drop' | 'place' | 'levelUp' | 'demolish' | 'ringClick' | 'ringStuck' | 'refresh' | 'gear' | 'gearDrop' | 'coils'
+  | 'key' | 'refuse' | 'page' | 'open' | 'close' | 'wheel' | 'door' | 'paid' | 'lost' | 'won' | 'reward'
+
+/** src/audio/music.ts: export function createMusic(game: Game): Music. */
+export interface Music extends Performer {
+  /** Зовётся перед показом оборота: весь журнал заранее, чтобы разложить мелодию. */
+  prepare(log: Log, view: View): void
+  ui(sound: UiSound): void
+  /** Тихий фон: меню, стройка, показ, сердце башни. */
+  mood(where: 'menu' | 'build' | 'play' | 'heart' | 'silent'): void
+}
+
+export type { GearId }
