@@ -9,11 +9,11 @@ const order = (s: RunState) => core.forecast(s).steps.map((x) => x.uid)
 const events = <T extends GameEvent['type']>(s: RunState, type: T) => core.forecast(s).log.events.filter((e): e is Extract<GameEvent, { type: T }> => e.type === type)
 const hand = (s: RunState) => events(s, 'hand').filter((e) => e.how !== 'step').map((e) => [e.how, e.from, e.to])
 
-test('пример из GDD, раздел 7: 66 монет', () => {
+test('пример из GDD, раздел 7: 73 монеты', () => {
   const f = core.forecast(town([['chapel', 1, 1], ['field', 1, 2], ['mill', 1, 3], ['alarm', 1, 5], ['market', 1, 6], ['field', 2, 1], ['bakery', 2, 3], ['tavern', 2, 5]], {}, { shaft: shaft('scales') }))
-  assert.equal(f.coins, 66)
+  assert.equal(f.coins, 73)
   assert.equal(f.chime, 1.7)
-  assert.deepEqual(f.wasted, { grain: 2 })
+  assert.deepEqual(f.wasted, { bread: 2 })
   assert.deepEqual(f.steps.map((s) => [s.uid, s.by]), [[1, 'hand'], [6, 'hand'], [2, 'hand'], [3, 'hand'], [7, 'hand'], [4, 'hand'], [8, 'launch'], [8, 'hand'], [5, 'hand']])
 })
 

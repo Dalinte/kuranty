@@ -14,14 +14,14 @@ export const bakers: readonly BuildingDef[] = [
     text: 'Мелет в муку до {0.amount:grainGen}.',
     master: '[[запуск|Запускает]] следующий цех.',
     effects: [
-      { when: 'activate', do: { type: 'convert', goods: 'grain', into: 'flour', amount: [4, 8, 12] } },
+      { when: 'activate', do: { type: 'convert', goods: 'grain', into: 'flour', amount: [6, 12, 18] } },
       { master: true, when: 'activate', to: { area: 'next', kind: 'workshop' }, do: { type: 'launch' } },
     ] },
   { id: 'bakery', name: 'Пекарня', guild: 'bakers', kind: 'workshop', rarity: 'copper', note: 4,
     text: 'Печёт из муки до {0.amount:breadGen}.',
     master: 'Добавляет {1.amount.per:chime} за каждый испечённый хлеб.',
     effects: [
-      { when: 'activate', do: { type: 'convert', goods: 'flour', into: 'bread', amount: [4, 8, 12] } },
+      { when: 'activate', do: { type: 'convert', goods: 'flour', into: 'bread', amount: [6, 12, 18] } },
       { master: true, when: 'convert', do: { type: 'chime', amount: { per: 0.1, count: { of: 'event' } } } },
     ] },
   // Между полями и мельницей: чем больше полей уже сработало, тем больше он добавит.

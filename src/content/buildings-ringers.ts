@@ -7,7 +7,7 @@ export const ringers: readonly BuildingDef[] = [
     text: 'Добавляет {0.amount.base:chime} и ещё {0.amount.per} за каждый прошлый удар колокола, всего до {0.amount.max}.',
     master: '[[запуск|Запускает]] следующий колокол.',
     effects: [
-      { when: 'activate', do: { type: 'chime', amount: { base: [0.2, 0.4, 0.6], per: 0.1, count: { of: 'fired', kind: 'bell' }, max: [1, 1.5, 2] } } },
+      { when: 'activate', do: { type: 'chime', amount: { base: [0.2, 0.4, 0.6], per: 0.1, count: { of: 'fired', kind: 'bell' }, max: [0.8, 1.3, 1.8] } } },
       { master: true, when: 'activate', to: { area: 'next', kind: 'bell' }, do: { type: 'launch' } },
     ] },
   // Середина плотного города: четыре соседа дают 0,8 звона.
@@ -80,7 +80,7 @@ export const ringers: readonly BuildingDef[] = [
     text: 'Раз за оборот умножает накопленный [[звон]] на {0.amount}.',
     master: '[[запуск|Запускает]] [[сосед|соседние]] колокола.',
     effects: [
-      { when: 'activate', limit: 1, do: { type: 'chimeTimes', amount: [1.5, 1.8, 2] } },
+      { when: 'activate', limit: 1, do: { type: 'chimeTimes', amount: [1.4, 1.7, 2] } },
       { master: true, when: 'activate', limit: 1, to: { area: 'near', kind: 'bell' }, do: { type: 'launch' } },
     ] },
 ]

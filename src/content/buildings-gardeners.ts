@@ -65,7 +65,7 @@ export const gardeners: readonly BuildingDef[] = [
     text: 'Добавляет {0.amount.per:chime} за каждый [[рост]], но не больше {0.amount.max}.',
     master: 'Когда срабатывает [[сосед|соседний]] дом, приносит {1.amount:coin}.',
     effects: [
-      { when: 'activate', do: { type: 'chime', amount: { per: [0.1, 0.2, 0.3], count: { of: 'growth', in: { area: 'self' } }, max: [1, 1.5, 2] } } },
+      { when: 'activate', do: { type: 'chime', amount: { per: [0.1, 0.2, 0.3], count: { of: 'growth', in: { area: 'self' } }, max: [1.2, 2, 3] } } },
       { master: true, when: 'activate', from: { area: 'near', kind: 'house' }, do: { type: 'coins', amount: 5 } },
     ] },
   // Трамплин, хромая стрелка, отстающие часы: сады под паром догоняют остальных.
