@@ -15,8 +15,8 @@ export const hands: readonly HandDef[] = [
     effects: [{ when: 'activate', by: 'hand', from: { area: 'all' }, to: { area: 'source' }, do: { type: 'launch' } }] },
   // Два города в одном циферблате или одно кольцо, которое каждый ход подкручивают под шаг.
   { id: 'lame', name: 'Хромая', path: 'lame',
-    text: 'Шагает через сектор, то по нечётным, то по чётным. Здания срабатывают дважды. Два поворота за ход бесплатные.',
-    mods: { freeRotations: { add: 2 } },
+    text: 'Ходит то по нечётным, то по чётным секторам. Здания срабатывают дважды. Два поворота бесплатные, плата ниже на 35%.',
+    mods: { freeRotations: { add: 2 }, payFactor: { times: 0.65 } },
     effects: [{ when: 'activate', by: 'hand', from: { area: 'all' }, to: { area: 'source' }, do: { type: 'launch' } }] },
   // Город должен читаться в обе стороны.
   { id: 'reverse', name: 'Обратная', path: 'swing',

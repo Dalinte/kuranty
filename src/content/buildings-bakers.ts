@@ -1,6 +1,7 @@
 import type { BuildingDef } from '../core/types.ts'
 
 // Пекари: длинная цепочка товара. Сила в порядке: поле, мельница, пекарня, лавка. Ломается, если звенья перепутать.
+// Каждое звено приносит немного и само по себе: иначе до готовой цепочки ни одно из них не хочется ставить.
 export const bakers: readonly BuildingDef[] = [
   // Каждое зерно к концу цепочки стоит 6 или 12 монет, поэтому второе поле лучше второго дома.
   { id: 'field', name: 'Поле', guild: 'bakers', kind: 'garden', rarity: 'copper', note: 0,
@@ -18,26 +19,28 @@ export const bakers: readonly BuildingDef[] = [
       { master: true, when: 'activate', to: { area: 'next', kind: 'workshop' }, do: { type: 'launch' } },
     ] },
   { id: 'bakery', name: 'Пекарня', guild: 'bakers', kind: 'workshop', rarity: 'copper', note: 4,
-    text: 'Печёт из муки до {0.amount:breadGen}.',
-    master: 'Добавляет {1.amount.per:chime} за каждый испечённый хлеб.',
+    text: 'Приносит {0.amount:coin} и печёт из муки до {1.amount:breadGen}.',
+    master: 'Добавляет {2.amount.per:chime} за каждый испечённый хлеб.',
     effects: [
+      { when: 'activate', do: { type: 'coins', amount: [2, 4, 6] } },
       { when: 'activate', do: { type: 'convert', goods: 'flour', into: 'bread', amount: [6, 12, 18] } },
       { master: true, when: 'convert', do: { type: 'chime', amount: { per: 0.1, count: { of: 'event' } } } },
     ] },
   // Между полями и мельницей: чем больше полей уже сработало, тем больше он добавит.
   { id: 'barn', name: 'Амбар', guild: 'bakers', kind: 'house', rarity: 'copper', note: 1,
-    text: 'Удваивает зерно в корзине, но добавляет не больше {0.amount.max}.',
+    text: 'Кладёт {0.amount.base:grain} и ещё столько, сколько зерна уже в корзине, всего до {0.amount.max}.',
     master: 'В полдень прячет непроданное зерно до следующего оборота.',
     effects: [
-      { when: 'activate', do: { type: 'put', good: 'grain', amount: { per: 1, count: { of: 'goods', goods: 'grain' }, max: [4, 8, 12] } } },
+      { when: 'activate', do: { type: 'put', good: 'grain', amount: { base: [2, 4, 6], per: 1, count: { of: 'goods', goods: 'grain' }, max: [6, 12, 18] } } },
       { master: true, when: 'noon', do: { type: 'keep', goods: 'grain', amount: 12 } },
     ] },
-  // Одна лавка вместо трёх рынков, если город печёт много хлеба.
+  // Рынок пекарей: с хлебом заменяет три рынка, без хлеба торгует как обычный.
   { id: 'bakeshop', name: 'Булочная', guild: 'bakers', kind: 'shop', rarity: 'copper', note: 6,
-    text: 'Продаёт весь хлеб и все пироги, каждый на {0.extra:coin} дороже.',
-    master: 'Добавляет {1.amount.per:chime} за каждую проданную штуку.',
+    text: 'Продаёт весь хлеб и все пироги на {0.extra:coin} дороже, а потом ещё до {1.amount:goodGen}.',
+    master: 'Добавляет {2.amount.per:chime} за каждую проданную штуку.',
     effects: [
       { when: 'activate', do: { type: 'sell', goods: ['bread', 'pie'], extra: [1, 2, 3] } },
+      { when: 'activate', do: { type: 'sell', amount: [4, 8, 12] } },
       { master: true, when: 'sell', do: { type: 'chime', amount: { per: 0.1, count: { of: 'event' } } } },
     ] },
   // Место на круге ей не важно: берёт плату с каждой ступени, даже если стрелка до неё ещё не дошла.
@@ -49,17 +52,19 @@ export const bakers: readonly BuildingDef[] = [
       { master: true, when: 'sell', from: { area: 'all' }, do: { type: 'coins', amount: { per: 1, count: { of: 'event' } } } },
     ] },
   { id: 'confectionery', name: 'Кондитерская', guild: 'bakers', kind: 'workshop', rarity: 'silver', note: 7,
-    text: 'Печёт из хлеба до {0.amount:pieGen}.',
-    master: 'Печёт пироги и из яблок, до {1.amount} за раз.',
+    text: 'Приносит {0.amount:coin} и печёт из хлеба до {1.amount:pieGen}.',
+    master: 'Печёт пироги и из яблок, до {2.amount} за раз.',
     effects: [
+      { when: 'activate', do: { type: 'coins', amount: [3, 6, 9] } },
       { when: 'activate', do: { type: 'convert', goods: 'bread', into: 'pie', amount: [3, 6, 9] } },
       { master: true, when: 'activate', do: { type: 'convert', goods: 'apple', into: 'pie', amount: 4 } },
     ] },
   // Свой звон пекарей: два съеденных хлеба удваивают всё, что продадут дальше.
   { id: 'canteen', name: 'Столовая', guild: 'bakers', kind: 'house', rarity: 'silver', note: 5,
-    text: 'Съедает до {0.pay.amount:breadGen}. Каждый добавляет {0.amount.per:chime}.',
+    text: 'Добавляет {0.amount:chime} и съедает до {1.pay.amount:breadGen}. Каждый добавляет ещё {1.amount.per}.',
     master: '[[запуск|Запускает]] [[сосед|соседние]] дома.',
     effects: [
+      { when: 'activate', do: { type: 'chime', amount: [0.3, 0.6, 0.9] } },
       { when: 'activate', pay: { goods: 'bread', amount: [2, 4, 6] }, do: { type: 'chime', amount: { per: 0.5, count: { of: 'paid' } } } },
       { master: true, when: 'activate', to: { area: 'near', kind: 'house' }, do: { type: 'launch' } },
     ] },

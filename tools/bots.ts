@@ -11,10 +11,10 @@ import { isMainThread, parentPort, Worker, workerData } from 'node:worker_thread
 import { apply, forecast, rules, start } from '../src/core/index.ts'
 import { chance, int, makeRng, pick, type RngState } from '../src/core/rng.ts'
 import { buildings, gears, goods, guilds, hourRules, signs } from '../src/content/index.ts'
-import type { Building, Cell, Command, GuildId, HandId, RunState, TowerId } from '../src/core/types.ts'
+import type { Building, BuildingId, Cell, Command, GuildId, HandId, RunState, TowerId } from '../src/core/types.ts'
 
 type Bot = 'novice' | 'smart' | 'master'
-interface Job { tower: TowerId; bot: Bot; hand: HandId; step: number; pair: [GuildId, GuildId]; seed: string; immortal: boolean; love: string[]; once: string; keep?: RunState[] }
+interface Job { tower: TowerId; bot: Bot; hand: HandId; step: number; pair: [GuildId, GuildId]; seed: string; immortal: boolean; love: string[]; once: string; gift: boolean; keep?: RunState[] }
 export interface Result { pair: string; win: boolean; hour: number; sums: number[]; offered: Record<string, number>; taken: Record<string, number>; gears: Record<string, number>; rotations: number; chime: number; coins: Record<string, number> }
 
 const kindOf = new Map(buildings.map((b) => [b.id, b.kind])), goldBuilding = new Set(buildings.filter((b) => b.rarity === 'gold').map((b) => b.id))
@@ -172,12 +172,34 @@ function noviceTurn(s0: RunState, rng: RngState, note: (kind: 'offered' | 'taken
 
 const all = { buildings: buildings.filter((b) => !b.token).map((b) => b.id), gears: gears.map((g) => g.id), signs: signs.map((x) => x.id), hourRules: hourRules.map((h) => h.id), systems: ['heart', 'silver', 'gears', 'forks', 'signs', 'special', 'steps'], features: [] } as const
 
+/**
+ * --gift: забег начинается с готовой связкой, двумя лучшими медными зданиями своих гильдий на лучших местах внутреннего кольца.
+ * Если с ней пара догоняет остальных, слаба не гильдия, а бот: он не умеет собирать её цепочку.
+ */
+const gifts = new Map<string, readonly { id: string; at: Cell }[]>()
+function gift(s: RunState, bot: Bot): RunState {
+  const own = buildings.filter((b) => b.guild && s.setup.guilds.includes(b.guild) && b.rarity === 'copper').map((b) => b.id), key = s.setup.guilds.join()
+  const put = (x: RunState, id: BuildingId, { ring, sector }: Cell): RunState => ({ ...x, nextUid: x.nextUid + 1, rings: x.rings.map((r, i) => (i === ring ? r.map((b, k) => (k === sector ? { uid: x.nextUid, id, level: 1 as const, growth: kindOf.get(id) === 'garden' ? 1 : 0 } : b)) : r)) })
+  let best = gifts.get(key)
+  if (!best) {
+    let top = 0
+    const free = s.rings[0]!.flatMap((b, sector) => (b ? [] : [{ ring: 0, sector }]))
+    for (const a of own) for (const at of free) {
+      const x = put(s, a, at)
+      for (const b of own) for (const to of free) if (to.sector !== at.sector) { const v = worth(put(x, b, to), bot); if (v > top) { top = v; best = [{ id: a, at }, { id: b, at: to }] } }
+    }
+    gifts.set(key, best!)
+  }
+  return best!.reduce((x, g) => put(x, g.id as BuildingId, g.at), s)
+}
+
 export function playRun(j: Job): Result {
   love = new Set(j.love)
   once = j.once
   const rng = makeRng(j.seed, 'bot'), sums: number[] = [], res: Result = { pair: code(j.pair), win: false, hour: 0, sums, offered: {}, taken: {}, gears: {}, rotations: 0, chime: 1, coins: {} }
   const note = (kind: 'offered' | 'taken' | 'gears', id: string) => { if (kind === 'taken' && id === once) once = ''; res[kind][id] = (res[kind][id] ?? 0) + 1 }
   let s = start({ seed: j.seed, tower: j.tower, hand: j.hand, guilds: j.pair, step: j.step, open: all }).state, sum = 0
+  if (j.gift) s = gift(s, j.bot)
   for (let guard = 0; guard < 400; guard++) {
     j.keep?.push(s)
     if (s.phase === 'choice') { s = decide(s, j.bot, rng); continue }
@@ -207,9 +229,9 @@ const PAIRS: [GuildId, GuildId][] = guilds.flatMap((a, i) => guilds.slice(i + 1)
 if (!isMainThread && workerData?.jobs) {
   for (const j of workerData.jobs as Job[]) parentPort!.postMessage(playRun(j))
 } else if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { values: v } = parseArgs({ options: { tower: { type: 'string', default: 'townhall' }, bot: { type: 'string', default: 'smart' }, runs: { type: 'string', default: '6' }, hand: { type: 'string', default: 'hour' }, step: { type: 'string', default: '0' }, pairs: { type: 'string', default: '' }, from: { type: 'string', default: '0' }, immortal: { type: 'boolean', default: false }, full: { type: 'boolean', default: false }, love: { type: 'string', default: '' }, once: { type: 'string', default: '' }, keep: { type: 'string' } } })
+  const { values: v } = parseArgs({ options: { tower: { type: 'string', default: 'townhall' }, bot: { type: 'string', default: 'smart' }, runs: { type: 'string', default: '6' }, hand: { type: 'string', default: 'hour' }, step: { type: 'string', default: '0' }, pairs: { type: 'string', default: '' }, from: { type: 'string', default: '0' }, immortal: { type: 'boolean', default: false }, full: { type: 'boolean', default: false }, love: { type: 'string', default: '' }, once: { type: 'string', default: '' }, gift: { type: 'boolean', default: false }, keep: { type: 'string' } } })
   const pairs = PAIRS.filter((p) => !v.pairs || v.pairs.split(',').includes(code(p)))
-  const jobs = pairs.flatMap((pair) => Array.from({ length: +v.runs }, (_, i): Job => ({ tower: v.tower as TowerId, bot: v.bot as Bot, hand: v.hand as HandId, step: +v.step, pair, seed: `${v.tower}-${+v.from + i}`, immortal: v.immortal, love: v.love ? v.love.split(',') : [], once: v.once })))
+  const jobs = pairs.flatMap((pair) => Array.from({ length: +v.runs }, (_, i): Job => ({ tower: v.tower as TowerId, bot: v.bot as Bot, hand: v.hand as HandId, step: +v.step, pair, seed: `${v.tower}-${+v.from + i}`, immortal: v.immortal, love: v.love ? v.love.split(',') : [], once: v.once, gift: v.gift })))
   if (v.keep) {
     const keep: RunState[] = [], done = playRun({ ...jobs[0]!, keep })
     mkdirSync(dirname(v.keep), { recursive: true })
