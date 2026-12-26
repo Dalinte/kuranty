@@ -116,9 +116,10 @@ export class Guide {
     this.line.classList.toggle('on', !w)
     const gap = 26
     if (w && p.x + w / 2 < W * 0.2 && p.y + hgt < H * 0.5) {
-      // Счётчик и рычаг стоят друг под другом: записка сбоку не закрывает соседа.
-      x = p.x + w + gap; y = Math.max(12, p.y + hgt / 2 - bh / 2)
-      this.bubble.dataset.side = 'right'
+      // Счётчик, рычаг и вал стоят друг под другом: записка ложится ниже всех, на пустое сукно.
+      x = 12; y = Math.max(p.y + hgt + gap, H * 0.36)
+      this.bubble.dataset.side = 'bottom'
+      this.bubble.style.setProperty('--tail', `${Math.max(24, Math.min(bw - 24, p.x + w / 2 - x))}px`)
     } else if (w && hgt > H * 0.4) {
       // Створки занимают полэкрана: записка стоит слева от них и не закрывает вопрос над ними.
       x = Math.max(12, p.x - bw - gap); y = p.y + hgt / 2 - bh / 2
