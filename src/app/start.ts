@@ -52,7 +52,8 @@ export async function start(stage: Stage, root: HTMLElement) {
       guide.enabled = s.hints
     })
   }
-  game.on((view) => music?.mood(!view.run ? 'menu' : view.playing ? 'play' : view.run.phase === 'won' || view.run.phase === 'lost' ? 'silent' : 'build'))
+  // Покупка колеса меняет только профиль: гул сердца башни при этом остаётся.
+  game.on((view, change) => { if (change !== 'profile') music?.mood(!view.run ? 'menu' : view.playing ? 'play' : view.run.phase === 'won' || view.run.phase === 'lost' ? 'silent' : 'build') })
   addEventListener('mood', (e) => music?.mood((e as CustomEvent<'menu' | 'heart'>).detail))
   // Кнопки интерфейса говорят, каким звуком откликаться: data-sound="page".
   addEventListener('click', (e) => { const el = (e.target as Element | null)?.closest<HTMLElement>('[data-sound]'); if (el) sound(el.dataset.sound as UiSound) }, true)
