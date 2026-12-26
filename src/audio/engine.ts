@@ -114,6 +114,13 @@ export class Sound {
     if (this.ctx) this.bus[k].gain.setTargetAtTime(value, this.ctx.currentTime, 0.05)
   }
 
+  /** Отдельная ручка громкости внутри музыки: слой фона. */
+  layer(): GainNode {
+    const g = this.ctx!.createGain()
+    g.connect(this.bus.music)
+    return g
+  }
+
   private to(bus: Bus | AudioNode | undefined, fallback: Bus): AudioNode { return typeof bus === 'object' ? bus : this.bus[bus ?? fallback] }
 
   /** Ноты считаются на опорных ре, соседние берутся ближайшей сменой скорости: на слух разницы нет, а памяти в пять раз меньше. */

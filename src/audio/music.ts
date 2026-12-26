@@ -2,6 +2,7 @@
 import type { Game, Music } from '../app/contract.ts'
 import { onSettings, settings } from '../app/settings.ts'
 import type { GameEvent } from '../core/types.ts'
+import { createAir } from './air.ts'
 import { Sound } from './engine.ts'
 import { createHands } from './hands.ts'
 import { playNote, playTap } from './play.ts'
@@ -10,9 +11,15 @@ import { compose, ownStep, parts, type ScoreNote, type ScoreTap } from './score.
 /** Кадр опаздывает до 17 мс, поэтому всё играет чуть позже события: так каждая нота успевает лечь точно на сетку. */
 const LATE = 0.035
 
-export function createMusic(_game: Game): Music {
+export function createMusic(game: Game): Music {
   const sound = new Sound(), hand = createHands(sound)
   onSettings((s) => { sound.volume('music', s.music); sound.volume('sfx', s.sfx) })
+
+  const air = createAir(sound, () => {
+    const { run, forecast } = game.view, town = new Map(run?.rings.flat().map((b) => [b?.uid, b?.id]))
+    return forecast?.steps.filter((s) => s.by === 'hand').map((s) => ownStep(town.get(s.uid) ?? '').step) ?? []
+  })
+  setInterval(() => { if (!document.hidden) air.plan(sound.now + 1.5) }, 500)
 
   /** Что играть на каждое событие показа. Событий стройки здесь нет. */
   let cues = new Map<GameEvent, { notes: ScoreNote[]; taps: ScoreTap[] }>()
@@ -32,7 +39,7 @@ export function createMusic(_game: Game): Music {
   function outside(e: GameEvent) {
     const at = sound.now + 0.06
     if (e.type === 'built' || e.type === 'leveled') {
-      const id = e.type === 'built' ? e.building.id : _game.view.run?.rings[e.at.ring]?.[e.at.sector]?.id
+      const id = e.type === 'built' ? e.building.id : game.view.run?.rings[e.at.ring]?.[e.at.sector]?.id
       if (!id) return
       const { step, kind } = ownStep(id), { voice } = parts[kind]
       sound.tone({ voice, step, at, gain: 0.34, length: 1.4, bus: 'sfx' })
@@ -73,6 +80,6 @@ export function createMusic(_game: Game): Music {
       if (e.type === 'short') sound.tone({ voice: 'tower', step: -6, gain: 0.4 })
     },
     ui: (what) => hand(what),
-    mood() {},
+    mood: air.mood,
   }
 }

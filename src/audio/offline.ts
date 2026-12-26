@@ -1,12 +1,13 @@
 // Для проверки: тот же звук, но сразу в память и картинкой. В игру не попадает, грузит его только check.ts.
 import type { UiSound } from '../app/contract.ts'
+import { createAir, type Where } from './air.ts'
 import { Sound } from './engine.ts'
 import { createHands } from './hands.ts'
 import { playNote, playTap } from './play.ts'
 import { semi, type Score } from './score.ts'
 
 const RATE = 44100
-export interface Job { score?: Score; hand?: UiSound; seconds: number; speed?: number; music?: number; sfx?: number }
+export interface Job { score?: Score; hand?: UiSound; air?: Where; seconds: number; speed?: number; music?: number; sfx?: number }
 
 /** Отдаёт два канала подряд строкой base64: так большие массивы быстро проходят из страницы в Node. */
 export async function play(job: Job): Promise<string> {
@@ -15,6 +16,13 @@ export async function play(job: Job): Promise<string> {
   sound.volume('sfx', job.sfx ?? 0.8)
   for (const n of job.score?.notes ?? []) playNote(sound, n, n.t / speed + 0.1, speed)
   for (const p of job.score?.taps ?? []) playTap(sound, p, p.t / speed + 0.1, speed)
+  if (job.air) {
+    // Как в игре: фон расписывается понемногу, на полторы секунды вперёд.
+    const air = createAir(sound, () => [0, 2, 4, 5, 7])
+    air.mood(job.air)
+    air.plan(1.5)
+    for (let t = 0.5; t < job.seconds; t += 0.5) void ctx.suspend(t).then(() => { air.plan(t + 1.5); return ctx.resume() })
+  }
   if (job.hand) createHands(sound)(job.hand, 0.05)
   const got = await ctx.startRendering(), all = new Float32Array(got.length * 2)
   all.set(got.getChannelData(0)); all.set(got.getChannelData(1), got.length)

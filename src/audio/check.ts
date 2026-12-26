@@ -2,7 +2,7 @@
 //   node src/audio/check.ts                          записанные обороты, порядок против перемешанного, звуки рук
 //   node src/audio/check.ts мой-журнал.json …        свои журналы: { before, log, after }
 //   node src/audio/check.ts --notes                  только партитура, без браузера, одна секунда
-//   node src/audio/check.ts --only late              один город; --only hands только звуки рук
+//   node src/audio/check.ts --only late              один город; --only hands звуки рук; --only air фон
 // WAV и спектрограммы ложатся в .shots/audio.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename } from 'node:path'
@@ -146,31 +146,48 @@ async function picture(path: string, [l]: [Float32Array, Float32Array], score: S
 /** Журнал ссылается на свои события, а странице нужны только числа. */
 const slim = (score: Score): Score => ({ notes: score.notes.map((n) => ({ ...n, cue: { t: 0, type: 'twelve' } })), taps: score.taps.map((n) => ({ ...n, cue: { t: 0, type: 'twelve' } })) })
 
+/** Страница считает записи сразу, каждую своим потоком: так проверка укладывается в полминуты. */
+const all = <T, R>(list: readonly T[], work: (x: T) => Promise<R>) => Promise.all(list.map(work))
+const HANDS: UiSound[] = ['hover', 'pick', 'drop', 'place', 'levelUp', 'demolish', 'ringClick', 'ringStuck', 'refresh', 'gear', 'gearDrop', 'coils', 'key', 'refuse', 'page', 'open', 'close', 'wheel', 'door', 'paid', 'lost', 'won', 'reward']
+/** Место и самая громкая секунда, которую мы ему разрешаем. Под показом фон почти не слышен. */
+const PLACES = [['menu', -31], ['build', -31], ['play', -46], ['heart', -31], ['silent', -40]] as const
+
 try {
-  const levels: { name: string; loud: number }[] = []
-  for (const c of cases.filter((x) => wants(x.name))) {
-    const score = slim(c.score), got = await listen({ score, seconds: c.log.duration + 3.5 }), m = measure(got)
+  const levels = new Map<string, number>()
+  await all(cases.filter((x) => wants(x.name)), async (c) => {
+    const score = slim(c.score), { duration } = c.log
+    const [got, loudest, fast] = await Promise.all([listen({ score, seconds: duration + 3.5 }), listen({ score, seconds: duration + 1.5, music: 1, sfx: 1 }), listen({ score, seconds: duration / 4 + 1.5, speed: 4 })])
+    const m = measure(got), max = measure(loudest), quick = measure(fast)
     wav(`${OUT}/${c.name}.wav`, got)
     await picture(`${OUT}/${c.name}.png`, got, score, c.name)
-    levels.push({ name: c.name, loud: mean(m.rows.slice(1, Math.floor(c.log.duration)).map((x) => x.loud)) })
-    console.log(`\n${c.name}, звук: ${OUT}/${c.name}.wav и .png`)
-    console.log('  секунда ' + m.rows.map((_, i) => String(i + 1).padStart(6)).join(''))
-    console.log('  пик, дБ ' + m.rows.map((x) => say(x.peak).padStart(6)).join(''))
-    console.log('  громк.  ' + m.rows.map((x) => say(x.loud).padStart(6)).join(''))
-    console.log(rule(m.peak < -1, `пик ${say(m.peak)} дБ, средняя громкость ${say(m.loud)} LUFS, самая громкая секунда ${say(m.top)}, резкость ${say(m.jump, 3)}`))
-    const loudest = measure(await listen({ score, seconds: c.log.duration + 2, music: 1, sfx: 1 })), fast = measure(await listen({ score, seconds: c.log.duration / 4 + 2, speed: 4 }))
-    console.log(rule(loudest.peak < 0 && fast.peak < 0, `ползунки на полную: пик ${say(loudest.peak)} дБ; скорость ×4: пик ${say(fast.peak)} дБ, громкость ${say(fast.loud)}`))
-  }
-  const few = levels.find((x) => x.name === 'early'), many = levels.find((x) => x.name === 'late')
-  if (few && many) console.log('\n' + rule(many.loud - few.loud < 3, `35 срабатываний громче пяти на ${say(many.loud - few.loud)} дБ`))
+    levels.set(c.name, mean(m.rows.slice(1, Math.floor(duration)).map((x) => x.loud)))
+    console.log([
+      `\n${c.name}, звук: ${OUT}/${c.name}.wav и .png`,
+      '  секунда ' + m.rows.map((_, i) => String(i + 1).padStart(6)).join(''),
+      '  пик, дБ ' + m.rows.map((x) => say(x.peak).padStart(6)).join(''),
+      '  громк.  ' + m.rows.map((x) => say(x.loud).padStart(6)).join(''),
+      rule(m.peak < -1, `пик ${say(m.peak)} дБ, средняя громкость ${say(m.loud)} LUFS, самая громкая секунда ${say(m.top)}, резкость ${say(m.jump, 3)}`),
+      rule(max.peak < 0 && quick.peak < 0, `ползунки на полную: пик ${say(max.peak)} дБ; скорость ×4: пик ${say(quick.peak)} дБ, громкость ${say(quick.loud)}`),
+    ].join('\n'))
+  })
+  const few = levels.get('early'), many = levels.get('late')
+  if (few !== undefined && many !== undefined) console.log('\n' + rule(many - few < 3, `35 срабатываний громче пяти на ${say(many - few)} дБ`))
   if (!positionals.length && wants('hands')) {
-    console.log('\nЗвуки рук: пик, громкость самой громкой десятой доли секунды, резкость')
-    const all: UiSound[] = ['hover', 'pick', 'drop', 'place', 'levelUp', 'demolish', 'ringClick', 'ringStuck', 'refresh', 'gear', 'gearDrop', 'coils', 'key', 'refuse', 'page', 'open', 'close', 'wheel', 'door', 'paid', 'lost', 'won', 'reward']
-    for (const hand of all) {
+    const rows = await all(HANDS, async (hand) => {
       const got = await listen({ hand, seconds: hand === 'won' || hand === 'lost' ? 5 : 1.6 }), m = measure(got, 0.1)
       wav(`${OUT}/hand-${hand}.wav`, got)
-      console.log(rule(m.peak < -1, `${hand.padEnd(10)} ${say(m.peak).padStart(6)} ${say(m.top).padStart(6)} ${say(m.jump, 3).padStart(6)}`))
-    }
+      return rule(m.peak < -1 && m.top < -12, `${hand.padEnd(10)} ${say(m.peak).padStart(6)} ${say(m.top).padStart(6)} ${say(m.jump, 3).padStart(6)}`)
+    })
+    console.log('\nЗвуки рук: пик, громкость самой громкой десятой доли секунды, резкость\n' + rows.join('\n'))
+  }
+  if (!positionals.length && wants('air')) {
+    const rows = await all(PLACES, async ([air, limit]) => {
+      const got = await listen({ air, seconds: 24 }), m = measure(got)
+      wav(`${OUT}/air-${air}.wav`, got)
+      await picture(`${OUT}/air-${air}.png`, got, null, 'фон: ' + air)
+      return rule(m.top < limit, `${air.padEnd(7)} ${say(m.peak).padStart(6)} ${say(m.loud).padStart(6)} ${say(m.top).padStart(6)}`)
+    })
+    console.log('\nФон, 24 секунды: пик, громкость, самая громкая секунда\n' + rows.join('\n'))
   }
 } finally { await s.finish() }
 if (s.errors.length) { bad++; console.log('Замечания браузера:\n' + [...new Set(s.errors)].join('\n')) }

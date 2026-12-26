@@ -33,7 +33,7 @@ const timbres: Record<VoiceId, Timbre> = {
   /** Башенный колокол в полдень. */
   tower: { attack: 0.003, tail: 5, beat: 0.0008, knock: [0.1, 0.03], tones: [[0.5, 0.45, 6], [1, 1, 4.6], [1.5, 0.12, 2.6], [2, 0.6, 3.2], [3, 0.36, 2], [4, 0.24, 1.3], [5.4, 0.1, 0.7], [6.8, 0.05, 0.4]] },
   /** Подклад тихих аккордов: медленно входит и медленно уходит. */
-  pad: { attack: 1.6, tail: 9, beat: 0.0016, tones: [[1, 1, 14], [2, 0.26, 11], [3, 0.09, 8]] },
+  pad: { attack: 1.6, tail: 9, beat: 0.0007, tones: [[1, 1, 14], [2, 0.26, 11], [3, 0.09, 8]] },
 }
 
 const HOME = 293.66
@@ -63,7 +63,8 @@ export function render(id: VoiceId, freq: number, rate: number): Float32Array<Ar
   }
   const rise = rate * v.attack, fall = Math.min(out.length, rate * 0.08)
   let sum = 0, peak = 0
-  const from = id === 'pad' ? Math.floor(rate * 1.6) : 0, span = Math.floor(rate * 0.2)
+  // Подклад меряем по длинному ровному куску, остальных по удару.
+  const from = id === 'pad' ? Math.floor(rate * v.attack) : 0, span = Math.floor(rate * (id === 'pad' ? 3 : 0.2))
   for (let i = 0; i < out.length; i++) {
     if (i < rise) out[i]! *= 0.5 - 0.5 * Math.cos((Math.PI * i) / rise)
     const left = out.length - i
