@@ -95,7 +95,10 @@ export class Stage {
     requestAnimationFrame(this.frame)
     const dt = Math.min(0.05, (now - this.last) / 1000) * this.speed
     this.last = now
-    if (document.hidden) return
+    if (!document.hidden) this.step(dt)
+  }
+  /** Один шаг времени. Проверки ставят speed = 0 и шагают сами, поэтому снимок не зависит от скорости машины. */
+  step(dt: number) {
     if (this.tasks.size) {
       this.time += dt
       for (const task of [...this.tasks]) if (task(dt, this.time) === false) this.tasks.delete(task)

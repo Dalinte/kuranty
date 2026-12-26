@@ -77,8 +77,7 @@ const lathe = (points: [number, number][], material: THREE.Material, segments = 
   return m
 }
 
-export async function buildGround(l: Layout): Promise<THREE.Group> {
-  await document.fonts.load('600 40px Oranienbaum').catch(() => {})
+export function buildGround(l: Layout): THREE.Group {
   const g = new THREE.Group()
   const soil = new THREE.Mesh(new THREE.CircleGeometry(4.95, 96).rotateX(-Math.PI / 2), paint('#8d8470'))
   soil.position.y = -0.02; soil.receiveShadow = true

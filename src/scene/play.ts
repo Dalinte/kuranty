@@ -1,0 +1,262 @@
+import * as THREE from 'three'
+import { settings } from '../app/settings.ts'
+import { goods as goodDefs } from '../content/goods.ts'
+import type { Basket, Cell, GameEvent, GoodId, Source } from '../core/types.ts'
+import { goodColor } from './atlas.ts'
+import type { Load } from './basket.ts'
+import { kindOf, lightOf, type City, type House } from './city.ts'
+import type { Fx } from './fx.ts'
+import type { Hand } from './hand.ts'
+import { angleOf, polar, RAIL, type Layout } from './layout.ts'
+import { ease } from './motion.ts'
+
+/** Всё, что участвует в показе. */
+export interface Cast { l: Layout; city: City; hand: Hand; load: Load; fx: Fx; tower: Tower }
+/** Башня в центре: size это обычный масштаб модели, height её высота в сцене. */
+export interface Tower { node: THREE.Object3D; size: number; height: number }
+
+const ORDER = goodDefs.map((g) => g.id)
+const GOLD = '#ffc766', CHIME = '#8fd3ff', GREEN = '#b7f06a'
+const UP = new THREE.Vector3(0, 1, 0)
+const list = (b: Basket) => ORDER.filter((id) => b[id]).map((id): [GoodId, number] => [id, b[id]!])
+
+/** Журнал в движение. Правил не знает: кто, куда и сколько, всё написано в событии. */
+export class Play {
+  private readonly c: Cast
+  private lastWave = -1
+  private now = 0
+  constructor(cast: Cast) { this.c = cast }
+  tick(dt: number) { this.now += dt }
+
+  // ── откуда идёт событие ──
+  private house(s: Source | undefined): House | undefined { return s && 'building' in s ? this.c.city.houses.get(s.building) : undefined }
+  /** Точка, где лежит знак сектора. */
+  private medal(sector: number) { const p = polar(RAIL, angleOf(this.c.l, sector)); return new THREE.Vector3(p.x, 0.2, p.z) }
+  private top() { return new THREE.Vector3(0, this.c.tower.height * 0.8, 0) }
+  /** Крыша здания, знак на ободе или башня: у шестерён и правил часа места в сцене нет. */
+  private from(s: Source): THREE.Vector3 { const h = this.house(s); return h ? this.c.city.over(h, 0.75) : 'sign' in s ? this.medal(s.sign) : this.top() }
+
+  // ── кирпичики показа ──
+  private burst(p: THREE.Vector3, color: string, n: number, reach = 46, size = 22, life = 0.5) {
+    const { fx } = this.c
+    fx.play(life, (k) => {
+      for (let i = 0; i < n; i++) {
+        const a = i * 2.399 + n, far = (0.45 + ((i * 7) % 10) / 18) * reach * ease.out(k)
+        fx.icon('spark', p, { x: Math.cos(a) * far, y: Math.sin(a) * far + k * 14, size: size * (1 - k) * (0.7 + ((i * 3) % 5) / 8), spin: a + k * 2, color, power: 1.6, light: 1, alpha: 1 - k, top: true })
+      }
+    })
+  }
+  private halo(at: Cell, color: string, k = 1) {
+    const { fx, city } = this.c, p = city.point(at), r = 0.55 * (city.at(at)?.size ?? 1)
+    fx.play(0.46, (t) => fx.ring(city.point(at, 0.06, p), r * (0.7 + ease.out(t) * 0.95), { color, power: 1.5, alpha: (1 - t) * k, band: 0.16 - t * 0.1, fill: (1 - t) * 0.55 }))
+  }
+  /** Товар летит дугой. from и to живые: стрелка едет, кольцо крутится. */
+  private fly(id: GoodId, n: number, from: () => THREE.Vector3, to: () => THREE.Vector3, o: { delay?: number; life?: number; land?: (share: number) => void } = {}) {
+    const { fx } = this.c, items = Math.min(6, n > 3 ? 2 + Math.ceil(n / 3) : n), life = o.life ?? 0.46, a = new THREE.Vector3()
+    let left = n
+    for (let i = 0; i < items; i++) {
+      const share = i === items - 1 ? left : Math.max(1, Math.floor(n / items)), side = ((i * 5) % 7) / 7 - 0.43, high = 0.85 + ((i * 3) % 5) * 0.13
+      left -= share
+      fx.play(life, (k) => {
+        const p = from(), q = to(), u = ease.inOut(k) * 0.55 + k * 0.45, h = high + p.distanceTo(q) * 0.16
+        p.x += side * 0.5 * (1 - u); q.x += side * 0.16
+        a.lerpVectors(p, q, u).addScaledVector(UP, h * 4 * u * (1 - u))
+        fx.arc(p, q, { height: h, width: 10, tail: Math.max(0, u - 0.3), head: u, color: goodColor[id], alpha: 0.4 * Math.min(1, (1 - k) * 5) })
+        fx.icon('glow', a, { size: 62, color: goodColor[id], light: 1, alpha: 0.26, top: true })
+        fx.icon(id, a, { size: 41 * (k < 0.18 ? 0.5 + k * 2.8 : 1 - Math.max(0, k - 0.8) * 1.1), spin: side * (1 - k) * 1.6, top: true })
+      }, (o.delay ?? 0) + i * 0.035, () => o.land?.(share))
+    }
+  }
+  private toBasket = () => this.c.hand.basket()
+  private toHouse = (h: House) => () => this.c.city.over(h, 0.55)
+
+  /** Волна звона: кольцо от колокола по всему городу, окна вспыхивают, когда она до них дошла. */
+  private ringOut(at: THREE.Vector3, k: number, color = CHIME) {
+    const { fx, city } = this.c, reach = 11, life = 0.75
+    if (this.now - this.lastWave < 0.13 && k < 1.2) { fx.play(0.4, (t) => fx.ring(at, 0.4 + ease.out(t) * 1.4, { color, power: 1.3, alpha: (1 - t) * 0.8, band: 0.1 })); return }
+    this.lastWave = this.now
+    fx.play(life, (t) => {
+      const r = 0.3 + ease.out(t) * reach
+      fx.ring(at, r, { color, alpha: (1 - t) ** 1.4 * 0.42 * Math.min(1.4, k), band: 0.34 / (r + 0.5), y: 0.13 })
+      if (t > 0.08) fx.ring(at, r * 0.82, { color, alpha: (1 - t) ** 2 * 0.16, band: 0.2 / (r + 0.5), y: 0.13 })
+    })
+    for (const h of city.houses.values()) {
+      const d = city.point(h).distanceTo(at), t = 1 - Math.cbrt(Math.max(0, 1 - Math.min(1, d / reach)))
+      fx.after(t * life, () => city.light(h, 0.12, 0.8 * k))
+    }
+  }
+
+  // ── события ──
+  event(e: GameEvent) {
+    const { city, hand, load, fx, l } = this.c, soft = settings.calm
+    switch (e.type) {
+      case 'start':
+        load.set(e.basket); hand.glow = 0.55; hand.tint(GOLD); this.lamps(e.chime)
+        fx.play(0.6, (t) => fx.ring(new THREE.Vector3(), l.inner * (0.8 + ease.out(t) * 0.5), { power: 1.4, alpha: (1 - t) * 0.8, band: 0.1 }))
+        break
+      case 'hand': {
+        hand.move(e)
+        hand.glow = e.how === 'pass' ? 0.18 : e.how === 'step' ? 0.8 : 1.25
+        hand.tint(e.how === 'step' || e.how === 'pass' ? GOLD : e.how === 'rim' || e.how === 'over' ? '#ffe9a8' : '#5fe6da')
+        if (e.how === 'stay' || e.how === 'back' || e.how === 'jump') {
+          // Кто заставил стрелку сменить ход: от него к ней бьёт искра.
+          const h = this.house(e.source)
+          if (h) { city.light(h, 0.9, 1); fx.play(0.36, (k) => fx.arc(city.over(h, 0.8), hand.basket(), { height: 1, width: 15, head: Math.min(1, k * 4), tail: Math.max(0, k * 1.6 - 0.6), color: '#7ff0e4', power: 1.5, alpha: 1 - k * k })) }
+          if (e.how === 'jump') fx.play(0.4, (k) => fx.ring(this.medal(e.to >= l.sectors || e.to < 0 ? 0 : e.to), 0.3 + ease.out(k) * 1.2, { color: '#7ff0e4', power: 1.4, alpha: 1 - k, band: 0.14 }), e.duration * 0.9)
+        }
+        break
+      }
+      case 'activate': {
+        const h = city.houses.get(e.uid)
+        if (!h) break
+        const launched = e.by === 'launch', color = lightOf(h.id), by = this.house(e.source)
+        city.color(h); city.light(h, launched ? 0.8 : 1, 1); city.stir(h)
+        city.jump(h, launched ? 0.24 : 0.42, launched ? 0.27 : 0.34)
+        this.halo(e.at, color, launched ? 0.8 : 1)
+        if (launched && e.source) {
+          const p = this.from(e.source), dist = p.distanceTo(city.point(e.at)), self = by === h
+          fx.play(0.34, (k) => {
+            const q = city.over(h, 0.85), high = self ? 1.1 : 0.55 + dist * 0.16
+            fx.arc(p, self ? q.clone().add(new THREE.Vector3(0.35, 0, 0)) : q, { height: high, width: 17 * (1 - k * 0.5), tail: soft ? 0 : Math.max(0, k * 1.7 - 0.7), head: soft ? 1 : Math.min(1, k * 5), color: '#ffdf8a', power: 1.9, alpha: 1 - k ** 3 })
+          })
+          this.burst(city.over(h, 0.9), '#ffe49a', 6, 34, 18, 0.36)
+        }
+        break
+      }
+      case 'blocked': {
+        // Пружина на пределе: глухой толчок без света.
+        const h = city.houses.get(e.uid)
+        if (!h || e.why === 'hidden') break
+        city.jump(h, 0.06, 0.12)
+        fx.play(0.4, (k) => fx.ring(city.point(e.at), 0.5 * h.size, { color: '#8c93b8', alpha: (1 - k) * 0.6, band: 0.1 }))
+        break
+      }
+      case 'react': {
+        const h = this.house(e.source)
+        if (h) { city.color(h, '#ffe3a0'); city.light(h, 0.55, 0.8); fx.play(0.4, (k) => fx.ring(city.point(h), 0.5 * h.size * (1 + k * 0.25), { color: '#ffe3a0', alpha: (1 - k) * 0.75, band: 0.1 })) }
+        else if ('sign' in e.source) { const p = this.medal(e.source.sign); fx.play(0.45, (k) => { fx.ring(p, 0.34 + ease.out(k) * 0.4, { color: '#ffe3a0', power: 1.5, alpha: 1 - k, band: 0.14, fill: (1 - k) * 0.6 }); fx.icon('glow', p, { size: 120, light: 1, color: GOLD, alpha: (1 - k) * 0.7 }) }) }
+        break
+      }
+      case 'put': {
+        const h = this.house(e.source), p = this.from(e.source)
+        load.change(e.basket, { [e.good]: e.amount })
+        this.fly(e.good, e.amount, h ? () => city.over(h, 0.75) : () => p.clone(), this.toBasket, { land: (n) => load.land(e.good, n) })
+        break
+      }
+      case 'convert': {
+        // Цех забирает товар из корзины и возвращает другим.
+        const h = this.house(e.source), there = h ? this.toHouse(h) : () => this.top()
+        load.change(e.basket, e.into)
+        for (const [id, n] of list(e.from)) this.fly(id, n, this.toBasket, there, { life: 0.24 })
+        for (const [id, n] of list(e.into)) this.fly(id, n, there, this.toBasket, { delay: 0.22, life: 0.36, land: (s) => load.land(id, s) })
+        break
+      }
+      case 'sell': {
+        const h = this.house(e.source), there = h ? this.toHouse(h) : () => this.top()
+        load.change(e.basket)
+        for (const [id, n] of list(e.goods)) this.fly(id, n, this.toBasket, there, { life: 0.36 })
+        fx.after(0.3, () => { this.burst(there(), '#ffc83d', 14, 70, 30, 0.6); if (h) { city.color(h, '#ffc83d'); city.light(h, 1, 1.2); this.halo(h, '#ffc83d') } })
+        break
+      }
+      case 'take': {
+        load.change(e.basket)
+        const h = this.house(e.source)
+        if (e.why === 'lose') this.spill(e.goods)
+        else for (const [id, n] of list(e.goods)) this.fly(id, n, this.toBasket, h ? this.toHouse(h) : () => this.top(), { life: 0.36 })
+        break
+      }
+      case 'coins': {
+        // Сами монеты и число рисует интерфейс, здесь только блеск у здания.
+        const h = this.house(e.source)
+        if (h) this.burst(city.over(h, 1), '#ffc83d', Math.min(12, 4 + Math.round(Math.log2(e.amount + 1))), 40, 20)
+        break
+      }
+      case 'chime': {
+        const gain = e.after - e.before, h = this.house(e.source), at = h ? city.point(h, 0.12) : 'sign' in e.source ? this.medal(e.source.sign) : new THREE.Vector3(0, 0.12, 0)
+        this.lamps(e.after)
+        this.ringOut(at, (h && kindOf(h.id) === 'bell' ? 1 : 0.7) * Math.min(1.5, 0.6 + gain * 0.5))
+        break
+      }
+      case 'grow': {
+        const h = city.houses.get(e.uid)
+        if (!h) break
+        h.growth = e.growth
+        city.color(h, GREEN); city.light(h, 0.7, 0)
+        if (!soft) city.jump(h, 0.12, 0.2)
+        this.burst(city.over(h, 0.6), GREEN, 5, 40, 20)
+        break
+      }
+      case 'price': {
+        const p = this.top()
+        fx.play(0.8, (k) => { fx.icon('glow', p, { y: 40 + k * 26, size: 120, color: GOLD, light: 1, alpha: 0.7 * (1 - k), top: true }); fx.icon(e.good, p, { y: 40 + k * 26, size: 52, alpha: Math.min(1, (1 - k) * 3), top: true }) })
+        break
+      }
+      case 'hidden': {
+        const h = city.houses.get(e.uid)
+        if (!h) break
+        h.hidden = e.hidden
+        this.smoke(e.at)
+        h.root.visible = true
+        if (e.hidden) city.grow(h, 1, 0, 0.3, () => { h.root.visible = !h.hidden }); else city.grow(h, 0, 1)
+        break
+      }
+      case 'built': {
+        const h = city.put(e.building, e.at)
+        city.grow(h, 0); city.color(h, '#ffe3a0'); city.light(h, 0.7, 1)
+        this.halo(e.at, '#ffe3a0'); this.smoke(e.at)
+        break
+      }
+      case 'leveled': {
+        const h = city.houses.get(e.uid)
+        if (!h) break
+        h.level = e.level; city.place(h, e.at); city.grow(h, 0.6)
+        city.color(h, GOLD); city.light(h, 1, 1.4); this.halo(e.at, GOLD); this.burst(city.over(h, 0.8), '#ffe49a', 12, 64, 28, 0.6)
+        break
+      }
+      case 'demolished': {
+        const h = city.houses.get(e.uid)
+        if (!h) break
+        this.smoke(e.at)
+        city.grow(h, 1, 0, 0.2, () => city.remove(e.uid))
+        break
+      }
+      case 'rotated': {
+        city.shift(e.ring, e.by)
+        const from = city.rings[e.ring]!.offset
+        if (soft || Math.abs(from) < 0.001) city.turn(e.ring, 0)
+        else fx.play(0.26, (k) => city.turn(e.ring, from * (1 - ease.out(k))), 0, () => city.turn(e.ring, 0))
+        break
+      }
+      case 'twelve': this.strike(0.5); break
+      case 'noon': {
+        // Башня бьёт, остаток товара высыпается, корзина пуста.
+        this.strike(1)
+        this.spill(e.wasted)
+        load.change({})
+        hand.glow = 0; this.lamps(1)
+        break
+      }
+      case 'paid': this.strike(1); this.burst(this.top(), '#ffc83d', 18, 130, 34, 0.9); break
+    }
+  }
+  /** Чем выше звон, тем ярче окна: каждое удвоение звона добавляет света. */
+  private lamps(chime: number) { this.c.city.lamps = 0.9 + 0.42 * Math.log2(Math.max(1, chime)) }
+  private smoke(at: Cell) {
+    const { fx, city } = this.c, s = city.at(at)?.size ?? 1
+    fx.play(0.5, (k) => { const p = city.point(at, 0.2); for (let i = 0; i < 7; i++) { const a = i * 0.9, r = (22 + ease.out(k) * 34) * s; fx.icon('puff', p, { x: Math.cos(a) * r, y: Math.sin(a) * r * 0.55 + k * 10, size: (30 + k * 30) * s, spin: a, color: '#e8dcc0', alpha: (1 - k) * 0.6 }) } })
+  }
+  /** Товар падает мимо корзины и гаснет. */
+  private spill(b: Basket) {
+    const { fx, hand } = this.c, p = hand.basket()
+    list(b).flatMap(([id, n]) => Array<GoodId>(Math.min(4, n)).fill(id)).slice(0, 12).forEach((id, i) => {
+      const side = ((i * 5) % 9) - 4
+      fx.play(0.7, (k) => fx.icon(id, p, { x: side * 13 * k * 1.6, y: 60 * k - 150 * k * k, size: 34, spin: side * k, color: '#b9b4c4', alpha: Math.min(1, (1 - k) * 2.2), top: true }), i * 0.03)
+    })
+  }
+  /** Башня бьёт: золотая волна по всему городу. */
+  private strike(k: number) {
+    const { fx, tower: { node, size } } = this.c
+    this.ringOut(new THREE.Vector3(0, 0.12, 0), 0.6 + k, GOLD)
+    if (!settings.calm) fx.play(0.45, (t) => { node.scale.y = size * (1 + Math.sin(t * Math.PI * 3) * (1 - t) * 0.07 * k) }, 0, () => { node.scale.y = size })
+  }
+}

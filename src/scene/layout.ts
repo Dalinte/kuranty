@@ -14,6 +14,8 @@ export interface Layout {
 }
 /** Внешний край эмалевого обода и всего корпуса. */
 export const BEZEL = 5.75, BODY = 6.15
+/** По этому радиусу корзина едет по ободу. */
+export const RAIL = 5.36
 const TAU = Math.PI * 2
 const INNER: Record<TowerId, number> = { kitchen: 1.5, townhall: 1.45, station: 2.15 }
 

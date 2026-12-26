@@ -1,23 +1,29 @@
 import * as THREE from 'three'
 import type { Dial, Game, View } from '../app/contract.ts'
-import { settings } from '../app/settings.ts'
-import type { Cell, GameEvent, TowerId } from '../core/types.ts'
+import type { Cell, GameEvent, RunState } from '../core/types.ts'
 import type { Place } from '../ui/tip.ts'
+import { loadAtlas } from './atlas.ts'
+import { Load } from './basket.ts'
 import { City } from './city.ts'
-import { brass, buildGround, plotGeometry } from './ground.ts'
+import { Fx } from './fx.ts'
+import { buildGround, plotGeometry } from './ground.ts'
+import { Hand } from './hand.ts'
 import { Hands } from './input.ts'
-import { angleOf, layoutOf, polar, type Layout } from './layout.ts'
+import { angleOf, layoutOf, polar, RAIL } from './layout.ts'
 import { ghost, Models } from './models.ts'
 import { ease, tween } from './motion.ts'
+import { Play, type Cast } from './play.ts'
 import type { Stage } from './stage.ts'
 
-/** Циферблат с городом. Основание: земля, дома, мышь, поворот кольца, стрелка. Показ оборота дополняет исполнитель сцены. */
+/** Циферблат с городом. Собирает части по договору: земля, дома, стрелка с корзиной, показ журнала, мышь. */
 export async function createDial(stage: Stage, game: Game): Promise<Dial> {
-  const models = new Models()
-  await models.load(Object.keys(import.meta.glob('/public/models/*.glb', { query: '?url' })).map((p) => p.replace('/public/', './')))
-  const world = new THREE.Group(), hand = new THREE.Group(), marks = new THREE.Group()
+  const models = new Models(), world = new THREE.Group(), marks = new THREE.Group(), fx = new Fx(stage)
+  await Promise.all([
+    models.load(Object.keys(import.meta.glob('/public/models/*.glb', { query: '?url' })).map((p) => p.replace('/public/', './'))),
+    loadAtlas(() => fx.redraw()),
+  ])
   stage.scene.add(world)
-  let l: Layout | null = null, city: City | null = null, tower: TowerId | null = null, phantom: { id: string; node: THREE.Object3D } | null = null
+  let cast: Cast | null = null, play: Play | null = null, key = '', phantom: { id: string; node: THREE.Object3D } | null = null
 
   // ── камера: циферблат стоит в середине, снизу остаётся место подносу ──
   const target = new THREE.Vector3(0, 0, 0.75), tilt = THREE.MathUtils.degToRad(50)
@@ -26,8 +32,21 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
     stage.camera.position.set(0, Math.sin(tilt) * dist, Math.cos(tilt) * dist).add(target)
     stage.camera.lookAt(target)
     stage.camera.setViewOffset(w, h, 0, h * 0.045, w, h)
+    stage.camera.updateMatrixWorld()
     stage.invalidate()
   })
+
+  // ── кадр: идёт, пока что-нибудь движется ──
+  let awake = false, time = 0
+  function frame(dt: number) {
+    time += dt
+    play!.tick(dt); fx.update(dt)
+    const busy = [cast!.city.update(dt, time), cast!.hand.update(dt), cast!.load.update(dt), fx.busy, game.view.playing].some(Boolean)
+    fx.redraw()
+    awake = busy
+    return busy
+  }
+  function wake() { if (!awake && cast) { awake = true; stage.animate(frame) } }
 
   // ── подсветка участков ──
   const glow = (color: string, opacity: number) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false })
@@ -35,94 +54,76 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
   let shapes: THREE.BufferGeometry[] = []
   function mark(c: Cell, material: THREE.Material) {
     const m = new THREE.Mesh(shapes[c.ring]!, material)
-    m.position.y = 0.075; m.rotation.y = -(angleOf(l!, c.sector) + (city!.rings[c.ring]!.offset))
+    m.position.y = 0.075; m.rotation.y = -(angleOf(cast!.l, c.sector) + (cast!.city.rings[c.ring]!.offset))
     marks.add(m)
   }
   function highlight(view: View) {
     marks.clear()
     phantom?.node.removeFromParent()
-    if (!l || !city || view.playing) { stage.invalidate(); return }
-    const tool = view.tool
+    if (!cast || view.playing) { stage.invalidate(); return }
+    const tool = view.tool, { city } = cast
     if (tool && tool.type !== 'ring') for (const c of view.allowed) mark(c, allowed)
     if (view.hover && tool && tool.type !== 'ring') mark(view.hover, view.preview?.ok ? over : wrong)
     if (view.hover && view.preview?.ok && (tool?.type === 'build' || tool?.type === 'blueprint') && !city.at(view.hover)) {
       if (phantom?.id !== tool.id) phantom = { id: tool.id, node: ghost(models.make(tool.id), '#ffe6a3', 0.7) }
-      const probe = city.point(view.hover)
-      phantom.node.position.copy(probe)
+      phantom.node.position.copy(city.point(view.hover))
       phantom.node.scale.setScalar(1.15)
       world.add(phantom.node)
     }
     stage.invalidate()
   }
 
-  async function build(id: TowerId) {
-    tower = id
-    l = layoutOf(id)
+  /** Собрать циферблат под башню и стрелку забега. */
+  function build(run: RunState) {
+    const id = run.setup.tower, l = layoutOf(id), city = new City(l, models), hand = new Hand(l, models, run.setup.hand), node = models.make('tower-' + id), size = l.inner * 0.8
     world.clear()
-    city = new City(l, models)
-    shapes = Array.from({ length: l.rings }, (_, r) => plotGeometry(l!, r))
-    hand.clear()
-    if (models.has('hand-hour')) { const h = models.make('hand-' + (game.view.run?.setup.hand ?? 'hour')); h.scale.setScalar(l.outer * 0.97); hand.add(h) }
-    else { const h = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.08, l.outer * 0.97).translate(0, 0, l.outer * 0.48), brass); h.castShadow = true; hand.add(h) }
-    hand.position.y = 1.35
-    aim(0)
-    if (models.has('tower-' + id)) { const t = models.make('tower-' + id); t.scale.setScalar(l.inner * 0.95); world.add(t) }
-    const now = city, ground = buildGround(l)
-    world.add(now.root, marks, hand)
-    world.add(await ground)
-    stage.invalidate()
+    shapes = Array.from({ length: l.rings }, (_, r) => plotGeometry(l, r))
+    node.scale.setScalar(size); node.position.y = 0.06
+    cast = { l, city, hand, load: new Load(hand), fx, tower: { node, size, height: new THREE.Box3().setFromObject(node).max.y } }
+    play = new Play(cast)
+    fx.still.length = 0
+    fx.still.push(() => cast!.load.draw(fx))
+    world.add(city.root, node, marks, hand.root, hand.beam, buildGround(l), fx.group)
   }
-  /** Стрелка смотрит вдоль +Z, а двенадцать лежит на -Z. */
-  let handAngle = 0
-  function aim(a: number) { handAngle = a; hand.rotation.y = Math.PI - a }
 
-  const hands = new Hands(stage, game, () => city)
-  hands.settle = (ring) => { const from = city!.rings[ring]!.offset; void tween(stage, 0.18, (k) => city!.turn(ring, from * (1 - k)), ease.out) }
+  const hands = new Hands(stage, game, () => cast?.city ?? null)
+  hands.settle = (ring) => { const { city } = cast!, from = city.rings[ring]!.offset; void tween(stage, 0.18, (k) => city.turn(ring, from * (1 - k)), ease.out) }
 
   game.on((view, change) => {
     if (change === 'hover' || change === 'tool' || change === 'state' || change === 'playing') highlight(view)
+    if (view.playing) wake()
   })
 
-  const dial: Dial = {
-    sync(view) {
-      const run = view.run
-      world.visible = !!run
-      if (!run) return
-      if (run.setup.tower !== tower) void build(run.setup.tower).then(() => { city!.sync(game.view.run!); highlight(game.view) })
-      city!.sync(run)
-      aim(0)
-      highlight(view)
-    },
-    event(e: GameEvent, skipped) {
-      if (!city || skipped) return
-      const quick = settings.calm ? 0.01 : 1
-      switch (e.type) {
-        case 'built': { const h = city.put(e.building, e.at); void tween(stage, 0.34 * quick, (k) => { h.body.scale.setScalar(k) }, ease.back); break }
-        case 'leveled': { const h = city.houses.get(e.uid); if (h) { h.level = e.level; city.place(h, e.at); void tween(stage, 0.3 * quick, (k) => h.body.scale.setScalar(0.7 + 0.3 * k), ease.back) } break }
-        case 'demolished': city.remove(e.uid); break
-        case 'rotated': { city.shift(e.ring, e.by); const from = city.rings[e.ring]!.offset, ring = e.ring, c = city; void tween(stage, 0.22 * quick, (k) => c.turn(ring, from * (1 - k)), ease.out); break }
-        case 'hand': {
-          const from = handAngle, to = angleOf(l!, e.to) + (e.how === 'rim' || e.how === 'over' ? Math.PI * 2 * Math.floor(from / (Math.PI * 2)) : 0)
-          void tween(stage, Math.max(0.01, e.duration), (k) => aim(from + (to - from) * k), ease.inOut)
-          break
-        }
-        case 'activate': { const h = city.houses.get(e.uid); if (h) void tween(stage, 0.3 * quick, (k) => { const j = Math.sin(k * Math.PI); h.body.position.y = j * (e.by === 'hand' ? 0.32 : 0.2); h.body.scale.set(1 - j * 0.08, 1 + j * 0.14, 1 - j * 0.08) }, ease.linear); break }
-        case 'noon': aim(0); break
-      }
-    },
+  /** Привести всё к состоянию сразу. */
+  function sync(view: View) {
+    const run = view.run
+    world.visible = !!run
+    fx.stop()
+    if (!run) return
+    const want = run.setup.tower + run.setup.hand
+    if (want !== key) { key = want; build(run) }
+    const { city, hand, load, tower } = cast!
+    city.sync(run); city.lamps = 1; city.settle()
+    hand.rest(); load.set(run.kept); tower.node.scale.setScalar(tower.size)
+    highlight(view)
+    wake()
+  }
+
+  return {
+    sync,
+    event(e: GameEvent, skipped) { if (cast && !skipped) { play!.event(e); wake() } },
     place(what): Place | null {
-      if (!city || !l) return null
-      const p = new THREE.Vector3()
-      if ('cell' in what) city.point(what.cell, (city.at(what.cell)?.height ?? 0.3) * 0.8, p)
-      else if ('building' in what) { const h = city.houses.get(what.building); if (!h) return null; city.point(h, h.height * h.root.scale.x * 0.9, p) }
-      else if ('sector' in what) { const q = polar(5.35, angleOf(l, what.sector)); p.set(q.x, 0.1, q.z) }
+      if (!cast) return null
+      const p = new THREE.Vector3(), { city, l, hand, tower } = cast
+      if ('cell' in what) { const h = city.at(what.cell); if (h) city.over(h, 0.9, p); else city.point(what.cell, 0.3, p) }
+      else if ('building' in what) { const h = city.houses.get(what.building); if (!h) return null; city.over(h, 0.95, p) }
+      else if ('sector' in what) { const q = polar(RAIL, angleOf(l, what.sector)); p.set(q.x, 0.1, q.z) }
       else if ('ring' in what) { const q = polar(l.inner + (what.ring + 0.5) * l.depth, Math.PI * 0.75); p.set(q.x, 0.1, q.z) }
-      else if ('hand' in what) { const q = polar(l.outer * 0.9, handAngle); p.set(q.x, 1.5, q.z) }
-      else p.set(0, 2, 0)
+      else if ('hand' in what) hand.basket(p)
+      else p.set(0, tower.height, 0)
       const s = stage.project(p)
       return s.visible ? { x: s.x, y: s.y } : null
     },
     visible(on) { world.visible = on && !!game.view.run; stage.invalidate() },
   }
-  return dial
 }
