@@ -28,6 +28,14 @@ export const signed = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + num(Ma
 export const coilsText = (n: number) => `${n} ${plural(n, 'виток', 'витка', 'витков')}`
 export const turnsText = (n: number) => `${n} ${plural(n, 'оборот', 'оборота', 'оборотов')}`
 
+/** Картинки экранов подтягиваются в фоне по три, чтобы первый экран награды или книга открылись сразу целиком. */
+export function preload() {
+  const files = ['card-watch', 'card-watch-copper', 'card-watch-silver', 'stand', 'door', 'logo', 'panel', 'button', 'tip', 'heart', 'book', 'win', 'lose',
+    ...content.buildings.map((b) => `thumbs/${b.id}`), ...content.gears.map((g) => `icons/gear-${g.id}`), ...content.signs.map((s) => `icons/sign-${s.id}`), ...content.hourRules.map((r) => `icons/hour-${r.id}`), ...content.rewards.map((r) => `icons/reward-${r.id}`), ...content.goods.map((g) => `icons/${g.id}`)]
+  const next = () => { const f = files.shift(); if (!f) return; const im = new Image(); im.onload = im.onerror = next; im.src = picture(f) }
+  window.setTimeout(() => { next(); next(); next() }, 1500)
+}
+
 /** Цена на ценнике: число и виток. Бесплатное так и подписано. */
 export const cost = (n: number) => h('span', { class: 'cost' }, n > 0 ? [String(n), icon('coil')] : 'даром')
 

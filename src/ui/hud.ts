@@ -12,7 +12,7 @@ import { openPause, openResult } from './pause.ts'
 import { over, pin, pop, rectOf, refusal, send } from './fly.ts'
 import { buildingTip, hourText, signTip } from './info.ts'
 import { createCounter, createKey, createMoon, createShaft, createSpring, createStand, createTools, createTray } from './instruments.ts'
-import { chimeText, hourDef, icon, kick, signed } from './kit.ts'
+import { chimeText, hourDef, icon, kick, preload, signed } from './kit.ts'
 import { Screens } from './screens.ts'
 import { defineTerms, hideTip, rich, showTip, type Place } from './tip.ts'
 import './look.css'
@@ -49,7 +49,6 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     if (!run || !view.rules) { hover(view); return }
     Object.assign(now, { coins: run.coins, earned: 0, chime: 1, coils: run.coils })
     for (const part of [counter, moon, spring, tools, tray, stand, shaft, key]) part.sync(view)
-    counter.forecast(view.forecast && !view.forecast.hidden ? view.forecast.coins : null)
     choice.sync(view)
     hover(view)
   }
@@ -60,8 +59,10 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     const p = view.preview, f = view.forecast
     tryLabel(view)
     if (view.playing || !view.run) { spend(0); return }
-    if (p?.ok && !(view.tool === null)) { key.show(p.forecast, f); spend(p.coils) }
-    else { key.show(f, null); spend(0) }
+    const trying = p?.ok && view.tool ? p : null, soon = trying?.forecast ?? f
+    key.show(soon, trying && f)
+    spend(trying?.coils ?? 0)
+    counter.forecast(soon && !soon.hidden ? soon.coins : null)
     cellTip(view)
   }
   function tryLabel(view: View) {
@@ -169,20 +170,27 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     const run = view.run
     if (!run || (run.phase !== 'won' && run.phase !== 'lost')) return
     const fresh = view.profile.systems.filter((s) => !known.includes(s))
-    window.setTimeout(() => openResult(game, screens, run, { rubies: gain, fresh, gaveUp: run.phase === 'lost' && !short }, menu.setup, menu.open), settings.calm ? 0 : 500)
+    window.setTimeout(() => openResult(game, screens, run, { rubies: gain, fresh, gaveUp: run.phase === 'lost' && !short }, menu.setup), settings.calm ? 0 : 500)
   }
   /** Сколько оборотов оставалось перед запуском: во время показа view уже говорит о следующем ходе. */
   let left = 3
+  /** Был ли забег: из него выходят на стол часовщика. */
+  let playing = false
 
   function change(view: View, why: Change) {
     if (why === 'profile') { menu.refresh(); finish(view) }
-    if (why === 'run' && view.run) menu.close()
+    if (why === 'run') {
+      if (view.run) menu.close()
+      else if (playing) menu.open()
+      playing = !!view.run
+    }
     if (why === 'hover' || why === 'tool' || why === 'chain') { if (why === 'tool' && view.run && !view.playing) { tray.tool(view); tools.sync(view); choice.sync(view) } hover(view); return }
     if (view.playing) { hideTip(); hover(view); key.turning(true); tools.sync(view); return }
     sync(view)
     if (view.run && view.rules) left = view.rules.turnsPerHour - view.run.turn + 1
   }
   game.on(change)
+  preload()
 
   // ── клавиши ──
   const finished = () => game.view.run?.phase === 'won' || game.view.run?.phase === 'lost'

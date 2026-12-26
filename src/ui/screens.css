@@ -60,10 +60,10 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .thing{pointer-events:none;transform-origin:var(--ox) var(--oy)}
 /* Предмет вырезан из той же картинки: при наведении он приподнимается со стола. */
 .thing-cut{pointer-events:auto;background:url(/ui/table.webp) center/100% 100%;opacity:0;transition:opacity .15s}
-.thing::before{content:"";position:absolute;left:var(--ox);top:var(--oy);width:38%;aspect-ratio:1;translate:-50% -50%;background:radial-gradient(circle,#ffc76688,#ffc76600 68%);opacity:0;transition:opacity .25s}
+.thing::before{content:"";position:absolute;left:var(--ox);top:var(--oy);width:38%;aspect-ratio:1;translate:-50% -50%;background:radial-gradient(circle,#ffc76666,#ffc76600 68%);opacity:0;transition:opacity .25s}
 .at-clock::before{width:62%}
 .thing-name{position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;pointer-events:auto;display:flex;align-items:center;gap:.6rem;padding:.35rem 1.5rem .5rem;font:400 max(19px,1.9rem)/1.1 var(--title);white-space:nowrap;transition:scale .15s,background .15s}
-.at-clock .thing-name{font-size:max(22px,2.5rem);padding:.5rem 2.2rem .7rem}
+.at-clock .thing-name{font-size:max(22px,2.5rem);padding:.5rem 2.2rem .7rem;flex-direction:column;gap:.05rem}
 .thing-name small{font-size:.62em;color:#7b5a2a;font-family:'Alegreya Sans',sans-serif}
 .rubies{display:inline-flex;align-items:center;gap:.15rem;color:#a01238}
 .thing:hover .thing-cut,.thing:focus-visible .thing-cut{opacity:1}

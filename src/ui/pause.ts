@@ -42,10 +42,11 @@ const NEW: Record<System, [string, string, string]> = {
 }
 
 /** Итог: праздник или снег, рубины, рекорды и то, что открылось. */
-export function openResult(game: Game, screens: Screens, run: RunState, o: { rubies: number; fresh: readonly System[]; gaveUp: boolean }, again: () => void, toMenu: () => void) {
+export function openResult(game: Game, screens: Screens, run: RunState, o: { rubies: number; fresh: readonly System[]; gaveUp: boolean }, again: () => void) {
   const { rubies, fresh } = o, won = run.phase === 'won', s = run.stats, best = s.bestBuilding, rule = run.plan.rules[0], lack = Math.max(0, run.plan.payment - run.coins)
   const fact = (pic: Node, label: string, value: string) => h('div', { class: 'fact' }, pic, h('span', null, label), h('b', null, value))
-  const leave = (then: () => void) => () => { screens.close(node); game.leave(); then() }
+  // Выход из забега сам открывает стол часовщика.
+  const leave = (then?: () => void) => () => { screens.close(node); game.leave(); then?.() }
   const node: HTMLElement = h('div', { class: `result ${won ? 'won' : 'lost'}` },
     h('div', { class: 'result-box' },
       h('h2', null, won ? 'Башня покорена' : 'Часы остановились'),
@@ -56,7 +57,7 @@ export function openResult(game: Game, screens: Screens, run: RunState, o: { rub
         best && fact(thumb(best.id), 'Лучшее здание', `${buildingDef(best.id).name}, ${num(best.coins)}`),
         fact(icon('done'), 'Оплачено часов', `${s.hoursPaid} из ${run.road.length}`)),
       fresh.length > 0 && h('div', { class: 'result-new' }, h('span', null, 'Открылось:'), fresh.map((id) => { const [pic, name, text] = NEW[id]; return h('span', { class: 'plate' }, icon(pic), h('b', null, name), h('small', null, text)) })),
-      h('div', { class: 'result-foot' }, brass('К столу часовщика', leave(toMenu), 'big', 'close'), brass('Ещё забег', leave(() => { toMenu(); again() }), 'big', 'key')),
+      h('div', { class: 'result-foot' }, brass('К столу часовщика', leave(), 'big', 'close'), brass('Ещё забег', leave(again), 'big', 'key')),
       h('small', { class: 'seed' }, `Зерно забега: ${run.setup.seed}`)))
   screens.show(node, { closable: false })
   return node

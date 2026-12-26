@@ -14,7 +14,7 @@ import { rich, tip } from './tip.ts'
 /** Контуры предметов на картинке стола, в её точках (1672×941). По ним предмет подсвечивается и ловит мышь. */
 const W = 1672, H = 941
 const OUTLINES = {
-  clock: '800,135 790,110 808,98 826,104 830,78 872,64 915,78 922,104 945,118 950,150 935,158 990,185 1040,235 1075,290 1097,360 1100,420 1085,500 1055,565 1015,618 1020,690 1000,700 950,678 880,702 800,712 715,702 640,678 600,708 575,705 580,630 600,626 545,565 510,490 497,410 505,340 530,275 575,215 640,168 720,142',
+  clock: '800,136 792,126 793,112 806,102 824,106 828,82 845,69 872,65 900,69 917,82 922,104 938,110 949,126 948,146 940,156 940,159 967,174 993,193 1017,214 1038,237 1056,263 1071,291 1082,321 1090,351 1096,394 1098,434 1093,474 1083,513 1068,550 1047,584 1002,618 1018,634 1016,652 1003,662 1004,676 1019,688 1012,698 996,696 975,680 948,678 939,677 901,694 861,705 820,710 778,710 737,705 697,694 659,677 655,680 625,684 603,706 578,706 576,692 592,678 592,662 578,650 578,636 592,628 570,608 545,576 530,550 517,527 505,497 499,466 498,435 501,403 507,372 517,343 530,315 545,289 563,265 583,243 604,222 627,203 651,187 676,171 703,160 731,150 759,143',
   key: '768,820 880,778 940,765 943,742 965,735 1000,750 1018,735 1020,705 1060,688 1130,688 1165,710 1172,750 1207,785 1210,820 1180,857 1120,863 1060,847 1035,817 985,817 905,847 800,879 770,852',
   box: '1238,293 1480,307 1497,315 1492,400 1478,480 1465,490 1462,580 1412,668 1395,668 1113,640 1110,535 1135,528 1178,470 1180,440 1205,320',
   book: '6,560 30,533 65,523 320,498 345,501 370,533 514,680 514,700 499,708 499,740 519,757 517,778 180,849 153,832 83,722 8,592',
@@ -26,16 +26,21 @@ export interface MenuParts { heart(): void; book(): void; settings(): void }
 
 export function createMenu(game: Game, screens: Screens, open: MenuParts) {
   let el: HTMLElement | null = null
-  const start = (setup: Parameters<Game['newRun']>[0]) => { close(); game.newRun(setup) }
+  /** Начатый забег один: новый его стирает, поэтому сначала спрашиваем. done закрывает экран, с которого начали. */
+  const start = (setup: Parameters<Game['newRun']>[0], done = () => {}) => {
+    const go = () => { done(); close(); game.newRun(setup) }
+    if (game.saved) confirm('Начать заново?', 'Начатый забег пропадёт.', go)
+    else go()
+  }
   function close() { if (el) { const e = el; el = null; screens.close(e) } }
 
   /** Предмет на столе. at: где висит табличка, в долях картинки. */
-  function thing(name: Thing, label: string, at: [number, number], act: () => void, o: { note?: Node | string | false; about?: string; sound?: string; locked?: string } = {}) {
+  function thing(name: Thing, label: string, at: [number, number], act: () => void, o: { note?: Node | false; about?: string; sound?: string; locked?: string } = {}) {
     const points = OUTLINES[name].split(' ').map((p) => p.split(',').map(Number) as [number, number])
     const cut = h('span', { class: 'thing-cut', style: { 'clip-path': `polygon(${points.map(([x, y]) => `${((x / W) * 100).toFixed(2)}% ${((y / H) * 100).toFixed(2)}%`).join(',')})` } })
     const cx = points.reduce((s, p) => s + p[0], 0) / points.length, cy = points.reduce((s, p) => s + p[1], 0) / points.length
     const b = h('button', { class: `thing at-${name}`, 'aria-disabled': String(!!o.locked), 'data-sound': o.sound ?? 'open', style: { '--ox': `${(cx / W) * 100}%`, '--oy': `${(cy / H) * 100}%`, '--x': `${at[0] * 100}%`, '--y': `${at[1] * 100}%` }, onclick: () => { if (!o.locked) act() } },
-      cut, h('span', { class: 'plate thing-name' }, o.locked && icon('lock'), h('span', null, label), o.note || null))
+      cut, h('span', { class: 'plate thing-name' }, o.locked && icon('lock'), h('span', null, label), o.note))
     if (o.locked || o.about) tip(b.querySelector<HTMLElement>('.thing-name')!, () => ({ title: label, text: o.locked ?? o.about! }))
     return b
   }
@@ -51,7 +56,7 @@ export function createMenu(game: Game, screens: Screens, open: MenuParts) {
       saved
         ? thing('clock', 'Продолжить забег', [0.478, 0.735], () => { close(); game.resume() }, { note: h('small', null, `${towerDef(saved.setup.tower).name}, час ${saved.hour}`) })
         : thing('clock', first ? 'Начать игру' : 'Новый забег', [0.478, 0.735], fresh),
-      saved && thing('key', 'Новый забег', [0.605, 0.945], () => (first ? confirm('Начать заново?', 'Текущий забег пропадёт.', fresh) : setup())),
+      saved && thing('key', 'Новый забег', [0.605, 0.945], fresh),
       thing('box', 'Сердце башни', [0.775, 0.735], open.heart, { note: heart && h('span', { class: 'rubies' }, icon('ruby'), num(p.rubies)), locked: heart ? undefined : 'Сердце башни заведётся после первого забега.' }),
       thing('book', 'Справочник', [0.155, 0.915], open.book),
       thing('metronome', 'Настройки', [0.925, 0.875], open.settings)))
@@ -76,8 +81,7 @@ export function createMenu(game: Game, screens: Screens, open: MenuParts) {
     const body = h('div', { class: 'setup-body' }), go = brass('Завести часы', () => {
       const choice: RunChoice = { tower: pick.tower, hand: pick.hand, guilds: [pick.guilds[0]!, pick.guilds[1]!], step: pick.step }
       try { localStorage.setItem('kuranty.setup', JSON.stringify(choice)) } catch { /* без хранилища выбор просто не запомнится */ }
-      screens.close(node)
-      start(layouts ? { ...choice, seed: layouts.seed, signs: layouts.layouts[layout] } : choice)
+      start(layouts ? { ...choice, seed: layouts.seed, signs: layouts.layouts[layout] } : choice, () => screens.close(node))
     }, 'big', 'key')
     const node: HTMLElement = h('div', { class: 'setup' }, h('h2', { class: 'logo-plate' }, 'Собери часы'), body, h('div', { class: 'setup-foot' }, h('button', { class: 'link', 'data-sound': 'close', onclick: () => screens.close(node) }, 'Вернуться к столу'), go))
 
