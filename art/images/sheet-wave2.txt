@@ -1,0 +1,19 @@
+Style: antique luxury clock workshop, a cozy toy town living inside a clock face. Warm cream enamel with fine hairline cracks, worn polished brass with soft specular highlights, deep navy blue velvet, dark mahogany. Chunky stylized shapes, hand-painted 3D game render look, soft key light from the upper left, warm golden glow, gentle ambient occlusion, clean readable silhouette. Palette: navy #141B4D, enamel #F4EAD2, brass #C6973F, highlight #F0CB73, warm light #FFC766. No text, no letters, no numbers, no watermark, no people.
+Square image. Sprite sheet, 4x4 grid of equal square cells, exactly 16 items, one item per cell, each item centered in its own cell and filling about 78% of the cell, generous even empty padding between items, nothing touches or crosses a cell border, no grid lines, no frames, no background plates. Fully transparent background, crisp clean edges, no glow or halo around items, no cast shadow on the background. These are small game icons: bold chunky silhouettes, few big details, strong value contrast, readable at 32 pixels.
+Items in reading order, row by row:
+1. guild seal of LUNATICS: a round midnight-blue enamel medallion with a brass rim, a cream crescent moon and one golden star in the middle
+2. guild seal of SMUGGLERS: a round crimson enamel medallion with a brass rim, a small dark lantern half covered by a black carnival mask in the middle
+3. a DREAM: one small fluffy pale-violet cloud with three tiny golden stars on it
+4. a glowing pale moonstone, smooth oval gem in a thin silver setting
+5. one old worn copper penny, thick, with a plain wreath embossed on it
+6. a folded paper receipt with a red wax seal and a few plain ink lines without letters
+7. a round brass lens on a short stand with one bright golden sunbeam passing through it
+8. a navy velvet pocket turned inside out with a hole in it
+9. a silver lock pick: thin bent metal hook with a ring handle
+10. a white goose quill pen lying across a small sheet of blue blueprint paper
+11. a wooden bobbin tightly wound with bright copper wire
+12. blacksmith tongs holding a glowing orange-hot bar of steel
+13. a small brass hand-crank dynamo with one blue electric spark between two rods
+14. a brass clock hand covered with hanging icicles and frost
+15. a clenched brass statue fist gripping a gold coin
+16. a night watchman's lantern in front of a small closed iron gate

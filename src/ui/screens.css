@@ -61,9 +61,9 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 /* Предмет вырезан из той же картинки: при наведении он приподнимается со стола. */
 .thing-cut{pointer-events:auto;background:url(/ui/table.webp) center/100% 100%;opacity:0;transition:opacity .15s}
 .thing::before{content:"";position:absolute;left:var(--ox);top:var(--oy);width:38%;aspect-ratio:1;translate:-50% -50%;background:radial-gradient(circle,#ffc76688,#ffc76600 68%);opacity:0;transition:opacity .25s}
-.clock::before{width:62%}
+.at-clock::before{width:62%}
 .thing-name{position:absolute;left:var(--x);top:var(--y);translate:-50% -50%;pointer-events:auto;display:flex;align-items:center;gap:.6rem;padding:.35rem 1.5rem .5rem;font:400 max(19px,1.9rem)/1.1 var(--title);white-space:nowrap;transition:scale .15s,background .15s}
-.clock .thing-name{font-size:max(22px,2.5rem);padding:.5rem 2.2rem .7rem}
+.at-clock .thing-name{font-size:max(22px,2.5rem);padding:.5rem 2.2rem .7rem}
 .thing-name small{font-size:.62em;color:#7b5a2a;font-family:'Alegreya Sans',sans-serif}
 .rubies{display:inline-flex;align-items:center;gap:.15rem;color:#a01238}
 .thing:hover .thing-cut,.thing:focus-visible .thing-cut{opacity:1}
@@ -74,7 +74,7 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .thing:active:not([aria-disabled=true]) .thing-name{scale:.98}
 .thing:focus-visible{outline:none}
 .thing[aria-disabled=true] .thing-name{filter:brightness(.72) saturate(.6)}
-.clock .thing-name{animation:calls 2.6s ease-in-out infinite}
+.at-clock .thing-name{animation:calls 2.6s ease-in-out infinite}
 @keyframes calls{50%{box-shadow:0 0 1.8rem #ffc766cc,0 .15rem .4rem #0009}}
 
 .ask{display:grid;place-items:center;background:#070a1fcc}
@@ -100,7 +100,7 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .pick.on{background:radial-gradient(ellipse at 50% 35%,#ffc76655,#ffc7660d 75%);box-shadow:inset 0 0 0 .14rem #e9b95a}
 .pick.on b{color:#ffe28a}
 .pick[aria-disabled=true]>*:not(.locked){filter:brightness(.35) saturate(.4)}
-.locked{position:absolute;left:50%;top:38%;translate:-50% -50%;width:2.6rem;height:2.6rem}
+.pick .ic.locked{position:absolute;left:50%;top:38%;translate:-50% -50%;width:2.6rem;height:2.6rem}.pick.step .ic.locked{top:50%;width:2.1rem;height:2.1rem}
 .tower{width:13.5rem}.tower-dial{position:relative;width:10.5rem;height:10.5rem}.tower-dial svg{width:100%;height:100%;filter:drop-shadow(0 .3rem .4rem #000a)}
 .tower-dial .thumb{position:absolute;left:19%;top:2%;width:62%;height:74%;object-fit:contain;filter:drop-shadow(0 .3rem .3rem #0009)}
 .hand{width:7.4rem;padding-inline:.2rem}.hand .thumb{width:6.8rem;height:8.2rem;object-fit:contain;scale:1.35}
@@ -198,16 +198,23 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 
 /* ── итог забега ── */
 .result{background:#070a1f center/cover}
-.result::before{content:"";position:absolute;inset:0;background:linear-gradient(#070a1f00 38%,#070a1fd0 58%,#070a1ff2 80%)}
+.result.lost::before{content:"";position:absolute;inset:0;background:linear-gradient(#070a1f00 38%,#070a1fd0 58%,#070a1ff2 80%)}
 .result.won{background-image:url(/ui/win.webp)}.result.lost{background-image:url(/ui/lose.webp)}
 .result-box{position:absolute;left:0;right:0;bottom:2.6rem;display:grid;justify-items:center;gap:.55rem;text-shadow:0 .1rem .4rem #000}
 .result h2{font-size:max(32px,4.2rem);color:#ffe7ae;animation:gift .6s backwards}.result.lost h2{color:#cfe2ff}
 .result-sub{font-size:max(16px,1.5rem)}
 .result-row{display:flex;align-items:stretch;gap:2.4rem;margin:.3rem 0}
-.fact,.result-rubies{display:grid;justify-items:center;align-content:end;gap:.1rem;font-size:var(--s);color:#c9cfee;animation:gift .5s .25s backwards}
+.fact{display:grid;justify-items:center;align-content:end;gap:.1rem;font-size:var(--s);color:#c9cfee;animation:gift .5s .25s backwards}
 .fact .ic,.fact .thumb{width:4rem;height:4rem;object-fit:contain}.fact b{font:400 max(18px,1.8rem)/1.1 var(--title);color:#fff}
-.result-rubies .ic{width:5rem;height:5rem}.result-rubies b{font:400 max(26px,3.2rem)/1 var(--title);color:#ff8fa9}
+.rubies-won .ic{width:4.8rem;height:4.8rem}.rubies-won b{font-size:max(26px,2.9rem);line-height:.8;color:#ff9db4}
 .result-new{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.8rem;max-width:104rem;font:400 max(17px,1.6rem)/1.1 var(--title);animation:gift .5s .5s backwards}
 .result-new .plate{display:grid;grid-template-columns:auto auto;align-items:center;column-gap:.5rem;padding:.3rem 1rem .4rem .5rem;text-shadow:none;max-width:27rem}.result-new .plate .ic{grid-row:span 2;width:3.2rem;height:3.2rem}
 .result-new b{font-weight:400}.result-new small{font:400 var(--s)/1.15 'Alegreya Sans',sans-serif;color:#6b5530}
 .result-foot{display:flex;gap:1.6rem;margin-top:.4rem}
+
+/* ── объявление часа: табличка съезжает сверху и сама уходит ── */
+.news{position:absolute;left:50%;top:.8rem;translate:-50% -12rem;display:flex;align-items:center;gap:1.1rem;max-width:46rem;padding:1rem 2.2rem 1.1rem;color:var(--ink);pointer-events:none;transition:translate .4s cubic-bezier(.3,1.25,.5,1)}
+.news.on{translate:-50% 0}
+.news>.ic{width:4.6rem;height:4.6rem}
+.news b{display:block;font:400 max(20px,2.1rem)/1.1 var(--title)}
+.news .news-pay{display:inline-flex;align-items:center;gap:.25rem;font-weight:700}

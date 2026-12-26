@@ -2,19 +2,19 @@
 import type { Change, Dial, Game, Ui, View } from '../app/contract.ts'
 import { onSettings, set, settings } from '../app/settings.ts'
 import { refusals, terms } from '../content/words.ts'
-import type { Anchor, GameEvent, Source, System } from '../core/types.ts'
+import type { Anchor, Cell, GameEvent, Source, System } from '../core/types.ts'
 import { openBook } from './book.ts'
 import { createChoice } from './choice.ts'
-import { h } from './dom.ts'
+import { h, num } from './dom.ts'
 import { openHeart } from './heart.ts'
 import { createMenu } from './menu.ts'
 import { openPause, openResult } from './pause.ts'
 import { over, pin, pop, rectOf, refusal, send } from './fly.ts'
-import { buildingTip, signTip } from './info.ts'
+import { buildingTip, hourText, signTip } from './info.ts'
 import { createCounter, createKey, createMoon, createShaft, createSpring, createStand, createTools, createTray } from './instruments.ts'
-import { chimeText, icon, kick, signed } from './kit.ts'
+import { chimeText, hourDef, icon, kick, signed } from './kit.ts'
 import { Screens } from './screens.ts'
-import { defineTerms, hideTip, showTip, type Place } from './tip.ts'
+import { defineTerms, hideTip, rich, showTip, type Place } from './tip.ts'
 import './look.css'
 import './hud.css'
 import './screens.css'
@@ -31,7 +31,8 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   const hud = h('div', { class: 'hud off' }, counter.el, moon.el, shaft.el, stand.el, h('div', { class: 'corner bl' }, spring.el, tools.el), tray.el, key.el)
   const choice = createChoice(game, screens, hud)
   const menu = createMenu(game, screens, { heart: () => openHeart(game, screens), book, settings: pause })
-  const label = h('div', { class: 'plate try' })
+  const label = h('div', { class: 'plate try' }), news = h('div', { class: 'framed news' })
+  hud.append(news)
   over.append(label)
   root.append(hud, over)
   onSettings((s) => document.documentElement.classList.toggle('calm', s.calm))
@@ -54,7 +55,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   }
 
   // ── примерка и подсказка над зданием ──
-  let wait = 0
+  let wait = 0, muted: Cell | null = null
   function hover(view: View) {
     const p = view.preview, f = view.forecast
     tryLabel(view)
@@ -80,10 +81,20 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     clearTimeout(wait)
     const c = view.hover, run = view.run
     hideTip(dial)
-    if (!c || !run || view.tool || view.playing || screens.open) return
+    if (c !== muted) muted = null
+    if (!c || !run || view.tool || view.playing || screens.open || muted) return
     const b = run.rings[c.ring]?.[c.sector], sign = run.signs[c.sector] ?? null
     if (!b && !sign) return
     wait = window.setTimeout(() => { const at = dial.place({ cell: c }); if (at) showTip(b ? buildingTip(b, view.forecast, sign) : signTip(sign!), at, dial) }, 220)
+  }
+
+  /** Новый час или спасённая плата: табличка сверху, которая уходит сама. */
+  let gone = 0
+  function announce(pic: string, title: string, ...text: (Node | string)[]) {
+    news.replaceChildren(icon(pic), h('div', null, h('b', null, title), h('p', null, text)))
+    news.classList.add('on')
+    clearTimeout(gone)
+    gone = window.setTimeout(() => news.classList.remove('on'), 3400)
   }
 
   // ── журнал ──
@@ -129,6 +140,8 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
         break
       case 'grow': if (!quiet) { wink(e.source); pop('+' + e.amount, dial.place({ building: e.uid }), 'growth', 'growth') } break
       case 'react': if (!quiet) wink(e.source); break
+      // Только что поставленное здание не рассказывает о себе, пока мышь не ушла с участка.
+      case 'built': case 'leveled': muted = game.view.hover; break
       case 'offers': tray.deal(); break
       case 'gearAdded': { const el = shaft.gear(e.gear.uid); if (el) kick(el, 'fresh'); break }
       case 'noon':
@@ -138,7 +151,16 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
         break
       case 'paid': counter.coins(e.early ? 0 : Math.max(0, now.coins - e.payment)); if (!quiet) { kick(counter.sign, 'swing'); send('coin', rectOf(counter.sign), dial.place({ tower: true }) ?? rectOf(counter.sign), 7, () => {}) } break
       case 'won': case 'lost': gain = e.rubies; known = [...game.view.profile.systems]; break
-      case 'short': short = true; if (!quiet) kick(counter.sign, 'shake'); break
+      case 'hour': {
+        const rule = e.plan.rules[0], pay = h('span', { class: 'news-pay' }, 'Плата ', icon('coin'), num(e.plan.payment), '.')
+        if (e.hour > 1) announce(rule ? `hour-${rule}` : 'moon-full', rule ? `Час ${e.hour}: ${e.plan.rules.map((r) => hourDef(r).name.toLowerCase()).join(' и ')}` : `Час ${e.hour}`, ...e.plan.rules.flatMap((r) => [...rich(hourText(r)), ' ']), pay)
+        break
+      }
+      case 'short':
+        short = true
+        if (!quiet) kick(counter.sign, 'shake')
+        if (e.delayed) announce('gear-fuse', 'Запасная пружина сработала', 'Башня подождёт ещё один оборот.')
+        break
     }
   }
   /** Забег решён, профиль уже получил рубины: показываем итог. */
@@ -163,10 +185,21 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   game.on(change)
 
   // ── клавиши ──
-  screens.onEscape = () => { if (!game.drop()) pause() }
+  const finished = () => game.view.run?.phase === 'won' || game.view.run?.phase === 'lost'
+  screens.onEscape = () => { if (!game.drop() && !finished()) pause() }
+  // Правая кнопка снимает выбор, пустая рука открывает паузу. Шестерня на валу снимается сама.
+  addEventListener('contextmenu', (e) => {
+    e.preventDefault()
+    if (!game.view.run || (e.target as Element).closest?.('.seats .gear') || (screens.open && !game.view.tool)) return
+    screens.onEscape()
+  }, true)
+  // Щёлкнутый прибор не держит фокус: иначе пробел нажмёт его, а не ключ.
+  hud.addEventListener('click', () => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur() })
   addEventListener('keydown', (e) => {
-    if (screens.open || !game.view.run || e.ctrlKey || e.altKey || e.metaKey) return
+    if (!game.view.run || e.ctrlKey || e.altKey || e.metaKey) return
     const ring = game.view.hoverRing, code = e.code, digit = /^(?:Digit|Numpad)([0-4])$/.exec(code)
+    // Награду и створку тоже можно взять цифрой.
+    if (screens.open) { if (digit && digit[1] !== '0' && !e.repeat && choice.showing(screens.top)) choice.take(Number(digit[1]) - 1); return }
     if (code === 'Tab') { e.preventDefault(); game.showChain(true); return }
     if (e.repeat) { if (code === 'Space') e.preventDefault(); return }
     if (digit) game.pick(digit[1] === '0' ? 'pocket' : Number(digit[1]) - 1)

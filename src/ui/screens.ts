@@ -6,7 +6,7 @@ interface Entry { el: HTMLElement; back: Element | null; closable: boolean; onCl
 export class Screens {
   private readonly stack: Entry[] = []
   private readonly root: HTMLElement
-  /** Что делать по Esc, когда открытых экранов нет: обычно пауза. */
+  /** Что делать по Esc, когда закрывать нечего: обычно пауза. */
   onEscape: () => void = () => {}
 
   constructor(root: HTMLElement) {
@@ -14,11 +14,12 @@ export class Screens {
     addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return
       const top = this.stack.at(-1)
-      if (!top) this.onEscape()
-      else if (top.closable) this.close()
+      if (top?.closable) this.close()
+      else this.onEscape()
     })
   }
   get open() { return this.stack.length > 0 }
+  get top() { return this.stack.at(-1)?.el ?? null }
 
   show(el: HTMLElement, o: { closable?: boolean; onClose?: () => void } = {}) {
     hideTip()

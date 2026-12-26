@@ -56,6 +56,9 @@ export function createChoice(game: Game, screens: Screens, hud: HTMLElement) {
   }
   return {
     doors: () => el?.querySelector('.doors') ?? null,
+    showing: (top: HTMLElement | null) => !!el && el === top && !el.classList.contains('held'),
+    /** Взять предмет по номеру: так же, как щелчком. */
+    take: (i: number) => el?.querySelectorAll<HTMLElement>('button.gift, .door, .master .brass')[i]?.click(),
     sync(v: View) {
       const c = v.playing ? null : v.choice, held = v.tool?.type
       const inHand = held === 'blueprint' || held === 'sign' || held === 'master'

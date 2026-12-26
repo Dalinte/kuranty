@@ -21,6 +21,7 @@ export class Guide {
   private frame = 0
   private readonly bubble = h('div', { class: 'hint', role: 'status' })
   private readonly ring = h('div', { class: 'spot' })
+  private readonly line = h('div', { class: 'lead' })
   private readonly seen: Set<string>
   private readonly save: (seen: string[]) => void
 
@@ -46,26 +47,37 @@ export class Guide {
     this.hide()
     window.setTimeout(() => this.next(), 260)
   }
-  private hide() { cancelAnimationFrame(this.frame); this.bubble.classList.remove('on'); this.ring.classList.remove('on') }
+  private hide() { cancelAnimationFrame(this.frame); for (const el of [this.bubble, this.ring, this.line]) el.classList.remove('on') }
   private next() {
     if (this.now) return
     const step = (this.now = this.queue.shift() ?? null)
     if (!step) return
     this.bubble.replaceChildren(h('p', null, rich(step.text)), ...(step.until ? [] : [h('button', { class: 'hint-ok', onclick: () => this.done() }, 'Понятно')]))
     this.ring.classList.toggle('dim', !!step.spot)
-    document.body.append(this.ring, this.bubble)
+    document.body.append(this.line, this.ring, this.bubble)
     const follow = () => {
       this.frame = requestAnimationFrame(follow)
       const p = step.at()
       this.bubble.classList.toggle('on', !!p)
       this.ring.classList.toggle('on', !!p)
-      if (!p) return
-      const w = p.w ?? 0, hgt = p.h ?? 0, bw = this.bubble.offsetWidth, bh = this.bubble.offsetHeight
-      // У точки на циферблате над участком висит метка примерки, пузырь стоит выше неё.
-      const gap = w ? 26 : innerHeight * 0.085
-      const above = p.y - bh - gap > 8, x = Math.max(12, Math.min(innerWidth - bw - 12, p.x + w / 2 - bw / 2)), y = above ? p.y - bh - gap : Math.min(innerHeight - bh - 12, p.y + hgt + gap)
-      this.bubble.dataset.side = above ? 'top' : 'bottom'
-      this.bubble.style.setProperty('--tail', `${Math.max(24, Math.min(bw - 24, p.x + w / 2 - x))}px`)
+      if (!p) { this.line.classList.remove('on'); return }
+      const w = p.w ?? 0, hgt = p.h ?? 0, bw = this.bubble.offsetWidth, bh = this.bubble.offsetHeight, W = innerWidth, H = innerHeight
+      let x: number, y: number
+      this.line.classList.toggle('on', !w)
+      if (w) {
+        const gap = 26, above = p.y - bh - gap > 8
+        x = Math.max(12, Math.min(W - bw - 12, p.x + w / 2 - bw / 2)); y = above ? p.y - bh - gap : Math.min(H - bh - 12, p.y + hgt + gap)
+        this.bubble.dataset.side = above ? 'top' : 'bottom'
+        this.bubble.style.setProperty('--tail', `${Math.max(24, Math.min(bw - 24, p.x + w / 2 - x))}px`)
+      } else {
+        // Точка на циферблате: записка лежит на поле сбоку и не закрывает город, к участку от неё идёт линия.
+        const full = !!document.querySelector('.stand:not(.none)'), right = p.x > W / 2 && !full
+        x = right ? W - bw - 12 : 12; y = Math.max(H * (full ? 0.44 : 0.31), Math.min(H * (right ? 0.66 : 0.75) - bh, p.y - bh / 2))
+        const fx = right ? x : x + bw, fy = y + bh / 2, dx = p.x - fx, dy = p.y - fy
+        this.bubble.dataset.side = 'none'
+        this.line.style.transform = `translate(${fx}px, ${fy}px) rotate(${Math.atan2(dy, dx)}rad)`
+        this.line.style.width = `${Math.max(0, Math.hypot(dx, dy) - 12)}px`
+      }
       this.bubble.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`
       Object.assign(this.ring.style, { left: `${p.x - 8}px`, top: `${p.y - 8}px`, width: `${w + 16}px`, height: `${hgt + 16}px` })
     }

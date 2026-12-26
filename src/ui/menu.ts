@@ -34,7 +34,7 @@ export function createMenu(game: Game, screens: Screens, open: MenuParts) {
     const points = OUTLINES[name].split(' ').map((p) => p.split(',').map(Number) as [number, number])
     const cut = h('span', { class: 'thing-cut', style: { 'clip-path': `polygon(${points.map(([x, y]) => `${((x / W) * 100).toFixed(2)}% ${((y / H) * 100).toFixed(2)}%`).join(',')})` } })
     const cx = points.reduce((s, p) => s + p[0], 0) / points.length, cy = points.reduce((s, p) => s + p[1], 0) / points.length
-    const b = h('button', { class: `thing ${name}`, 'aria-disabled': String(!!o.locked), 'data-sound': o.sound ?? 'open', style: { '--ox': `${(cx / W) * 100}%`, '--oy': `${(cy / H) * 100}%`, '--x': `${at[0] * 100}%`, '--y': `${at[1] * 100}%` }, onclick: () => { if (!o.locked) act() } },
+    const b = h('button', { class: `thing at-${name}`, 'aria-disabled': String(!!o.locked), 'data-sound': o.sound ?? 'open', style: { '--ox': `${(cx / W) * 100}%`, '--oy': `${(cy / H) * 100}%`, '--x': `${at[0] * 100}%`, '--y': `${at[1] * 100}%` }, onclick: () => { if (!o.locked) act() } },
       cut, h('span', { class: 'plate thing-name' }, o.locked && icon('lock'), h('span', null, label), o.note || null))
     if (o.locked || o.about) tip(b.querySelector<HTMLElement>('.thing-name')!, () => ({ title: label, text: o.locked ?? o.about! }))
     return b
@@ -129,7 +129,7 @@ export function createMenu(game: Game, screens: Screens, open: MenuParts) {
     refresh() { if (el) el.replaceChildren(...menu().childNodes) },
     close, confirm,
     setup,
-    heart: () => el?.querySelector('.box .thing-name') ?? null,
+    heart: () => el?.querySelector('.at-box .thing-name') ?? null,
     steps: () => document.querySelector('.setup .steps'),
   }
 }

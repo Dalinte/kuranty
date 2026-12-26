@@ -35,7 +35,8 @@ let timer = 0, owner: unknown = null
 function put(place: Place) {
   const gap = 14, w = layer.offsetWidth, hgt = layer.offsetHeight, bw = place.w ?? 0, bh = place.h ?? 0
   let x = place.x + bw / 2 - w / 2, y = place.y - hgt - gap
-  if (y < 8) y = place.y + bh + gap
+  // Приборы верхней половины рассказывают о себе снизу: так подсказка не закрывает соседний прибор.
+  if (y < 8 || (bw && place.y + bh / 2 < innerHeight * 0.45)) y = place.y + bh + gap
   if (y + hgt > innerHeight - 8) { y = Math.max(8, Math.min(innerHeight - hgt - 8, place.y + bh / 2 - hgt / 2)); x = place.x + bw + gap + w > innerWidth - 8 ? place.x - w - gap : place.x + bw + gap }
   // Пузырь обучения говорит о том же предмете: подсказка отходит в сторону и не закрывает его.
   const hint = document.querySelector('.hint.on')?.getBoundingClientRect()
@@ -80,5 +81,6 @@ export function tip(el: HTMLElement, make: () => Tip | null, delay = 140) {
   el.addEventListener('pointerleave', () => { clearTimeout(timer); hideTip(el) })
   el.addEventListener('focus', () => { if (el.matches(':focus-visible')) open(0) })
   el.addEventListener('blur', () => hideTip(el))
-  el.addEventListener('click', () => hideTip(el))
+  // Щелчок успевает раньше, чем подсказка открылась: её таймер тоже снимаем.
+  el.addEventListener('click', () => { clearTimeout(timer); hideTip(el) })
 }

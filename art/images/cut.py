@@ -20,6 +20,7 @@ SHEETS = {
     'sheet-signs': 'sign-double sign-golden sign-rusty sign-booming sign-lavish sign-winding sign-desert sign-blooming sign-mirrored sign-lucky reward-blueprint reward-sign reward-spring reward-master reward-goldGear reward-tooth',
     'sheet-hours': 'hour-cuckoo hour-lagging hour-fog hour-gust hour-hush hour-leaky hour-tight hour-short step-1 step-2 step-3 step-4 step-5 moon-full moon-half moon-new',
     'sheet-tools': 'tool-hammer tool-refresh tool-undo tool-speed tool-book tool-pause tool-drawer tag seat medallion pocket done tool-pay close tool-settings lantern',
+    'sheet-wave2': 'guild-lunatics guild-smugglers dream gear-moonstone gear-penny gear-ledger gear-sunbeam gear-emptypocket gear-lockpick gear-draft gear-bobbin gear-temper gear-dynamo hour-ice hour-miser hour-patrol',
 }
 # Одиночные предметы и ширина в игре. Полные сцены (без прозрачности) сохраняем как есть.
 SINGLE = {'card-watch': 512, 'card-watch-copper': 512, 'card-watch-silver': 512, 'counter': 760, 'moon': 560, 'spring': 512, 'key': 512, 'key-plate': 512,
