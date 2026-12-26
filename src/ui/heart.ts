@@ -75,7 +75,9 @@ export function openHeart(game: Game, screens: Screens) {
     el.addEventListener('pointerenter', () => { if (just !== s.def.id) just = ''; path(s.def, true) })
     el.addEventListener('pointerleave', () => path(s.def, false))
     // Только что купленное колесо рассказывает о себе табличкой, вторая подсказка закрыла бы механизм.
-    tip(el, () => (just === s.def.id ? null : { title: s.def.name, text: [s.def.text, reason(s.def)].filter(Boolean).join('\n') }))
+    // Она встаёт с внешней стороны и не закрывает колёса, которые надо купить раньше.
+    const up = s.def.parent ? spots.get(s.def.parent)! : null
+    tip(el, () => (just === s.def.id ? null : { title: s.def.name, text: [s.def.text, reason(s.def)].filter(Boolean).join('\n'), side: up && up.y < s.y ? 'below' : 'above' }))
     wheels.get(s.def.id)?.replaceWith(el)
     if (!el.isConnected) wall.append(el)
     wheels.set(s.def.id, el)
