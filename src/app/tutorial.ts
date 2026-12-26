@@ -14,16 +14,20 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial) {
   const guide = new Guide([...game.view.profile.hints], (seen) => host.hints(seen))
 
   function at(name: Anchor): Place | null {
-    const run = game.view.run
-    if (name === 'cell') {
-      // Мельница первого хода: участок между полем и рынком. Дальше середина разрешённых мест.
-      const free = game.view.allowed, cell = run?.revolution === 1 ? { ring: 0, sector: 3 } : free[Math.floor(free.length / 2)]
-      return cell ? dial.place({ cell }) : null
+    const { run, playing, allowed } = game.view
+    if (name !== 'hand' && name !== 'cell' && name !== 'ring' && name !== 'sign') return ui.anchor(name)
+    // Записка о городе ждёт, если город закрыт экраном или показ ещё не дошёл до стройки. Записка о стрелке, наоборот, живёт во время показа.
+    if (!run || !ui.anchor('coins') || (name === 'hand' ? !playing : playing || run.phase !== 'build')) return null
+    switch (name) {
+      case 'hand': return dial.place({ hand: true })
+      case 'ring': return dial.place({ ring: 0 })
+      case 'sign': { const sector = run.signs.findIndex(Boolean); return sector < 0 ? null : dial.place({ sector }) }
+      case 'cell': {
+        // Мельница первого хода: участок между полем и рынком. Дальше середина разрешённых мест.
+        const cell = run.revolution === 1 ? { ring: 0, sector: 3 } : allowed[Math.floor(allowed.length / 2)]
+        return cell ? dial.place({ cell }) : null
+      }
     }
-    if (name === 'hand') return dial.place({ hand: true })
-    if (name === 'ring') return dial.place({ ring: 0 })
-    if (name === 'sign') { const sector = run?.signs.findIndex(Boolean) ?? -1; return sector < 0 ? null : dial.place({ sector }) }
-    return ui.anchor(name)
   }
   const step = (l: LessonDef) => ({ id: l.id, text: l.text, at: () => at(l.at), until: l.until })
 

@@ -50,7 +50,7 @@ const run = (s: RunState, list: Command[]): RunState | null => { let x = s; for 
 function builds(s: RunState, bot: Bot, coil: number): Try | null {
   let best: Try | null = null
   const base = Math.max(20, worth(s, bot)), free = Math.max(0, rules(s).freeRotations - s.rotations)
-  const look = (list: Command[], cost: number) => { const x = run(s, list), c = list[0]!; if (!x) return; const loved = c.type === 'build' && love.has(s.offers[c.offer as number]!.id) ? 0.25 * base : s.offers[c.offer as number]?.id === once && s.hour <= 3 ? 1e6 : 0, value = worth(x, bot) - cost * coil * base + loved, t = { list, value, state: x }; if (!best || value > best.value) best = t }
+  const look = (list: Command[], cost: number) => { const x = run(s, list), c = list[0]!; if (!x) return; const id = c.type === 'build' && s.offers[c.offer as number]?.id, loved = !id ? 0 : love.has(id) ? 0.25 * base : id === once && s.hour <= 3 ? 1e6 : 0, value = worth(x, bot) - cost * coil * base + loved, t = { list, value, state: x }; if (!best || value > best.value) best = t }
   s.offers.forEach((o, offer) => {
     if (!o) return
     for (const { b, at } of spots(s)) {

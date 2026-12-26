@@ -75,7 +75,8 @@ export class Guide {
       this.line.classList.toggle('on', !w)
       if (w) {
         const gap = 26, above = p.y - bh - gap > 8
-        x = Math.max(12, Math.min(W - bw - 12, p.x + w / 2 - bw / 2)); y = above ? p.y - bh - gap : Math.min(H - bh - 12, p.y + hgt + gap)
+        // У левого края записка растёт к середине экрана и не закрывает соседние приборы.
+        x = Math.max(12, p.x + w / 2 < W * 0.4 ? p.x : 0, Math.min(W - bw - 12, p.x + w / 2 - bw / 2)); y = above ? p.y - bh - gap : Math.min(H - bh - 12, p.y + hgt + gap)
         this.bubble.dataset.side = above ? 'top' : 'bottom'
         this.bubble.style.setProperty('--tail', `${Math.max(24, Math.min(bw - 24, p.x + w / 2 - x))}px`)
       } else {

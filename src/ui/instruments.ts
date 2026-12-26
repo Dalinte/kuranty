@@ -28,19 +28,19 @@ export function createCounter(game: Game) {
   const value = h('b', null), bell = h('div', { class: 'bell' }, icon('chime'), value)
   const gain = h('span', { class: 'gain' }), price = h('span')
   const early = h('button', { class: 'early', onclick: () => game.payEarly() }, icon('tool-pay'), h('span', { class: 'early-text' }, h('b', null, 'Заплатить сразу'), h('span', null, gain, price)))
-  let payment = 1, forecast: number | null = null, last = false
+  let payment = 1, forecast: number | null = null, last = false, paid = false
 
   tip(sign, () => ({ title: 'Монеты в башне', text: `Когда обороты кончатся, башня заберёт ${num(payment)}. Лишние монеты в следующий час не переходят.` }))
   tip(bell, () => ({ title: 'Звон', text: 'Умножает монеты, которые придут после него в этом обороте. В полдень звон падает до ×1.' }))
   tip(early, () => ({ title: 'Досрочная плата', text: 'Монет уже хватает. Заплати сейчас, и вместо оставшихся оборотов получишь витки.' }))
 
   function paint() {
-    const now = coins.value, then = now + (forecast ?? 0), lack = payment - then
+    const now = coins.value, then = now + (paid ? 0 : forecast ?? 0), lack = payment - then
     fill.style.setProperty('--w', String(Math.min(1, now / payment)))
     ghost.style.setProperty('--w', String(Math.min(1, then / payment)))
     sign.classList.toggle('enough', now >= payment)
-    note.textContent = now >= payment ? 'собрана' : forecast === null ? '' : lack <= 0 ? 'хватит' : last ? `не хватит ${num(lack)}` : ''
-    note.classList.toggle('bad', now < payment && lack > 0)
+    note.textContent = paid ? 'отдана' : now >= payment ? 'собрана' : forecast === null ? '' : lack <= 0 ? 'хватит' : last ? `не хватит ${num(lack)}` : ''
+    note.classList.toggle('bad', !paid && now < payment && lack > 0)
   }
   return {
     el: h('div', { class: 'corner tl' }, sign, bell, early), sign, bell,
@@ -52,7 +52,8 @@ export function createCounter(game: Game) {
     forecast(n: number | null) { forecast = n; paint() },
     sync(v: View) {
       const run = v.run!, rules = v.rules!, left = rules.turnsPerHour - run.turn + 1
-      payment = run.plan.payment; last = left <= 1
+      // Пока башня вручает награду, на табличке стоит плата прошлого часа: она уже отдана.
+      payment = run.plan.payment; last = left <= 1; paid = run.phase === 'choice'
       pay.textContent = num(payment)
       coins.set(run.coins)
       this.chime(rules.chimeStart + run.carried)

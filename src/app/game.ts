@@ -71,7 +71,8 @@ export function createGame(d: Deps): GameHost {
   function refreshView() {
     const run = view.run
     view.rules = run ? core.rules(run) : null
-    view.forecast = run?.phase === 'build' && !view.playing ? core.forecast(run) : null
+    // Чертёж из награды тоже ставят по прогнозу, поэтому он нужен и во время выбора.
+    view.forecast = run && !over(run) && !view.playing ? core.forecast(run) : null
     view.choice = !view.playing && run?.phase === 'choice' ? run.choices[0] ?? null : null
     view.canUndo = history.length > 0 && !view.playing
     view.canPayEarly = !!run && !view.playing && core.apply(run, { type: 'payEarly' }).ok
