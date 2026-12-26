@@ -1,5 +1,7 @@
 // Точка входа. Собирает игру из частей по договору src/app/contract.ts.
 import type { Dial, Game, Ui } from './app/contract.ts'
+import { createDial } from './scene/dial.ts'
+import { Stage } from './scene/stage.ts'
 
 const query = new URLSearchParams(location.search)
 const root = document.querySelector<HTMLElement>('#ui')!
@@ -22,8 +24,12 @@ function flatDial(game: Game): Dial {
 
 if (import.meta.env.MODE === 'work' && query.has('demo')) {
   const { demoGame } = await import('./app/demo.ts')
-  const game = demoGame(query.get('demo')!, query.get('choice')), dial = flatDial(game)
+  const game = demoGame(query.get('demo')!, query.get('choice'))
+  // ?flat оставляет один интерфейс, без сцены.
+  const dial = query.has('flat') ? flatDial(game) : await createDial(new Stage(document.querySelector<HTMLCanvasElement>('#scene')!, { background: '#101741', ambient: 0.5 }), game)
   const parts = import.meta.glob<{ createUi(root: HTMLElement, game: Game, dial: Dial): Ui }>('./ui/hud.ts')
   const ui = (await parts['./ui/hud.ts']?.())?.createUi(root, game, dial)
+  dial.sync(game.view)
   game.on((view) => ui?.sync(view))
+  ;(window as { demo?: unknown }).demo = { game, dial, ui }
 }
