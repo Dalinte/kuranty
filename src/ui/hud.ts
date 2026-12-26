@@ -185,7 +185,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
       playing = !!view.run
     }
     if (why === 'hover' || why === 'tool' || why === 'chain') { if (why === 'tool' && view.run && !view.playing) { tray.tool(view); tools.sync(view); choice.sync(view) } hover(view); return }
-    if (view.playing) { hideTip(); hover(view); key.turning(true); tools.sync(view); return }
+    if (view.playing && view.run) { hideTip(); hover(view); key.turning(true); tools.sync(view); return }
     sync(view)
     if (view.run && view.rules) left = view.rules.turnsPerHour - view.run.turn + 1
   }
@@ -194,7 +194,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
 
   // ── клавиши ──
   const finished = () => game.view.run?.phase === 'won' || game.view.run?.phase === 'lost'
-  screens.onEscape = () => { if (!game.drop() && !finished()) pause() }
+  screens.onEscape = () => { if (!game.drop() && (game.view.playing || !finished())) pause() }
   // Правая кнопка снимает выбор, пустая рука открывает паузу. Шестерня на валу снимается сама.
   addEventListener('contextmenu', (e) => {
     e.preventDefault()

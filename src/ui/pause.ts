@@ -20,7 +20,9 @@ function toggle(name: 'calm' | 'hints', label: string, note: string) {
 }
 
 export function openPause(game: Game, screens: Screens, o: { book(): void; confirm(title: string, text: string, yes: () => void): void }) {
-  const run = game.view.run
+  const run = game.view.run, going = run && run.phase !== 'won' && run.phase !== 'lost'
+  /** Посреди показа оборот сначала доигрывается разом: иначе его события придут уже на пустой стол. */
+  const quit = (then: () => void) => { screens.close(node); if (game.view.playing) game.launch(); window.setTimeout(then) }
   const speed = h('div', { class: 'speeds' }, ([1, 2, 4] as const).map((n) => h('button', { class: `speed ${settings.speed === n ? 'on' : ''}`, 'data-sound': 'page', onclick: (e: Event) => { set({ speed: n }); for (const b of speed.children) b.classList.toggle('on', b === e.currentTarget) } }, `×${n}`)))
   const node: HTMLElement = h('div', { class: 'pause' }, h('h2', { class: 'logo-plate' }, run ? 'Пауза' : 'Настройки'), h('div', { class: 'velvet pause-box' },
     slider('music', 'Музыка', 'chime'), slider('sfx', 'Звуки', 'kind-bell'),
@@ -28,8 +30,9 @@ export function openPause(game: Game, screens: Screens, o: { book(): void; confi
     toggle('calm', 'Меньше движения', 'Предметы появляются на месте и не летают.'), toggle('hints', 'Подсказки новичку', 'Часовщик объясняет новое, когда оно появляется.'),
     h('div', { class: 'pause-row' },
       run && brass('Справочник', o.book, '', 'open'),
-      run && brass('Выйти в меню', () => { screens.close(node); game.leave() }, '', 'close'),
-      run && run.phase !== 'won' && run.phase !== 'lost' && brass('Сдаться', () => o.confirm('Сдать часы?', 'Забег закончится. Рубины за оплаченные часы останутся у тебя.', () => { screens.close(node); game.surrender() }))),
+      // Решённый забег отсюда не бросить: рубины за него приходят в конце показа.
+      going && brass('Выйти в меню', () => quit(game.leave), '', 'close'),
+      going && brass('Сдаться', () => o.confirm('Сдать часы?', 'Забег закончится. Рубины за оплаченные часы останутся у тебя.', () => quit(game.surrender)))),
     run && h('small', { class: 'seed' }, `Зерно забега: ${run.setup.seed}`)),
   brass(run ? 'Продолжить' : 'Готово', () => screens.close(node), 'big', 'close'))
   screens.show(node)
