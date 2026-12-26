@@ -1,5 +1,6 @@
 // Справочник: раскрытая книга. Слева всё, что бывает в игре, открытое цветом и закрытое силуэтом, справа страница выбранного.
 import type { Game } from '../app/contract.ts'
+import { settings } from '../app/settings.ts'
 import * as content from '../content/index.ts'
 import type { GuildId, Level } from '../core/types.ts'
 import { h, plural } from './dom.ts'
@@ -40,12 +41,18 @@ export function openBook(game: Game, screens: Screens) {
   function draw() {
     marks.forEach((m, i) => m.classList.toggle('on', chapters[i] === chapter))
     const known = chapter.list.filter((e) => e.seen).length, names = [...new Set(chapter.list.map((e) => e.group ?? ''))]
-    left.replaceChildren(h('h3', null, chapter.name), known < chapter.list.length ? h('small', { class: 'book-count' }, `Открыто ${known} из ${chapter.list.length}`) : h('small', { class: 'book-count' }, `${known} ${plural(known, 'запись', 'записи', 'записей')}`),
-      h('div', { class: `book-list ${names.length > 1 ? 'grouped' : ''}` }, names.map((g) => [g && h('h4', null, g), h('div', { class: 'book-grid' }, chapter.list.filter((e) => (e.group ?? '') === g).map((e) => {
+    const list: HTMLElement = h('div', { class: `book-list ${names.length > 1 ? 'grouped' : ''}` }, names.map((g) => [g && h('h4', null, g), h('div', { class: 'book-grid' }, chapter.list.filter((e) => (e.group ?? '') === g).map((e) => {
         const b = h('button', { class: `leaf ${e.seen ? '' : 'unknown'} ${e === entry ? 'on' : ''}`, 'aria-label': e.seen ? e.name : 'Неизвестно', 'data-sound': 'page', onclick: () => { entry = e; left.querySelector('.leaf.on')?.classList.remove('on'); b.classList.add('on'); page() } }, e.seen ? e.pic() : (e.shape ?? e.pic)())
         tip(b, () => (e.seen ? { title: e.name } : null))
         return b
-      }))])))
+      }))]))
+    const jump = (i: number) => list.querySelectorAll('h4')[i]?.scrollIntoView({ behavior: settings.calm ? 'auto' : 'smooth', block: 'start' })
+    const seals = chapter !== chapters[0] ? [] : [h('div', { class: 'book-seals' }, groups.map(([guild, name], i) => { const b = h('button', { 'data-sound': 'page', 'aria-label': name, onclick: () => jump(i) }, icon(guild ? `guild-${guild}` : 'kind-house')); tip(b, () => ({ title: name })); return b }))]
+    left.replaceChildren(h('h3', null, chapter.name), known < chapter.list.length ? h('small', { class: 'book-count' }, `Открыто ${known} из ${chapter.list.length}`) : h('small', { class: 'book-count' }, `${known} ${plural(known, 'запись', 'записи', 'записей')}`),
+      ...seals, list)
+    const more = () => list.classList.toggle('more', list.scrollTop + list.clientHeight < list.scrollHeight - 6)
+    list.addEventListener('scroll', more, { passive: true })
+    requestAnimationFrame(more)
     page()
   }
   draw()

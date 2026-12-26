@@ -32,7 +32,7 @@ export function createCounter(game: Game) {
 
   tip(sign, () => ({ title: 'Монеты в башне', text: `Когда обороты кончатся, башня заберёт ${num(payment)}. Лишние монеты в следующий час не переходят.` }))
   tip(bell, () => ({ title: 'Звон', text: 'Умножает монеты, которые придут после него в этом обороте. В полдень звон падает до ×1.' }))
-  tip(early, () => ({ title: 'Досрочная плата', text: 'Монет уже хватает. Заплати сейчас, и вместо оставшихся оборотов получишь витки.' }))
+  tip(early, () => ({ title: 'Заплатить сразу', text: 'Монет уже хватает. Заплати сейчас, и вместо оставшихся оборотов получишь витки.' }))
 
   function paint() {
     const now = coins.value, then = now + (paid ? 0 : forecast ?? 0), lack = payment - then
@@ -43,7 +43,7 @@ export function createCounter(game: Game) {
     note.classList.toggle('bad', !paid && now < payment && lack > 0)
   }
   return {
-    el: h('div', { class: 'corner tl' }, sign, bell, early), sign, bell,
+    el: h('div', { class: 'corner tl' }, sign, bell, early), sign, bell, early,
     get value() { return coins.value },
     coins(n: number) { coins.set(n); paint() },
     chime(n: number) { value.textContent = chimeText(n); bell.classList.toggle('loud', n > 1.001) },
@@ -58,7 +58,7 @@ export function createCounter(game: Game) {
       coins.set(run.coins)
       this.chime(rules.chimeStart + run.carried)
       early.classList.toggle('on', v.canPayEarly)
-      if (v.canPayEarly) { gain.replaceChildren(`+${rules.earlyCoils * left}`, icon('coil')); price.textContent = `, без ${left} ${plural(left, 'оборота', 'оборотов', 'оборотов')}` }
+      if (v.canPayEarly) { gain.replaceChildren(`+${rules.earlyCoils * left}`, icon('coil')); price.textContent = ` вместо ${left} ${plural(left, 'оборота', 'оборотов', 'оборотов')}` }
       paint()
     },
   }
@@ -353,9 +353,9 @@ export function createShaft(game: Game, spend: Spend) {
 
 // ── справа снизу: заводной ключ, прогноз, скорость ───────────────────────────────────────────────────────
 
-export function createKey(game: Game, open: { pause(): void; book(): void }) {
+export function createKey(game: Game, open: { pause(): void; book(): void; wind(): void }) {
   const wings = h('img', { class: 'key-wings', src: picture('key'), alt: '', draggable: 'false' }), word = h('span', { class: 'plate key-word' })
-  const key = h('button', { class: 'key', 'aria-label': 'Завести ключ', onclick: () => game.launch() }, h('img', { class: 'key-plate', src: picture('key-plate'), alt: '', draggable: 'false' }), wings, word)
+  const key = h('button', { class: 'key', 'aria-label': 'Завести ключ', onclick: open.wind }, h('img', { class: 'key-plate', src: picture('key-plate'), alt: '', draggable: 'false' }), wings, word)
   const title = h('span', { class: 'fc-title' }), coins = h('b', null), diff = h('span', { class: 'fc-diff' }), chime = h('b', null), chimeDiff = h('span', { class: 'fc-diff' }), lost = h('div', { class: 'fc-lost' })
   const board = h('div', { class: 'framed forecast' }, title, h('div', { class: 'fc-row' }, icon('coin'), coins, diff), h('div', { class: 'fc-row small' }, icon('chime'), chime, chimeDiff), lost)
   const speeds = ([1, 2, 4] as const).map((n) => { const b = h('button', { class: 'speed', onclick: () => set({ speed: n }) }, `×${n}`); tip(b, () => ({ title: 'Скорость показа', text: n === 1 ? 'Стрелка идёт не спеша.' : `Стрелка идёт в ${n} раза быстрее.`, foot: 'Клавиша F' })); return b })

@@ -4,7 +4,7 @@ import type { BuildingDef } from '../core/types.ts'
 export const clockmakers: readonly BuildingDef[] = [
   // Сектор, через который стрелка проходит снова и снова: 3, 6, 9, 12 монет.
   { id: 'metronome', name: 'Метроном', guild: 'clockmakers', kind: 'device', rarity: 'copper', note: 7,
-    text: 'Приносит {0.amount.per:coin}, а с каждым повтором за оборот на {0.amount.per} больше.',
+    text: 'Приносит {0.amount.per:coin}, а с каждым следующим срабатыванием за оборот на {0.amount.per} больше.',
     master: 'Раз за оборот [[запуск|запускает]] сам себя.',
     effects: [
       { when: 'activate', do: { type: 'coins', amount: { per: [3, 6, 9], count: { of: 'runs' } } } },
@@ -45,8 +45,8 @@ export const clockmakers: readonly BuildingDef[] = [
     ] },
   // Два соседних сектора, набитых сильными зданиями.
   { id: 'lever', name: 'Рычаг', guild: 'clockmakers', kind: 'device', rarity: 'silver', note: 2,
-    text: '{0.limit:once} за оборот отводит стрелку на {0.sectors:sector} назад.',
-    master: 'Отводит стрелку дальше.',
+    text: '{0.limit:once} за оборот отводит стрелку на сектор назад.',
+    master: 'Отводит сразу на {0.sectors:sector}.',
     effects: [
       { when: 'activate', limit: [1, 2, 2], do: { type: 'hand', move: 'back', sectors: [1, 1, 2] } },
     ] },

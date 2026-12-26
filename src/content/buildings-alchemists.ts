@@ -4,7 +4,7 @@ import type { BuildingDef } from '../core/types.ts'
 export const alchemists: readonly BuildingDef[] = [
   // Дешёвое сырьё, которое ждёт куба или тигля. Растёт, как любой сад.
   { id: 'herbalist', name: 'Травник', guild: 'alchemists', kind: 'garden', rarity: 'copper', note: 1,
-    text: 'Кладёт {0.amount.base:herb} и ещё {0.amount.per} за каждые {0.amount.step} [[рост|роста]].',
+    text: 'Кладёт {0.amount.base:herb} и ещё {0.amount.per} за каждые {0.amount.step} единицы [[рост|роста]].',
     master: 'Когда срабатывает [[сосед|соседний]] цех, кладёт ещё {1.amount:herb}.',
     effects: [
       { when: 'activate', do: { type: 'put', good: 'herb', amount: { base: [3, 6, 9], per: [1, 2, 3], step: 4, count: { of: 'growth', in: { area: 'self' } } } } },

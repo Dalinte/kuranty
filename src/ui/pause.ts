@@ -1,6 +1,7 @@
 // Пауза, настройки и итог забега.
 import type { Game } from '../app/contract.ts'
 import { set, settings, type Settings } from '../app/settings.ts'
+import { advice } from '../content/advice.ts'
 import type { RunState, System } from '../core/types.ts'
 import { h, num, plural } from './dom.ts'
 import { brass, buildingDef, chimeText, hourDef, icon, thumb, towerDef } from './kit.ts'
@@ -46,7 +47,7 @@ const NEW: Record<System, [string, string, string]> = {
 
 /** Итог: праздник или снег, рубины, рекорды и то, что открылось. */
 export function openResult(game: Game, screens: Screens, run: RunState, o: { rubies: number; fresh: readonly System[]; gaveUp: boolean }, again: () => void) {
-  const { rubies, fresh } = o, won = run.phase === 'won', s = run.stats, best = s.bestBuilding, rule = run.plan.rules[0], lack = Math.max(0, run.plan.payment - run.coins)
+  const { rubies, fresh } = o, won = run.phase === 'won', f = game.view.forecast, s = run.stats, best = s.bestBuilding, rule = run.plan.rules[0], lack = Math.max(0, run.plan.payment - run.coins)
   const fact = (pic: Node, label: string, value: string) => h('div', { class: 'fact' }, pic, h('span', null, label), h('b', null, value))
   // Выход из забега сам открывает стол часовщика.
   const leave = (then?: () => void) => () => { screens.close(node); game.leave(); then?.() }
@@ -54,6 +55,7 @@ export function openResult(game: Game, screens: Screens, run: RunState, o: { rub
     h('div', { class: 'result-box' },
       h('h2', null, won ? 'Башня покорена' : 'Часы остановились'),
       h('p', { class: 'result-sub' }, won ? `${towerDef(run.setup.tower).name} идут точно, город празднует.` : o.gaveUp ? `Ты остановил их сам, шёл час ${run.hour} из ${run.road.length}.` : `Час ${run.hour} из ${run.road.length}${rule ? `, ${hourDef(rule).name.toLowerCase()}` : ''}: не хватило ${num(lack)} ${plural(lack, 'монеты', 'монет', 'монет')}.`),
+      !won && !o.gaveUp && f && h('p', { class: 'result-tip' }, icon('lantern'), h('span', null, advice(run, f))),
       h('div', { class: 'result-row' },
         h('div', { class: 'fact rubies-won' }, icon('ruby'), h('span', null, 'Рубины'), h('b', null, `+${rubies}`)),
         fact(icon('coin'), 'Лучший оборот', num(s.bestRevolution)), fact(icon('chime'), 'Самый громкий звон', chimeText(s.bestChime)),

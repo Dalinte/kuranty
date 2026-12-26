@@ -72,13 +72,18 @@ export function openHeart(game: Game, screens: Screens) {
       st === 'owned' ? null : st === 'far' ? null : h('span', { class: `plate wheel-price ${st}` }, canBuy(game.view.profile, s.def.id) === 'win' ? icon('lock') : [String(s.def.cost), icon('ruby')]))
     if (st === 'owned') spin(rim, s)
     else rim.style.rotate = `${s.turn}deg`
-    el.addEventListener('pointerenter', () => { if (just !== s.def.id) just = '' })
+    el.addEventListener('pointerenter', () => { if (just !== s.def.id) just = ''; path(s.def, true) })
+    el.addEventListener('pointerleave', () => path(s.def, false))
     // Только что купленное колесо рассказывает о себе табличкой, вторая подсказка закрыла бы механизм.
     tip(el, () => (just === s.def.id ? null : { title: s.def.name, text: [s.def.text, reason(s.def)].filter(Boolean).join('\n') }))
     wheels.get(s.def.id)?.replaceWith(el)
     if (!el.isConnected) wall.append(el)
     wheels.set(s.def.id, el)
     return { el, rim }
+  }
+  /** Колёса, которые надо купить раньше этого, светятся: подсказка называет имя, а глаз видит место. */
+  function path(def: WheelDef, on: boolean) {
+    for (let id = def.parent; id && state(id) !== 'owned'; id = spots.get(id)!.def.parent) wheels.get(id)!.classList.toggle('path', on)
   }
   /** Все колёса отсчитывают время от одного момента, поэтому зубья не расходятся. */
   function spin(rim: HTMLElement, s: Spot) {

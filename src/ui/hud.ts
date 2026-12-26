@@ -25,7 +25,15 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   const spring = createSpring(), spend = spring.spend
   const counter = createCounter(game), moon = createMoon(), tools = createTools(game, spend), tray = createTray(game), stand = createStand(game, spend), shaft = createShaft(game, spend)
   const book = () => openBook(game, screens), pause = () => openPause(game, screens, { book, confirm: (...a) => menu.confirm(...a) })
-  const key = createKey(game, { pause, book })
+  /** Ключ после показа отдыхает: лишний щелчок, которым пропускали показ, не должен заводить следующий оборот. */
+  const REST = 600
+  let rest = 0
+  const wind = () => {
+    const t = performance.now()
+    if (!game.view.playing && t < rest) rest = t + REST
+    else game.launch()
+  }
+  const key = createKey(game, { pause, book, wind })
   const hud = h('div', { class: 'hud off' }, counter.el, moon.el, shaft.el, stand.el, h('div', { class: 'corner bl' }, spring.el, tools.el), tray.el, key.el)
   const choice = createChoice(game, screens, hud)
   const menu = createMenu(game, screens, { heart: () => openHeart(game, screens), book, settings: pause })
@@ -64,7 +72,9 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     cellTip(view)
   }
   function tryLabel(view: View) {
-    const p = view.preview, t = view.tool, at = !p || !t || view.playing ? null : t.type === 'ring' ? mouse : view.hover && dial.place({ cell: view.hover })
+    const p = view.preview, t = view.tool
+    // Метка стоит над крышей примеряемого здания, а без него над участком.
+    const at = !p || !t || view.playing ? null : t.type === 'ring' ? mouse : (p.ok && p.uid !== null && dial.place({ building: p.uid })) || (view.hover && dial.place({ cell: view.hover }))
     label.classList.toggle('on', !!at)
     label.classList.remove('denied')
     if (!at || !p) return
@@ -82,7 +92,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     const c = view.hover, run = view.run
     hideTip(dial)
     if (c !== muted) muted = null
-    if (!c || !run || view.tool || view.playing || view.chain || screens.open || muted) return
+    if (!c || !run || view.tool || view.playing || view.chain || muted || (screens.open && !screens.top!.classList.contains('aside'))) return
     const b = run.rings[c.ring]?.[c.sector], sign = run.signs[c.sector] ?? null
     if (!b && !sign) return
     wait = window.setTimeout(() => { const at = dial.place({ cell: c }); if (at) showTip(b ? buildingTip(b, view.forecast, sign) : signTip(sign!), at, dial) }, 220)
@@ -169,7 +179,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     const run = view.run
     if (!run || (run.phase !== 'won' && run.phase !== 'lost')) return
     const fresh = view.profile.systems.filter((s) => !known.includes(s))
-    window.setTimeout(() => { screens.clear(); openResult(game, screens, run, { rubies: gain, fresh, gaveUp: run.phase === 'lost' && !short }, menu.setup) }, settings.calm ? 0 : 500)
+    window.setTimeout(() => { screens.clear(); openResult(game, screens, run, { rubies: gain, fresh, gaveUp: run.phase === 'lost' && !short }, menu.fresh) }, settings.calm ? 0 : 500)
   }
   /** Сколько оборотов оставалось перед запуском: во время показа view уже говорит о следующем ходе. */
   let left = 3
@@ -177,6 +187,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   let playing = false
 
   function change(view: View, why: Change) {
+    if (why === 'playing' && !view.playing) rest = performance.now() + REST
     if (why === 'profile') { menu.refresh(); finish(view) }
     if (why === 'run') {
       if (view.run) menu.close()
@@ -215,7 +226,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     else if (code === 'KeyX') game.demolishMode()
     else if (code === 'KeyZ') game.undo()
     else if (code === 'KeyH') book()
-    else if (code === 'Space') { e.preventDefault(); game.launch() }
+    else if (code === 'Space') { e.preventDefault(); wind() }
     else if (code === 'KeyF') set({ speed: settings.speed === 1 ? 2 : settings.speed === 2 ? 4 : 1 })
     else if ((code === 'KeyQ' || code === 'KeyE') && ring !== null) game.rotate(ring, code === 'KeyE' ? 1 : -1)
   })
@@ -225,7 +236,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   const box = (el: Element | null | undefined): Place | null => { if (!el?.isConnected || !(el as HTMLElement).offsetParent) return null; const r = rectOf(el); return r.w ? r : null }
   const anchors: Partial<Record<Anchor, () => Element | null | undefined>> = {
     offers: () => tray.row, offer1: () => tray.row.children[0], forecast: () => key.board, key: () => key.key, moon: () => moon.disk, spring: () => spring.el, refresh: () => tools.refresh,
-    coins: () => counter.sign, chime: () => counter.bell, stand: () => stand.el, shaft: () => shaft.el, silver: () => tray.silver(), road: () => moon.road.parentElement,
+    coins: () => counter.sign, early: () => counter.early, chime: () => counter.bell, stand: () => stand.el, shaft: () => shaft.el, silver: () => tray.silver(), road: () => moon.road.parentElement,
     doors: choice.doors, heart: menu.heart, steps: menu.steps,
   }
   return {

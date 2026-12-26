@@ -384,7 +384,7 @@ export interface LessonDef {
 /** cell, hand, ring и sign показывает сцена, остальное интерфейс. silver: часы с серебряным зданием. heart и steps лежат в меню и на сборе забега. */
 export type Anchor =
   | 'cell' | 'hand' | 'ring' | 'sign'
-  | 'offers' | 'offer1' | 'silver' | 'forecast' | 'key' | 'moon' | 'road' | 'spring' | 'refresh' | 'coins' | 'chime' | 'stand' | 'shaft' | 'doors' | 'heart' | 'steps'
+  | 'offers' | 'offer1' | 'silver' | 'forecast' | 'key' | 'moon' | 'road' | 'spring' | 'refresh' | 'coins' | 'early' | 'chime' | 'stand' | 'shaft' | 'doors' | 'heart' | 'steps'
 export type LessonAction = 'picked' | 'placed' | 'launched' | 'noon' | 'rotated' | 'refreshed' | 'leveled' | 'paid'
 
 // ── 4. Состояние забега ──────────────────────────────────────────────────────────────────────────────────
@@ -527,7 +527,7 @@ export type Command =
 /** Почему команда не прошла. Интерфейс показывает готовую фразу из src/content/words.ts. */
 export type Refusal =
   | 'notNow' | 'noCoils' | 'noOffer' | 'cellTaken' | 'wrongTime' | 'cellEmpty' | 'topLevel' | 'onlyOne'
-  | 'noBuildsLeft' | 'shaftFull' | 'pocketFull' | 'noCoins' | 'badTarget'
+  | 'noBuildsLeft' | 'shaftFull' | 'pocketFull' | 'noCoins' | 'badTarget' | 'millFirst'
 
 export type Result = { ok: true; state: RunState; log: Log } | { ok: false; why: Refusal }
 

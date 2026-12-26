@@ -185,7 +185,7 @@
 .pair{display:flex;gap:.4rem}.pair .tool{width:4.4rem}.pair .ic{width:4.1rem;height:4.1rem}
 
 /* ── метка примерки, отказ, вылетающие числа ── */
-.effects{position:fixed;inset:0;pointer-events:none!important;z-index:20}
+.effects{position:fixed;inset:0;pointer-events:none!important;z-index:60}
 .try{position:absolute;left:0;top:0;display:flex;align-items:center;gap:.5rem;padding:.1rem .8rem .2rem;white-space:nowrap;font:400 2rem/1.1 var(--title);opacity:0;transition:opacity .1s}
 .try.on{opacity:1}
 .try .up{color:#3f6d16}.try .down{color:#b01a42}.try .zero{color:#6b5530}

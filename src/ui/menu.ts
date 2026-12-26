@@ -45,10 +45,11 @@ export function createMenu(game: Game, screens: Screens, open: MenuParts) {
     return b
   }
 
+  /** Первый забег учебный, выбирать в нём нечего. */
+  const fresh = () => (game.view.profile.runs === 0 ? start({ tower: 'kitchen', hand: 'hour', guilds: ['bakers', 'ringers'], step: 0 }) : setup())
+
   function menu() {
     const p = game.view.profile, saved = game.saved, first = p.runs === 0
-    // Первый забег учебный, выбирать в нём нечего.
-    const fresh = () => (first ? start({ tower: 'kitchen', hand: 'hour', guilds: ['bakers', 'ringers'], step: 0 }) : setup())
     const heart = p.systems.includes('heart')
     const node = h('div', { class: 'menu' }, h('div', { class: 'menu-scene' },
       h('img', { class: 'menu-table', src: picture('table'), alt: '', draggable: 'false' }),
@@ -57,7 +58,7 @@ export function createMenu(game: Game, screens: Screens, open: MenuParts) {
         ? thing('clock', 'Продолжить забег', [0.478, 0.735], () => { close(); game.resume() }, { note: h('small', null, `${towerDef(saved.setup.tower).name}, час ${saved.hour}`) })
         : thing('clock', first ? 'Начать игру' : 'Новый забег', [0.478, 0.735], fresh),
       saved && thing('key', 'Новый забег', [0.605, 0.945], fresh),
-      thing('box', 'Сердце башни', [0.775, 0.735], open.heart, { note: heart && h('span', { class: 'rubies' }, icon('ruby'), num(p.rubies)), locked: heart ? undefined : 'Сердце башни заведётся после первого забега.' }),
+      thing('box', 'Сердце башни', [0.775, 0.735], open.heart, { note: heart && h('span', { class: 'rubies' }, icon('ruby'), num(p.rubies)), locked: heart ? undefined : 'Оплати в забеге два часа, и сердце башни заведётся.' }),
       thing('book', 'Справочник', [0.155, 0.915], open.book),
       thing('metronome', 'Настройки', [0.925, 0.875], open.settings)))
     return node
@@ -131,8 +132,7 @@ export function createMenu(game: Game, screens: Screens, open: MenuParts) {
     open() { if (!el) el = screens.show(menu(), { closable: false }) },
     /** Профиль изменился: рубины и открытое показываем заново. */
     refresh() { if (el) el.replaceChildren(...menu().childNodes) },
-    close, confirm,
-    setup,
+    close, confirm, fresh,
     heart: () => el?.querySelector('.at-box .thing-name') ?? null,
     steps: () => document.querySelector('.setup .steps'),
   }

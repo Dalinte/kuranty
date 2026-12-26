@@ -20,7 +20,7 @@ const second: readonly HourRuleDef[] = [
 export const hourRules: readonly HourRuleDef[] = [
   // Не складывай всё в одно здание.
   { id: 'cuckoo', name: 'Кукушка',
-    text: 'Кукушка прячет одно случайное здание до конца часа.',
+    text: 'Прячет одно случайное здание до конца часа.',
     effects: [{ when: 'hour', to: { area: 'all', order: 'random', take: 1 }, do: { type: 'hide' } }] },
   // Поверни кольца так, чтобы на пропуск пришлись слабые.
   { id: 'lagging', name: 'Отстающие часы',

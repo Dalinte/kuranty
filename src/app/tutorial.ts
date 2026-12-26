@@ -1,5 +1,5 @@
 // Обучение первого забега и подсказки к новым системам. Тексты лежат в src/content/guide.ts.
-import { lessons, openings } from '../content/guide.ts'
+import { earlyHint, lessons, openings } from '../content/guide.ts'
 import type { Anchor, LessonDef, System } from '../core/types.ts'
 import { Guide } from '../ui/guide.ts'
 import type { Place } from '../ui/tip.ts'
@@ -31,17 +31,27 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial) {
   }
   const step = (l: LessonDef) => ({ id: l.id, text: l.text, at: () => at(l.at), until: l.until })
 
+  const turnOf = new Map(lessons.map((l) => [l.id, l.turn]))
   let turn = 0
   function look(view: View) {
     const run = view.run
-    if (!run) { turn = 0; if (view.profile.systems.includes('heart')) open('heart'); return }
-    if (view.playing) return
-    if (run.setup.script && run.revolution !== turn && run.phase === 'build') {
-      turn = run.revolution
-      guide.add(...lessons.filter((l) => l.turn === turn).map(step))
+    // За столом часовщика и после конца забега рассказы о городе не нужны. Вернётся игрок в забег, вернутся и они.
+    if (!run || run.phase === 'won' || run.phase === 'lost') {
+      turn = 0
+      if (!view.playing) guide.forget()
+      if (!run && view.profile.systems.includes('heart')) open('heart', 'heart')
+      return
     }
-    const systems = run.setup.open.systems
+    if (view.playing) return
     if (run.phase === 'build') {
+      if (run.setup.script && run.revolution !== turn) {
+        turn = run.revolution
+        // Рассказ живёт свой ход и следующий, потом уступает место новым.
+        guide.forget((id) => (turnOf.get(id) ?? turn) < turn - 1)
+        guide.add(...lessons.filter((l) => l.turn === turn).map(step))
+      }
+      const systems = run.setup.open.systems
+      if (view.canPayEarly && run.hour > 1) guide.add({ id: 'early', text: earlyHint, at: () => at('early') })
       if (systems.includes('gears')) open('gears')
       if (run.signs.some(Boolean)) open('signs')
       if (run.offers.some((o) => o && o.sector !== null)) open('silver')
@@ -49,11 +59,14 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial) {
     }
     if (view.choice?.type === 'fork') open('forks')
   }
-  function open(system: System) {
+  /** until: действие, которое закрывает записку вместо кнопки. */
+  function open(system: System, until?: string) {
     const o = openings.find((x) => x.system === system)
-    if (o) guide.add({ id: 'open-' + system, text: o.hint, at: () => at(SPOTS[system]) })
+    if (o) guide.add({ id: 'open-' + system, text: o.hint, at: () => at(SPOTS[system]), until, button: true })
   }
 
+  // Рубины объяснять уже не нужно тому, кто сам открыл сердце башни.
+  addEventListener('mood', (e) => { if ((e as CustomEvent<string>).detail === 'heart') guide.did('heart') })
   game.on((view, change) => {
     if (change === 'tool' && view.tool?.type === 'build') guide.did('picked')
     if (change === 'playing' && view.playing) guide.did('launched')

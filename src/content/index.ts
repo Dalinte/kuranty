@@ -1,7 +1,8 @@
 // Всё содержимое игры одним входом.
 export { buildings } from './buildings.ts'
 export { describe } from './describe.ts'
-export { firstRunOffers, firstRunPool, lessons, openings } from './guide.ts'
+export { advice } from './advice.ts'
+export { earlyHint, firstRunOffers, firstRunPool, lessons, openings } from './guide.ts'
 export { gears } from './gears.ts'
 export { goods } from './goods.ts'
 export { guilds } from './guilds.ts'

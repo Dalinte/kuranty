@@ -36,6 +36,18 @@ test('первый забег учит, а отказ от обучения от
   assert.equal(b.game.view.run!.stand.length, 3)
 })
 
+test('первый ход обучения не уходит без мельницы', () => {
+  const { game, refused } = table()
+  game.newRun(choice)
+  game.launch()
+  game.refresh()
+  assert.deepEqual([refused, game.view.run!.revolution, game.view.run!.offers[0]?.id], [['millFirst', 'millFirst'], 1, 'mill'])
+  game.pick(0)
+  game.clickCell({ ring: 0, sector: 3 })
+  game.launch()
+  assert.equal(game.view.run!.revolution, 2)
+})
+
 test('взять, примерить, поставить, отменить', () => {
   const { game, refused } = table()
   game.newRun(choice)

@@ -12,7 +12,7 @@ const HELD = { blueprint: 'Щёлкни участок, на котором вс
 
 export function createChoice(game: Game, screens: Screens, hud: HTMLElement) {
   let shown: Choice | null = null, el: HTMLElement | null = null
-  const ribbon = h('div', { class: 'framed ribbon' })
+  const ribbon = h('div', { class: 'framed ribbon' }), full = h('p', { class: 'choice-note' }, 'На валу нет места. Посмотри город и сними одну шестерню, потом возьми новую.')
   hud.append(ribbon)
 
   /** Предмет на бархате: сам предмет, имя и что он делает. */
@@ -51,7 +51,7 @@ export function createChoice(game: Game, screens: Screens, hud: HTMLElement) {
     const back = brass('Вернуться к выбору', () => screen.classList.remove('aside'), 'aside-back')
     const screen = c.type === 'fork'
       ? h('div', { class: 'choice fork' }, h('h2', { class: 'logo-plate' }, TITLE.fork), h('div', { class: 'doors' }, door(c.options[0], 0), door(c.options[1], 1)), h('div', { class: 'choice-foot' }, look), back)
-      : h('div', { class: 'choice' }, h('h2', { class: 'logo-plate' }, TITLE[c.type]), h('div', { class: 'showcase' }, gifts(c)), h('div', { class: 'choice-foot' }, look, h('button', { class: 'link', 'data-sound': 'close', onclick: () => game.choose(-1) }, 'Отказаться от награды')), back)
+      : h('div', { class: 'choice' }, h('h2', { class: 'logo-plate' }, TITLE[c.type]), h('div', { class: 'showcase' }, gifts(c)), c.type === 'gear' && full, h('div', { class: 'choice-foot' }, look, h('button', { class: 'link', 'data-sound': 'close', onclick: () => game.choose(-1) }, 'Отказаться от награды')), back)
     return screen
   }
   return {
@@ -70,6 +70,7 @@ export function createChoice(game: Game, screens: Screens, hud: HTMLElement) {
         el = c ? screens.show(build(c), { closable: false }) : null
       }
       el?.classList.toggle('held', inHand)
+      full.hidden = !v.run || !v.rules || v.run.shaft.length < v.rules.gearSlots
     },
   }
 }

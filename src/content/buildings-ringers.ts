@@ -4,7 +4,7 @@ import type { BuildingDef } from '../core/types.ts'
 export const ringers: readonly BuildingDef[] = [
   // Последний колокол в ряду: каждый, кто прозвонил раньше, делает её громче.
   { id: 'belfry', name: 'Звонница', guild: 'ringers', kind: 'bell', rarity: 'copper', note: 11,
-    text: 'Добавляет {0.amount.base:chime} и ещё {0.amount.per} за каждый прошлый удар колокола, всего до {0.amount.max}.',
+    text: 'Добавляет {0.amount.base:chime} и ещё {0.amount.per} за каждое срабатывание колоколов до неё в этом обороте, всего до {0.amount.max}.',
     master: '[[запуск|Запускает]] следующий колокол.',
     effects: [
       { when: 'activate', do: { type: 'chime', amount: { base: [0.2, 0.4, 0.6], per: 0.1, count: { of: 'fired', kind: 'bell' }, max: [0.8, 1.3, 1.8] } } },
@@ -29,7 +29,7 @@ export const ringers: readonly BuildingDef[] = [
   // Доход звонарей: стоят где угодно и поют на каждый удар.
   { id: 'choir', name: 'Певчие', guild: 'ringers', kind: 'house', rarity: 'copper', note: 7,
     text: 'Приносят {0.amount:coin}, когда звонит любой колокол.',
-    master: 'Каждый пятый удар колокола добавляет {1.amount:chime}.',
+    master: 'Каждое пятое срабатывание колоколов за оборот добавляет {1.amount:chime}.',
     effects: [
       { when: 'activate', from: { area: 'all', kind: 'bell' }, do: { type: 'coins', amount: [1, 2, 3] } },
       { master: true, when: 'activate', from: { area: 'all', kind: 'bell' }, every: 5, do: { type: 'chime', amount: 0.5 } },
@@ -37,7 +37,7 @@ export const ringers: readonly BuildingDef[] = [
   // Первый сектор: вдвое сильнее часовни, пока молчат остальные колокола.
   { id: 'cloister', name: 'Обитель', guild: 'ringers', kind: 'bell', rarity: 'copper', note: 12,
     text: 'Добавляет {0.amount:chime}, если до неё не звонил ни один колокол.',
-    master: 'В полдень даёт {1.amount:coil}, если других ударов колокола не было.',
+    master: 'В полдень даёт {1.amount:coil}, если остальные колокола в этом обороте молчали.',
     effects: [
       { when: 'activate', if: [{ count: { of: 'fired', kind: 'bell' }, max: 0 }], do: { type: 'chime', amount: [1, 2, 3] } },
       { master: true, when: 'noon', if: [{ count: { of: 'fired', kind: 'bell' }, max: 1 }], do: { type: 'coils', amount: 2 } },

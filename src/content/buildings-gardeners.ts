@@ -4,7 +4,7 @@ import type { BuildingDef } from '../core/types.ts'
 export const gardeners: readonly BuildingDef[] = [
   // Посаженный в первом часу к шестому приносит как шесть домов.
   { id: 'bed', name: 'Огород', guild: 'gardeners', kind: 'garden', rarity: 'copper', note: 1,
-    text: 'Приносит {0.amount.base:coin} и ещё {0.amount.per} за каждые {0.amount.step} [[рост|роста]].',
+    text: 'Приносит {0.amount.base:coin} и ещё {0.amount.per} за каждые {0.amount.step} единицы [[рост|роста]].',
     master: 'В полдень растёт ещё на {1.amount}.',
     effects: [
       { when: 'activate', do: { type: 'coins', amount: { base: [3, 6, 9], per: [1, 2, 3], step: 3, count: { of: 'growth', in: { area: 'self' } } } } },
@@ -12,7 +12,7 @@ export const gardeners: readonly BuildingDef[] = [
     ] },
   // Товар, который растёт сам: кормит рынок, трактир, амбар и кондитерскую мастера.
   { id: 'appletree', name: 'Яблоня', guild: 'gardeners', kind: 'garden', rarity: 'copper', note: 3,
-    text: 'Кладёт {0.amount.base:apple} и ещё {0.amount.per} за каждые {0.amount.step} [[рост|роста]].',
+    text: 'Кладёт {0.amount.base:apple} и ещё {0.amount.per} за каждые {0.amount.step} единицы [[рост|роста]].',
     master: 'Когда срабатывает [[сосед|соседний]] дом, кладёт ещё {1.amount:apple}.',
     effects: [
       { when: 'activate', do: { type: 'put', good: 'apple', amount: { base: [1, 2, 3], per: [1, 2, 3], step: 3, count: { of: 'growth', in: { area: 'self' } } } } },
@@ -62,7 +62,7 @@ export const gardeners: readonly BuildingDef[] = [
     ] },
   // Свой звон садовников: через десять оборотов стоит двух часовен.
   { id: 'oak', name: 'Старый дуб', guild: 'gardeners', kind: 'garden', rarity: 'silver', note: 6,
-    text: 'Добавляет {0.amount.per:chime} за каждый [[рост]], но не больше {0.amount.max}.',
+    text: 'Добавляет {0.amount.per:chime} за каждую единицу [[рост|роста]], но не больше {0.amount.max}.',
     master: 'Когда срабатывает [[сосед|соседний]] дом, приносит {1.amount:coin}.',
     effects: [
       { when: 'activate', do: { type: 'chime', amount: { per: [0.1, 0.2, 0.3], count: { of: 'growth', in: { area: 'self' } }, max: [1.2, 2, 3] } } },
@@ -78,7 +78,7 @@ export const gardeners: readonly BuildingDef[] = [
     ] },
   // Последний час большого сада: восемь садов по двенадцать ростов дают сто монет до звона.
   { id: 'flowershow', name: 'Выставка цветов', guild: 'gardeners', kind: 'house', rarity: 'gold', note: 9,
-    text: 'Приносит {0.amount.per:coin} за каждые {0.amount.step} [[рост|роста]] всех садов города.',
+    text: 'Приносит {0.amount.per:coin} за каждые {0.amount.step} единицы [[рост|роста]] всех садов города.',
     master: 'Добавляет {1.amount.per:chime} за каждый сад города.',
     effects: [
       { when: 'activate', do: { type: 'coins', amount: { per: [1, 2, 3], step: 3, count: { of: 'growth', in: { area: 'all', kind: 'garden' } } } } },

@@ -71,8 +71,8 @@ export function createGame(d: Deps): GameHost {
   function refreshView() {
     const run = view.run
     view.rules = run ? core.rules(run) : null
-    // Чертёж из награды тоже ставят по прогнозу, поэтому он нужен и во время выбора.
-    view.forecast = run && !over(run) && !view.playing ? core.forecast(run) : null
+    // Чертёж из награды тоже ставят по прогнозу, а проигравшему по нему дают совет.
+    view.forecast = run && run.phase !== 'won' && !view.playing ? core.forecast(run) : null
     view.choice = !view.playing && run?.phase === 'choice' ? run.choices[0] ?? null : null
     view.canUndo = history.length > 0 && !view.playing
     view.canPayEarly = !!run && !view.playing && core.apply(run, { type: 'payEarly' }).ok
@@ -108,6 +108,15 @@ export function createGame(d: Deps): GameHost {
   function look() {
     if (view.tool?.type === 'ring') return
     view.preview = view.hover ? tries.get(key(view.hover)) ?? null : null
+  }
+
+  /** Первый ход обучения: без мельницы рассказ о цепочке не сложится, а потерянную назад не взять. */
+  function untaught(): boolean {
+    const s = view.run
+    if (!s?.setup.script || s.revolution > 1 || s.built) return false
+    d.refuse('millFirst')
+    d.sound('refuse')
+    return true
   }
 
   function hold(tool: Tool | null) { view.tool = tool; retry(); tell('tool') }
@@ -247,7 +256,7 @@ export function createGame(d: Deps): GameHost {
     },
     rotate(ring, by) { act({ type: 'rotate', ring, by }) },
 
-    refresh() { act({ type: 'refresh' }) },
+    refresh() { if (!untaught()) act({ type: 'refresh' }) },
     stash(offer) { act({ type: 'stash', offer }) },
     buyGear(item) { act({ type: 'buyGear', item }) },
     dropGear(slot) { act({ type: 'dropGear', slot }) },
@@ -265,7 +274,7 @@ export function createGame(d: Deps): GameHost {
     launch() {
       if (view.playing) { d.skip(); return }
       const s = view.run
-      if (!s || s.phase !== 'build') return
+      if (!s || s.phase !== 'build' || untaught()) return
       const r = core.apply(s, { type: 'launch' })
       if (!r.ok) { d.refuse(r.why); return }
       history = []

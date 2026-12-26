@@ -46,9 +46,11 @@ export const firstRun = (seed: string): RunSetup => ({
 })
 
 export function finishRun(p: Profile, run: RunState): { profile: Profile; rubies: number; opened: System[] } {
-  const { tower, step } = run.setup, gain = rubies(run), won = run.phase === 'won', turns = run.revolution - 1, runs = p.runs + 1
+  const { tower, step } = run.setup, gain = rubies(run), won = run.phase === 'won', turns = run.revolution - 1
+  // Обучение оборвалось раньше, чем рассказало о главном: следующий забег снова учебный, а этот в счёт не идёт.
+  const cut = !!run.setup.script && !won && run.stats.hoursPaid < 2, runs = p.runs + (cut ? 0 : 1)
   const wins = won ? { ...p.wins, [tower]: Math.max(p.wins[tower] ?? 0, step) } : p.wins
-  const opened = openings.filter((o) => !p.systems.includes(o.system) && ('runs' in o.after ? runs >= o.after.runs : wins[o.after.win] !== undefined)).map((o) => o.system)
+  const opened = cut ? [] : openings.filter((o) => !p.systems.includes(o.system) && ('runs' in o.after ? runs >= o.after.runs : wins[o.after.win] !== undefined)).map((o) => o.system)
   const { records: r } = p, { stats: s } = run
   return {
     rubies: gain, opened,

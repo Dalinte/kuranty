@@ -244,7 +244,11 @@ test('профиль: рубины, покупки, открытия', () => {
   const start = core.start(firstRun('x')).state, won = { ...start, phase: 'won' as const, revolution: 12, stats: { ...start.stats, hoursPaid: 4 } }
   const end = finishRun(p, won)
   assert.equal(end.rubies, 8)
-  assert.deepEqual(end.opened, ['heart', 'silver', 'gears', 'steps'])
+  assert.deepEqual(end.opened, ['heart', 'gears', 'steps'])
+  assert.deepEqual(finishRun(end.profile, won).opened, ['silver', 'forks'])
+  // Обучение оборвалось до второй платы: забег не засчитан, ничего не открылось, рубин остался.
+  const cut = finishRun(p, { ...start, phase: 'lost', revolution: 5, stats: { ...start.stats, hoursPaid: 1 } })
+  assert.deepEqual([cut.profile.runs, cut.profile.rubies, cut.opened], [0, 1, []])
   p = end.profile
   assert.deepEqual([p.runs, p.rubies, p.wins, p.records.fastestWin, unlocked(p).topStep], [1, 8, { kitchen: 0 }, { kitchen: 11 }, { kitchen: 1 }])
   const bought = buyWheel(p, 'gardeners')
