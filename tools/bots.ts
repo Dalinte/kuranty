@@ -1,5 +1,6 @@
 // Боты играют забеги без картинки.
 //   npm run bots -- --tower townhall --bot smart --runs 10 --hand hour --step 0 [--pairs br,rc] [--from 0] [--immortal]
+//   npm run bots -- --first --bot novice --pairs br --runs 200          учебный забег
 //   npm run bots -- --tower station --pairs lg --immortal --keep .shots/states/station.json    один забег, все его ходы для проверки в браузере
 // runs считается на каждую пару гильдий. Больше четырёх потоков не берём: процессор перегревается.
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -9,12 +10,13 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import { apply, forecast, rules, start } from '../src/core/index.ts'
+import { firstRun } from '../src/core/profile.ts'
 import { chance, int, makeRng, pick, type RngState } from '../src/core/rng.ts'
 import { buildings, gears, goods, guilds, hourRules, signs } from '../src/content/index.ts'
 import type { Building, BuildingId, Cell, Command, GuildId, HandId, RunState, TowerId } from '../src/core/types.ts'
 
 type Bot = 'novice' | 'smart' | 'master'
-interface Job { tower: TowerId; bot: Bot; hand: HandId; step: number; pair: [GuildId, GuildId]; seed: string; immortal: boolean; love: string[]; once: string; gift: boolean; keep?: RunState[] }
+interface Job { tower: TowerId; bot: Bot; hand: HandId; step: number; pair: [GuildId, GuildId]; seed: string; immortal: boolean; love: string[]; once: string; gift: boolean; first?: boolean; keep?: RunState[] }
 export interface Result { pair: string; win: boolean; hour: number; sums: number[]; offered: Record<string, number>; taken: Record<string, number>; gears: Record<string, number>; rotations: number; chime: number; coins: Record<string, number> }
 
 const kindOf = new Map(buildings.map((b) => [b.id, b.kind])), goldBuilding = new Set(buildings.filter((b) => b.rarity === 'gold').map((b) => b.id))
@@ -198,7 +200,7 @@ export function playRun(j: Job): Result {
   once = j.once
   const rng = makeRng(j.seed, 'bot'), sums: number[] = [], res: Result = { pair: code(j.pair), win: false, hour: 0, sums, offered: {}, taken: {}, gears: {}, rotations: 0, chime: 1, coins: {} }
   const note = (kind: 'offered' | 'taken' | 'gears', id: string) => { if (kind === 'taken' && id === once) once = ''; res[kind][id] = (res[kind][id] ?? 0) + 1 }
-  let s = start({ seed: j.seed, tower: j.tower, hand: j.hand, guilds: j.pair, step: j.step, open: all }).state, sum = 0
+  let s = start(j.first ? firstRun(j.seed) : { seed: j.seed, tower: j.tower, hand: j.hand, guilds: j.pair, step: j.step, open: all }).state, sum = 0
   if (j.gift) s = gift(s, j.bot)
   for (let guard = 0; guard < 400; guard++) {
     j.keep?.push(s)
@@ -229,9 +231,9 @@ const PAIRS: [GuildId, GuildId][] = guilds.flatMap((a, i) => guilds.slice(i + 1)
 if (!isMainThread && workerData?.jobs) {
   for (const j of workerData.jobs as Job[]) parentPort!.postMessage(playRun(j))
 } else if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { values: v } = parseArgs({ options: { tower: { type: 'string', default: 'townhall' }, bot: { type: 'string', default: 'smart' }, runs: { type: 'string', default: '6' }, hand: { type: 'string', default: 'hour' }, step: { type: 'string', default: '0' }, pairs: { type: 'string', default: '' }, from: { type: 'string', default: '0' }, immortal: { type: 'boolean', default: false }, full: { type: 'boolean', default: false }, love: { type: 'string', default: '' }, once: { type: 'string', default: '' }, gift: { type: 'boolean', default: false }, keep: { type: 'string' } } })
+  const { values: v } = parseArgs({ options: { tower: { type: 'string', default: 'townhall' }, bot: { type: 'string', default: 'smart' }, runs: { type: 'string', default: '6' }, hand: { type: 'string', default: 'hour' }, step: { type: 'string', default: '0' }, pairs: { type: 'string', default: '' }, from: { type: 'string', default: '0' }, immortal: { type: 'boolean', default: false }, full: { type: 'boolean', default: false }, love: { type: 'string', default: '' }, once: { type: 'string', default: '' }, gift: { type: 'boolean', default: false }, first: { type: 'boolean', default: false }, keep: { type: 'string' } } })
   const pairs = PAIRS.filter((p) => !v.pairs || v.pairs.split(',').includes(code(p)))
-  const jobs = pairs.flatMap((pair) => Array.from({ length: +v.runs }, (_, i): Job => ({ tower: v.tower as TowerId, bot: v.bot as Bot, hand: v.hand as HandId, step: +v.step, pair, seed: `${v.tower}-${+v.from + i}`, immortal: v.immortal, love: v.love ? v.love.split(',') : [], once: v.once, gift: v.gift })))
+  const jobs = pairs.flatMap((pair) => Array.from({ length: +v.runs }, (_, i): Job => ({ tower: v.tower as TowerId, bot: v.bot as Bot, hand: v.hand as HandId, step: +v.step, pair, seed: `${v.tower}-${+v.from + i}`, immortal: v.immortal, love: v.love ? v.love.split(',') : [], once: v.once, gift: v.gift, first: v.first })))
   if (v.keep) {
     const keep: RunState[] = [], done = playRun({ ...jobs[0]!, keep })
     mkdirSync(dirname(v.keep), { recursive: true })
