@@ -21,7 +21,7 @@ export class Guide {
   private frame = 0
   private readonly bubble = h('div', { class: 'hint', role: 'status' })
   private readonly ring = h('div', { class: 'spot' })
-  private readonly line = h('div', { class: 'lead' })
+  private readonly line = h('div', { class: 'hint-line' })
   private readonly seen: Set<string>
   private readonly save: (seen: string[]) => void
 

@@ -16,10 +16,10 @@ export const metalName: Record<Rarity, string> = { copper: 'Медь', silver: '
 
 export const picture = (path: string) => `${import.meta.env.BASE_URL}ui/${path}.webp`
 export const icon = (name: string, cls = '') => h('img', { class: `ic ${cls}`, src: picture(`icons/${name}`), alt: '', draggable: 'false' })
-/** Снимок модели здания. Пока его нет, на подушке лежит значок вида. */
+/** Снимок модели. Пока его нет, вместо здания лежит значок вида, вместо башни и стрелки пустой медальон. */
 export function thumb(id: string, cls = '') {
   const el = h('img', { class: `thumb ${cls}`, src: picture(`thumbs/${id}`), alt: '', draggable: 'false' })
-  el.addEventListener('error', () => { el.src = picture(`icons/kind-${buildingDef(id).kind}`); el.classList.add('stub') }, { once: true })
+  el.addEventListener('error', () => { const def = content.buildings.find((b) => b.id === id); el.src = picture(`icons/${def ? 'kind-' + def.kind : 'medallion'}`); el.classList.add('stub') }, { once: true })
   return el
 }
 

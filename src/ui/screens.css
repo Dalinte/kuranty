@@ -86,27 +86,32 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .velvet h3{font-size:max(19px,1.9rem);color:#ffe7ae;text-align:center}
 
 /* ── сбор забега ── */
-.setup{display:grid;justify-items:center;align-content:center;gap:.9rem;background:linear-gradient(#070a1fb8,#070a1fe6),url(/ui/table.webp) center/cover}
-.setup .logo-plate{width:36rem;font-size:max(20px,2.2rem);padding:3.8rem 4rem .5rem;margin-bottom:-.6rem}
+.setup{display:grid;justify-items:center;align-content:center;gap:.7rem;background:linear-gradient(#070a1fb8,#070a1fe6),url(/ui/table.webp) center/cover}
+.setup .logo-plate{width:31rem;font-size:max(20px,2.1rem);padding:3.3rem 3.6rem .4rem;margin-bottom:-.5rem}
 .setup-body{display:grid;grid-template-columns:repeat(12,1fr);gap:1rem;width:104rem}
-.setup-body>*{grid-column:span 6}.three>:nth-child(n+3){grid-column:span 4}.three{width:112rem}.three .guild{width:7.6rem;padding:.4rem .2rem}.three .guild .ic{width:5.6rem;height:5.6rem}.three .step .ic{width:3.9rem;height:3.9rem}.three .step{padding:.4rem .3rem}
-.row{display:flex;justify-content:center;gap:.6rem;margin:.5rem 0 .3rem}
-.about{min-height:2.6em;max-width:42rem;margin:0 auto;text-align:center;color:#d9d3e6}
-.pick{position:relative;display:grid;justify-items:center;align-content:start;gap:.15rem;padding:.6rem .7rem .7rem;border-radius:.9rem;color:#e9dfc6;transition:transform .15s,background .15s,filter .15s}
+.setup .velvet{padding:1.1rem 2.2rem 1.2rem}
+.setup-body>*{grid-column:span 6;display:flex;flex-direction:column}.three>:nth-child(n+3){grid-column:span 4}.three{width:112rem}
+.row{display:grid;grid-template-columns:repeat(var(--c),minmax(0,var(--pick,13.5rem)));justify-content:center;gap:.4rem .5rem;margin:.5rem 0 .3rem}
+.about{max-width:42rem;margin:auto;text-align:center;color:#d9d3e6}
+.pick{position:relative;display:grid;justify-items:center;align-content:start;gap:.15rem;padding:.6rem .3rem .7rem;border-radius:.9rem;color:#e9dfc6;transition:transform .15s,background .15s,filter .15s}
 .pick b{font:400 max(16px,1.45rem)/1.1 var(--title);white-space:nowrap}
+.tower b{white-space:normal;text-align:center;text-wrap:balance;line-height:1}
 .pick small{color:#a9b2dd;font-size:var(--s);line-height:1}
 .pick:hover:not([aria-disabled=true]){transform:translateY(-.3rem);background:#ffffff14}
 .pick:active:not([aria-disabled=true]){transform:none}
 .pick.on{background:radial-gradient(ellipse at 50% 35%,#ffc76655,#ffc7660d 75%);box-shadow:inset 0 0 0 .14rem #e9b95a}
 .pick.on b{color:#ffe28a}
 .pick[aria-disabled=true]>*:not(.locked){filter:brightness(.35) saturate(.4)}
-.pick .ic.locked{position:absolute;left:50%;top:38%;translate:-50% -50%;width:2.6rem;height:2.6rem}.pick.step .ic.locked{top:50%;width:2.1rem;height:2.1rem}
-.tower{width:13.5rem}.tower-dial{position:relative;width:10.5rem;height:10.5rem}.tower-dial svg{width:100%;height:100%;filter:drop-shadow(0 .3rem .4rem #000a)}
+.tower-dial{position:relative;width:min(10.5rem,100%);aspect-ratio:1}.tower-dial svg{width:100%;height:100%;filter:drop-shadow(0 .3rem .4rem #000a)}
 .tower-dial .thumb{position:absolute;left:19%;top:2%;width:62%;height:74%;object-fit:contain;filter:drop-shadow(0 .3rem .3rem #0009)}
-.hand{width:7.4rem;padding-inline:.2rem}.hand .thumb{width:6.8rem;height:8.2rem;object-fit:contain;scale:1.35}
-.guild{width:10.6rem}.guild .ic{width:7.4rem;height:7.4rem}
+.hands .row{--pick:7.6rem}.hand .thumb{width:100%;height:8.2rem;object-fit:contain;scale:1.35}
+.guilds .row{--pick:12rem}.guild .ic{width:min(7.4rem,100%);height:auto;aspect-ratio:1}
+/* Шесть печатей лежат в два ряда. */
+.guilds .row[style*="3"] .guild{padding:.3rem .2rem .4rem}.guilds .row[style*="3"] .guild .ic{width:5rem}.guilds .row[style*="3"] .guild b{font-size:max(15px,1.3rem)}
+.three .guild .ic{width:5.6rem}
 .guild.on .ic,.step.on .ic{filter:drop-shadow(0 0 .7rem #ffc766)}
-.step .ic{width:5.2rem;height:5.2rem}
+.steps .row{--pick:6.4rem}.step .ic{width:min(5.2rem,100%);height:auto;aspect-ratio:1}
+.pick .ic.locked{position:absolute;left:50%;top:38%;translate:-50% -50%;width:2.6rem;height:2.6rem}.pick.step .ic.locked{top:50%;width:2.1rem;height:2.1rem}
 .sign-plan{position:relative;display:block;width:11rem;height:11rem}.sign-plan svg{width:100%;height:100%}.sign-plan .ic{position:absolute;width:2.5rem;height:2.5rem;translate:-50% -50%}
 .setup-foot{display:flex;align-items:center;gap:3rem;margin-top:.2rem}
 .brass.big{font-size:max(22px,2.3rem);padding:.9rem 2.6rem 1rem}

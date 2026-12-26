@@ -4,7 +4,7 @@ import { h } from './dom.ts'
 import { icon } from './kit.ts'
 import type { Place } from './tip.ts'
 
-export const over = h('div', { class: 'over' })
+export const over = h('div', { class: 'effects' })
 const calm = () => settings.calm
 const middle = (p: Place) => ({ x: p.x + (p.w ?? 0) / 2, y: p.y + (p.h ?? 0) / 2 })
 export const rectOf = (el: Element): Place => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } }

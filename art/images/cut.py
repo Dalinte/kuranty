@@ -157,11 +157,38 @@ def pack(name):
         Image.open(png).save(out, quality=95, method=2)
 
 
+def retouch(names):
+    """Две картинки читались не так, как задумано, и правятся без новой генерации."""
+    icons = OUT / 'icons'
+    load = lambda n: Image.open(icons / f'{n}.webp').convert('RGBA')
+    if 'guild-lunatics' in names:
+        # Месяц со звездой похож на чужой символ: звезду закрываем эмалью, остаётся один месяц.
+        im = load('guild-lunatics')
+        a = np.asarray(im).astype(float)
+        yy, xx = np.mgrid[0:128, 0:128]
+        spot = np.hypot(xx - 87, yy - 58)
+        round_ = np.hypot(xx - 64, yy - 64) < 47
+        around_ = (spot > 23) & (spot < 28) & round_ & (a[..., 2] > a[..., 0] + 12)
+        cover = np.clip((24 - spot) / 4, 0, 1)[..., None] * round_[..., None]
+        a[..., :3] = a[..., :3] * (1 - cover) + a[around_][:, :3].mean(0) * cover
+        Image.fromarray(a.astype('uint8'), 'RGBA').save(icons / 'guild-lunatics.webp', quality=88, method=4)
+    if 'reward-master' in names:
+        # Звезда с молотом похожа на советский орден: вместо неё щит мастера и молоток.
+        out = load('level-3')
+        hammer = load('tool-hammer').resize((92, 92), Image.LANCZOS)
+        shade = Image.new('RGBA', (92, 92), (20, 10, 5, 0))
+        shade.putalpha(hammer.getchannel('A').point(lambda v: v // 2))
+        out.alpha_composite(shade.filter(ImageFilter.GaussianBlur(2)), (34, 38))
+        out.alpha_composite(hammer, (32, 34))
+        out.save(icons / 'reward-master.webp', quality=88, method=4)
+
+
 def main():
     want = sys.argv[1:]
     for name, names in SHEETS.items():
         if name in want or (not want and stale(name, OUT / 'icons' / f'{names.split()[-1]}.webp')):
             sheet(name, names.split())
+            retouch(names.split())
             print('лист', name)
     for name, width in {**SINGLE, **SCENES}.items():
         if not (name in want or (not want and stale(name, OUT / f'{name}.webp'))):

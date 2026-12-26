@@ -3,20 +3,15 @@ import type { Game } from '../app/contract.ts'
 import { settings } from '../app/settings.ts'
 import * as content from '../content/index.ts'
 import { canBuy } from '../core/profile.ts'
-import type { Opens, WheelDef } from '../core/types.ts'
+import type { Feature, Opens, WheelDef } from '../core/types.ts'
 import { cog, cogOver, type Metal } from './cog.ts'
 import { h, num } from './dom.ts'
 import { brass, buildingDef, gearDef, guildDef, handDef, icon, kick, signDef, thumb, towerDef } from './kit.ts'
 import type { Screens } from './screens.ts'
 import { hideTip, tip } from './tip.ts'
 
-/** Что нарисовано на ступице колеса. */
-const FACE: Record<string, string> = {
-  mainspring: 'coil', gardeners: 'guild-gardeners', clockmakers: 'guild-clockmakers', copperbox: 'gear-lattice', silverbox: 'gear-plane', toolbox: 'gear-compass',
-  goldbox: 'gear-crown', secretbox: 'gear-fuse', widestand: 'reward-goldGear', firstgear: 'reward-gear', pocket: 'pocket', freelook: 'tool-refresh', signs: 'sign-lucky', signpick: 'reward-sign',
-}
-const THUMB: Record<string, string> = { townhall: 'tower-townhall', station: 'tower-station', minute: 'hand-minute', heavy: 'hand-heavy', generous: 'hand-generous', reverse: 'hand-reverse', lame: 'hand-lame', fairground: 'fair', suburb: 'booth' }
-const face = (id: string) => (THUMB[id] ? thumb(THUMB[id]) : icon(FACE[id] ?? 'gear-butterfly'))
+/** Возможности, у которых нет своего предмета в игре. */
+const FEATURE: Record<Feature, string> = { pocket: 'pocket', wideStand: 'reward-goldGear', signPick: 'reward-sign', firstGear: 'reward-gear', freeLook: 'tool-refresh' }
 
 /** Скорость главной пружины, градусов в секунду. Остальные считаются по числу зубьев. */
 const PACE = 7
@@ -44,6 +39,9 @@ function opened(o: Opens): [Node, string][] {
   ]
 }
 
+/** На ступице лежит первое из того, что колесо открывает. */
+const face = (w: WheelDef) => opened(w.opens)[0]?.[0] ?? icon(w.opens.feature ? FEATURE[w.opens.feature] : 'coil')
+
 export function openHeart(game: Game, screens: Screens) {
   const spots = layout(), box = [...spots.values()], wheels = new Map<string, HTMLElement>()
   const x0 = Math.min(...box.map((s) => s.x - s.r)), x1 = Math.max(...box.map((s) => s.x + s.r)), y0 = Math.min(...box.map((s) => s.y - s.r)), y1 = Math.max(...box.map((s) => s.y + s.r))
@@ -66,7 +64,7 @@ export function openHeart(game: Game, screens: Screens) {
     const rim = h('span', { class: 'wheel-rim' })
     rim.append(cog({ teeth: s.def.teeth, metal, spokes: s.def.teeth > 26 ? 6 : 5 }))
     const el = h('button', { class: `wheel ${st}`, 'data-id': s.def.id, 'aria-label': s.def.name, 'aria-disabled': String(st !== 'ready'), style: { '--x': s.x - x0, '--y': s.y - y0, '--d': 2 * s.r * cogOver(s.def.teeth), '--r': s.r }, onclick: () => buy(s) },
-      h('span', { class: 'wheel-lift' }, rim, h('span', { class: 'wheel-hub' }, face(s.def.id))),
+      h('span', { class: 'wheel-lift' }, rim, h('span', { class: 'wheel-hub' }, face(s.def))),
       st === 'owned' ? null : st === 'far' ? null : h('span', { class: `plate wheel-price ${st}` }, canBuy(game.view.profile, s.def.id) === 'win' ? icon('lock') : [String(s.def.cost), icon('ruby')]))
     if (st === 'owned') spin(rim, s)
     else rim.style.rotate = `${s.turn}deg`

@@ -89,19 +89,19 @@ export function createMenu(game: Game, screens: Screens, open: MenuParts) {
       go.setAttribute('aria-disabled', String(!full)); go.disabled = !full
       body.classList.toggle('three', !!layouts)
       body.replaceChildren(
-        h('section', { class: 'velvet towers' }, h('h3', null, 'Башня'), h('div', { class: 'row' }, content.towers.map((x) => {
+        h('section', { class: 'velvet towers' }, h('h3', null, 'Башня'), row(content.towers.length, content.towers.map((x) => {
           const ok = have.towers.includes(x.id), won = p.wins[x.id]
           const b = h('button', { class: `pick tower ${pick.tower === x.id ? 'on' : ''}`, 'aria-disabled': String(!ok), 'data-sound': 'page', onclick: () => { if (ok) { pick.tower = x.id; draw() } } }, h('span', { class: 'tower-dial' }, dialPlan(x.sectors, x.rings), thumb(`tower-${x.id}`)), h('b', null, x.name), ok ? h('small', null, won !== undefined ? 'Покорена' : `${x.payments.length} ${plural(x.payments.length, 'плата', 'платы', 'плат')}`) : icon('lock', 'locked'))
           tip(b, () => ({ title: x.name, text: ok ? x.text : 'Эту башню открывает колесо в сердце башни.', foot: ok ? `${x.sectors} ${plural(x.sectors, 'сектор', 'сектора', 'секторов')}, ${x.rings} кольца` : undefined }))
           return b
         })), h('p', { class: 'about' }, t.text)),
-        h('section', { class: 'velvet hands' }, h('h3', null, 'Стрелка'), h('div', { class: 'row' }, content.hands.map((x) => {
+        h('section', { class: 'velvet hands' }, h('h3', null, 'Стрелка'), row(content.hands.length, content.hands.map((x) => {
           const ok = have.hands.includes(x.id)
           const b = h('button', { class: `pick hand ${pick.hand === x.id ? 'on' : ''}`, 'aria-disabled': String(!ok), 'data-sound': 'page', onclick: () => { if (ok) { pick.hand = x.id; draw() } } }, thumb(`hand-${x.id}`), h('b', null, x.name), !ok && icon('lock', 'locked'))
           tip(b, () => ({ title: `${x.name} стрелка`, text: ok ? x.text : 'Эту стрелку открывает колесо в сердце башни.' }))
           return b
         })), h('p', { class: 'about' }, rich(content.hands.find((x) => x.id === pick.hand)!.text))),
-        h('section', { class: 'velvet guilds' }, h('h3', null, 'Две гильдии'), h('div', { class: 'row' }, content.guilds.map((x) => {
+        h('section', { class: 'velvet guilds' }, h('h3', null, 'Две гильдии'), row(content.guilds.length > 4 ? 3 : content.guilds.length, content.guilds.map((x) => {
           const ok = have.guilds.includes(x.id), on = pick.guilds.includes(x.id)
           const b = h('button', { class: `pick guild ${on ? 'on' : ''}`, 'aria-disabled': String(!ok), 'data-sound': 'page', onclick: () => {
             if (!ok) return
@@ -112,12 +112,12 @@ export function createMenu(game: Game, screens: Screens, open: MenuParts) {
           tip(b, () => (ok ? { title: x.name, text: x.text } : { title: x.name, text: 'Эту гильдию открывает колесо в сердце башни.' }))
           return b
         })), h('p', { class: 'about' }, full ? `В часах будут здания двух гильдий и общие.` : 'Выбери две печати.')),
-        h('section', { class: 'velvet steps' }, h('h3', null, 'Ступень'), h('div', { class: 'row' }, Array.from({ length: steps.length + 1 }, (_, n) => {
+        h('section', { class: 'velvet steps' }, h('h3', null, 'Ступень'), row(steps.length + 1, Array.from({ length: steps.length + 1 }, (_, n) => {
           const ok = n <= top, b = h('button', { class: `pick step ${pick.step === n ? 'on' : ''}`, 'aria-disabled': String(!ok), 'data-sound': 'page', onclick: () => { if (ok) { pick.step = n; draw() } } }, n ? icon(`step-${n}`) : icon('medallion'), !ok && icon('lock', 'locked'))
           tip(b, () => ({ title: n ? `Ступень ${n}` : 'Без ступени', text: n ? steps.slice(0, n).map((s) => s.text).join('\n') : 'Обычная плата, никаких помех.', foot: ok ? undefined : n === 1 ? 'Откроется после победы на этой башне.' : `Откроется после победы на ступени ${n - 1}.` }))
           return b
         })), h('p', { class: 'about' }, pick.step ? `${steps[pick.step - 1]!.text}${pick.step > 1 ? ' Прошлые правила тоже действуют.' : ''}` : top ? 'Выбери ступень, если хочешь сложнее.' : 'Выиграй забег на этой башне, и откроется первая ступень.')),
-        layouts && h('section', { class: 'velvet layouts' }, h('h3', null, 'Знаки'), h('div', { class: 'row' }, layouts.layouts.map((signs, i) => h('button', { class: `pick layout ${layout === i ? 'on' : ''}`, 'data-sound': 'page', onclick: () => { layout = i; draw() } }, signPlan(signs))))) || '')
+        layouts && h('section', { class: 'velvet layouts' }, h('h3', null, 'Знаки'), row(2, layouts.layouts.map((signs, i) => h('button', { class: `pick layout ${layout === i ? 'on' : ''}`, 'data-sound': 'page', onclick: () => { layout = i; draw() } }, signPlan(signs))))) || '')
     }
     draw()
     screens.show(node)
@@ -133,6 +133,9 @@ export function createMenu(game: Game, screens: Screens, open: MenuParts) {
     steps: () => document.querySelector('.setup .steps'),
   }
 }
+
+/** Предметы в ряд: места столько, сколько есть, поэтому новые башни и стрелки просто встают плотнее. */
+const row = (columns: number, kids: HTMLElement[]) => h('div', { class: 'row', style: { '--c': columns } }, kids)
 
 /** Циферблат башни сверху: сразу видно, сколько у неё секторов и колец. */
 function dialPlan(sectors: number, rings: number) {

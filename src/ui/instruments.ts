@@ -5,7 +5,7 @@ import type { Forecast, Level, RunState, StandItem } from '../core/types.ts'
 import { svg } from './cog.ts'
 import { h, num, plural } from './dom.ts'
 import { gearTip, hourText, hourTip, offerTip } from './info.ts'
-import { buildingDef, chimeText, coilsText, cost, drums, gearDef, gearEl, goodsRow, hourDef, icon, kick, picture, signed, thumb } from './kit.ts'
+import { buildingDef, chimeText, coilsText, cost, drums, gearDef, gearEl, goodsRow, guildDef, hourDef, icon, kick, picture, signed, thumb } from './kit.ts'
 import { hideTip, tip } from './tip.ts'
 
 /** Показать на пружине, сколько витков потратит действие под мышью. */
@@ -200,7 +200,7 @@ function watch(take: () => void, describe: () => ReturnType<typeof offerTip> | n
       el.dataset.metal = def.rarity
       inside.replaceChildren(thumb(s.id))
       lid.replaceChildren(...(s.sector === null ? [] : [timeDial(s.sector, sectors)]))
-      name.dataset.guild = def.guild ?? 'common'
+      name.style.setProperty('--gc', def.guild ? guildDef(def.guild).colors.main : '#3f5fa8')
       name.replaceChildren(icon(`kind-${def.kind}`), h('span', null, def.name))
       up.replaceChildren(...(s.have && s.have < 3 ? [icon(`level-${s.have + 1}`)] : []))
     },
