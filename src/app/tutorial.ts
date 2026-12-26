@@ -59,6 +59,8 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
       if (!run) turn = 0
       guide.forget()
       if (!run && view.profile.systems.includes('heart')) {
+        // Ступени лежат на верстаке: записка дождётся, пока игрок откроет сбор забега.
+        if (view.profile.systems.includes('steps')) open('steps')
         open('heart', 'heart')
         const next = wheels.find((w) => w.opens.towers?.length && canBuy(view.profile, w.id) === 'yes'), id = next?.opens.towers![0]
         if (id) guide.add({ id: 'tower-' + id, text: towerHint(towers.find((t) => t.id === id)!.name), at: () => at('heart'), until: 'heart', button: true })
