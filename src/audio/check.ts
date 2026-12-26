@@ -123,8 +123,8 @@ function spin(name: string, plots: Plot[]): Case {
 }
 
 const cases: Case[] = (positionals.length ? positionals : ['tests/fixtures/early.json', 'tests/fixtures/late.json']).map((path) => {
-  const { log, after } = JSON.parse(readFileSync(path, 'utf8')) as { log: Log; after: RunState }
-  return { name: basename(path, '.json'), log, run: after, score: compose(log, after) }
+  const { before, log, after } = JSON.parse(readFileSync(path, 'utf8')) as { before: RunState; log: Log; after: RunState }
+  return { name: basename(path, '.json'), log, run: after, score: compose(log, after, 3, before.stats.bestRevolution) }
 })
 const wants = (part: string) => !v.only || v.only.split(',').includes(part)
 if (!positionals.length) {

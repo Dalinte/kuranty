@@ -148,8 +148,9 @@ export class Sound {
     const natural = at + buffer.duration / rate, end = o.length === undefined ? natural : Math.min(natural, at + o.length)
     src.start(at)
     if (end < natural) { gain.gain.setTargetAtTime(0, end, 0.035); src.stop(Math.min(natural, end + 0.3)) }
-    this.live = this.live.filter((v) => v.end > at)
-    if (this.live.length >= VOICES) this.live.shift()!.gain.gain.setTargetAtTime(0, at, 0.02)
+    this.live = this.live.filter((v) => v.end > ctx.currentTime)
+    const busy = this.live.filter((v) => v.end > at)
+    if (busy.length >= VOICES) busy[0]!.gain.gain.setTargetAtTime(0, at, 0.02)
     this.live.push({ end, gain })
   }
 

@@ -56,11 +56,13 @@ export function createMusic(game: Game): Music {
     const { step, kind } = ownStep(id)
     sound.tone({ voice: parts[kind].voice, step: step + up, at: sound.now + late, gain, length: 1.4, bus: 'sfx' })
   }
-  let held = ''
-  game.on(({ tool }) => {
+  let held = '', best = 0
+  game.on(({ tool, run, playing }) => {
     const id = tool && 'id' in tool && tool.type !== 'sign' ? tool.id : ''
     if (id && id !== held) sing(id, 0.13, 0.07)
     held = id
+    // На показе состояние уже новое, поэтому прошлый рекорд запоминаем заранее.
+    if (!playing) best = run?.stats.bestRevolution ?? 0
   })
   /** Щелчки и стук самого игрока уже сыграл ui(). */
   function outside(e: GameEvent) {
@@ -86,7 +88,7 @@ export function createMusic(game: Game): Music {
       sound.hush()
       shown = new Set(log.events)
       moments = [...new Set(log.events.map((e) => e.t))]
-      score = view.run && log.beat ? compose(log, view.run, view.rules?.runsMax) : null
+      score = view.run && log.beat ? compose(log, view.run, view.rules?.runsMax, best) : null
       queue = score ? [...score.notes, ...score.taps].sort((a, b) => a.t - b.t) : []
       speed = 0
       struck = false
@@ -102,8 +104,8 @@ export function createMusic(game: Game): Music {
       }
       if (e.type === 'noon') struck = true
       follow(e.t)
-      const until = Math.max(moments.find((t) => t > e.t) ?? Infinity, e.t + AHEAD * speed)
-      while (queue[0] && queue[0].t <= until) send(queue.shift()!)
+      const until = Math.max(moments.find((t) => t > e.t + 1e-6) ?? Infinity, e.t + AHEAD * speed)
+      while (queue[0] && queue[0].t <= until + 1e-6) send(queue.shift()!)
       aside(e, clock(e.t))
     },
     ui: (what) => hand(what),
