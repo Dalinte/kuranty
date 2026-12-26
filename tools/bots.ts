@@ -1,17 +1,201 @@
-// Заготовка прогона ботов: node tools/bots.ts [забегов] [карта]
-// Ядро игры подставляет play(): один забег одного бота с данным зерном, без картинки.
-interface Result { win: boolean; round: number; turns: number; build: string; note?: string }
-type Play = (seed: string, bot: string, map: string) => Result
+// Боты играют забеги без картинки.
+//   npm run bots -- --tower townhall --bot smart --runs 10 --hand hour --step 0 [--pairs br,rc] [--from 0] [--immortal]
+// runs считается на каждую пару гильдий. Больше четырёх потоков не берём: процессор перегревается.
+import { availableParallelism } from 'node:os'
+import { fileURLToPath } from 'node:url'
+import { parseArgs } from 'node:util'
+import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
+import { apply, forecast, preview, rules, start } from '../src/core/index.ts'
+import { chance, int, makeRng, pick, type RngState } from '../src/core/rng.ts'
+import { buildings, gears, guilds, hourRules, signs } from '../src/content/index.ts'
+import type { Building, Cell, Command, GuildId, HandId, RunState, TowerId } from '../src/core/types.ts'
 
-export function table(play: Play, bots: string[], maps: string[], runs: number) {
-  for (const map of maps) for (const bot of bots) {
-    const all = Array.from({ length: runs }, (_, i) => play(`${map}-${i}`, bot, map))
-    const wins = all.filter((r) => r.win).length
-    const lost = all.filter((r) => !r.win).map((r) => r.round).sort((a, b) => a - b)
-    const turns = all.reduce((s, r) => s + r.turns, 0) / runs
-    console.log(`${map} | ${bot} | побед ${((wins / runs) * 100).toFixed(1)}% | обычно проигрывает в раунде ${lost[Math.floor(lost.length / 2)] ?? '—'} | ходов ${turns.toFixed(1)}`)
-    const builds = new Map<string, [number, number]>()
-    for (const r of all) { const b = builds.get(r.build) ?? [0, 0]; b[0]++; if (r.win) b[1]++; builds.set(r.build, b) }
-    for (const [name, [n, w]] of [...builds].sort((a, b) => b[1][1] / b[1][0] - a[1][1] / a[1][0])) if (builds.size > 1) console.log(`   ${name}: ${((w / n) * 100).toFixed(0)}% из ${n}`)
+type Bot = 'novice' | 'smart' | 'master'
+interface Job { tower: TowerId; bot: Bot; hand: HandId; step: number; pair: [GuildId, GuildId]; seed: string; immortal: boolean }
+export interface Result { pair: string; win: boolean; hour: number; sums: number[]; offered: Record<string, number>; taken: Record<string, number>; gears: Record<string, number>; rotations: number; chime: number; coins: Record<string, number> }
+
+const kindOf = new Map(buildings.map((b) => [b.id, b.kind])), goldBuilding = new Set(buildings.filter((b) => b.rarity === 'gold').map((b) => b.id))
+/** Шестерни, пользы которых не видно в ближайшем обороте: ценим на глаз, долей дохода. */
+const HIDDEN_WORTH: Record<string, number> = { butterfly: 0.12, loupe: 0.05, oil: 0.05, trowel: 0.05, compass: 0.05, chisel: 0.14, fuse: 0.07, can: 0.05, flywheel: 0.1, cookbook: 0.06, bottom: 0.03 }
+
+const spots = (s: RunState) => s.rings.flatMap((r, ring) => r.map((b, sector) => ({ b, at: { ring, sector } as Cell })))
+const swap = (s: RunState, map: (b: Building) => Building): RunState => ({ ...s, rings: s.rings.map((r) => r.map((b) => (b ? map(b) : null))) })
+
+/** Во что игрок верит: доход сейчас и доход через несколько полудней, когда подрастут сады. */
+function worth(s: RunState, bot: Bot): number {
+  const now = forecast(s).coins, left = (s.road.length - s.hour) * 3 + 3 - s.turn, k = Math.min(6, left)
+  const grows = s.rings.some((r) => r.some((b) => b && kindOf.get(b.id) === 'garden')), turns = s.setup.hand === 'reverse' || s.setup.hand === 'lame' || s.signs.includes('rusty')
+  let value = now
+  if (k > 0 && (grows || turns)) value = (now + forecast({ ...swap(s, (b) => (kindOf.get(b.id) === 'garden' ? { ...b, growth: b.growth + k } : b)), revolution: s.revolution + 1 }).coins) / 2
+  if (bot === 'master') value *= 1 + 0.012 * Math.min(10, s.coils)
+  return value
+}
+
+interface Try { list: Command[]; value: number; state: RunState }
+const run = (s: RunState, list: Command[]): RunState | null => { let x = s; for (const c of list) { const r = apply(x, c); if (!r.ok) return null; x = r.state } return x }
+
+function builds(s: RunState, bot: Bot, coil: number): Try | null {
+  let best: Try | null = null
+  const base = Math.max(20, worth(s, bot)), free = Math.max(0, rules(s).freeRotations - s.rotations)
+  const look = (list: Command[], cost: number) => { const x = run(s, list); if (!x) return; const value = worth(x, bot) - cost * coil * base; if (!best || value > best.value) best = { list, value, state: x } }
+  s.offers.forEach((o, offer) => {
+    if (!o) return
+    for (const { b, at } of spots(s)) {
+      const up = b?.id === o.id && b.level < 3
+      if (b && !up && b.id !== 'sprout') continue
+      if (!up && goldBuilding.has(o.id) && spots(s).some((x) => x.b?.id === o.id)) continue
+      if (up || o.sector === null) { look([{ type: 'build', offer, at }], 0); continue }
+      if (at.sector !== o.sector) continue
+      const reach = Math.min(6, free + s.coils)
+      for (let d = -reach; d <= reach; d++) look([{ type: 'build', offer, at }, ...Array.from({ length: Math.abs(d) }, (): Command => ({ type: 'rotate', ring: at.ring, by: d > 0 ? 1 : -1 }))], Math.max(0, Math.abs(d) - free))
+    }
+  })
+  return best
+}
+
+function smartTurn(s0: RunState, bot: Bot, note: (kind: 'offered' | 'taken' | 'gears', id: string) => void): RunState {
+  let s = s0
+  const coil = 0.02
+  for (let left = rules(s).builds; left > 0; left--) {
+    const v0 = worth(s, bot)
+    let top = builds(s, bot, coil)
+    for (let guard = 0; guard < 4 && (!top || top.value - v0 < Math.max(2.5, v0 * 0.1)) && s.coils > 1 + s.refreshes; guard++) {
+      const r = apply(s, { type: 'refresh' })
+      if (!r.ok) break
+      s = r.state
+      for (const o of s.offers) if (o) note('offered', o.id)
+      top = builds(s, bot, coil)
+    }
+    if (!top || (top.value <= v0 && s.revolution > 8)) break
+    const c = top.list[0]!
+    if (c.type === 'build') note('taken', s.offers[c.offer as number]!.id)
+    s = top.state
+  }
+  // Повороты, пока они окупаются.
+  for (let guard = 0; guard < 3; guard++) {
+    const v0 = worth(s, bot), r = rules(s), free = Math.max(0, r.freeRotations - s.rotations)
+    let best: Try | null = null
+    for (let ring = 0; ring < s.rings.length; ring++) for (const by of [1, -1] as const) for (let n = 1; n <= Math.min(4, free + s.coils); n++) {
+      const list = Array.from({ length: n }, (): Command => ({ type: 'rotate', ring, by })), x = run(s, list)
+      if (!x) break
+      const value = worth(x, bot) - Math.max(0, n - free) * 0.025 * v0
+      if (value > (best?.value ?? v0 * 1.01)) best = { list, value, state: x }
+    }
+    if (!best) break
+    s = best.state
+  }
+  return shop(s, bot, note)
+}
+const gearWorth = (s: RunState, x: RunState, id: string, bot: Bot) => worth(x, bot) / Math.max(1, worth(s, bot)) - 1 + (HIDDEN_WORTH[id] ?? 0)
+
+function shop(s: RunState, bot: Bot, note: (kind: 'gears', id: string) => void): RunState {
+  for (let guard = 0; guard < 2; guard++) {
+    let best: { state: RunState; gain: number; id: string } | null = null
+    s.stand.forEach((g, item) => {
+      if (g.sold || g.price > s.coils) return
+      const buy = (from: RunState, bar: number) => { const r = apply(from, { type: 'buyGear', item }); if (!r.ok) return; const gain = gearWorth(s, r.state, g.id, bot) - bar; if (gain > (best?.gain ?? 0)) best = { state: r.state, gain, id: g.id } }
+      buy(s, 0.05)
+      if (s.shaft.length >= rules(s).gearSlots + s.extraSlots) s.shaft.forEach((_, slot) => { const d = apply(s, { type: 'dropGear', slot }); if (d.ok) buy(d.state, 0.08 + (HIDDEN_WORTH[s.shaft[slot]!.id] ?? 0)) })
+    })
+    if (!best) break
+    s = (best as { state: RunState }).state
+    note('gears', (best as { id: string }).id)
+  }
+  return s
+}
+
+function decide(s: RunState, bot: Bot, rng: RngState): RunState {
+  const c = s.choices[0]!, sectors = s.rings[0]!.length, go = (cmd: Command) => { const r = apply(s, cmd); return r.ok ? r.state : null }
+  const refuse = () => go({ type: 'choose', option: -1 }) ?? go({ type: 'choose', option: 0 })!
+  if (bot === 'novice') {
+    if (c.type === 'fork') return go({ type: 'choose', option: chance(rng, 0.3) ? 1 : 0 })!
+    if (c.type === 'gear') return go({ type: 'choose', option: int(rng, 0, c.options.length - 1) }) ?? refuse()
+    for (let i = 0; i < 40; i++) { const x = go({ type: 'choose', option: c.type === 'master' ? 0 : int(rng, 0, c.options.length - 1), at: { ring: int(rng, 0, s.rings.length - 1), sector: int(rng, 0, sectors - 1) }, sector: int(rng, 0, sectors - 1) }); if (x) return x }
+    return refuse()
+  }
+  if (c.type === 'fork') {
+    // На особый час идёт, если запаса дохода хватает.
+    const safe = c.options.map((h, option) => ({ option, x: go({ type: 'choose', option })!, h })), hard = safe[1]!
+    return h3(hard.x, bot) > hard.h.payment * 1.3 ? hard.x : safe[0]!.x
+  }
+  let best: RunState | null = null, top = worth(s, bot)
+  const look = (cmd: Command, plus = 0) => { const x = go(cmd); if (!x) return; const v = worth(x, bot) * (1 + plus); if (v > top || !best) { top = v; best = x } }
+  if (c.type === 'gear') c.options.forEach((id, option) => look({ type: 'choose', option }, HIDDEN_WORTH[id] ?? 0))
+  if (c.type === 'blueprint') c.options.forEach((_, option) => { for (const { at } of spots(s)) look({ type: 'choose', option, at }) })
+  if (c.type === 'master') for (const { b, at } of spots(s)) if (b && b.level < 3) look({ type: 'choose', option: 0, at })
+  if (c.type === 'sign') c.options.forEach((_, option) => { for (let sector = 0; sector < sectors; sector++) look({ type: 'choose', option, sector }) })
+  return best ?? refuse()
+}
+/** Сколько город принесёт за три оборота по правилам нового часа. */
+const h3 = (s: RunState, bot: Bot) => worth(s, bot) * rules(s).turnsPerHour
+
+function noviceTurn(s0: RunState, rng: RngState, note: (kind: 'offered' | 'taken' | 'gears', id: string) => void): RunState {
+  let s = s0
+  for (let left = rules(s).builds; left > 0; left--) {
+    const list = s.offers.flatMap((o, i) => (o ? [{ o, i }] : []))
+    if (!list.length) break
+    const { o, i } = pick(rng, list), can = spots(s).filter(({ b, at }) => (o.sector === null || at.sector === o.sector ? !b : false) || (b?.id === o.id && b.level < 3))
+    let best: RunState | null = null, top = -1
+    for (let k = 0; k < 5 && can.length; k++) { const r = apply(s, { type: 'build', offer: i, at: pick(rng, can).at }); if (r.ok) { const v = forecast(r.state).coins; if (v > top) { top = v; best = r.state } } }
+    if (!best) break
+    note('taken', o.id)
+    s = best
+  }
+  const item = s.stand.findIndex((g) => !g.sold && g.price <= s.coils)
+  if (item >= 0) { const r = apply(s, { type: 'buyGear', item }); if (r.ok) { note('gears', s.stand[item]!.id); s = r.state } }
+  return s
+}
+
+const all = { buildings: buildings.filter((b) => !b.token).map((b) => b.id), gears: gears.map((g) => g.id), signs: signs.map((x) => x.id), hourRules: hourRules.map((h) => h.id), systems: ['heart', 'silver', 'gears', 'forks', 'signs', 'special', 'steps'], features: [] } as const
+
+export function playRun(j: Job): Result {
+  const rng = makeRng(j.seed, 'bot'), sums: number[] = [], res: Result = { pair: j.pair.map((g) => g[0]).join(''), win: false, hour: 0, sums, offered: {}, taken: {}, gears: {}, rotations: 0, chime: 1, coins: {} }
+  const note = (kind: 'offered' | 'taken' | 'gears', id: string) => { res[kind][id] = (res[kind][id] ?? 0) + 1 }
+  let s = start({ seed: j.seed, tower: j.tower, hand: j.hand, guilds: j.pair, step: j.step, open: all }).state, sum = 0
+  for (let guard = 0; guard < 400; guard++) {
+    if (s.phase === 'choice') { s = decide(s, j.bot, rng); continue }
+    if (s.phase !== 'build') break
+    for (const o of s.offers) if (o) note('offered', o.id)
+    s = j.bot === 'novice' ? noviceTurn(s, rng, note) : smartTurn(s, j.bot, note)
+    res.rotations += s.rotations
+    const f = forecast(s), hour = s.hour
+    if (j.immortal) s = { ...s, coins: s.coins + 1e9 }
+    res.chime = f.chime
+    sum += f.coins
+    if (s.hour === s.road.length) { res.coins = {}; for (const { b } of spots(s)) if (b && f.byBuilding[b.uid]) res.coins[b.id] = (res.coins[b.id] ?? 0) + f.byBuilding[b.uid]!.coins / Math.max(1, f.coins) }
+    const r = apply(s, { type: 'launch' })
+    if (!r.ok) throw new Error(`Ключ не завёлся: ${r.why}, зерно ${j.seed}`)
+    s = r.state
+    if (s.hour !== hour || s.phase !== 'build') { sums.push(sum); sum = 0 }
+  }
+  res.win = s.phase === 'won'
+  res.hour = s.hour
+  return res
+}
+
+const PAIRS: [GuildId, GuildId][] = guilds.flatMap((a, i) => guilds.slice(i + 1).map((b): [GuildId, GuildId] => [a.id, b.id]))
+
+if (!isMainThread && workerData?.jobs) {
+  for (const j of workerData.jobs as Job[]) parentPort!.postMessage(playRun(j))
+} else if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const { values: v } = parseArgs({ options: { tower: { type: 'string', default: 'townhall' }, bot: { type: 'string', default: 'smart' }, runs: { type: 'string', default: '6' }, hand: { type: 'string', default: 'hour' }, step: { type: 'string', default: '0' }, pairs: { type: 'string', default: '' }, from: { type: 'string', default: '0' }, immortal: { type: 'boolean', default: false }, full: { type: 'boolean', default: false } } })
+  const pairs = PAIRS.filter((p) => !v.pairs || v.pairs.split(',').includes(p.map((g) => g[0]).join('')))
+  const jobs = pairs.flatMap((pair) => Array.from({ length: +v.runs }, (_, i): Job => ({ tower: v.tower as TowerId, bot: v.bot as Bot, hand: v.hand as HandId, step: +v.step, pair, seed: `${v.tower}-${+v.from + i}`, immortal: v.immortal })))
+  const n = Math.min(4, availableParallelism(), jobs.length), out: Result[] = [], t0 = performance.now()
+  await Promise.all(Array.from({ length: n }, (_, k) => new Promise<void>((ok, bad) => {
+    const w = new Worker(fileURLToPath(import.meta.url), { workerData: { jobs: jobs.filter((_, i) => i % n === k) } })
+    w.on('message', (r: Result) => out.push(r)); w.on('error', bad); w.on('exit', () => ok())
+  })))
+  const rate = (l: Result[]) => `${Math.round((l.filter((r) => r.win).length / Math.max(1, l.length)) * 100)}%`, mid = (a: number[]) => a.sort((x, y) => x - y)[a.length >> 1] ?? 0
+  const lost = out.filter((r) => !r.win).map((r) => r.hour), hours = Math.max(...out.map((r) => r.sums.length))
+  console.log(`${v.tower}, ${v.hand}, ступень ${v.step}, ${v.bot}: побед ${rate(out)} из ${out.length} | гибель по часам ${Array.from({ length: hours }, (_, h) => lost.filter((x) => x === h + 1).length).join(' ')} | звон ${mid(out.map((r) => r.chime)).toFixed(1)}, поворотов ${(out.reduce((a, r) => a + r.rotations, 0) / out.length).toFixed(1)} | ${((performance.now() - t0) / 1000).toFixed(0)} с`)
+  console.log('  пары: ' + pairs.map((p) => p.map((g) => g[0]).join('')).map((p) => `${p} ${rate(out.filter((r) => r.pair === p))}`).join('  '))
+  console.log('  доход часа, середина: ' + Array.from({ length: hours }, (_, h) => Math.round(mid(out.flatMap((r) => (r.sums[h] === undefined ? [] : [r.sums[h]!]))))).join(' '))
+  if (v.full) {
+    const sum = (k: 'offered' | 'taken' | 'gears' | 'coins') => { const m: Record<string, number> = {}; for (const r of out) for (const [id, x] of Object.entries(r[k])) m[id] = (m[id] ?? 0) + x; return m }
+    const off = sum('offered'), took = sum('taken'), coins = sum('coins')
+    for (const b of buildings.filter((x) => off[x.id]).sort((a, c) => (took[c.id] ?? 0) / off[c.id]! - (took[a.id] ?? 0) / off[a.id]!)) console.log(`  ${b.name.padEnd(16)} берут ${String(Math.round(((took[b.id] ?? 0) / off[b.id]!) * 100)).padStart(3)}% из ${String(off[b.id]).padStart(4)}   монеты ${(((coins[b.id] ?? 0) / out.length) * 100).toFixed(1).padStart(5)}%`)
+    console.log('  шестерни: ' + Object.entries(sum('gears')).sort((a, c) => c[1] - a[1]).map(([id, x]) => `${id} ${x}`).join(', '))
   }
 }
+void preview
