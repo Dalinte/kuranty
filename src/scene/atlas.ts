@@ -1,3 +1,4 @@
+import letters from '@fontsource/oranienbaum/files/oranienbaum-cyrillic-400-normal.woff2?url'
 import digits from '@fontsource/oranienbaum/files/oranienbaum-latin-400-normal.woff2?url'
 import * as THREE from 'three'
 import { goods } from '../content/goods.ts'
@@ -94,10 +95,10 @@ for (const id of EXTRA) draw(id, 128, 128, () => circle(64, 64, 44, '#ffc83d'))
 for (const { id } of signs) draw('sign-' + id, 128, 128, () => circle(64, 64, 60, '#1f2a55'))
 
 const PX = 76
-/** Цифры белые, цвет задаёт тот, кто пишет. Поверх города нужна тёмная обводка (=), на светлой эмали нет (~). */
+/** Цифры и буквы для «1,2 млн» белые, цвет задаёт тот, кто пишет. Поверх города нужна тёмная обводка (=), на светлой эмали нет (~). */
 function glyphs() {
-  for (const kind of '=~') for (const ch of '0123456789×+−,') {
-    if (kind === '~' && !/\d/.test(ch)) continue
+  for (const kind of '=~') for (const ch of '0123456789×+−,млнрдт') {
+    if (kind === '~' && /[×+−]/.test(ch)) continue
     g.font = `${PX}px Oranienbaum, Georgia, serif`
     const w = Math.ceil(g.measureText(ch).width) + 18
     draw(kind + ch, w, 92, () => {
@@ -112,8 +113,8 @@ export const text = { line: 92, side: 9, cap: 55 }
 
 /** Догрузить шрифт и значки. redraw зовётся, когда картинка поменялась. */
 export async function loadAtlas(redraw: () => void) {
-  const face = new FontFace('Oranienbaum', `url(${digits})`)
-  await face.load().then((f) => document.fonts.add(f), () => {})
+  const faces = [new FontFace('Oranienbaum', `url(${digits})`, { unicodeRange: 'U+0000-00FF, U+2000-22FF' }), new FontFace('Oranienbaum', `url(${letters})`, { unicodeRange: 'U+0400-045F' })]
+  await Promise.all(faces.map((face) => face.load().then((f) => document.fonts.add(f), () => {})))
   glyphs()
   atlas.needsUpdate = true
   // Значки приходят позже и все разом: холст отправляется на видеокарту один раз.

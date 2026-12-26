@@ -62,6 +62,10 @@ export function drums(min: number) {
     get value() { return now },
     set(n: number) {
       now = Math.max(0, Math.round(n))
+      // Семь барабанов вылезли бы на колокольчик: с миллиона пишем словом.
+      const big = now >= 1e6
+      if (el.classList.contains('big') !== big) { el.replaceChildren(); el.classList.toggle('big', big) }
+      if (big) { el.textContent = num(now); return }
       const own = String(now).length, text = String(now).padStart(min, '0')
       while (el.children.length < text.length) el.prepend(h('span', { class: 'drum' }, h('i', null, '0123456789'.split('').map((d) => h('span', null, d)))))
       while (el.children.length > text.length) el.firstElementChild!.remove()

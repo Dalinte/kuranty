@@ -99,7 +99,7 @@ export function openBench(game: Game, screens: Screens, start: (setup: Parameter
     rail.replaceChildren(...choices(content.towers, have.towers, (x) => {
       const on = pick.tower === x.id, dial = h('span', { class: 'dial' }, shot(`dial-${x.id}`), thumb(`tower-${x.id}`))
       const b = h('button', { class: `pick tower ${on ? 'on' : ''}`, 'data-id': x.id, 'data-sound': on ? null : 'place', onclick: () => { if (!on) choose(x.id, () => { pick.tower = x.id; pick.layout = 0 }, dial, () => clock) } }, shot('hook', 'hook'), dial,
-        h('span', { class: 'plate' }, h('b', null, x.name), h('small', null, p.wins[x.id] !== undefined ? 'Покорена' : `${x.payments.length} ${plural(x.payments.length, 'плата', 'платы', 'плат')}`)))
+        h('span', { class: 'plate' }, h('b', null, x.name), h('small', null, p.wins[x.id] !== undefined ? 'Пройдено' : `${x.payments.length} ${plural(x.payments.length, 'плата', 'платы', 'плат')}`)))
       about(b, () => (on ? null : { title: x.name, text: x.text, foot: `${x.sectors} ${plural(x.sectors, 'сектор', 'сектора', 'секторов')}, ${x.rings} кольца` }))
       return b
     }, shot('hook', 'hook')))

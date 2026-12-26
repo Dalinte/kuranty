@@ -58,7 +58,7 @@ export function createCounter(game: Game) {
       const run = v.run!, rules = v.rules!, left = rules.turnsPerHour - run.turn + 1
       // Пока башня вручает награду, на табличке стоит плата прошлого часа: она уже отдана.
       payment = run.plan.payment; last = left <= 1; paid = run.phase === 'choice'
-      pay.textContent = num(payment)
+      pay.textContent = num(payment); sign.classList.toggle('long', payment >= 1e6)
       coins.set(run.coins)
       this.chime(rules.chimeStart + run.carried)
       early.classList.toggle('on', v.canPayEarly)

@@ -128,7 +128,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
         if (quiet) { counter.coins(shown); break }
         wink(e.source)
         const at = placeOf(e.source)
-        pop('+' + e.amount.toLocaleString('ru-RU'), at, '', undefined, e.amount >= 100)
+        pop('+' + num(e.amount), at, '', undefined, e.amount >= 100)
         key.earned(e.total, now.chime)
         send('coin', at, rectOf(counter.sign.querySelector('.counter-row')!), Math.min(5, 1 + Math.floor(Math.log2(e.amount + 1) / 2)), () => { if (game.view.playing && shown > counter.value) counter.coins(shown) })
         break

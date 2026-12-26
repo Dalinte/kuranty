@@ -3,6 +3,7 @@ import type { Cell, Forecast, GoodId } from '../core/types.ts'
 import { kindOf, type City } from './city.ts'
 import type { Fx } from './fx.ts'
 import { cover, fitOf, RAIL, type Box, type Layout } from './layout.ts'
+import { num } from '../ui/dom.ts'
 
 // Путь оборота по Tab: кто за кем срабатывает и что приносит. Ничего не считает, всё берёт из журнала прогноза.
 // Пока зданий мало, подписано каждое. В большом городе номера мелкие, вклад виден у самых полезных и у здания под мышью.
@@ -151,4 +152,4 @@ export class Chain {
   }
 }
 const COLOR: Record<string, string> = { coin: '#ffe07a', chime: '#bfe6ff' }
-const worth = (name: string, n: number) => (name === 'chime' ? '+' : '') + (name === 'chime' ? Math.round(n * 10) / 10 : n).toLocaleString('ru-RU')
+const worth = (name: string, n: number) => (name === 'chime' ? '+' + (Math.round(n * 10) / 10).toLocaleString('ru-RU') : num(n))

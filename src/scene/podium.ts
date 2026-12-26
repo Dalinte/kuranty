@@ -5,6 +5,7 @@ import type { Fx } from './fx.ts'
 import { cover, type Box } from './layout.ts'
 import { ease } from './motion.ts'
 import type { Stage } from './stage.ts'
+import { num } from '../ui/dom.ts'
 
 /** Первое место крупнее остальных: его видно раньше, чем прочитаешь число. high это высота таблички, digits высота цифр. */
 const PLACES = [
@@ -44,7 +45,7 @@ export class Podium {
   private rank() {
     const list = [...this.sums].sort((a, b) => b[1] - a[1]).slice(0, 3)
     // Один доходный дом и так виден по вылетевшей сумме, корона над ним ничего не объясняет.
-    this.best = list.length > 1 ? list.map(([uid, n]) => ({ uid, coins: n.toLocaleString('ru-RU') })) : []
+    this.best = list.length > 1 ? list.map(([uid, n]) => ({ uid, coins: num(n) })) : []
     this.seats = []
   }
   clear() { this.shown = false; this.best = []; this.seats = []; this.left = 0 }

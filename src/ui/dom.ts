@@ -29,11 +29,11 @@ export function plural(n: number, one: string, few: string, many: string): strin
   return a > 10 && a < 20 ? many : b === 1 ? one : b > 1 && b < 5 ? few : many
 }
 
-/** 1234 → «1 234», 1250000 → «1,25 млн». */
+/** 1234 → «1 234», 1250000 → «1,3 млн»: семь знаков подряд не помещаются ни на табличку, ни на медаль. */
 export function num(n: number): string {
   const units: [number, string][] = [[1e12, 'трлн'], [1e9, 'млрд'], [1e6, 'млн']]
   for (const [size, name] of units) {
-    if (Math.abs(n) >= size) return (n / size).toLocaleString('ru-RU', { maximumFractionDigits: 2 }) + ' ' + name
+    if (Math.abs(n) >= size) return (n / size).toLocaleString('ru-RU', { maximumFractionDigits: 1 }) + ' ' + name
   }
   return Math.round(n).toLocaleString('ru-RU')
 }
