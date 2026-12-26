@@ -12,7 +12,7 @@ import { openPause, openResult } from './pause.ts'
 import { over, pin, pop, rectOf, refusal, send } from './fly.ts'
 import { buildingTip, hourText, signTip } from './info.ts'
 import { createCounter, createKey, createMoon, createShaft, createSpring, createStand, createTools, createTray } from './instruments.ts'
-import { chimeText, hourDef, icon, kick, preload, signed } from './kit.ts'
+import { chimeText, hourDef, icon, kick, preload, preloadBench, signed } from './kit.ts'
 import { Screens } from './screens.ts'
 import { defineTerms, hideTip, rich, showTip, type Place } from './tip.ts'
 import './look.css'
@@ -95,7 +95,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     if (!c || !run || view.tool || view.playing || view.chain || muted || (screens.open && !screens.top!.classList.contains('aside'))) return
     const b = run.rings[c.ring]?.[c.sector], sign = run.signs[c.sector] ?? null
     if (!b && !sign) return
-    wait = window.setTimeout(() => { const at = dial.place({ cell: c }); if (at) showTip(b ? buildingTip(b, view.forecast, sign) : signTip(sign!), at, dial) }, 220)
+    wait = window.setTimeout(() => { const at = dial.place({ cell: c }); if (at) showTip(b ? buildingTip(b, view.forecast, sign, run.prices) : signTip(sign!), at, dial) }, 220)
   }
 
   /** Новый час или спасённая плата: табличка сверху, которая уходит сама. */
@@ -188,6 +188,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
 
   function change(view: View, why: Change) {
     if (why === 'playing' && !view.playing) rest = performance.now() + REST
+    if ((why === 'run' || why === 'profile') && view.profile.runs > 0) preloadBench()
     if (why === 'profile') { menu.refresh(); finish(view) }
     if (why === 'run') {
       if (view.run) menu.close()
@@ -224,6 +225,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     if (digit) game.pick(digit[1] === '0' ? 'pocket' : Number(digit[1]) - 1)
     else if (code === 'KeyR') game.refresh()
     else if (code === 'KeyX') game.demolishMode()
+    else if (code === 'KeyV') game.hireMode()
     else if (code === 'KeyZ') game.undo()
     else if (code === 'KeyH') { if (!veiled.has('book')) book() }
     else if (code === 'Space') { e.preventDefault(); wind() }
@@ -251,7 +253,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     veiled = new Set(next)
   }
   const anchors: Partial<Record<Anchor, () => Element | null | undefined>> = {
-    offers: () => tray.row, offer1: () => tray.row.children[0], forecast: () => key.board, key: () => key.key, moon: () => moon.disk, spring: () => spring.el, refresh: () => tools.refresh, demolish: () => tools.hammer, undo: () => tools.undo, speed: () => key.pace, book: () => key.book,
+    offers: () => tray.row, offer1: () => tray.row.children[0], forecast: () => key.board, key: () => key.key, moon: () => moon.disk, spring: () => spring.el, refresh: () => tools.refresh, demolish: () => tools.hammer, master: () => tools.master, undo: () => tools.undo, speed: () => key.pace, book: () => key.book,
     coins: () => counter.sign, early: () => counter.early, chime: () => counter.bell, stand: () => stand.el, shaft: () => shaft.el, silver: () => tray.silver(), road: () => moon.road.parentElement,
     doors: choice.doors, heart: menu.heart, steps: menu.steps,
   }

@@ -28,12 +28,23 @@ export const signed = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + num(Ma
 export const coilsText = (n: number) => `${n} ${plural(n, 'виток', 'витка', 'витков')}`
 export const turnsText = (n: number) => `${n} ${plural(n, 'оборот', 'оборота', 'оборотов')}`
 
-/** Картинки экранов подтягиваются в фоне по три, чтобы первый экран награды или книга открылись сразу целиком. */
-export function preload() {
-  const files = ['card-watch', 'card-watch-copper', 'card-watch-silver', 'stand', 'door', 'logo', 'panel', 'button', 'tip', 'heart', 'book', 'win', 'lose',
-    ...content.buildings.map((b) => `thumbs/${b.id}`), ...content.gears.map((g) => `icons/gear-${g.id}`), ...content.signs.map((s) => `icons/sign-${s.id}`), ...content.hourRules.map((r) => `icons/hour-${r.id}`), ...content.rewards.map((r) => `icons/reward-${r.id}`), ...content.goods.map((g) => `icons/${g.id}`)]
+/** Качает картинки в фоне по три, чтобы экран открылся сразу целиком. */
+function ahead(files: string[]) {
   const next = () => { const f = files.shift(); if (!f) return; const im = new Image(); im.onload = im.onerror = next; im.src = picture(f) }
-  window.setTimeout(() => { next(); next(); next() }, 1500)
+  next(); next(); next()
+}
+export function preload() {
+  window.setTimeout(() => ahead(['card-watch', 'card-watch-copper', 'card-watch-silver', 'stand', 'door', 'logo', 'panel', 'button', 'tip', 'heart', 'book', 'win', 'lose',
+    ...content.buildings.map((b) => `thumbs/${b.id}`), ...content.gears.map((g) => `icons/gear-${g.id}`), ...content.signs.map((s) => `icons/sign-${s.id}`), ...content.hourRules.map((r) => `icons/hour-${r.id}`), ...content.rewards.map((r) => `icons/reward-${r.id}`), ...content.goods.map((g) => `icons/${g.id}`)]), 1500)
+}
+let benchAsked = false
+/** Верстак зовут, когда позади хотя бы один забег: новичку до сбора часов далеко. */
+export function preloadBench() {
+  if (benchAsked) return
+  benchAsked = true
+  const { towers, hands, guilds } = content
+  // Сначала пусть загрузится сам стол.
+  window.setTimeout(() => ahead(['bench', ...['case', 'paper', 'wax', 'ruby', 'garnet', 'hook', 'lid', 'tack', ...towers.flatMap((t) => [`clock-${t.id}`, `dial-${t.id}`]), ...hands.flatMap((x) => [`arm-${x.id}`, `arrow-${x.id}`]), ...guilds.map((g) => `home-${g.starter}`), 'home-market'].map((x) => `bench/${x}`)]), 700)
 }
 
 /** Цена на ценнике: число и виток. Бесплатное так и подписано. */

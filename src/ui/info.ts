@@ -1,6 +1,7 @@
 // Подсказки: что делает здание, шестерня, знак, особый час. Числа в текст подставляет describe из содержимого.
 import { describe } from '../content/describe.ts'
-import type { Building, BuildingId, Forecast, GearId, HourPlan, Level, SignId } from '../core/types.ts'
+import { goods } from '../content/goods.ts'
+import type { Building, BuildingId, Forecast, GearId, GoodId, HourPlan, Level, SignId } from '../core/types.ts'
 import { h, num } from './dom.ts'
 import { buildingDef, chimeText, gearDef, guildDef, hourDef, icon, kindName, metalName, rewardDef, signDef } from './kit.ts'
 import type { Tip } from './tip.ts'
@@ -20,12 +21,29 @@ export function traits(id: BuildingId) {
     h('span', { class: `metal ${def.rarity}` }, metalName[def.rarity]))
 }
 
+type Prices = Partial<Record<GoodId, number>>
+/** Товары, которые здание кладёт, меняет или продаёт, с ценой за штуку: видно, ради чего одно превращают в другое. */
+function goodsLine(id: BuildingId, change: Prices = {}) {
+  const named = new Set<string>()
+  const look = (x: unknown) => {
+    if (typeof x !== 'object' || !x) return
+    for (const [key, v] of Object.entries(x)) {
+      if (['good', 'goods', 'into'].includes(key)) for (const g of [v].flat()) named.add(String(g))
+      else look(v)
+    }
+  }
+  look(buildingDef(id).effects)
+  if (named.has('next')) for (const g of goods) if (named.has(g.id) && g.next) named.add(g.next)
+  const list = goods.filter((g) => named.has(g.id)).sort((a, b) => a.price - b.price)
+  return list.length > 0 && h('div', { class: 'facts prices' }, list.map((g) => h('span', null, icon(g.id), num(g.price + (change[g.id] ?? 0)))), h('small', null, 'монет за штуку'))
+}
+
 /** Здание на подносе, в награде или в кармане. have: уровень такого же здания, которое уже стоит в городе. */
-export function offerTip(id: BuildingId, o: { have?: Level | null; sector?: number | null; pocket?: boolean; foot?: string } = {}): Tip {
+export function offerTip(id: BuildingId, o: { have?: Level | null; sector?: number | null; pocket?: boolean; foot?: string; prices?: Prices } = {}): Tip {
   const next = o.have && o.have < 3 ? ((o.have + 1) as Level) : null
   return {
     title: buildingDef(id).name,
-    body: () => traits(id),
+    body: () => h('div', null, traits(id), goodsLine(id, o.prices)),
     text: [
       buildingText(id, 1),
       next && `Такое здание уже стоит. Поставь поверх, и на ${next}-м уровне оно станет сильнее: ${lower(buildingText(id, next))}${next === 3 ? ' ' + masterText(id) : ''}`,
@@ -35,10 +53,11 @@ export function offerTip(id: BuildingId, o: { have?: Level | null; sector?: numb
     foot: o.foot,
   }
 }
-const lower = (s: string) => s.replace(/^[А-ЯЁ]/, (c) => c.toLowerCase())
+/** Фраза продолжает другую, поэтому начинается со строчной, даже если первое слово термин: [[запуск|Запускает]]. */
+const lower = (s: string) => s.replace(/^(\[\[[^\]|]+\|)?[А-ЯЁ]/, (c) => c.slice(0, -1) + c.slice(-1).toLowerCase())
 
 /** Здание на циферблате: уровень, рост и вклад за оборот. */
-export function buildingTip(b: Building, forecast: Forecast | null, sign: SignId | null): Tip {
+export function buildingTip(b: Building, forecast: Forecast | null, sign: SignId | null, prices?: Prices): Tip {
   const part = forecast && !forecast.hidden ? forecast.byBuilding[b.uid] : undefined
   return {
     title: buildingDef(b.id).name,
@@ -46,7 +65,7 @@ export function buildingTip(b: Building, forecast: Forecast | null, sign: SignId
       icon(`level-${b.level}`),
       b.growth > 0 && h('span', null, icon('growth'), num(b.growth)),
       part && part.coins > 0 && h('span', null, icon('coin'), '+' + num(part.coins)),
-      part && part.chime > 0 && h('span', null, icon('chime'), '+' + chimeText(part.chime).slice(1)))),
+      part && part.chime > 0 && h('span', null, icon('chime'), '+' + chimeText(part.chime).slice(1))), goodsLine(b.id, prices)),
     text: [buildingText(b.id, b.level), b.level === 3 && masterText(b.id), b.hidden && 'Спрятано до конца часа.', sign && `${signDef(sign).name}: ${lower(signText(sign))}`].filter(Boolean).join('\n'),
   }
 }

@@ -63,7 +63,7 @@ export function createChoice(game: Game, screens: Screens, hud: HTMLElement) {
       const c = v.playing ? null : v.choice, held = v.tool?.type
       const inHand = held === 'blueprint' || held === 'sign' || held === 'master'
       ribbon.classList.toggle('on', inHand)
-      if (inHand) ribbon.replaceChildren(h('span', null, HELD[held]), h('button', { class: 'link', onclick: () => game.drop() }, 'Выбрать другое'))
+      if (inHand) ribbon.replaceChildren(h('span', null, HELD[held]), h('button', { class: 'link', onclick: () => game.drop() }, v.choice ? 'Выбрать другое' : 'Отпустить мастера'))
       if (c !== shown) {
         if (el) screens.close(el)
         shown = c

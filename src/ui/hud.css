@@ -92,7 +92,7 @@
 .tool:active:not([aria-disabled=true]){transform:translateY(.1rem) scale(.96)}
 .tool[aria-disabled=true] .ic{filter:grayscale(.7) brightness(.55)}
 .tool-cost{min-height:1.9rem;margin-top:-.25rem}
-.undo{grid-column:1/-1}.undo .ic{width:3.7rem;height:3.7rem}.undo .tool-cost{display:none}
+.tool.none{display:none}.hire .ic{width:4.2rem;height:4.2rem}.tool.none+.undo{grid-column:1/-1}.undo .ic{width:3.7rem;height:3.7rem}.undo .tool-cost{display:none}
 .tool-cost .cost{padding:.05rem .55rem .1rem;border-radius:.5rem;color:var(--ink);background:linear-gradient(#f8efd9,#e6d4ab);box-shadow:0 0 0 .1rem #7a5520;font-size:var(--s)}
 .tool-cost .cost .ic{width:1.25rem;height:1.25rem}
 .refresh:active .ic{rotate:-26deg}.hammer:hover .ic{rotate:-14deg}

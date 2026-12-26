@@ -157,14 +157,22 @@ export function createTools(game: Game, spend: Spend) {
   }
   const refresh = tool({ name: 'refresh', icon: 'tool-refresh', title: 'Обновить часы', text: 'Все часы на подносе покажут другие здания. Каждое следующее обновление за ход дороже на 1 виток.', key: 'R', act: () => game.refresh() })
   const hammer = tool({ name: 'hammer', icon: 'tool-hammer', title: 'Снести здание', text: 'Возьми молоток и щёлкни здание. Участок сразу освободится.', key: 'X', act: () => game.demolishMode() })
+  const master = tool({ name: 'hire', icon: 'reward-master', title: 'Позвать мастера', text: 'Щёлкни здание, и мастер поднимет его уровень. Каждый следующий мастер дороже на 1 виток.', key: 'V', act: () => game.hireMode() })
+  master.el.classList.add('none')
   const undo = tool({ name: 'undo', icon: 'tool-undo', title: 'Отменить действие', text: 'Возвращает последнее действие этого хода.', key: 'Z', act: () => game.undo() })
   return {
-    el: h('div', { class: 'tools' }, refresh.el, hammer.el, undo.el), refresh: refresh.el, hammer: hammer.el, undo: undo.el,
+    el: h('div', { class: 'tools' }, refresh.el, hammer.el, master.el, undo.el), refresh: refresh.el, hammer: hammer.el, master: master.el, undo: undo.el,
     sync(v: View) {
       const run = v.run!, r = v.rules!, busy = v.playing || run.phase !== 'build', price = run.refreshes < r.freeRefreshes ? 0 : r.refreshCost + run.refreshes - r.freeRefreshes
       refresh.set(price, busy ? 'Дождись конца оборота.' : run.built >= r.builds ? 'В этот ход ты уже построил, новые часы придут сами.' : price > run.coils ? `Нужно ${coilsText(price)}, а в запасе ${run.coils}.` : '')
       hammer.set(r.demolishCost, busy ? 'Дождись конца оборота.' : r.demolishCost > run.coils ? `Нужно ${coilsText(r.demolishCost)}, а в запасе ${run.coils}.` : '')
       hammer.el.classList.toggle('held', v.tool?.type === 'demolish')
+      // Мастер приходит в середине забега: до этого часа кнопки нет.
+      const fee = r.masterCost, came = fee > 0 && master.el.classList.contains('none')
+      master.el.classList.toggle('none', !fee)
+      if (came) kick(master.el, 'arrives')
+      master.set(fee, busy ? 'Дождись конца оборота.' : fee > run.coils ? `Нужно ${coilsText(fee)}, а в запасе ${run.coils}.` : '')
+      master.el.classList.toggle('held', v.tool?.type === 'master' && !v.choice)
       undo.set(null, v.canUndo ? '' : 'Пока нечего отменять. Обновление часов и запуск стрелки отменить нельзя.')
     },
   }
@@ -222,7 +230,7 @@ export function createTray(game: Game) {
     // Здание в руке кладётся в пустой карман, полный карман отдаёт своё.
     if (tool?.type === 'build' && tool.offer !== 'pocket' && !run().pocket) game.stash(tool.offer)
     else game.pick('pocket')
-  }, () => (run().pocket ? offerTip(run().pocket!, { have: have(run().pocket!), pocket: true, foot: 'Клавиша 0' }) : { title: 'Карман', text: 'Возьми часы и щёлкни сюда, чтобы отложить здание. Из кармана оно встанет в любой сектор.' }))
+  }, () => (run().pocket ? offerTip(run().pocket!, { have: have(run().pocket!), pocket: true, prices: run().prices, foot: 'Клавиша 0' }) : { title: 'Карман', text: 'Возьми часы и щёлкни сюда, чтобы отложить здание. Из кармана оно встанет в любой сектор.' }))
   pocketWatch.el.classList.add('pocket')
   el.append(pocketWatch.el, row)
   return {
@@ -234,7 +242,7 @@ export function createTray(game: Game) {
       if (list.length !== s.offers.length) {
         list = s.offers.map((_, i) => watch(() => game.pick(i), () => {
           const o = run().offers[i]
-          return o ? offerTip(o.id, { have: have(o.id), sector: o.sector, foot: full() ? 'В этот ход строить больше нельзя.' : `Клавиша ${i + 1}` }) : null
+          return o ? offerTip(o.id, { have: have(o.id), sector: o.sector, prices: run().prices, foot: full() ? 'В этот ход строить больше нельзя.' : `Клавиша ${i + 1}` }) : null
         }))
         row.replaceChildren(...list.map((w) => w.el))
         row.dataset.n = String(list.length)

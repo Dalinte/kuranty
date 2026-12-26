@@ -30,7 +30,7 @@ SINGLE = {'card-watch': 512, 'card-watch-copper': 512, 'card-watch-silver': 512,
 # Кнопка вышла темнее образца, надпись на ней не читалась.
 BRIGHTER = {'button': 1.42}
 CROPS = {'panel': ('stand', (24, 200, 1424, 930), 840)}
-SCENES = {'table': 1920, 'heart': 1920, 'win': 1920, 'lose': 1920}
+SCENES = {'bench': 1672, 'table': 1920, 'heart': 1920, 'win': 1920, 'lose': 1920}
 
 
 def grow(mask, n):
@@ -200,8 +200,89 @@ def retouch(names):
         out.save(icons / 'gear-seal.webp', quality=88, method=4)
 
 
+BENCH = {'case': 731, 'paper': 760, 'wax': 220, 'ruby': 120, 'garnet': 120, 'hook': 120, 'lid': 200, 'tack': 90}
+
+
+def plain_wood(im):
+    """Справа на верстаке ложится лист заказа, и из-под него торчали бы обрезки шестерён. Закрываем их деревом с соседнего места."""
+    a = np.asarray(im).astype('float32')
+    x0, y0, shift = 1290, 520, 420
+    wood = a[y0:, x0 - shift:a.shape[1] - shift].copy()
+    # Свет лампы туда не доходит: подгоняем яркость по краю заплаты.
+    edge = a[y0:, x0 - 50:x0].mean((0, 1)) / a[y0:, x0 - shift - 50:x0 - shift].mean((0, 1))
+    wood *= edge
+    yy, xx = np.mgrid[0:wood.shape[0], 0:wood.shape[1]]
+    wood *= (1 - 0.3 * xx / wood.shape[1])[..., None]
+    k = np.minimum(np.clip(xx / 60, 0, 1), np.clip(yy / 14, 0, 1))[..., None]
+    a[y0:, x0:] = a[y0:, x0:] * (1 - k) + wood * k
+    return Image.fromarray(a.clip(0, 255).astype('uint8'))
+
+
+def bench():
+    """Лист верстака: предметы разного размера, поэтому режем по связным кускам. Порядок: верхний ряд, потом нижний, слева направо."""
+    im = clean(Image.open(source('sheet-bench')))
+    a = np.asarray(im)
+    lab, n = parts(a[..., 3] > 100)
+    boxes = []
+    for i in range(1, n + 1):
+        ys, xs = np.nonzero(lab == i)
+        if len(ys) > 1500:
+            boxes.append((ys.min() > a.shape[0] * 0.6, xs.min(), i, (xs.min(), ys.min(), xs.max() + 1, ys.max() + 1)))
+    (OUT / 'bench').mkdir(parents=True, exist_ok=True)
+    for (name, width), (_, _, i, box) in zip(BENCH.items(), sorted(boxes), strict=True):
+        b = a.copy()
+        b[..., 3] = np.where(lab == i, b[..., 3], 0)
+        part = Image.fromarray(b, 'RGBA').crop(tuple(map(int, box)))
+        if part.width > width:
+            part = part.resize((width, round(part.height * width / part.width)), Image.LANCZOS)
+        part.save(OUT / 'bench' / f'{name}.webp', quality=86, method=4)
+        print('верстак', name, part.size)
+
+
+HOME = (756, 734, 876, 874)
+
+
+def clocks():
+    """Собирает кадры art/images/clocks.ts: прозрачность из пары чёрный и белый фон, цвет из третьего кадра."""
+    src, out = HERE.parent.parent / '.shots/clocks', OUT / 'bench'
+    out.mkdir(parents=True, exist_ok=True)
+    names = sorted({f.name.split('.')[0] for f in src.glob('*.k.png')})
+    ready = {}
+    for name in names:
+        k, w, c = (np.asarray(Image.open(src / f'{name}.{x}.png').convert('RGB')).astype('float32') for x in 'kwc')
+        a = np.clip(1 - (w - k).mean(-1) / 255, 0, 1)
+        a[a < 0.02] = 0
+        back = c[2, 2]
+        rgb = np.where(a[..., None] > 0.02, (c - back * (1 - a[..., None])) / np.maximum(a[..., None], 0.02), 0)
+        ready[name] = Image.fromarray(np.dstack([rgb.clip(0, 255), a * 255]).astype('uint8'), 'RGBA')
+    box = lambda im: im.getchannel('A').point(lambda v: 255 if v > 12 else 0).getbbox()
+    join = lambda bs: (min(b[0] for b in bs), min(b[1] for b in bs), max(b[2] for b in bs), max(b[3] for b in bs))
+    # У корпуса и у стрелки на циферблате рамка общая: стрелка ложится поверх часов без подгонки.
+    big = join([box(im) for n, im in ready.items() if n.startswith(('clock-', 'arm-'))])
+    top = join([box(im) for n, im in ready.items() if n.startswith('dial-')])
+    side = join([box(im) for n, im in ready.items() if n.startswith('arrow-')])
+    print('рамка часов', big, 'в кадре', ready[names[0]].size)
+    for name, im in ready.items():
+        if name.startswith('home-'):
+            # Окно вокруг участка, на котором снят дом: по нему src/ui/bench.ts ставит дома на любые участки.
+            im = im.crop(HOME)
+        elif name.startswith('dial-'):
+            im = im.crop(top).resize((340, 340), Image.LANCZOS)
+        elif name.startswith('arrow-'):
+            im = im.crop(side).rotate(-90, expand=True)
+            im = im.resize((480, round(im.height * 480 / im.width)), Image.LANCZOS)
+        else:
+            im = im.crop(big)
+            im = im.resize((900, round(im.height * 900 / im.width)), Image.LANCZOS)
+        im.save(out / f'{name}.webp', quality=76, method=4)
+
+
 def main():
     want = sys.argv[1:]
+    if want == ['clocks']:
+        return clocks()
+    if 'sheet-bench' in want or (not want and stale('sheet-bench', OUT / 'bench/tack.webp')):
+        bench()
     for name, names in SHEETS.items():
         if name in want or (not want and stale(name, OUT / 'icons' / f'{names.split()[-1]}.webp')):
             sheet(name, names.split())
@@ -216,6 +297,8 @@ def main():
             im = im.crop(im.getchannel('A').point(lambda v: 255 if v > 20 else 0).getbbox())
         else:
             im = im.convert('RGB')
+            if name == 'bench':
+                im = plain_wood(im)
         if name in BRIGHTER:
             a = im.getchannel('A')
             im = ImageEnhance.Color(ImageEnhance.Brightness(im.convert('RGB')).enhance(BRIGHTER[name])).enhance(0.72).convert('RGBA')
@@ -230,7 +313,7 @@ def main():
             im = Image.open(source(src)).convert('RGB').crop(box)
             im.resize((width, round(im.height * width / im.width)), Image.LANCZOS).save(out, quality=86, method=4)
             print('рама', name)
-    for name in [*SHEETS, *SINGLE, *SCENES]:
+    for name in [*SHEETS, 'sheet-bench', *SINGLE, *SCENES]:
         pack(name)
 
 

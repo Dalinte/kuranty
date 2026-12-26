@@ -1,0 +1,12 @@
+Style: antique luxury clock workshop, a cozy toy town living inside a clock face. Warm cream enamel with fine hairline cracks, worn polished brass with soft specular highlights, deep navy blue velvet, dark mahogany. Chunky stylized shapes, hand-painted 3D game render look, soft key light from the upper left, warm golden glow, gentle ambient occlusion, clean readable silhouette. Palette: navy #141B4D, enamel #F4EAD2, brass #C6973F, highlight #F0CB73, warm light #FFC766. No text, no letters, no numbers, no watermark, no people.
+Wide image, aspect 3:2. Sprite sheet on a fully transparent background, crisp clean edges, no glow or halo around items, no cast shadow on the background, generous empty space between items, nothing touches another item. Every object is seen straight from above. Two rows.
+Upper row, about two thirds of the image height, exactly two LARGE objects side by side, equal in size:
+LEFT: an open flat watchmaker's case, almost square (11:10): outer shell of dark polished mahogany with brass corners and a brass clasp, thick padded lining of deep navy-blue velvet. Inside it is completely EMPTY, flat and evenly lit, no slots, no dividers, no lid.
+RIGHT: one sheet of thick aged cream paper, almost square (11:10), slightly wavy edges, one gently curled corner at the lower right. Completely EMPTY, no lines, no text, no ornament.
+Lower row, about one third of the image height, exactly six SMALL objects evenly spaced in one line:
+1. a flat irregular round blob of dark-red sealing wax with a smooth round EMPTY recess pressed in the middle
+2. a round brass gem setting with four claws holding a brilliant round ruby that glows bright red from inside
+3. the same round brass gem setting with the same stone unlit: a very dark, almost black garnet
+4. a vertical brass wall hook with a ring at the top
+5. a small closed square mahogany lid with brass edges and a brass padlock in the middle
+6. a brass thumbtack

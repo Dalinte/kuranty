@@ -60,7 +60,7 @@ h1,h2,h3{margin:0;font:400 var(--xl)/1.1 var(--title)}
 .tip-term .tip-title{font-size:max(16px,1.3rem);color:var(--brass-l)}
 .traits,.facts{display:flex;flex-wrap:wrap;gap:.1rem .9rem;margin:.05rem 0 .35rem;font-size:var(--s);color:#5b4a2c}
 .traits span,.facts span{display:inline-flex;align-items:center;gap:.3em;white-space:nowrap}
-.facts{font-weight:700;font-size:var(--m);color:var(--ink)}
+.facts{font-weight:700;font-size:var(--m);color:var(--ink)}.prices{align-items:center;color:#6b5530}.prices small{font-weight:400;font-size:var(--s)}
 .metal::before{content:"";width:.75em;height:.75em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--mt) 45%,#0006);box-shadow:0 0 0 .08em #0004}
 .copper{--mt:#c07a4b}.silver{--mt:#c9d1da}.gold{--mt:#f2c14e}
 
