@@ -1,0 +1,83 @@
+import type { BuildingDef } from '../core/types.ts'
+
+// Пекари: длинная цепочка товара. Сила в порядке: поле, мельница, пекарня, лавка. Ломается, если звенья перепутать.
+export const bakers: readonly BuildingDef[] = [
+  // Каждое зерно к концу цепочки стоит 6 или 12 монет, поэтому второе поле лучше второго дома.
+  { id: 'field', name: 'Поле', guild: 'bakers', kind: 'garden', rarity: 'copper', note: 0,
+    text: 'Кладёт {0.amount:grain}.',
+    master: 'Когда срабатывает [[сосед|соседний]] сад, кладёт ещё {1.amount:grain}.',
+    effects: [
+      { when: 'activate', do: { type: 'put', good: 'grain', amount: [3, 6, 9] } },
+      { master: true, when: 'activate', from: { area: 'near', kind: 'garden' }, do: { type: 'put', good: 'grain', amount: 2 } },
+    ] },
+  { id: 'mill', name: 'Мельница', guild: 'bakers', kind: 'workshop', rarity: 'copper', note: 2,
+    text: 'Мелет в муку до {0.amount:grainGen}.',
+    master: '[[запуск|Запускает]] следующий цех.',
+    effects: [
+      { when: 'activate', do: { type: 'convert', goods: 'grain', into: 'flour', amount: [4, 8, 12] } },
+      { master: true, when: 'activate', to: { area: 'next', kind: 'workshop' }, do: { type: 'launch' } },
+    ] },
+  { id: 'bakery', name: 'Пекарня', guild: 'bakers', kind: 'workshop', rarity: 'copper', note: 4,
+    text: 'Печёт из муки до {0.amount:breadGen}.',
+    master: 'Добавляет {1.amount.per:chime} за каждый испечённый хлеб.',
+    effects: [
+      { when: 'activate', do: { type: 'convert', goods: 'flour', into: 'bread', amount: [4, 8, 12] } },
+      { master: true, when: 'convert', do: { type: 'chime', amount: { per: 0.1, count: { of: 'event' } } } },
+    ] },
+  // Между полями и мельницей: чем больше полей уже сработало, тем больше он добавит.
+  { id: 'barn', name: 'Амбар', guild: 'bakers', kind: 'house', rarity: 'copper', note: 1,
+    text: 'Удваивает зерно в корзине, но добавляет не больше {0.amount.max}.',
+    master: 'В полдень прячет непроданное зерно до следующего оборота.',
+    effects: [
+      { when: 'activate', do: { type: 'put', good: 'grain', amount: { per: 1, count: { of: 'goods', goods: 'grain' }, max: [4, 8, 12] } } },
+      { master: true, when: 'noon', do: { type: 'keep', goods: 'grain', amount: 12 } },
+    ] },
+  // Одна лавка вместо трёх рынков, если город печёт много хлеба.
+  { id: 'bakeshop', name: 'Булочная', guild: 'bakers', kind: 'shop', rarity: 'copper', note: 6,
+    text: 'Продаёт весь хлеб и все пироги, каждый на {0.extra:coin} дороже.',
+    master: 'Добавляет {1.amount.per:chime} за каждую проданную штуку.',
+    effects: [
+      { when: 'activate', do: { type: 'sell', goods: ['bread', 'pie'], extra: [1, 2, 3] } },
+      { master: true, when: 'sell', do: { type: 'chime', amount: { per: 0.1, count: { of: 'event' } } } },
+    ] },
+  // Место на круге ей не важно: берёт плату с каждой ступени, даже если стрелка до неё ещё не дошла.
+  { id: 'weighhouse', name: 'Весовая', guild: 'bakers', kind: 'house', rarity: 'copper', note: 3,
+    text: 'Приносит {0.amount.per:coin} за каждый товар, который превращает любой цех.',
+    master: 'И ещё {1.amount.per:coin} за каждый товар, который продаёт любая лавка.',
+    effects: [
+      { when: 'convert', from: { area: 'all' }, do: { type: 'coins', amount: { per: [1, 2, 3], count: { of: 'event' } } } },
+      { master: true, when: 'sell', from: { area: 'all' }, do: { type: 'coins', amount: { per: 1, count: { of: 'event' } } } },
+    ] },
+  { id: 'confectionery', name: 'Кондитерская', guild: 'bakers', kind: 'workshop', rarity: 'silver', note: 7,
+    text: 'Печёт из хлеба до {0.amount:pieGen}.',
+    master: 'Печёт пироги и из яблок, до {1.amount} за раз.',
+    effects: [
+      { when: 'activate', do: { type: 'convert', goods: 'bread', into: 'pie', amount: [3, 6, 9] } },
+      { master: true, when: 'activate', do: { type: 'convert', goods: 'apple', into: 'pie', amount: 4 } },
+    ] },
+  // Свой звон пекарей: два съеденных хлеба удваивают всё, что продадут дальше.
+  { id: 'canteen', name: 'Столовая', guild: 'bakers', kind: 'house', rarity: 'silver', note: 5,
+    text: 'Съедает до {0.pay.amount:breadGen}. Каждый добавляет {0.amount.per:chime}.',
+    master: '[[запуск|Запускает]] [[сосед|соседние]] дома.',
+    effects: [
+      { when: 'activate', pay: { goods: 'bread', amount: [2, 4, 6] }, do: { type: 'chime', amount: { per: 0.5, count: { of: 'paid' } } } },
+      { master: true, when: 'activate', to: { area: 'near', kind: 'house' }, do: { type: 'launch' } },
+    ] },
+  // Стоит между мельницей и пекарней после полей: обе работают вдвое больше.
+  { id: 'apprentice', name: 'Подмастерье', guild: 'bakers', kind: 'house', rarity: 'silver', note: 8,
+    text: 'Приносит {0.amount:coin} и [[запуск|запускает]] [[сосед|соседние]] цеха.',
+    master: 'Запускает и соседние лавки.',
+    effects: [
+      { when: 'activate', do: { type: 'coins', amount: [2, 4, 6] } },
+      { when: 'activate', to: { area: 'near', kind: 'workshop' }, do: { type: 'launch' } },
+      { master: true, when: 'activate', to: { area: 'near', kind: 'shop' }, do: { type: 'launch' } },
+    ] },
+  // Вся цепочка в одном здании. С возвратами стрелки зерно доходит до пирога за три прохода.
+  { id: 'oven', name: 'Большая печь', guild: 'bakers', kind: 'workshop', rarity: 'gold', note: 4,
+    text: 'Поднимает до {0.amount:goodGen} на ступень: зерно в муку, муку в хлеб, хлеб в пирог.',
+    master: 'Раз за оборот [[запуск|запускает]] сама себя.',
+    effects: [
+      { when: 'activate', do: { type: 'convert', goods: ['grain', 'flour', 'bread'], into: 'next', amount: [6, 12, 18] } },
+      { master: true, when: 'activate', limit: 1, do: { type: 'launch' } },
+    ] },
+]
