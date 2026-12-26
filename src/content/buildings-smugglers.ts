@@ -15,7 +15,7 @@ export const smugglers: readonly BuildingDef[] = [
     text: 'В полдень прячет до {1.amount:goodGen} до следующего оборота и приносит {0.amount.per:coin} за каждый.',
     master: 'И даёт {2.amount:coil}.',
     effects: [
-      { when: 'noon', do: { type: 'coins', amount: { per: 2, count: { of: 'goods' }, max: [6, 12, 18] } } },
+      { when: 'noon', do: { type: 'coins', amount: { per: 3, count: { of: 'goods' }, max: [9, 18, 27] } } },
       { when: 'noon', do: { type: 'keep', amount: [3, 6, 9] } },
       { master: true, when: 'noon', do: { type: 'coils', amount: 1 } },
     ] },

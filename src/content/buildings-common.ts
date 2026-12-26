@@ -59,11 +59,12 @@ export const common: readonly BuildingDef[] = [
       { when: 'activate', do: { type: 'coins', amount: { per: [2, 3, 4], count: { of: 'empty', in: 'near' } } } },
       { master: true, when: 'activate', do: { type: 'chime', amount: { per: 0.2, count: { of: 'empty', in: 'near' } } } },
     ] },
-  // Купленный рано, окупается шестернями: лишний виток каждый ход это шестерня в два часа.
+  // Поставленный рано, окупается шестернями: лишний виток каждый ход это шестерня в два часа.
   { id: 'keymaker', name: 'Ключник', guild: null, kind: 'house', rarity: 'copper', note: 7,
-    text: 'Раз за оборот даёт {0.amount:coil}.',
-    master: 'Приносит {1.amount.per:coin} за каждый виток в запасе.',
+    text: 'Приносит {0.amount:coin} и раз за оборот даёт {1.amount:coil}.',
+    master: 'Приносит ещё {2.amount.per:coin} за каждый виток в запасе.',
     effects: [
+      { when: 'activate', do: { type: 'coins', amount: [2, 4, 6] } },
       { when: 'activate', limit: 1, do: { type: 'coils', amount: [1, 2, 3] } },
       { master: true, when: 'activate', do: { type: 'coins', amount: { per: 1, count: { of: 'coils' } } } },
     ] },
