@@ -1,6 +1,6 @@
 // Сцена на большом городе: записанное состояние кладётся в сохранение, дальше настоящая игра.
 //   WHO=scene npm run shot -- --query "?play" --steps tools/steps/scene.ts
-// PART=rest,play,try,ring,chain что снимать. FIX=early,late,kitchen,station состояния, все за один запуск. AT=0.4,1.2 моменты показа в секундах. BARE=1 без приборов.
+// PART=rest,play,try,ring,chain что снимать. FIX=early,late,kitchen,station состояния, все за один запуск. AT=0.4,1.2 моменты показа в секундах. BARE=1 без приборов, FOG=1 туман.
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 import { signsAt, town, type Plot } from '../../tests/kit.ts'
@@ -11,6 +11,8 @@ interface Spot { x: number; y: number }
 const cities: Record<string, () => unknown> = {
   kitchen: () => town([['field', 1, 2, 1, 3], ['mill', 1, 3], ['bakery', 1, 4, 2], ['market', 1, 6], ['belfry', 2, 3], ['house', 2, 5], ['oven', 2, 7, 3]], { tower: 'kitchen' }, { turn: 2, revolution: 5, hour: 2, coins: 22, coils: 6, signs: signsAt(8, { 2: 'golden', 5: 'booming' }) }),
   station: () => town([...['field', 'mill', 'bakery', 'market', 'chapel', 'tavern', 'house', 'oven', 'barn', 'fair', 'metronome', 'anchor', 'pendulum', 'post'].map((id, i): Plot => [id, 1, i * 1.6 + 1 | 0, 1 + (i % 3) as 1 | 2 | 3]), ...['belfry', 'jingles', 'foundry', 'greatbell', 'wallclock', 'hourglass', 'warehouse', 'theatre', 'square', 'pier', 'keymaker', 'watchtower'].map((id, i): Plot => [id, 2, i * 2 + 1, 1 + (i % 3) as 1 | 2 | 3])], { tower: 'station', hand: 'minute', guilds: ['ringers', 'clockmakers'] }, { turn: 2, revolution: 14, hour: 5, coins: 640, coils: 7, signs: signsAt(24, { 2: 'double', 5: 'rusty', 9: 'lucky', 12: 'mirrored', 15: 'winding', 18: 'desert', 21: 'blooming', 23: 'lavish' }) }),
+  // Вторая волна: WAVE2=1 перед командой.
+  astro: () => town([['moonhouse', 1, 1, 2], ['market', 1, 3], ['burrow', 1, 5, 2], ['fullmoon', 1, 8, 2], ['midnight', 1, 10, 3], ['observatory', 2, 2, 2], ['ferry', 2, 4], ['tavern', 2, 7, 2], ['moonhouse', 2, 9, 3], ['chapel', 2, 11], ['house', 3, 1, 2], ['burrow', 3, 3], ['bakery', 3, 5], ['observatory', 3, 8, 3], ['fullmoon', 3, 10], ['house', 3, 12]], { tower: 'astro', hand: 'moon', guilds: ['lunatics', 'smugglers'] }, { turn: 2, revolution: 11, hour: 4, coins: 210, coils: 6, signs: signsAt(12, { 2: 'golden', 7: 'mirrored', 10: 'booming' }) }),
 }
 export default async (page: Page, shot: (name: string) => Promise<void>) => { for (const fix of FIX.split(',')) await scene(page, shot, fix) }
 
@@ -18,6 +20,7 @@ async function scene(page: Page, shot: (name: string) => Promise<void>, fix: str
   const before = (cities[fix]?.() ?? JSON.parse(readFileSync(`tests/fixtures/${fix}.json`, 'utf8')).before) as Record<string, unknown>
   // Для примерки нужны колокол, который запускает соседей, и серебряное здание со своим временем.
   before.built = 0; before.coils = 6
+  if (process.env.FOG) before.plan = { ...(before.plan as object), rules: ['fog'] }
   before.offers = [{ id: 'belfry', sector: null }, { id: 'field', sector: null }, { id: 'theatre', sector: 4 }]
   await page.evaluate((data) => { localStorage.setItem('kuranty.run', JSON.stringify({ v: 1, data })); localStorage.setItem('settings', JSON.stringify({ hints: false })) }, before)
   await page.reload({ waitUntil: 'load' })

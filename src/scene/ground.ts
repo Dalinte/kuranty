@@ -3,6 +3,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { BEZEL, polar, type Layout } from './layout.ts'
 import { toy } from './models.ts'
+import { dayAndNight, splitDay } from './night.ts'
 
 // Земля циферблата: лужайки колец, каменные дорожки, площадь и эмалевый обод с цифрами. Строится один раз на башню.
 export const brass = new THREE.MeshStandardMaterial({ color: '#c3913e', metalness: 1, roughness: 0.32 })
@@ -68,6 +69,7 @@ export function plots(l: Layout, ring: number, marks: Marks, tints: Marks): THRE
         diffuseColor.rgb *= mix(vec3(0.94, 0.97, 0.93), vec3(1.05, 1.03, 0.98), mod(spot + uOdd, 2.0)) * mix(0.55, 1.0, smoothstep(-0.02, 0.24, edge)) * 1.02;
         diffuseColor.rgb = mix(diffuseColor.rgb, tint.rgb, tint.a * (0.35 + 0.65 * smoothstep(0.5, 0.0, edge)));`)
       .replace('#include <emissivemap_fragment>', 'float rim = 1.0 - smoothstep(0.0, 0.3, edge); totalEmissiveRadiance += mark.rgb * mark.a * (0.06 + 0.95 * rim * rim);')
+    splitDay(s)
   }
   const mesh = new THREE.Mesh(shape, material)
   mesh.receiveShadow = true
@@ -82,7 +84,7 @@ function paths(l: Layout): THREE.InstancedMesh {
   const m = Math.round((l.outer - l.inner) / 0.21)
   for (let s = 0; s < l.sectors; s++) for (let i = 1; i < m; i++) { const a = s * l.step, p = polar(l.inner + (i / m) * (l.outer - l.inner), a); spots.push([p.x, p.z, -a + Math.PI / 2, 0.185, 0.13]) }
   for (let r = l.inner - 0.2, i = 0; r > 0.3; r -= 0.2, i++) circle(r, 0.24 + noise(i) * 0.07, 0.175)
-  const mesh = new THREE.InstancedMesh(new RoundedBoxGeometry(1, 0.1, 1, 1, 0.03), new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.92 }), spots.length), at = new THREE.Object3D(), c = new THREE.Color()
+  const mesh = new THREE.InstancedMesh(new RoundedBoxGeometry(1, 0.1, 1, 1, 0.03), dayAndNight(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.92 })), spots.length), at = new THREE.Object3D(), c = new THREE.Color()
   spots.forEach(([x, z, a, long, wide], i) => {
     const j = noise(i), k = noise(i + 0.5)
     at.position.set(x, -0.012 + j * 0.018, z); at.rotation.set((k - 0.5) * 0.05, a + (j - 0.5) * 0.07, (j - 0.5) * 0.05); at.scale.set(long * (0.93 + k * 0.07), 1, wide * (0.9 + j * 0.12)); at.updateMatrix()
@@ -92,8 +94,8 @@ function paths(l: Layout): THREE.InstancedMesh {
   return mesh
 }
 
-/** Эмаль обода: тёплый фон, трещинки, цифры часов, узор между ними и риски по секторам. */
-function enamel(l: Layout): THREE.CanvasTexture {
+/** Эмаль обода: тёплый фон, трещинки, цифры часов, узор между ними и риски по секторам. split: левая половина ночная, синяя, с месяцем и звёздами. */
+function enamel(l: Layout, split: boolean): THREE.CanvasTexture {
   const size = 2048, mid = size / 2, unit = mid / BEZEL, ink = '#1b2450', at = (r: number, a: number): [number, number] => [mid + Math.sin(a) * r * unit, mid - Math.cos(a) * r * unit]
   return painted(size, (g) => {
     g.fillStyle = '#e8dcbd'; g.fillRect(0, 0, size, size)
@@ -109,22 +111,46 @@ function enamel(l: Layout): THREE.CanvasTexture {
       for (let k = 0; k < 7; k++) { a += (noise(i * 9 + k) - 0.5) * 1.3; x += Math.cos(a) * 13; y += Math.sin(a) * 13; g.lineTo(x, y) }
       g.stroke()
     }
-    const line = (a: number, r0: number, r1: number, w: number) => { g.lineWidth = w; g.beginPath(); g.moveTo(...at(r0, a)); g.lineTo(...at(r1, a)); g.stroke() }
-    g.strokeStyle = ink; g.lineCap = 'butt'
-    for (const [r, w] of [[5.02, 3], [5.68, 3]] as const) { g.lineWidth = w; g.globalAlpha = 0.55; g.beginPath(); g.arc(mid, mid, r * unit, 0, 7); g.stroke() }
+    if (split) {
+      // Ночь закрывает левую половину. Край мягкий, как у росписи.
+      const dusk = g.createLinearGradient(mid - 46, 0, mid + 46, 0)
+      dusk.addColorStop(0, 'rgba(24,33,92,.97)'); dusk.addColorStop(1, 'rgba(24,33,92,0)')
+      g.fillStyle = dusk; g.fillRect(0, 0, mid + 46, size)
+      for (let i = 0; i < 90; i++) { const a = Math.PI * (1.06 + noise(i + 700) * 0.88), [x, y] = at(5.06 + noise(i + 800) * 0.6, a), r = 2 + noise(i + 900) * 5; g.fillStyle = i % 4 ? 'rgba(255,240,196,.8)' : 'rgba(170,200,255,.85)'; g.beginPath(); for (let k = 0; k < 8; k++) { const b = (k / 8) * TAU, d = k % 2 ? r * 0.35 : r * 1.5; g.lineTo(x + Math.cos(b) * d, y + Math.sin(b) * d) } g.fill() }
+      // Месяц обнимает девятку, солнце тройку.
+      const gold = (x: number, y: number) => { const f = g.createRadialGradient(x - 10, y - 14, 4, x, y, 74); f.addColorStop(0, '#fff0b8'); f.addColorStop(0.6, '#f2c14e'); f.addColorStop(1, '#c08a2c'); return f }
+      const [mx, my] = at(5.37, -TAU / 4), [sx, sy] = at(5.37, TAU / 4)
+      g.fillStyle = gold(mx, my); g.beginPath(); g.arc(mx, my, 68, 0, 7); g.arc(mx + 26, my - 6, 56, 0, 7, true); g.fill('evenodd')
+      g.fillStyle = gold(sx, sy); g.beginPath()
+      for (let k = 0; k < 32; k++) { const b = (k / 32) * TAU, d = [44, 70, 44, 58][k % 4]!; g.lineTo(sx + Math.cos(b) * d, sy + Math.sin(b) * d) }
+      g.closePath(); g.moveTo(sx + 40, sy); g.arc(sx, sy, 40, 0, TAU, true); g.fill()
+      g.fillStyle = 'rgba(255,214,110,.5)'; g.beginPath(); g.arc(sx, sy, 40, 0, 7); g.fill()
+    }
+    /** Чернила на дневной эмали, светлое золото на ночной. */
+    const tone = (a: number) => (split && Math.sin(a) < 0.02 ? '#f6e3a8' : ink)
+    const line = (a: number, r0: number, r1: number, w: number) => { g.strokeStyle = tone(a); g.lineWidth = w; g.beginPath(); g.moveTo(...at(r0, a)); g.lineTo(...at(r1, a)); g.stroke() }
+    g.lineCap = 'butt'
+    for (const r of [5.02, 5.68]) for (const west of split ? [0, 1] : [0]) { g.strokeStyle = west ? '#f6e3a8' : ink; g.lineWidth = 3; g.globalAlpha = 0.55; g.beginPath(); g.arc(mid, mid, r * unit, west ? Math.PI / 2 : -Math.PI / 2, west ? Math.PI * 1.5 : split ? Math.PI / 2 : Math.PI * 1.5); g.stroke() }
     g.globalAlpha = 1
     for (let i = 0; i < 60; i++) line((i / 60) * TAU, 5.02, i % 5 ? 5.07 : 5.1, i % 5 ? 2.5 : 6)
     for (let s = 0; s < l.sectors; s++) if ((s * 12) % l.sectors) line(s * l.step, 5.02, 5.16, 6)
     // Узор там, где нет ни цифры, ни риски: четыре завитка вокруг ромба.
-    g.strokeStyle = g.fillStyle = 'rgba(98,76,48,.72)'; g.lineWidth = 3.2; g.lineCap = 'round'
+    g.lineWidth = 3.2; g.lineCap = 'round'
     for (let i = 0; i < 12; i++) {
       const a = ((i + 0.5) / 12) * TAU, [x, y] = at(5.37, a)
+      g.strokeStyle = g.fillStyle = split && i > 5 ? 'rgba(246,227,168,.6)' : 'rgba(98,76,48,.72)'
       g.save(); g.translate(x, y); g.rotate(a)
       for (let q = 0; q < 4; q++) { g.rotate(Math.PI / 2); g.beginPath(); g.moveTo(0, -5); g.bezierCurveTo(-14, -14, -13, -32, 0, -30); g.bezierCurveTo(9, -28, 7, -17, 0, -19); g.stroke() }
       g.rotate(Math.PI / 4); g.fillRect(-5, -5, 10, 10); g.restore()
     }
-    g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = `${0.56 * unit}px Oranienbaum, Georgia, serif`
-    for (let h = 1; h <= 12; h++) { const [x, y] = at(5.37, (h / 12) * TAU); g.lineWidth = 2.6; g.strokeStyle = ink; g.strokeText(String(h), x, y + 0.2 * unit); g.fillText(String(h), x, y + 0.2 * unit) }
+    g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.font = `${0.56 * unit}px Oranienbaum, Georgia, serif`
+    for (let h = 1; h <= 12; h++) {
+      const a = (h / 12) * TAU, [x, y] = at(5.37, a), edge = split && h % 6 === 0
+      // Двенадцать и шесть стоят на границе: золото с тёмной обводкой видно на обеих половинах.
+      if (edge) { g.lineWidth = 16; g.lineJoin = 'round'; g.strokeStyle = '#1b2450'; g.strokeText(String(h), x, y + 0.2 * unit) }
+      g.fillStyle = g.strokeStyle = edge || h > 6 && split ? '#f6e3a8' : ink; g.lineWidth = 2.6
+      g.strokeText(String(h), x, y + 0.2 * unit); g.fillText(String(h), x, y + 0.2 * unit)
+    }
   })
 }
 
@@ -145,12 +171,12 @@ export function lampSpots(l: Layout): THREE.Vector3[] {
   return out
 }
 
-export function buildGround(l: Layout, lamp?: THREE.BufferGeometry): THREE.Group {
+export function buildGround(l: Layout, split: boolean, lamp?: THREE.BufferGeometry): THREE.Group {
   const g = new THREE.Group()
-  const soil = new THREE.Mesh(new THREE.CircleGeometry(4.95, 96).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#5a564c', roughness: 1 }))
+  const soil = new THREE.Mesh(new THREE.CircleGeometry(4.95, 96).rotateX(-Math.PI / 2), dayAndNight(new THREE.MeshStandardMaterial({ color: '#5a564c', roughness: 1 })))
   soil.position.y = 0.012; soil.receiveShadow = true
   // Эмаль чуть выпуклая, поэтому по ней идёт длинный блик.
-  const face = lathe(Array.from({ length: 9 }, (_, i): [number, number] => [4.95 + (i / 8) * (BEZEL - 4.95), 0.045 + Math.sin((i / 8) * Math.PI) * 0.045]), new THREE.MeshStandardMaterial({ map: enamel(l), roughness: 0.36 }))
+  const face = lathe(Array.from({ length: 9 }, (_, i): [number, number] => [4.95 + (i / 8) * (BEZEL - 4.95), 0.045 + Math.sin((i / 8) * Math.PI) * 0.045]), new THREE.MeshStandardMaterial({ map: enamel(l, split), roughness: 0.36 }))
   const p = face.geometry.attributes.position!, uv = face.geometry.attributes.uv!
   for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + p.getX(i) / BEZEL / 2, 0.5 - p.getZ(i) / BEZEL / 2)
   face.castShadow = false

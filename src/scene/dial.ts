@@ -16,6 +16,7 @@ import { Hands } from './input.ts'
 import { angleOf, layoutOf, polar, RAIL } from './layout.ts'
 import { createLight } from './light.ts'
 import { Models, type Part } from './models.ts'
+import { night } from './night.ts'
 import { Play, type Cast } from './play.ts'
 import { Probe } from './probe.ts'
 import { Signs } from './signs.ts'
@@ -33,6 +34,8 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
 
   // ── кадр: идёт, пока что-нибудь движется ──
   let awake = false, time = 0, mood = 0, tick = 0
+  /** Дома поменялись без движения: тень надо пересчитать один раз. */
+  let moved = true
   light.set(0)
   function frame(dt: number) {
     const { city, hand, load, signs, tower } = cast!, { playing, run } = game.view
@@ -48,7 +51,7 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
     if (Math.abs(mood - want) < 0.004) mood = want
     const busy = [moving, load.update(dt), signs.update(dt), probe!.update(dt), camera.update(dt), tick > 0, mood !== want].some(Boolean)
     light.set(mood)
-    if (moving) light.shadows()
+    if (moving || moved) { light.shadows(); moved = false }
     fx.redraw()
     awake = busy
     return busy
@@ -65,7 +68,8 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
   addEventListener('pointermove', (e) => { if (cast && !stage.canvas.hasPointerCapture(e.pointerId)) { camera.follow(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5); wake() } }, { passive: true })
 
   /** Собрать циферблат под башню и стрелку забега. */
-  function build(run: RunState) {
+  function build(run: RunState, split: boolean) {
+    night.value = split ? 1 : 0
     const id = run.setup.tower, l = layoutOf(id), city = new City(l, models), hand = new Hand(l, models, run.setup.hand), name = 'tower-' + id, node = models.make(models.has(name) ? name : 'tower-townhall'), size = l.inner * 0.8
     world.clear()
     node.scale.setScalar(size); node.position.y = 0.06
@@ -77,7 +81,11 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
     fx.still.push(
       // Свет окон и фонарей на земле: дешёвые круги вместо десятков ламп.
       () => {
-        for (const p of lamps) { fx.ring(up.copy(p).multiplyScalar(0.96), 0.52, { color: '#ffb45c', fill: 0.42, band: 0, alpha: 0.5 }); fx.icon('glow', up.copy(p).setY(0.56), { size: 64, color: '#ffbe6a', light: 1, alpha: 0.8 }) }
+        for (const p of lamps) {
+          // Днём фонари погашены.
+          const on = night.value ? (p.x < 0.01 ? 1.25 : 0) : 1
+          if (on) { fx.ring(up.copy(p).multiplyScalar(0.96), 0.52, { color: '#ffb45c', fill: 0.42, band: 0, alpha: 0.5 * on }); fx.icon('glow', up.copy(p).setY(0.56), { size: 64 * on, color: '#ffbe6a', light: 1, alpha: 0.8 }) }
+        }
         city.warm(fx)
         cast!.signs.draw(fx, mood)
       },
@@ -85,7 +93,7 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
       () => probe!.draw(),
       () => cast!.load.draw(fx),
     )
-    world.add(clock.root, city.root, probe.root, node, hand.root, hand.beam, buildGround(l, models.shape('lamp')), fx.group)
+    world.add(clock.root, city.root, probe.root, node, hand.root, hand.beam, buildGround(l, split, models.shape('lamp')), fx.group)
   }
 
   new Hands(stage, game, () => cast?.city ?? null, {
@@ -110,20 +118,22 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
     world.visible = !!run
     fx.stop()
     if (!run) return
-    const want = run.setup.tower + run.setup.hand
-    if (want !== key) { key = want; build(run) }
+    // Лунатики и лунная стрелка живут временем суток: циферблат делится на день и ночь.
+    const { tower: name, hand: arrow, guilds } = run.setup, split = arrow === 'moon' || guilds.includes('lunatics'), want = [name, arrow, split].join()
+    if (want !== key) { key = want; build(run, split) }
     const { city, hand, load, tower, signs } = cast!
     if (seed !== run.setup.seed) { seed = run.setup.seed; city.clear() }
     city.sync(run); city.lamps = run.phase === 'lost' ? 0.12 : run.phase === 'won' ? 3.6 : 2; city.settle()
     hand.rest(); load.set(run.kept); tower.node.scale.setScalar(tower.size)
     signs.set(run.signs); gardens = run.setup.guilds.includes('gardeners')
     probe!.sync(view)
+    moved = true
     wake()
   }
 
   const dial: Dial = {
     sync,
-    event(e: GameEvent, skipped) { if (cast && !skipped) { play!.event(e); wake() } },
+    event(e: GameEvent, skipped) { if (cast && !skipped) { play!.event(e); moved = true; wake() } },
     place(what): Place | null {
       if (!cast) return null
       const p = new THREE.Vector3(), { city, l, hand, tower } = cast

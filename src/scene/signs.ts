@@ -5,7 +5,7 @@ import type { Fx } from './fx.ts'
 import { angleOf, polar, RAIL, type Layout } from './layout.ts'
 
 /** Краска сектора под знаком. Незнакомый знак красит в золото. */
-const TINT: Record<string, string> = { double: '#7f92ff', golden: '#ffc233', rusty: '#b0522a', booming: '#74b6ff', lavish: '#e58b3a', winding: '#d08a5c', desert: '#e6cd8c', blooming: '#f08ab0', mirrored: '#9fe0f0', lucky: '#7fd05a' }
+const TINT: Record<string, string> = { double: '#7f92ff', golden: '#ffc233', rusty: '#b0522a', booming: '#74b6ff', lavish: '#e58b3a', winding: '#d08a5c', desert: '#e6cd8c', blooming: '#f08ab0', mirrored: '#9fe0f0', lucky: '#7fd05a', solid: '#c9a98a', trade: '#ffb347', magnet: '#ff7a6a', tailwind: '#9fe8ff', hungry: '#e0803a', busy: '#c9a0ff' }
 
 /** Эмалевые медальоны знаков на ободе и краска их секторов. */
 export class Signs {

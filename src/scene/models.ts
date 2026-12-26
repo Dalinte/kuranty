@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import { splitDay } from './night.ts'
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 
@@ -32,6 +33,7 @@ export function skin(o: THREE.MeshStandardMaterialParameters = {}): Skin {
       .replace('#include <emissivemap_fragment>', `
         float edge = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
         totalEmissiveRadiance += lampColor * vSurface.z * uLamp + uFlash.rgb * uFlash.a * (0.35 + edge) * (diffuseColor.rgb + 0.25);`)
+    splitDay(s)
   }
   material.customProgramCacheKey = () => 'toy'
   return { material, flash, lamp, tint }

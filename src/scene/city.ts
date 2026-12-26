@@ -7,13 +7,14 @@ import { brass, marksOf, noise, plots, type Marks } from './ground.ts'
 import { angleOf, cellKey, fitOf, polar, radiusOf, type Layout } from './layout.ts'
 import { skin, toy, type Models, type Part, type Skin } from './models.ts'
 import { ease } from './motion.ts'
+import { night } from './night.ts'
 import { trim } from './trim.ts'
 
 const vents = new Map<string, THREE.Vector3 | null>()
 const tone = new THREE.Color(), spot = new THREE.Vector3()
 const defs = new Map<string, BuildingDef>(buildings.map((b) => [b.id, b]))
 /** Свет гильдии: им вспыхивает здание и круг у его основания. */
-const LIGHT: Record<string, string> = { bakers: '#ff8a52', ringers: '#c08bff', clockmakers: '#4fe3d6', gardeners: '#a8e65a', lunatics: '#9fb6ff', smugglers: '#ffb25a' }
+const LIGHT: Record<string, string> = { bakers: '#ff8a52', ringers: '#c08bff', clockmakers: '#4fe3d6', gardeners: '#a8e65a', lunatics: '#ffe48a', smugglers: '#ffb25a', alchemists: '#ff86c8', ghosts: '#b8fff0' }
 export const lightOf = (id: string) => LIGHT[defs.get(id)?.guild ?? ''] ?? '#8fb4ff'
 export const kindOf = (id: string) => defs.get(id)?.kind
 
@@ -209,6 +210,8 @@ export class City {
     const p = polar(radiusOf(this.l, c.ring), angleOf(this.l, c.sector) + (this.rings[c.ring]?.offset ?? 0))
     return out.set(p.x, y + (this.rings[c.ring]?.lift ?? 0), p.z)
   }
+  /** Стоит ли участок сейчас на левой, ночной половине. */
+  west(c: Cell) { return Math.sin(angleOf(this.l, c.sector) + (this.rings[c.ring]?.offset ?? 0)) < 0 }
   /** Точка над домом: part это доля его высоты. */
   over(h: House, part = 1, out = new THREE.Vector3()) { return this.point(h, 0.06 + h.height * h.size * part + h.body.position.y * h.size, out) }
 
@@ -276,7 +279,7 @@ export class City {
     h.body.position.y = y
     h.body.scale.set(wide * grow, tall * grow, wide * grow)
     h.skin.flash.w = h.flash
-    h.skin.lamp.value = h.hidden ? 0.1 : this.lampsNow + h.kick * 1.3
+    h.skin.lamp.value = h.hidden ? 0.1 : this.lampsNow * (night.value ? (this.west(h) ? 1.35 : 0.45) : 1) + h.kick * 1.3
     for (const p of h.parts) {
       const { axis, move, amount } = p.part
       if (move === 'spin') p.node.rotation[axis] += p.speed * dt
