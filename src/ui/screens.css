@@ -165,6 +165,8 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .order .brass.big{font-size:max(19px,1.95rem);padding:.75rem 2.1rem .85rem}
 
 /* Два чертежа со знаками приколоты к стене. */
+/* Рамка чертежей накрывает край полки, рамка рубинов край обода: мышь ловят только сами предметы. */
+.sheets,.steps{pointer-events:none}.layout,.step{pointer-events:auto}
 .sheets{left:93.6rem;top:4.6rem;width:24.4rem;height:28rem}
 .layout{position:absolute;width:13rem;height:13.8rem;padding:1.5rem 1rem .9rem;border:.14rem solid #dfe8ff;outline:.26rem solid #2f57a8;background:repeating-linear-gradient(#ffffff17 0 .06rem,#0000 .06rem 1.1rem),repeating-linear-gradient(90deg,#ffffff17 0 .06rem,#0000 .06rem 1.1rem),#2f57a8;box-shadow:0 .5rem .9rem .2rem #000a;rotate:-2.2deg}
 .layout:last-child{right:0;bottom:0;rotate:1.8deg}
