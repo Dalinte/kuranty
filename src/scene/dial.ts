@@ -3,17 +3,19 @@ import type { Dial, Game, View } from '../app/contract.ts'
 import { signTip } from '../ui/info.ts'
 import type { GameEvent, RunState } from '../core/types.ts'
 import { hideTip, showTip, type Place } from '../ui/tip.ts'
+import { settings } from '../app/settings.ts'
 import { loadAtlas } from './atlas.ts'
 import { Load } from './basket.ts'
 import { City } from './city.ts'
 import { Fx } from './fx.ts'
+import { createCamera } from './camera.ts'
 import { buildClock } from './clock.ts'
 import { buildGround, lampSpots } from './ground.ts'
 import { Hand } from './hand.ts'
 import { Hands } from './input.ts'
 import { angleOf, layoutOf, polar, RAIL } from './layout.ts'
 import { createLight } from './light.ts'
-import { Models } from './models.ts'
+import { Models, type Part } from './models.ts'
 import { Play, type Cast } from './play.ts'
 import { Probe } from './probe.ts'
 import { Signs } from './signs.ts'
@@ -21,7 +23,7 @@ import type { Stage } from './stage.ts'
 
 /** Циферблат с городом. Собирает части по договору: земля, дома, стрелка с корзиной, показ журнала, мышь. */
 export async function createDial(stage: Stage, game: Game): Promise<Dial> {
-  const models = new Models(), world = new THREE.Group(), fx = new Fx(stage), light = createLight(stage), clock = buildClock()
+  const models = new Models(), world = new THREE.Group(), fx = new Fx(stage), light = createLight(stage), clock = buildClock(), camera = createCamera(stage)
   await Promise.all([
     models.load(Object.keys(import.meta.glob('/public/models/*.glb', { query: '?url' })).map((p) => p.replace('/public/', './'))),
     loadAtlas(() => fx.redraw()),
@@ -29,33 +31,38 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
   stage.scene.add(world)
   let cast: Cast | null = null, play: Play | null = null, probe: Probe | null = null, key = '', seed = '', gardens = false
 
-  // ── камера: циферблат стоит в середине, снизу остаётся место подносу ──
-  const target = new THREE.Vector3(0, 0, 0.75), tilt = THREE.MathUtils.degToRad(50)
-  stage.onResize((w, h) => {
-    const byHeight = 23.2, byWidth = (13.2 / ((w / h) * 0.6)) / (2 * Math.tan(THREE.MathUtils.degToRad(stage.camera.fov / 2))), dist = Math.max(byHeight, byWidth)
-    stage.camera.position.set(0, Math.sin(tilt) * dist, Math.cos(tilt) * dist).add(target)
-    stage.camera.lookAt(target)
-    stage.camera.setViewOffset(w, h, 0, h * 0.077, w, h)
-    stage.camera.updateMatrixWorld()
-    stage.invalidate()
-  })
-
   // ── кадр: идёт, пока что-нибудь движется ──
-  let awake = false, time = 0, mood = 0
+  let awake = false, time = 0, mood = 0, tick = 0
   light.set(0)
   function frame(dt: number) {
+    const { city, hand, load, signs, tower } = cast!, { playing, run } = game.view
     time += dt
     play!.tick(dt); fx.update(dt)
-    let busy = [cast!.city.update(dt, time), cast!.hand.update(dt), cast!.load.update(dt), cast!.signs.update(dt), probe!.update(dt), fx.busy, game.view.playing].some(Boolean)
-    const want = game.view.playing ? 1 : probe!.dim * 0.85
+    const moving = [city.update(dt, time), hand.update(dt)].some(Boolean) || fx.busy || playing
+    // Механизм: на показе идёт ровно, в покое поворачивается тактами.
+    tick = Math.max(0, tick - dt * 2.4)
+    const turn = playing ? dt * 0.55 : dt * tick * tick * 1.5
+    if (turn) { clock.works.turn(turn); city.idle(turn); for (const n of tower.node.children) if (n.userData.part) n.rotation[(n.userData.part as Part).axis] += turn * (n.userData.part as Part).amount }
+    const want = playing ? 1 : run?.phase === 'lost' ? 1.3 : probe!.dim * 0.85
     mood += (want - mood) * (1 - Math.exp(-dt * 6))
-    if (Math.abs(mood - want) < 0.004) mood = want; else busy = true
-    light.set(mood); light.shadows()
+    if (Math.abs(mood - want) < 0.004) mood = want
+    const busy = [moving, load.update(dt), signs.update(dt), probe!.update(dt), camera.update(dt), tick > 0, mood !== want].some(Boolean)
+    light.set(mood)
+    if (moving) light.shadows()
     fx.redraw()
     awake = busy
     return busy
   }
   function wake() { if (!awake && cast) { awake = true; stage.animate(frame) } }
+  // В покое часы тикают раз в две секунды, между тактами кадры не рисуются.
+  setInterval(() => {
+    if (!cast || document.hidden || !world.visible || game.view.playing || settings.calm) return
+    tick = 1
+    const homes = [...cast.city.houses.values()], h = homes[Math.floor(Math.random() * homes.length)]
+    if (h) { cast.city.light(h, 0, 0.35); play!.puff(h) }
+    wake()
+  }, 2000)
+  addEventListener('pointermove', (e) => { if (cast && !stage.canvas.hasPointerCapture(e.pointerId)) { camera.follow(e.clientX / innerWidth - 0.5, e.clientY / innerHeight - 0.5); wake() } }, { passive: true })
 
   /** Собрать циферблат под башню и стрелку забега. */
   function build(run: RunState) {
@@ -63,7 +70,7 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
     world.clear()
     node.scale.setScalar(size); node.position.y = 0.06
     cast = { l, city, hand, load: new Load(hand), fx, signs: new Signs(l, city), tower: { node, size, height: new THREE.Box3().setFromObject(node).max.y } }
-    play = new Play(cast)
+    play = new Play(cast, camera.kick)
     probe = new Probe(l, city, fx, models)
     fx.still.length = 0
     const lamps = lampSpots(l), up = new THREE.Vector3()
@@ -107,7 +114,7 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
     if (want !== key) { key = want; build(run) }
     const { city, hand, load, tower, signs } = cast!
     if (seed !== run.setup.seed) { seed = run.setup.seed; city.clear() }
-    city.sync(run); city.lamps = 2; city.settle()
+    city.sync(run); city.lamps = run.phase === 'lost' ? 0.12 : run.phase === 'won' ? 3.6 : 2; city.settle()
     hand.rest(); load.set(run.kept); tower.node.scale.setScalar(tower.size)
     signs.set(run.signs); gardens = run.setup.guilds.includes('gardeners')
     probe!.sync(view)

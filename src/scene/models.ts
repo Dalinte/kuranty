@@ -92,6 +92,17 @@ export class Models {
   names() { const inner = new Set(Object.values(this.parts).flat().map((p) => p.part)); return [...this.shapes.keys()].filter((n) => !inner.has(n)) }
   /** Есть ли у модели светящиеся окна. */
   lit(name: string) { const s = this.shapes.get(name)?.attributes.surface; if (s) for (let i = 0; i < s.count; i++) if (s.getZ(i) > 0.5) return true; return false }
+  /** Самая высокая точка модели, у двух одинаковых труб правая: оттуда идёт дым. */
+  top(name: string): THREE.Vector3 | null {
+    const p = this.shapes.get(name)?.attributes.position
+    if (!p) return null
+    let high = 0, right = -9
+    for (let i = 0; i < p.count; i++) high = Math.max(high, p.getY(i))
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > high - 0.03) right = Math.max(right, p.getX(i))
+    const sum = new THREE.Vector3(); let n = 0
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > high - 0.03 && p.getX(i) > right - 0.14) { sum.x += p.getX(i); sum.y += p.getY(i); sum.z += p.getZ(i); n++ }
+    return sum.divideScalar(n)
+  }
   /** Форма модели без частей: для инстансов. */
   shape(name: string): THREE.BufferGeometry | undefined { return this.shapes.get(name) }
 

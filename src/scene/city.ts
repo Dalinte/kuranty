@@ -9,6 +9,7 @@ import { skin, toy, type Models, type Part, type Skin } from './models.ts'
 import { ease } from './motion.ts'
 import { trim } from './trim.ts'
 
+const vents = new Map<string, THREE.Vector3 | null>()
 const tone = new THREE.Color(), spot = new THREE.Vector3()
 const defs = new Map<string, BuildingDef>(buildings.map((b) => [b.id, b]))
 /** Свет гильдии: им вспыхивает здание и круг у его основания. */
@@ -156,10 +157,17 @@ export class City {
     }
     h.level = b.level; h.growth = b.growth; h.hidden = !!b.hidden
     this.place(h, at)
-    h.root.visible = !h.hidden
+    this.veil(h)
     this.pose(h, 0)
     this.vacant()
     return h
+  }
+  /** Спрятанное здание занимает участок, поэтому не исчезает, а стоит бледной тенью. */
+  veil(h: House) {
+    const m = h.skin.material
+    if (m.transparent === h.hidden) return
+    m.transparent = h.hidden; m.opacity = h.hidden ? 0.3 : 1; m.needsUpdate = true
+    h.body.traverse((o) => { o.castShadow = !h.hidden })
   }
   place(h: House, at: Cell) {
     const ring = this.rings[at.ring]!
@@ -204,9 +212,11 @@ export class City {
   /** Точка над домом: part это доля его высоты. */
   over(h: House, part = 1, out = new THREE.Vector3()) { return this.point(h, 0.06 + h.height * h.size * part + h.body.position.y * h.size, out) }
 
+  /** Верх трубы в координатах модели. */
+  vent(h: House) { let v = vents.get(h.id); if (v === undefined) vents.set(h.id, (v = this.models.top(h.id))); return v }
   /** Рост садов: число с ростком у переднего края участка. */
   growths(fx: Fx) {
-    for (const h of this.houses.values()) if (h.growth > 0 && h.root.visible) {
+    for (const h of this.houses.values()) if (h.growth > 0 && !h.hidden) {
       const p = this.point(h, 0.1, spot), text = String(h.growth), w = text.length * 11
       fx.icon('growth', p.setZ(p.z + 0.42 * h.size), { x: -w / 2 - 3, y: 2, size: 25, top: true })
       fx.text(text, p, { x: 11, y: 0, size: 16, color: '#d6ff9a', top: true })
@@ -214,8 +224,8 @@ export class City {
   }
   /** Мягкая тень под каждым домом и тёплое пятно там, где горят окна. */
   warm(fx: Fx) {
-    for (const h of this.houses.values()) if (h.root.visible) fx.ring(this.point(h, 0.06, spot), 0.72 * h.size, { color: '#0a0f1c', band: 0, fill: 0.62, light: 0, y: 0.093 })
-    for (const h of this.houses.values()) if (h.lit && h.root.visible) fx.ring(this.point(h, 0.06, spot).setZ(spot.z + 0.22 * h.size), 0.78 * h.size, { color: '#ffa94d', fill: 0.42, band: 0, alpha: Math.min(1, h.skin.lamp.value * 0.3) })
+    for (const h of this.houses.values()) if (!h.hidden) fx.ring(this.point(h, 0.06, spot), 0.72 * h.size, { color: '#0a0f1c', band: 0, fill: 0.62, light: 0, y: 0.093 })
+    for (const h of this.houses.values()) if (h.lit && !h.hidden) fx.ring(this.point(h, 0.06, spot).setZ(spot.z + 0.22 * h.size), 0.78 * h.size, { color: '#ffa94d', fill: 0.42, band: 0, alpha: Math.min(1, h.skin.lamp.value * 0.3) })
   }
 
   // ── движение ──
@@ -229,6 +239,9 @@ export class City {
   grow(h: House, from: number, to = 1, time = 0.36, end?: () => void) { h.pop = { t: 0, time: settings.calm ? 0.01 : time, from, to, end } }
   /** Подвижные части отзываются на срабатывание. */
   stir(h: House, k = 1) { for (const p of h.parts) { if (p.part.move === 'spin') p.speed = Math.max(p.speed, 9 * k); else p.swing = Math.max(p.swing, k) } }
+
+  /** Такт механизма: крылья и колёса чуть поворачиваются, маятники качаются. */
+  idle(turn: number) { for (const h of this.houses.values()) for (const p of h.parts) if (p.part.move === 'spin') p.node.rotation[p.part.axis] += turn * 1.4; else p.swing = Math.max(p.swing, 0.22) }
 
   /** Возвращает false, когда всё успокоилось. */
   update(dt: number, time: number): boolean {
@@ -263,7 +276,7 @@ export class City {
     h.body.position.y = y
     h.body.scale.set(wide * grow, tall * grow, wide * grow)
     h.skin.flash.w = h.flash
-    h.skin.lamp.value = this.lampsNow + h.kick * 1.3
+    h.skin.lamp.value = h.hidden ? 0.1 : this.lampsNow + h.kick * 1.3
     for (const p of h.parts) {
       const { axis, move, amount } = p.part
       if (move === 'spin') p.node.rotation[axis] += p.speed * dt

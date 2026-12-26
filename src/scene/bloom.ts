@@ -1,20 +1,20 @@
 import * as THREE from 'three'
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
+import type { Finish } from './stage.ts'
 
 const vertexShader = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }'
-const pass = (uniforms: Record<string, THREE.IUniform>, fragmentShader: string) => new FullScreenQuad(new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, depthTest: false, depthWrite: false, toneMapped: false }))
+const pass = (uniforms: Record<string, THREE.IUniform>, fragmentShader: string) => new FullScreenQuad(new THREE.ShaderMaterial({ uniforms, vertexShader, fragmentShader, depthTest: false, depthWrite: false }))
 
 /**
  * Ореол вокруг яркого, виньетка и мелкое зерно против полос на тёмном бархате.
  * Кадр пять раз уменьшается вдвое и собирается обратно: широкое мягкое свечение стоит меньше одного полного прохода.
  */
-export class Bloom {
-  readonly needsSwap = true
+export class Bloom implements Finish {
   /** Сила ореола и яркость, с которой он начинается. */
   strength = 0.85; threshold = 1
   /** Затемнение краёв кадра. */
   edge = 0.42
-  private readonly steps: THREE.WebGLRenderTarget[] = Array.from({ length: 5 }, () => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }))
+  private readonly steps: THREE.WebGLRenderTarget[] = Array.from({ length: 5 }, () => new THREE.WebGLRenderTarget(1, 1, { format: THREE.RGBFormat, type: THREE.UnsignedInt101111Type, depthBuffer: false }))
   private readonly first = { map: { value: null as THREE.Texture | null }, uPixel: { value: new THREE.Vector2() }, uFrom: { value: 1 } }
   private readonly other = { map: { value: null as THREE.Texture | null }, uPixel: { value: new THREE.Vector2() } }
   private readonly last = { map: { value: null as THREE.Texture | null }, uGlow: { value: null as THREE.Texture | null }, uPixel: { value: new THREE.Vector2() }, uPower: { value: 1 }, uEdge: { value: 0 } }
@@ -43,13 +43,15 @@ export class Bloom {
       c *= 1.0 - uEdge * smoothstep(0.32, 0.78, length(q) * 1.18);
       c += (grain(gl_FragCoord.xy) - 0.5) * 0.0035 * (0.25 + sqrt(max(c, vec3(0.0))));
       gl_FragColor = vec4(max(c, vec3(0.0)), 1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
     }`)
 
   setSize(w: number, h: number) { this.steps.forEach((t, i) => t.setSize(Math.max(2, Math.round(w / 2 ** (i + 1))), Math.max(2, Math.round(h / 2 ** (i + 1))))) }
 
-  render(renderer: THREE.WebGLRenderer, write: THREE.WebGLRenderTarget, read: THREE.WebGLRenderTarget) {
+  render(renderer: THREE.WebGLRenderer, read: THREE.WebGLRenderTarget) {
     const { steps, first, other, last } = this
-    const draw = (quad: FullScreenQuad, to: THREE.WebGLRenderTarget) => { renderer.setRenderTarget(to); quad.render(renderer) }
+    const draw = (quad: FullScreenQuad, to: THREE.WebGLRenderTarget | null) => { renderer.setRenderTarget(to); quad.render(renderer) }
     first.map.value = read.texture; first.uPixel.value.set(1 / read.width, 1 / read.height); first.uFrom.value = this.threshold
     draw(this.start, steps[0]!)
     for (let i = 1; i < steps.length; i++) { const from = steps[i - 1]!; other.map.value = from.texture; other.uPixel.value.set(1 / from.width, 1 / from.height); draw(this.down, steps[i]!) }
@@ -59,6 +61,6 @@ export class Bloom {
     for (let i = steps.length - 1; i > 0; i--) { const from = steps[i]!; other.map.value = from.texture; other.uPixel.value.set(0.5 / from.width, 0.5 / from.height); draw(this.up, steps[i - 1]!) }
     renderer.autoClear = autoClear
     last.map.value = read.texture; last.uGlow.value = steps[0]!.texture; last.uPower.value = this.strength / steps.length; last.uEdge.value = this.edge
-    draw(this.mix, write)
+    draw(this.mix, null)
   }
 }

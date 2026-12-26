@@ -150,7 +150,7 @@ export function buildGround(l: Layout, lamp?: THREE.BufferGeometry): THREE.Group
   const soil = new THREE.Mesh(new THREE.CircleGeometry(4.95, 96).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#5a564c', roughness: 1 }))
   soil.position.y = 0.012; soil.receiveShadow = true
   // Эмаль чуть выпуклая, поэтому по ней идёт длинный блик.
-  const face = lathe(Array.from({ length: 9 }, (_, i): [number, number] => [4.95 + (i / 8) * (BEZEL - 4.95), 0.045 + Math.sin((i / 8) * Math.PI) * 0.045]), new THREE.MeshPhysicalMaterial({ map: enamel(l), roughness: 0.42, clearcoat: 0.55, clearcoatRoughness: 0.22 }))
+  const face = lathe(Array.from({ length: 9 }, (_, i): [number, number] => [4.95 + (i / 8) * (BEZEL - 4.95), 0.045 + Math.sin((i / 8) * Math.PI) * 0.045]), new THREE.MeshStandardMaterial({ map: enamel(l), roughness: 0.36 }))
   const p = face.geometry.attributes.position!, uv = face.geometry.attributes.uv!
   for (let i = 0; i < p.count; i++) uv.setXY(i, 0.5 + p.getX(i) / BEZEL / 2, 0.5 - p.getZ(i) / BEZEL / 2)
   face.castShadow = false

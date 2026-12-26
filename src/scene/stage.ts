@@ -10,6 +10,9 @@ export interface StageOptions {
   fov?: number
 }
 
+/** Последний проход кадра: берёт сцену с яркостью больше единицы и рисует её на холст. */
+export interface Finish { setSize(w: number, h: number): void; render(renderer: THREE.WebGLRenderer, from: THREE.WebGLRenderTarget): void }
+
 /**
  * Рендер, свет, размер окна и цикл кадров.
  * Кадр рисуется, только когда что-то меняется: вызови invalidate() после разовой правки
@@ -23,7 +26,12 @@ export class Stage {
   readonly sun: THREE.DirectionalLight
   /** Множитель времени для всех анимаций сцены. */
   speed = 1
-  maxPixelRatio = 2
+  maxPixelRatio = 1.5
+  /** Доля от полной чёткости. */
+  sharp = 1
+  private finish: Finish | null = null
+  /** Кадр до последнего прохода. Четыре байта на точку: встроенной видеокарте памяти не хватает раньше, чем вычислений. */
+  private readonly buffer = new THREE.WebGLRenderTarget(1, 1, { samples: 4, format: THREE.RGBFormat, type: THREE.UnsignedInt101111Type, resolveDepthBuffer: false })
   private readonly tasks = new Set<(dt: number, time: number) => boolean | void>()
   private readonly resizeHooks = new Set<(w: number, h: number) => void>()
   private dirty = true
@@ -32,8 +40,7 @@ export class Stage {
 
   constructor(canvas: HTMLCanvasElement, o: StageOptions = {}) {
     this.canvas = canvas
-    // Прозрачный холст нужен только витрине. Остальные кадры копят яркость больше единицы: из неё получается ореол.
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: o.background === null, powerPreference: 'high-performance', outputBufferType: o.background === null ? THREE.UnsignedByteType : THREE.HalfFloatType })
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: o.background === null, powerPreference: 'high-performance' })
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.NeutralToneMapping
     this.renderer.toneMappingExposure = o.exposure ?? 1
@@ -80,12 +87,21 @@ export class Stage {
     return { x: ((v.x + 1) / 2) * this.canvas.clientWidth, y: ((1 - v.y) / 2) * this.canvas.clientHeight, visible: v.z < 1 }
   }
 
-  renderNow() { this.renderer.render(this.scene, this.camera); this.dirty = false }
+  /** Рисовать кадр через последний проход: ореол, цвет, виньетка. */
+  finishWith(f: Finish) { this.finish = f; this.resize() }
+  renderNow() {
+    const { renderer, finish, buffer } = this
+    this.dirty = false
+    if (!finish) { renderer.render(this.scene, this.camera); return }
+    renderer.setRenderTarget(buffer); renderer.render(this.scene, this.camera); renderer.setRenderTarget(null)
+    finish.render(renderer, buffer)
+  }
 
   private resize() {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.maxPixelRatio))
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, this.maxPixelRatio) * this.sharp)
     this.renderer.setSize(w, h, false)
+    if (this.finish) { const { width, height } = this.canvas; this.buffer.setSize(width, height); this.finish.setSize(width, height) }
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
     for (const hook of this.resizeHooks) hook(w, h)
@@ -94,9 +110,19 @@ export class Stage {
 
   private frame = (now: number) => {
     requestAnimationFrame(this.frame)
-    const dt = Math.min(0.05, (now - this.last) / 1000) * this.speed
+    const ms = now - this.last, dt = Math.min(0.05, ms / 1000) * this.speed
     this.last = now
+    if (this.tasks.size && this.speed && ms < 200) this.pace(ms)
     if (!document.hidden) this.step(dt)
+  }
+  /** Среднее время кадра и сколько кадров подряд за ним следим. */
+  private slow = 16; private seen = 0
+  /** Видеокарта не успевает: картинка становится чуть мельче. Плавность важнее резкости. */
+  private pace(ms: number) {
+    this.slow += (ms - this.slow) * 0.04
+    if (++this.seen < 90 || this.slow < 27 || this.sharp < 0.65) return
+    this.sharp *= 0.82; this.seen = 0; this.slow = 16
+    this.resize()
   }
   /** Один шаг времени. Проверки ставят speed = 0 и шагают сами, поэтому снимок не зависит от скорости машины. */
   step(dt: number) {

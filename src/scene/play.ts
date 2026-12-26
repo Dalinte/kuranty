@@ -19,6 +19,8 @@ export interface Tower { node: THREE.Object3D; size: number; height: number }
 const ORDER = goodDefs.map((g) => g.id)
 const GOLD = '#ffc766', CHIME = '#8fd3ff', GREEN = '#b7f06a'
 const UP = new THREE.Vector3(0, 1, 0)
+/** У кого самая высокая точка модели это труба. */
+const SMOKY = new Set(['bakery', 'house', 'tavern', 'apprentice', 'foundry', 'oven'])
 const list = (b: Basket) => ORDER.filter((id) => b[id]).map((id): [GoodId, number] => [id, b[id]!])
 
 /** Журнал в движение. Правил не знает: кто, куда и сколько, всё написано в событии. */
@@ -26,7 +28,8 @@ export class Play {
   private readonly c: Cast
   private lastWave = -1
   private now = 0
-  constructor(cast: Cast) { this.c = cast }
+  private readonly kick: (k: number) => void
+  constructor(cast: Cast, kick: (k: number) => void) { this.c = cast; this.kick = kick }
   tick(dt: number) { this.now += dt }
 
   // ── откуда идёт событие ──
@@ -114,6 +117,7 @@ export class Play {
         city.color(h); city.light(h, launched ? 0.5 : 0.65, 1); city.stir(h)
         city.jump(h, launched ? 0.24 : 0.42, launched ? 0.27 : 0.34)
         this.halo(e.at, color, launched ? 0.8 : 1)
+        this.puff(h)
         if (launched && e.source) {
           const p = this.from(e.source), dist = p.distanceTo(city.point(e.at)), self = by === h
           fx.play(0.34, (k) => {
@@ -196,9 +200,7 @@ export class Play {
         const h = city.houses.get(e.uid)
         if (!h) break
         h.hidden = e.hidden
-        this.smoke(e.at)
-        h.root.visible = true
-        if (e.hidden) city.grow(h, 1, 0, 0.3, () => { h.root.visible = !h.hidden }); else city.grow(h, 0, 1)
+        this.smoke(e.at); city.veil(h); city.grow(h, 0.7)
         break
       }
       case 'built': {
@@ -223,6 +225,12 @@ export class Play {
       }
       case 'rotated': city.shift(e.ring, e.by); break
       case 'signPlaced': this.c.signs.place(e.sector, e.sign); if (e.sign) this.burst(this.medal(e.sector), '#ffe49a', 10, 60, 26, 0.6); break
+      case 'won': {
+        for (let i = 0; i < 14; i++) fx.after(i * 0.17, () => { const a = i * 2.4, p = polar(1.2 + (i % 4) * 1.2, a); this.burst(new THREE.Vector3(p.x, 1.6 + (i % 3) * 0.7, p.z), ['#ffd45c', '#8fd3ff', '#ff8aa0', '#b7f06a'][i % 4]!, 16, 120, 34, 0.9) })
+        city.lamps = 3.6
+        break
+      }
+      case 'lost': city.lamps = 0.12; break
       case 'twelve': this.strike(0.5); break
       case 'noon': {
         // Башня бьёт, остаток товара высыпается, корзина пуста.
@@ -234,6 +242,16 @@ export class Play {
       }
       case 'paid': this.strike(1); this.burst(this.top(), '#ffc83d', 18, 130, 34, 0.9); break
     }
+  }
+  /** Дым из трубы, если она у дома есть. */
+  puff(h: House) {
+    const { fx, city } = this.c, top = SMOKY.has(h.id) && !h.hidden ? city.vent(h) : null
+    if (!top || settings.calm) return
+    for (let i = 0; i < 3; i++) fx.play(1.5, (k) => {
+      const p = city.over(h, 0), out = Math.min(1, k * 5)
+      p.x += top.x * h.size; p.y += (top.y + ease.out(k) * 0.75) * h.size; p.z += top.z * h.size
+      fx.icon('puff', p, { x: k * k * 26 + Math.sin(k * 5 + i * 2) * 4, size: 15 + k * 34, spin: i + k, color: '#d9d6e2', alpha: out * (1 - k) * 0.5 })
+    }, i * 0.26)
   }
   /** Чем выше звон, тем ярче окна: каждое удвоение звона добавляет света. */
   private lamps(chime: number) { this.c.city.lamps = 2 + 0.5 * Math.log2(Math.max(1, chime)) }
@@ -253,6 +271,7 @@ export class Play {
   private strike(k: number) {
     const { fx, tower: { node, size } } = this.c
     this.ringOut(new THREE.Vector3(0, 0.12, 0), 0.6 + k, GOLD)
+    this.kick(0.35 * k)
     if (!settings.calm) fx.play(0.45, (t) => { node.scale.y = size * (1 + Math.sin(t * Math.PI * 3) * (1 - t) * 0.07 * k) }, 0, () => { node.scale.y = size })
   }
 }

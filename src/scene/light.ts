@@ -33,7 +33,7 @@ export function createLight(stage: Stage) {
   moon.position.set(9, 6, -9)
   stage.scene.add(moon, sky)
   const bloom = new Bloom()
-  stage.renderer.setEffects([bloom])
+  stage.finishWith(bloom)
   stage.renderer.shadowMap.autoUpdate = false
   let mood = -1
   return {

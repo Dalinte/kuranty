@@ -1,13 +1,21 @@
 // Сцена на большом городе: записанное состояние кладётся в сохранение, дальше настоящая игра.
 //   WHO=scene npm run shot -- --query "?play" --steps tools/steps/scene.ts
-// PART=rest,play,try,ring,chain что снимать. FIX=early|late состояние. AT=0.4,1.2 моменты показа в секундах. BARE=1 без приборов.
+// PART=rest,play,try,ring,chain что снимать. FIX=early,late,kitchen,station состояния, все за один запуск. AT=0.4,1.2 моменты показа в секундах. BARE=1 без приборов.
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
+import { signsAt, town, type Plot } from '../../tests/kit.ts'
 
-const { FIX: fix = 'late', PART = 'play', AT = '0.45,1.45,2.1,3.65,5.45,7.65', BARE, TAG = '' } = process.env, parts = PART.split(',')
+const { FIX = 'late', PART = 'play', AT = '0.45,1.45,2.1,3.65,5.45,7.65', BARE, TAG = '' } = process.env, parts = PART.split(',')
 interface Spot { x: number; y: number }
-export default async (page: Page, shot: (name: string) => Promise<void>) => {
-  const { before } = JSON.parse(readFileSync(`tests/fixtures/${fix}.json`, 'utf8')) as { before: Record<string, unknown> }
+/** Башни, которых нет среди записанных оборотов. */
+const cities: Record<string, () => unknown> = {
+  kitchen: () => town([['field', 1, 2, 1, 3], ['mill', 1, 3], ['bakery', 1, 4, 2], ['market', 1, 6], ['belfry', 2, 3], ['house', 2, 5], ['oven', 2, 7, 3]], { tower: 'kitchen' }, { turn: 2, revolution: 5, hour: 2, coins: 22, coils: 6, signs: signsAt(8, { 2: 'golden', 5: 'booming' }) }),
+  station: () => town([...['field', 'mill', 'bakery', 'market', 'chapel', 'tavern', 'house', 'oven', 'barn', 'fair', 'metronome', 'anchor', 'pendulum', 'post'].map((id, i): Plot => [id, 1, i * 1.6 + 1 | 0, 1 + (i % 3) as 1 | 2 | 3]), ...['belfry', 'jingles', 'foundry', 'greatbell', 'wallclock', 'hourglass', 'warehouse', 'theatre', 'square', 'pier', 'keymaker', 'watchtower'].map((id, i): Plot => [id, 2, i * 2 + 1, 1 + (i % 3) as 1 | 2 | 3])], { tower: 'station', hand: 'minute', guilds: ['ringers', 'clockmakers'] }, { turn: 2, revolution: 14, hour: 5, coins: 640, coils: 7, signs: signsAt(24, { 2: 'double', 5: 'rusty', 9: 'lucky', 12: 'mirrored', 15: 'winding', 18: 'desert', 21: 'blooming', 23: 'lavish' }) }),
+}
+export default async (page: Page, shot: (name: string) => Promise<void>) => { for (const fix of FIX.split(',')) await scene(page, shot, fix) }
+
+async function scene(page: Page, shot: (name: string) => Promise<void>, fix: string) {
+  const before = (cities[fix]?.() ?? JSON.parse(readFileSync(`tests/fixtures/${fix}.json`, 'utf8')).before) as Record<string, unknown>
   // Для примерки нужны колокол, который запускает соседей, и серебряное здание со своим временем.
   before.built = 0; before.coils = 6
   before.offers = [{ id: 'belfry', sector: null }, { id: 'field', sector: null }, { id: 'theatre', sector: 4 }]

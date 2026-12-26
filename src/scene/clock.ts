@@ -56,7 +56,7 @@ class Works {
 
 /** Бархат: складки расходятся от часов, по гребням бежит мягкий блеск. */
 function velvet(): THREE.Mesh {
-  const g = new THREE.PlaneGeometry(46, 34, 220, 170).rotateX(-Math.PI / 2), p = g.attributes.position!
+  const g = new THREE.PlaneGeometry(46, 34, 150, 112).rotateX(-Math.PI / 2), p = g.attributes.position!
   const fold = (x: number, z: number) => {
     const r = Math.hypot(x, z), a = Math.atan2(x, z), near = THREE.MathUtils.smoothstep(r, 7.3, 11.5)
     const bend = Math.sin(r * 0.42 + a * 2) * 0.5 + Math.sin(a * 3 + 1.7) * 0.4
@@ -68,19 +68,22 @@ function velvet(): THREE.Mesh {
   for (let i = 0; i < p.count; i++) p.setY(i, fold(p.getX(i), p.getZ(i)))
   g.computeVertexNormals()
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
-    vertexShader: 'varying vec3 vN; varying vec3 vP; void main() { vN = normal; vP = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.0); }',
-    fragmentShader: `
-      varying vec3 vN; varying vec3 vP;
+    // Свет считается по вершинам: складки плавные, а бархат занимает половину экрана.
+    vertexShader: `
+      varying vec3 vC;
       void main() {
-        vec3 n = normalize(vN), v = normalize(cameraPosition - vP), key = normalize(vec3(-0.55, 0.62, 0.42)), back = normalize(vec3(0.7, 0.35, -0.6));
+        vec3 p = (modelMatrix * vec4(position, 1.0)).xyz, n = normalize(normal), v = normalize(cameraPosition - p), key = normalize(vec3(-0.55, 0.62, 0.42)), back = normalize(vec3(0.7, 0.35, -0.6));
         float lit = max(0.0, dot(n, key) * 0.75 + 0.25), rim = max(0.0, dot(n, back)), graze = pow(1.0 - max(0.0, dot(n, v)), 2.6);
-        float far = length(vP.xz), under = smoothstep(7.0, 10.4, far), away = 1.0 - smoothstep(9.0, 21.0, length(vP.xz * vec2(0.8, 1.0)));
-        vec3 c = vec3(0.0036, 0.0040, 0.0165) + vec3(0.013, 0.015, 0.066) * lit * lit + vec3(0.036, 0.042, 0.165) * rim * rim * 0.7 + vec3(0.095, 0.11, 0.40) * graze * lit * 0.9;
-        gl_FragColor = vec4(c * mix(0.12, 1.0, under) * mix(0.3, 1.0, away), 1.0);
-        #include <colorspace_fragment>
+        float under = smoothstep(7.0, 10.4, length(p.xz)), away = 1.0 - smoothstep(9.0, 21.0, length(p.xz * vec2(0.8, 1.0)));
+        vec3 c = vec3(0.0042, 0.0042, 0.0135) + vec3(0.015, 0.016, 0.055) * lit * lit + vec3(0.040, 0.043, 0.14) * rim * rim * 0.7 + vec3(0.105, 0.115, 0.34) * graze * lit * 0.9;
+        vC = c * mix(0.12, 1.0, under) * mix(0.3, 1.0, away);
+        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
       }`,
+    fragmentShader: 'varying vec3 vC; void main() { gl_FragColor = vec4(vC, 1.0); }',
   }))
   m.position.y = FLOOR
+  // Рисуется после часов: закрытое ими не считается.
+  m.renderOrder = 1
   return m
 }
 
@@ -94,7 +97,7 @@ function bokeh(): THREE.Points {
     vertexShader: 'attribute vec3 aLook; varying vec3 vLook; void main() { vLook = aLook; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_PointSize = aLook.x * projectionMatrix[1][1] * 480.0 / gl_Position.w; }',
     fragmentShader: `varying vec3 vLook; void main() {
       float r = length(gl_PointCoord - 0.5) * 2.0; float a = smoothstep(1.0, 0.82, r) * (0.55 + 0.45 * smoothstep(0.4, 0.95, r)) * vLook.z;
-      gl_FragColor = vec4(mix(vec3(1.0, 0.56, 0.24), vec3(0.34, 0.46, 1.0), step(0.62, vLook.y)) * a * 0.075, 1.0);
+      gl_FragColor = vec4(mix(vec3(1.0, 0.72, 0.42), vec3(0.42, 0.52, 1.0), step(0.55, vLook.y)) * a * 0.045, 1.0);
       #include <colorspace_fragment>
     }`,
   }))
@@ -113,10 +116,10 @@ const glare = () => painted(512, (g, s) => {
 export interface Clock { root: THREE.Group; works: Works }
 export function buildClock(): Clock {
   const root = new THREE.Group(), works = new Works()
-  const wood = new THREE.MeshPhysicalMaterial({ map: painted(512, (g, s) => {
+  const wood = new THREE.MeshStandardMaterial({ map: painted(512, (g, s) => {
     g.fillStyle = '#5a2418'; g.fillRect(0, 0, s, s)
     for (let i = 0; i < 260; i++) { const y = noise(i) * s; g.strokeStyle = i % 3 ? `rgba(34,10,6,${0.12 + noise(i + 5) * 0.22})` : `rgba(168,82,48,${0.06 + noise(i + 9) * 0.14})`; g.lineWidth = 1 + noise(i + 2) * 3; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(s * 0.3, y + noise(i + 12) * 26 - 13, s * 0.7, y + noise(i + 14) * 26 - 13, s, y); g.stroke() }
-  }), roughness: 0.42, clearcoat: 0.8, clearcoatRoughness: 0.18 })
+  }), roughness: 0.3 })
   wood.map!.repeat.set(10, 1)
   const inside = new THREE.Mesh(new THREE.CylinderGeometry(TOP.r - 0.5, LOW.r - 0.55, TOP.y - LOW.y + 0.1, 96, 1, true).translate(0, (TOP.y + LOW.y) / 2, 0), new THREE.MeshStandardMaterial({ color: '#1c2560', roughness: 0.7, emissive: '#1a2470', emissiveIntensity: 0.35 }))
   const pane = new THREE.CylinderGeometry(TOP.r, LOW.r, TOP.y - LOW.y, 128, 1, true).translate(0, (TOP.y + LOW.y) / 2, 0), shine = glare()
