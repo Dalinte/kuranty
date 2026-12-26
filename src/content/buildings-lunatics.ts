@@ -2,12 +2,12 @@ import type { BuildingDef } from '../core/types.ts'
 
 // Лунатики: день и ночь. Правая половина циферблата копит, левая тратит. Одно и то же здание днём и ночью стоит по-разному.
 export const lunatics: readonly BuildingDef[] = [
-  // Простой ночной доход: вдвое больше доходного дома, но только на левой половине.
+  // Простой ночной доход: больше доходного дома, но только на левой половине.
   { id: 'moonhouse', name: 'Лунный дом', guild: 'lunatics', kind: 'house', rarity: 'copper', note: 3,
     text: '[[ночь|Ночью]] приносит {0.amount:coin}.',
     master: 'Днём тоже приносит {1.amount:coin}.',
     effects: [
-      { when: 'activate', if: [{ time: 'night' }], do: { type: 'coins', amount: [6, 12, 18] } },
+      { when: 'activate', if: [{ time: 'night' }], do: { type: 'coins', amount: [5, 10, 15] } },
       { master: true, when: 'activate', if: [{ time: 'day' }], do: { type: 'coins', amount: 9 } },
     ] },
   // Сразу после шести часов, перед ночными лавками.
@@ -63,7 +63,7 @@ export const lunatics: readonly BuildingDef[] = [
     text: 'Если он первым просыпается [[ночь|ночью]], умножает накопленный [[звон]] на {0.amount}.',
     master: '[[запуск|Запускает]] следующее здание.',
     effects: [
-      { when: 'activate', if: [{ time: 'night' }, { count: { of: 'fired', time: 'night' }, max: 0 }], do: { type: 'chimeTimes', amount: [1.3, 1.5, 1.7] } },
+      { when: 'activate', if: [{ time: 'night' }, { count: { of: 'fired', time: 'night' }, max: 0 }], do: { type: 'chimeTimes', amount: [1.4, 1.6, 1.8] } },
       { master: true, when: 'activate', to: { area: 'next' }, do: { type: 'launch' } },
     ] },
   { id: 'dreambook', name: 'Сонник', guild: 'lunatics', kind: 'shop', rarity: 'silver', note: 4,

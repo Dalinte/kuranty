@@ -10,13 +10,14 @@ export const smugglers: readonly BuildingDef[] = [
       { when: 'activate', do: { type: 'coins', amount: { per: [1, 2, 3], step: 4, count: { of: 'empty', in: 'all' } } } },
       { master: true, when: 'activate', do: { type: 'chime', amount: { per: 0.2, step: 4, count: { of: 'empty', in: 'all' } } } },
     ] },
-  // Товар, который не успели продать, приносит монеты и возвращается завтра.
+  // Товар, который лавка не взяла, каждый полдень платит за хранение на полном звоне.
   { id: 'cache', name: 'Тайник', guild: 'smugglers', kind: 'house', rarity: 'copper', note: 0,
-    text: 'В полдень приносит {0.amount.per:coin} за каждый непроданный товар, до {0.amount.max} в сумме.',
-    master: 'И прячет {1.amount:good} до следующего оборота.',
+    text: 'В полдень прячет до {1.amount:goodGen} до следующего оборота и приносит {0.amount.per:coin} за каждый.',
+    master: 'И даёт {2.amount:coil}.',
     effects: [
-      { when: 'noon', do: { type: 'coins', amount: { per: [1, 2, 3], count: { of: 'goods' }, max: [6, 14, 24] } } },
-      { master: true, when: 'noon', do: { type: 'keep', amount: 6 } },
+      { when: 'noon', do: { type: 'coins', amount: { per: 2, count: { of: 'goods' }, max: [6, 12, 18] } } },
+      { when: 'noon', do: { type: 'keep', amount: [3, 6, 9] } },
+      { master: true, when: 'noon', do: { type: 'coils', amount: 1 } },
     ] },
   // Перед самым длинным пустым местом на круге.
   { id: 'ferry', name: 'Паром', guild: 'smugglers', kind: 'device', rarity: 'copper', note: 9,
@@ -54,16 +55,16 @@ export const smugglers: readonly BuildingDef[] = [
     text: 'Приносит {0.amount:coin}. Если он один в секторе, раз за оборот [[запуск|запускает]] сам себя.',
     master: '[[запуск|Запускает]] здание напротив.',
     effects: [
-      { when: 'activate', do: { type: 'coins', amount: [5, 10, 15] } },
+      { when: 'activate', do: { type: 'coins', amount: [7, 14, 21] } },
       { when: 'activate', limit: 1, if: [{ count: { of: 'buildings', in: { area: 'sector' } }, max: 0 }], do: { type: 'launch' } },
       { master: true, when: 'activate', to: { area: 'opposite' }, do: { type: 'launch' } },
     ] },
   // Перед лавкой, когда в корзине один пирог и куча зерна.
   { id: 'fence', name: 'Перекупщик', guild: 'smugglers', kind: 'workshop', rarity: 'silver', note: 7,
-    text: 'Подменяет {0.amount} самых дешёвых товара самым дорогим.',
+    text: 'Подменяет до {0.amount} самых дешёвых товаров самым дорогим.',
     master: 'Каждая подмена приносит {1.amount.per:coin}.',
     effects: [
-      { when: 'activate', do: { type: 'convert', goods: 'any', into: 'dearest', amount: [2, 3, 4] } },
+      { when: 'activate', do: { type: 'convert', goods: 'any', into: 'dearest', amount: [3, 5, 7] } },
       { master: true, when: 'convert', do: { type: 'coins', amount: { per: 4, count: { of: 'event' } } } },
     ] },
   // Пустая половина будит густую: весь сектор напротив срабатывает ещё раз.
@@ -71,7 +72,7 @@ export const smugglers: readonly BuildingDef[] = [
     text: '[[запуск|Запускает]] весь сектор напротив и приносит {0.amount:coin}.',
     master: 'Приносит {3.amount.per:coin} за каждый пустой участок рядом.',
     effects: [
-      { when: 'activate', do: { type: 'coins', amount: [1, 3, 5] } },
+      { when: 'activate', do: { type: 'coins', amount: [3, 6, 9] } },
       { when: 'activate', to: { area: 'opposite' }, do: { type: 'launch' } },
       { when: 'activate', to: { area: 'across' }, do: { type: 'launch' } },
       { master: true, when: 'activate', do: { type: 'coins', amount: { per: 4, count: { of: 'empty', in: 'near' } } } },
