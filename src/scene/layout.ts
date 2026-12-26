@@ -16,6 +16,8 @@ export interface Layout {
 export const BEZEL = 5.75
 /** По этому радиусу корзина едет по ободу. */
 export const RAIL = 5.36
+/** Высота сукна под часами. */
+export const FLOOR = -2.25
 const TAU = Math.PI * 2
 
 export function layoutOf(tower: TowerId): Layout {

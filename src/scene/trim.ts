@@ -1,17 +1,10 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { shared, toy } from './models.ts'
+import { solid } from './shapes.ts'
 
 // Отличия уровней: второй получает мощёный двор в латунном канте и флажок, третий ещё золотое кольцо света и флаг выше.
 
-/** Простая форма в тех же вершинных данных, что и модели из Blender: цвет и поверхность. */
-function solid(shape: THREE.BufferGeometry, color: string, metal = 0, rough = 0.8, glow = 0): THREE.BufferGeometry {
-  const g = shape.index ? shape.toNonIndexed() : shape, n = g.attributes.position!.count, c = new THREE.Color(color), out = new THREE.BufferGeometry()
-  out.setAttribute('position', g.attributes.position!); out.setAttribute('normal', g.attributes.normal!)
-  out.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 4).map((_, i) => [c.r, c.g, c.b, 1][i % 4]!), 4))
-  out.setAttribute('surface', new THREE.BufferAttribute(new Float32Array(n * 3).map((_, i) => [metal, rough, glow][i % 3]!), 3))
-  return out
-}
 const band = (r: number, w: number, h: number, y = 0) => new THREE.LatheGeometry([[r - w, 0], [r, 0], [r, h * 0.7], [r - w * 0.3, h], [r - w * 0.7, h], [r - w, h * 0.7]].map(([x, z]) => new THREE.Vector2(x, z! + y)), 36)
 /** Флаг с раздвоенным концом, полотнище вправо. */
 function pennant(x: number, z: number, high: number, long: number): THREE.BufferGeometry {

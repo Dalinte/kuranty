@@ -1,28 +1,17 @@
 import * as THREE from 'three'
 import { brass, lathe, noise, painted, roll } from './ground.ts'
+import { FLOOR } from './layout.ts'
+import { gearShape } from './shapes.ts'
+import { SHADE, SPOTS, Table } from './table.ts'
 
 // Корпус часов и всё вокруг: латунь, стеклянный борт с шестернями, красное дерево, бархат и огоньки мастерской.
 const TAU = Math.PI * 2
 /** Борт это конус: сверху узкий, книзу шире, поэтому стекло видно и сбоку, и спереди. */
-const TOP = { r: 6.05, y: -0.24 }, LOW = { r: 7, y: -1.5 }, FLOOR = -2.25
+const TOP = { r: 6.05, y: -0.24 }, LOW = { r: 7, y: -1.5 }
 const slant = Math.hypot(LOW.r - TOP.r, LOW.y - TOP.y), lean = Math.atan2(LOW.r - TOP.r, TOP.y - LOW.y)
 
 /** За стеклом латунь тусклее, чем на ободе. */
 const worn = new THREE.MeshStandardMaterial({ color: '#a87a30', metalness: 0.85, roughness: 0.5 })
-
-/** Зубчатое колесо: зубья трапецией, спицы и ступица. */
-function gearShape(teeth: number, radius: number, spokes: number): THREE.BufferGeometry {
-  const s = new THREE.Shape(), high = (radius * 4.4) / teeth, step = TAU / teeth
-  for (let i = 0; i < teeth; i++) for (const [k, r] of [[0.06, 0], [0.2, 1], [0.44, 1], [0.58, 0]] as const) { const a = (i + k) * step, d = radius - high / 2 + r * high; if (!i && !r && k < 0.1) s.moveTo(Math.cos(a) * d, Math.sin(a) * d); else s.lineTo(Math.cos(a) * d, Math.sin(a) * d) }
-  s.closePath()
-  const r0 = radius * 0.24, r1 = radius * 0.74, gap = 0.2
-  for (let i = 0; i < spokes; i++) {
-    const a0 = (i / spokes) * TAU + gap, a1 = ((i + 1) / spokes) * TAU - gap, h = new THREE.Path()
-    h.absarc(0, 0, r1, a0, a1, false); h.absarc(0, 0, r0 + radius * 0.06, a1 - 0.12, a0 + 0.12, true); h.closePath()
-    s.holes.push(h)
-  }
-  return new THREE.ExtrudeGeometry(s, { depth: radius * 0.12, bevelEnabled: true, bevelSize: radius * 0.02, bevelThickness: radius * 0.02, bevelSegments: 1, curveSegments: 8 })
-}
 
 /** Шестерни под стеклом: три размера, каждый одной пачкой. Соседние крутятся навстречу, скорость обратна числу зубьев. */
 class Works {
@@ -54,8 +43,8 @@ class Works {
   }
 }
 
-/** Бархат: складки расходятся от часов, по гребням бежит мягкий блеск. */
-function velvet(): THREE.Mesh {
+/** Бархат: складки расходятся от часов, по гребням бежит мягкий блеск. Под вещами часовщика ткань примята. shade это его тень: место и сила. */
+function velvet(shade: THREE.Vector3): THREE.Mesh {
   const g = new THREE.PlaneGeometry(46, 34, 150, 112).rotateX(-Math.PI / 2), p = g.attributes.position!
   const fold = (x: number, z: number) => {
     const r = Math.hypot(x, z), a = Math.atan2(x, z), near = THREE.MathUtils.smoothstep(r, 7.3, 11.5)
@@ -63,20 +52,23 @@ function velvet(): THREE.Mesh {
     const ray = Math.sin(a * 11 + bend * 2.1) * 0.55 + Math.sin(a * 19 - bend * 3 + 2) * 0.26, wave = Math.sin(x * 0.55 + z * 0.3 + Math.sin(z * 0.4) * 1.4) * 0.4 + Math.sin(x * 0.23 - z * 0.62 + 1) * 0.5
     // Гребень острее впадины: так лежит тяжёлая ткань.
     const mix = ray * (1 - THREE.MathUtils.smoothstep(r, 11, 20) * 0.6) + wave * 0.6
-    return near * Math.max(0, 1 - Math.abs(mix)) ** 1.5 * 1.35
+    const pressed = SPOTS.reduce((n, [sx, sz, sr]) => n * THREE.MathUtils.smoothstep(Math.hypot(x - sx, z - sz), sr * 0.75, sr * 1.5), 1)
+    return near * pressed * Math.max(0, 1 - Math.abs(mix)) ** 1.5 * 1.35
   }
   for (let i = 0; i < p.count; i++) p.setY(i, fold(p.getX(i), p.getZ(i)))
   g.computeVertexNormals()
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
+    uniforms: { uShade: { value: shade } },
     // Свет считается по вершинам: складки плавные, а бархат занимает половину экрана.
     vertexShader: `
-      varying vec3 vC;
+      varying vec3 vC; uniform vec3 uShade;
+      ${SHADE}
       void main() {
         vec3 p = (modelMatrix * vec4(position, 1.0)).xyz, n = normalize(normal), v = normalize(cameraPosition - p), key = normalize(vec3(-0.55, 0.62, 0.42)), back = normalize(vec3(0.7, 0.35, -0.6));
         float lit = max(0.0, dot(n, key) * 0.75 + 0.25), rim = max(0.0, dot(n, back)), graze = pow(1.0 - max(0.0, dot(n, v)), 2.6);
         float under = smoothstep(7.0, 10.4, length(p.xz)), away = 1.0 - smoothstep(9.0, 21.0, length(p.xz * vec2(0.8, 1.0)));
         vec3 c = vec3(0.0042, 0.0042, 0.0135) + vec3(0.015, 0.016, 0.055) * lit * lit + vec3(0.040, 0.043, 0.14) * rim * rim * 0.7 + vec3(0.105, 0.115, 0.34) * graze * lit * 0.9;
-        vC = c * mix(0.12, 1.0, under) * mix(0.3, 1.0, away);
+        vC = c * mix(0.12, 1.0, under) * mix(0.3, 1.0, away) * (1.0 - 0.88 * shadeAt(p.xz) * uShade.z);
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0);
       }`,
     fragmentShader: 'varying vec3 vC; void main() { gl_FragColor = vec4(vC, 1.0); }',
@@ -113,9 +105,9 @@ const glare = () => painted(512, (g, s) => {
   for (const [x, w, a] of [[60, 70, 0.42], [150, 22, 0.3], [330, 110, 0.2], [455, 16, 0.34]] as const) { g.save(); g.transform(1, 0, -0.28, 1, 40, 0); const f = g.createLinearGradient(x, 0, x + w, 0); f.addColorStop(0, 'rgba(205,220,255,0)'); f.addColorStop(0.5, `rgba(215,226,255,${a})`); f.addColorStop(1, 'rgba(205,220,255,0)'); g.fillStyle = f; g.fillRect(x, 0, w, s); g.restore() }
 })
 
-export interface Clock { root: THREE.Group; works: Works }
+export interface Clock { root: THREE.Group; works: Works; table: Table }
 export function buildClock(): Clock {
-  const root = new THREE.Group(), works = new Works()
+  const root = new THREE.Group(), works = new Works(), table = new Table()
   const wood = new THREE.MeshStandardMaterial({ map: painted(512, (g, s) => {
     g.fillStyle = '#48200f'; g.fillRect(0, 0, s, s)
     for (let i = 0; i < 260; i++) { const y = noise(i) * s; g.strokeStyle = i % 3 ? `rgba(26,8,4,${0.14 + noise(i + 5) * 0.26})` : `rgba(150,84,46,${0.08 + noise(i + 9) * 0.16})`; g.lineWidth = 1 + noise(i + 2) * 3; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(s * 0.3, y + noise(i + 12) * 26 - 13, s * 0.7, y + noise(i + 14) * 26 - 13, s, y); g.stroke() }
@@ -129,10 +121,10 @@ export function buildClock(): Clock {
   const bars = new THREE.InstancedMesh(new THREE.BoxGeometry(0.09, 0.07, slant + 0.06), brass, 24), at = new THREE.Object3D()
   for (let i = 0; i < 24; i++) { const a = ((i + 0.5) / 24) * TAU, r = (TOP.r + LOW.r) / 2; at.position.set(Math.sin(a) * r, (TOP.y + LOW.y) / 2, Math.cos(a) * r); at.rotation.set(0, a, 0); at.rotateX(Math.PI / 2 - lean); at.updateMatrix(); bars.setMatrixAt(i, at.matrix) }
   root.add(
-    velvet(), bokeh(), inside, works.group, glass, bars,
+    velvet(table.shade), bokeh(), table.root, inside, works.group, glass, bars,
     lathe([...roll(5.78, 6.08, 0.02, 0.15, 14), [6.13, -0.04], [6.16, -0.12], [6.1, -0.2], [6.02, -0.24]], brass),
     lathe([[LOW.r - 0.08, LOW.y + 0.06], [LOW.r + 0.02, LOW.y + 0.05], ...roll(LOW.r + 0.02, LOW.r + 0.2, LOW.y, 0.08, 8), [LOW.r + 0.2, LOW.y - 0.06]], brass),
     lathe([[LOW.r + 0.1, LOW.y - 0.02], [LOW.r + 0.24, LOW.y - 0.05], [LOW.r + 0.34, LOW.y - 0.16], [LOW.r + 0.36, LOW.y - 0.3], [LOW.r + 0.46, LOW.y - 0.36], [LOW.r + 0.52, LOW.y - 0.5], [LOW.r + 0.5, LOW.y - 0.7], [LOW.r + 0.3, FLOOR]], wood),
   )
-  return { root, works }
+  return { root, works, table }
 }

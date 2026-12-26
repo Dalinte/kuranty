@@ -35,13 +35,14 @@ export function createLight(stage: Stage) {
   const bloom = new Bloom()
   stage.finishWith(bloom)
   stage.renderer.shadowMap.autoUpdate = false
-  let mood = -1
+  let mood = -1, lamp = 1
   return {
     bloom,
-    set(k: number) {
-      if (Math.abs(k - mood) < 0.001) return
-      mood = k
-      sun.intensity = 2.55 - 1.3 * k; moon.intensity = 1.5 - 0.3 * k; sky.intensity = 0.95 - 0.4 * k
+    /** dusk: насколько лампу заслонили. */
+    set(k: number, dusk = 0) {
+      if (Math.abs(k - mood) < 0.001 && Math.abs(1 - dusk - lamp) < 0.001) return
+      mood = k; lamp = 1 - dusk
+      sun.intensity = (2.55 - 1.3 * k) * (1 - dusk * 0.22); moon.intensity = 1.5 - 0.3 * k; sky.intensity = 0.95 - 0.4 * k
       stage.scene.environmentIntensity = 0.55 - 0.15 * k
       bloom.strength = 0.6 + 0.15 * k
     },

@@ -53,6 +53,8 @@ export interface Look {
   /** Сдвиг от точки сцены: вправо и вверх. */
   x?: number; y?: number
   size: number
+  /** Ширина, если картинку надо растянуть. */
+  wide?: number
   spin?: number
   color?: THREE.ColorRepresentation
   alpha?: number
@@ -149,15 +151,18 @@ export class Fx {
 
   icon(name: string, p: THREE.Vector3, o: Look) {
     const c = cell(name), [r, g, b] = paint(o.color ?? '#fff'), k = o.power ?? 1
-    this.icons.push([p.x, p.y, p.z, o.flat ? 2 : o.top ? 1 : 0, o.x ?? 0, o.y ?? 0, o.size * c.ratio, o.size, c.u, c.v, c.w, c.h, r * k, g * k, b * k, o.alpha ?? 1, o.spin ?? 0, o.light ?? 0])
+    this.icons.push([p.x, p.y, p.z, o.flat ? 2 : o.top ? 1 : 0, o.x ?? 0, o.y ?? 0, o.wide ?? o.size * c.ratio, o.size, c.u, c.v, c.w, c.h, r * k, g * k, b * k, o.alpha ?? 1, o.spin ?? 0, o.light ?? 0])
   }
+  /** Ширина знаков числа. Пробел делит тысячи. */
+  private widths(s: string, size: number, kind: string) { return [...s].map((ch) => (/\s/.test(ch) ? size * 0.3 : ((cell(kind + ch).ratio * line.line - line.side * 2) * size) / line.cap)) }
+  measure(s: string, size: number, plain = false) { return this.widths(s, size, plain ? '~' : '=').reduce((a, b) => a + b, 0) }
   /** Число: size это высота цифр, plain без обводки. align: 0 от левого края, 0.5 по центру. Возвращает ширину. */
   text(s: string, p: THREE.Vector3, o: Look & { plain?: boolean }, align = 0.5): number {
-    const k = o.size / line.cap, h = line.line * k, kind = o.plain ? '~' : '=', widths = [...s].map((ch) => (cell(kind + ch).ratio * line.line - line.side * 2) * k)
+    const k = o.size / line.cap, h = line.line * k, kind = o.plain ? '~' : '=', widths = this.widths(s, o.size, kind)
     const total = widths.reduce((a, b) => a + b, 0)
     let x = (o.x ?? 0) - total * align
     const y = (o.y ?? 0) + (line.line / 2 - 20 - line.cap / 2) * k
-    ;[...s].forEach((ch, i) => { this.icon(kind + ch, p, { ...o, x: x + widths[i]! / 2, y, size: h }); x += widths[i]! })
+    ;[...s].forEach((ch, i) => { if (!/\s/.test(ch)) this.icon(kind + ch, p, { ...o, x: x + widths[i]! / 2, y, size: h }); x += widths[i]! })
     return total
   }
   /** Дуга света. tail и head вырезают часть пути. dash: сколько штрихов, shift: сдвиг штрихов. */

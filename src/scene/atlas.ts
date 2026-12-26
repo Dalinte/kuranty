@@ -53,6 +53,38 @@ draw('seal', 128, 128, () => {
   circle(64, 66, 61, 'rgba(8,10,34,.6)'); circle(64, 64, 57, '#7a5520'); circle(64, 64, 55, '#f0cb73'); circle(64, 64, 48, '#9c6f28')
   g.save(); g.translate(19, 19); circle(45, 45, 45, round(45, [[0, '#fffaf0'], [0.75, '#f4ead2'], [1, '#d9c69c']])); g.restore()
 })
+/** Таблички лучших зданий: золото, серебро, бронза. Из краёв и середины собирается любая ширина. */
+const METALS = { gold: ['#fff6d2', '#f6cd62', '#c2872a', '#6b4310'], silver: ['#ffffff', '#cfd8e3', '#8b97a8', '#3f4a5e'], bronze: ['#ffe0c4', '#dc9763', '#9a5a30', '#4f2a14'] } as const
+for (const [metal, [light, body, dark, line]] of Object.entries(METALS)) {
+  draw(metal, 216, 100, () => {
+    const plaque = (d: number) => { g.beginPath(); g.roundRect(d, d, 216 - d * 2, 100 - d * 2, 26 - d * 0.6) }
+    plaque(2); g.fillStyle = 'rgba(8,10,34,.75)'; g.fill(); plaque(5); g.fillStyle = line; g.fill()
+    const f = g.createLinearGradient(0, 8, 0, 92); f.addColorStop(0, light); f.addColorStop(0.42, body); f.addColorStop(1, dark)
+    plaque(9); g.fillStyle = f; g.fill()
+    plaque(15); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 2; g.stroke()
+    plaque(17.5); g.strokeStyle = line; g.globalAlpha = 0.35; g.stroke(); g.globalAlpha = 1
+  })
+  const c = cells.get(metal)!, part = (name: string, from: number, wide: number) => cells.set(metal + name, { ...c, u: c.u + (from / 216) * c.w, w: (wide / 216) * c.w, ratio: wide / 100 })
+  part('-left', 0, 46); part('-mid', 100, 16); part('-right', 170, 46)
+}
+/** Корона победителя. */
+draw('crown', 150, 118, () => {
+  const f = g.createLinearGradient(0, 14, 0, 110); f.addColorStop(0, '#fff3c0'); f.addColorStop(0.45, '#f6c84f'); f.addColorStop(1, '#b77722')
+  const body = () => { g.beginPath(); g.moveTo(20, 104); for (const [x, y] of [[8, 38], [42, 66], [75, 18], [108, 66], [142, 38], [130, 104]] as const) g.lineTo(x, y); g.closePath() }
+  g.lineJoin = 'round'
+  body(); g.strokeStyle = 'rgba(8,10,34,.85)'; g.lineWidth = 13; g.stroke(); g.strokeStyle = '#6b4310'; g.lineWidth = 7; g.stroke(); g.fillStyle = f; g.fill()
+  g.fillStyle = '#8f5a1a'; g.fillRect(23, 88, 104, 5); g.fillStyle = 'rgba(255,255,255,.6)'; g.fillRect(24, 94, 102, 2.5)
+  for (const [x, y, r] of [[8, 36, 7], [75, 15, 9], [142, 36, 7]] as const) { circle(x, y, r + 2.5, '#6b4310'); circle(x, y, r, '#ffe28a') }
+  for (const [x, y, r, c] of [[75, 74, 9, '#d3264f'], [45, 82, 5.5, '#3f7de0'], [105, 82, 5.5, '#3f7de0']] as const) { circle(x, y, r + 2, '#6b4310'); circle(x, y, r, c); circle(x - r * 0.3, y - r * 0.35, r * 0.32, 'rgba(255,255,255,.85)') }
+})
+/** Лучи за победителем и столб света над ним. */
+draw('rays', 256, 256, () => {
+  g.translate(128, 128)
+  for (let i = 0; i < 18; i++) { g.save(); g.rotate((i / 18) * Math.PI * 2); const long = i % 2 ? 92 : 126, f = g.createLinearGradient(0, 0, long, 0); f.addColorStop(0.1, 'rgba(255,255,255,.9)'); f.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = f; g.beginPath(); g.moveTo(8, -2.5); g.lineTo(long, i % 2 ? -8 : -13); g.lineTo(long, i % 2 ? 8 : 13); g.lineTo(8, 2.5); g.fill(); g.restore() }
+})
+draw('beam', 128, 256, () => {
+  for (let x = 0; x < 128; x++) { const k = Math.cos(((x - 64) / 64) * (Math.PI / 2)) ** 2, f = g.createLinearGradient(0, 0, 0, 256); f.addColorStop(0, 'rgba(255,255,255,0)'); f.addColorStop(0.75, `rgba(255,255,255,${0.75 * k})`); f.addColorStop(1, `rgba(255,255,255,${0.95 * k})`); g.fillStyle = f; g.fillRect(x, 0, 1, 256) }
+})
 /** Подложка под строку: мягкое тёмное пятно, на нём читается любой значок. */
 draw('shade', 128, 128, () => { g.fillStyle = round(64, [[0, 'rgba(6,8,30,.85)'], [0.5, 'rgba(6,8,30,.62)'], [1, 'rgba(6,8,30,0)']]); g.fillRect(0, 0, 128, 128) })
 for (const { id } of goods) draw(id, 128, 128, () => circle(64, 64, 44, goodColor[id] ?? '#fff'))

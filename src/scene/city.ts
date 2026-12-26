@@ -215,6 +215,8 @@ export class City {
     const p = polar(radiusOf(this.l, c.ring), angleOf(this.l, c.sector) + (this.rings[c.ring]?.offset ?? 0))
     return out.set(p.x, y + (this.rings[c.ring]?.lift ?? 0), p.z)
   }
+  /** То же место, но когда кольцо докатится. */
+  rest(c: Cell, y: number) { const p = polar(radiusOf(this.l, c.ring), angleOf(this.l, c.sector)); return new THREE.Vector3(p.x, y, p.z) }
   /** Стоит ли участок сейчас на левой, ночной половине. */
   west(c: Cell) { return Math.sin(angleOf(this.l, c.sector) + (this.rings[c.ring]?.offset ?? 0)) < 0 }
   /** Точка над домом: part это доля его высоты. */
