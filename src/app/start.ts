@@ -53,6 +53,7 @@ export async function start(stage: Stage, root: HTMLElement) {
     })
   }
   game.on((view) => music?.mood(!view.run ? 'menu' : view.playing ? 'play' : view.run.phase === 'won' || view.run.phase === 'lost' ? 'silent' : 'build'))
+  addEventListener('mood', (e) => music?.mood((e as CustomEvent<'menu' | 'heart'>).detail))
   // Кнопки интерфейса говорят, каким звуком откликаться: data-sound="page".
   addEventListener('click', (e) => { const el = (e.target as Element | null)?.closest<HTMLElement>('[data-sound]'); if (el) sound(el.dataset.sound as UiSound) }, true)
 
