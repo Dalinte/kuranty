@@ -1,13 +1,12 @@
 // Для проверки: тот же звук, но сразу в память и картинкой. В игру не попадает, грузит его только check.ts.
-import type { UiSound } from '../app/contract.ts'
 import { createAir, type Where } from './air.ts'
 import { Sound } from './engine.ts'
-import { createHands } from './hands.ts'
+import { createHands, type HandSound } from './hands.ts'
 import { playNote, playTap } from './play.ts'
 import { semi, type Score } from './score.ts'
 
 const RATE = 44100
-export interface Job { score?: Score; hand?: UiSound; air?: Where; seconds: number; speed?: number; music?: number; sfx?: number }
+export interface Job { score?: Score; hand?: HandSound; air?: Where; seconds: number; speed?: number; music?: number; sfx?: number }
 
 /** Отдаёт два канала подряд строкой base64: так большие массивы быстро проходят из страницы в Node. */
 export async function play(job: Job): Promise<string> {

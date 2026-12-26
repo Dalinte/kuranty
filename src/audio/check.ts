@@ -13,7 +13,7 @@ import { makeRng, shuffle } from '../core/rng.ts'
 import type { Log, RunState } from '../core/types.ts'
 import { town, type Plot } from '../../tests/kit.ts'
 import { open } from '../../tools/browser.ts'
-import type { UiSound } from '../app/contract.ts'
+import type { HandSound } from './hands.ts'
 import type { Job } from './offline.ts'
 import { clash, compose, MAX_VOICES, semi, type Score } from './score.ts'
 
@@ -148,7 +148,7 @@ const slim = (score: Score): Score => ({ notes: score.notes.map((n) => ({ ...n, 
 
 /** Страница считает записи сразу, каждую своим потоком: так проверка укладывается в полминуты. */
 const all = <T, R>(list: readonly T[], work: (x: T) => Promise<R>) => Promise.all(list.map(work))
-const HANDS: UiSound[] = ['hover', 'pick', 'drop', 'place', 'levelUp', 'demolish', 'ringClick', 'ringStuck', 'refresh', 'gear', 'gearDrop', 'coils', 'key', 'refuse', 'page', 'open', 'close', 'wheel', 'door', 'paid', 'lost', 'won', 'reward']
+const HANDS: HandSound[] = ['hover', 'pick', 'drop', 'place', 'levelUp', 'demolish', 'ringClick', 'ringStuck', 'refresh', 'gear', 'gearDrop', 'coils', 'key', 'refuse', 'page', 'open', 'close', 'wheel', 'door', 'paid', 'lost', 'won', 'reward', 'offers', 'cuckoo']
 /** Место и самая громкая секунда, которую мы ему разрешаем. Под показом фон почти не слышен. */
 const PLACES = [['menu', -31], ['build', -31], ['play', -46], ['heart', -31], ['silent', -40]] as const
 

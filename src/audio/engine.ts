@@ -50,7 +50,6 @@ export class Sound {
   private bus!: Record<Bus, GainNode>
   private hiss!: AudioBuffer
   private live: { end: number; gain: GainNode }[] = []
-  private readonly waiting: (() => void)[] = []
 
   /** given: готовый контекст для проверки. В игре контекст создаётся после первого действия игрока. */
   constructor(given?: BaseAudioContext) {
@@ -66,9 +65,6 @@ export class Sound {
       void (document.hidden ? ctx?.suspend() : ctx?.resume())
     })
   }
-
-  /** Выполнить, когда звук разрешён. */
-  ready(then: () => void) { if (this.ctx) then(); else this.waiting.push(then) }
 
   get now() { return this.ctx?.currentTime ?? 0 }
 
@@ -106,7 +102,6 @@ export class Sound {
     this.hiss = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate)
     const d = this.hiss.getChannelData(0)
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
-    for (const f of this.waiting.splice(0)) f()
   }
 
   volume(k: Bus, value: number) {

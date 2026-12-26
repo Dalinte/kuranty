@@ -68,7 +68,8 @@ const WALK = [0, 4, 1, 3]
 /** Насколько нота над басом устойчива, по числу полутонов. */
 const FIT = [1, -0.6, -0.2, 0.6, 0.8, 0.3, -0.8, 0.9, 0.3, 0.5, -0.2, -0.6]
 
-export function compose(log: Log, run: RunState): Score {
+/** worn: сколько раз здание срабатывает до предела пружины. Последний удар глухой. */
+export function compose(log: Log, run: RunState, worn = 3): Score {
   const unit = log.beat / 8, sectors = run.rings[0]!.length, { events } = log
   const town = new Map<number, Building>()
   for (const ring of run.rings) for (const b of ring) if (b) town.set(b.uid, b)
@@ -91,7 +92,13 @@ export function compose(log: Log, run: RunState): Score {
   for (const [i, e] of events.entries()) {
     switch (e.type) {
       case 'start': chime = e.chime; break
-      case 'chime': chime = e.after; break
+      case 'chime': {
+        const was = lift()
+        chime = e.after
+        // Звон дошёл до следующей ступени: тихий отблеск двумя октавами выше предупреждает, что мелодия поднялась.
+        if (lift() > was && main) add({ t: e.t, cue: e, voice: 'box', step: Math.min(17, main.step + 10), gain: 0.1 * light, length: 0.3, pan: main.pan, role: 'react' })
+        break
+      }
 
       case 'hand': {
         tap(e, e.how === 'back' || e.how === 'jump' || e.how === 'stay' ? e.how : 'tick', (e.how === 'pass' ? 0.4 : 1) * (ticks++ % 2 ? 0.8 : 1), side(Math.max(0, Math.min(sectors - 1, e.to))))
@@ -109,12 +116,12 @@ export function compose(log: Log, run: RunState): Score {
         while (step > part.top) step -= 5
         // Две одинаковые ноты подряд расходятся на октаву: так слышно, что зданий два.
         if (main && main.step === step) step += step + 5 > part.top ? -5 : 5
-        const worn = e.runs >= 3
+        const dull = e.runs >= worn
         main = add({
           t: e.t, cue: e, voice: part.voice, step, pan: side(e.at.sector), role: 'main',
-          gain: part.gain * (launched ? (trill ? 0.45 : 0.66) : 1) * light * (worn ? 0.85 : 1),
+          gain: part.gain * (launched ? (trill ? 0.45 : 0.66) : 1) * light * (dull ? 0.85 : 1),
           length: part.length * (launched ? (trill ? 0.35 : 0.6) : 1) * (0.4 + 0.6 * brisk * brisk),
-          ...(worn && { dull: 620 }),
+          ...(dull && { dull: 620 }),
         })
         echoes = 0
         break
@@ -173,6 +180,8 @@ export function compose(log: Log, run: RunState): Score {
         // Башня бьёт столько раз, какой сейчас час, но не больше четырёх.
         const next = events.find((x) => x.type === 'hour'), hour = next ? next.hour - 1 : run.hour, gap = Math.round(1.25 / log.beat) * log.beat
         for (let k = 0; k < Math.min(4, Math.max(1, hour)); k++) add({ t: e.t + k * gap, cue: e, voice: small ? 'bell' : 'tower', step: small ? 0 : -5, gain: 0.5 * 0.78 ** k, length: 4, role: 'noon' })
+        // Лучший оборот забега: шкатулка взлетает ещё на октаву.
+        if (run.revolution > 3 && e.coins > 0 && e.coins === run.stats.bestRevolution) for (let k = 1; k <= 5; k++) add({ t: e.t + k * 3 * unit, cue: e, voice: 'box', step: top + [0, 2, 3, 5, 7][k - 1]! - (top > 10 ? 5 : 0), gain: 0.17, length: 0.8, role: 'run', pan: 0.12 * k })
         if (e.coins > 0) tap(e, 'pour', Math.min(1, 0.35 + Math.log10(e.coins) * 0.16))
         break
       }
