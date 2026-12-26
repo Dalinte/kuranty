@@ -78,11 +78,12 @@ function contour(score: Score) {
   return { slope, lift: mean(y.slice(-third)) - mean(y.slice(0, third)), notes: tune.length }
 }
 
-function readScore(name: string, score: Score, log: Log) {
-  const unit = log.beat / 8, notes = score.notes, sounding = (t: number) => notes.filter((n) => n.t <= t + 1e-6 && n.t + n.length > t + 1e-6)
+/** Сколько нот звучит сразу, какую долю времени они спорят и насколько промахиваются мимо сетки. */
+function judge({ notes, taps }: Score, log: Log) {
+  const unit = log.beat / 8
   let most = 0, together = 0, sour = 0, soft = 0
   for (let t = 0; t < log.duration + 1; t += unit / 2) {
-    const now = sounding(t)
+    const now = notes.filter((n) => n.t <= t + 1e-6 && n.t + n.length > t + 1e-6)
     most = Math.max(most, now.length)
     if (now.length < 2) continue
     together++
@@ -91,11 +92,19 @@ function readScore(name: string, score: Score, log: Log) {
     if (pairs.some((d) => d < 12 && d !== 10)) sour++
     else if (pairs.length) soft++
   }
-  const off = Math.max(0, ...[...notes, ...score.taps].map((n) => Math.abs(n.t / unit - Math.round(n.t / unit)))), c = contour(score), high = Math.max(...notes.map((n) => semi(n.step)))
-  console.log(`\n${name}: ${say(log.duration)} с, доля ${say(log.beat, 3)}, нот ${notes.length}, из них мелодия ${c.notes}`)
-  console.log(rule(most <= MAX_VOICES, `голосов сразу до ${most}`))
-  console.log(rule(sour / (together || 1) < 0.05, `секунды и тритоны рядом: ${say((sour / (together || 1)) * 100)}% времени, мягкие споры: ${say((soft / (together || 1)) * 100)}%`))
-  console.log(rule(off < 0.01, `в сетку восьмых попадают все ноты и призвуки, худшее отклонение ${say(off * unit * 1000, 2)} мс`))
+  const share = (n: number) => (n / (together || 1)) * 100
+  return { most, sour: share(sour), soft: share(soft), off: Math.max(0, ...[...notes, ...taps].map((n) => Math.abs(n.t / unit - Math.round(n.t / unit)) * unit * 1000)) }
+}
+type Verdict = ReturnType<typeof judge>
+const verdict = ({ most, sour, soft, off }: Verdict) => [
+  rule(most <= MAX_VOICES, `голосов сразу до ${most}`),
+  rule(sour < 2, `секунды и тритоны рядом: ${say(sour)}% времени, мягкие споры: ${say(soft)}%`),
+  rule(off < 0.5, `в сетку восьмых попадают все ноты и призвуки, худшее отклонение ${say(off, 2)} мс`),
+].join('\n')
+
+function readScore({ name, score, log }: Case) {
+  const c = contour(score), high = Math.max(...score.notes.map((n) => semi(n.step)))
+  console.log(`\n${name}: ${say(log.duration)} с, доля ${say(log.beat, 3)}, нот ${score.notes.length}, из них мелодия ${c.notes}\n${verdict(judge(score, log))}`)
   console.log(`  мелодия идёт на ${say(c.slope)} полутона за оборот, последняя треть выше первой на ${say(c.lift)}; самая высокая нота ${Math.round(293.66 * 2 ** (high / 12))} Гц`)
 }
 
@@ -110,10 +119,10 @@ function shuffled(seed: number): Plot[] {
   const cells = shuffle(makeRng(String(seed), 'check'), plan.map(([, ring, sector]) => [ring, sector] as const))
   return plan.map(([id, , , level, growth], i) => [id, cells[i]![0], cells[i]![1], level, growth])
 }
-/** Край: полный циферблат случайных зданий третьего уровня, самый быстрый темп и длинные очереди запусков. */
-function crowded(): Plot[] {
-  const ids = shuffle(makeRng('край', 'check'), buildings.filter((b) => !b.token).map((b) => b.id))
-  return Array.from({ length: 36 }, (_, i) => [ids[i % ids.length]!, (i % 3) + 1, Math.floor(i / 3) + 1, 3])
+/** Случайный город: от восьми зданий до полного циферблата, все уровни вперемешку. Четвёртый самый тесный, 36 зданий. */
+function wild(seed: number): Plot[] {
+  const ids = shuffle(makeRng('край' + seed, 'check'), buildings.filter((b) => !b.token).map((b) => b.id)), many = 8 + ((seed * 7) % 29)
+  return Array.from({ length: many }, (_, i) => [ids[i % ids.length]!, (i % 3) + 1, Math.floor((i * 12) / many) + 1, (1 + ((seed + i) % 3)) as 1 | 2 | 3])
 }
 interface Case { name: string; log: Log; run: RunState; score: Score }
 function spin(name: string, plots: Plot[]): Case {
@@ -133,9 +142,11 @@ if (!positionals.length) {
   console.log(`Город по порядку: мелодия поднимается на ${say(mine.slope)} полутона за оборот, конец выше начала на ${say(mine.lift)}.`)
   console.log(`Тот же город вперемешку, 40 раскладок: в среднем ${say(mean(slopes))} (от ${say(slopes[0]!)} до ${say(slopes.at(-1)!)}), конец выше начала на ${say(mean(worse.map((c) => contour(c.score).lift)))}.`)
   console.log(rule(mine.slope > mean(slopes) + 4, `порядок слышен: разница ${say(mine.slope - mean(slopes))} полутона`))
-  cases.push(good, worse[0]!, spin('polny-krug', crowded()))
+  cases.push(good, worse[0]!, spin('polny-krug', wild(4)))
+  const all = Array.from({ length: 30 }, (_, i) => spin('', wild(i))).map((c) => judge(c.score, c.log)), worst = (k: keyof Verdict) => Math.max(...all.map((x) => x[k]))
+  console.log(`Тридцать случайных городов, худший случай:\n${verdict({ most: worst('most'), sour: worst('sour'), soft: worst('soft'), off: worst('off') })}`)
 }
-for (const c of cases.filter((x) => wants(x.name))) readScore(c.name, c.score, c.log)
+for (const c of cases.filter((x) => wants(x.name))) readScore(c)
 if (v.notes) process.exit(bad ? 1 : 0)
 
 // ── звук ──
