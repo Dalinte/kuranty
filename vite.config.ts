@@ -3,7 +3,7 @@ import { defineConfig } from 'vite'
 // base './' нужен для GitHub Pages: игра лежит не в корне домена.
 export default defineConfig(({ mode }) => ({
   base: './',
-  define: { __WAVE2__: JSON.stringify(!!process.env.WAVE2) },
+  define: { __WAVE2__: JSON.stringify(!!process.env.WAVE2), __WAVE3__: JSON.stringify(!!process.env.WAVE3) },
   build: {
     target: 'es2023',
     chunkSizeWarningLimit: 900,

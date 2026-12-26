@@ -53,7 +53,7 @@ function builds(s: RunState, bot: Bot, coil: number): Try | null {
     if (!o) return
     for (const { b, at } of spots(s)) {
       const up = b?.id === o.id && b.level < 3
-      if (b && !up && b.id !== 'sprout') continue
+      if (b && !up && b.id !== 'sprout' && b.id !== 'ghost') continue
       if (!up && goldBuilding.has(o.id) && spots(s).some((x) => x.b?.id === o.id)) continue
       if (up || o.sector === null) { look([{ type: 'build', offer, at }], 0); continue }
       if (at.sector !== o.sector) continue
@@ -81,6 +81,14 @@ function smartTurn(s0: RunState, bot: Bot, note: (kind: 'offered' | 'taken' | 'g
     const c = top.list[0]!
     if (c.type === 'build') note('taken', s.offers[c.offer as number]!.id)
     s = top.state
+  }
+  // Снос: призракам он приносит доход, остальным почти никогда.
+  if (s.setup.guilds.includes('ghosts')) for (let guard = 0; guard < 2 && s.coils > 0; guard++) {
+    const v0 = worth(s, bot)
+    let best: RunState | null = null, top = v0 * 1.01
+    for (const { b, at } of spots(s)) if (b && b.id !== 'ghost' && b.id !== 'sprout') { const r = apply(s, { type: 'demolish', at }); if (!r.ok) continue; const v = worth(r.state, bot) * (1 + 0.01 * (r.state.demolished - s.demolished)); if (v > top) { top = v; best = r.state } }
+    if (!best) break
+    s = best
   }
   // Повороты, пока они окупаются.
   for (let guard = 0; guard < 3; guard++) {
