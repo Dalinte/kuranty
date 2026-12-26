@@ -240,7 +240,7 @@ export class Play {
     }
   }
   /** Чем выше звон, тем ярче окна: каждое удвоение звона добавляет света. */
-  private lamps(chime: number) { this.c.city.lamps = 0.9 + 0.42 * Math.log2(Math.max(1, chime)) }
+  private lamps(chime: number) { this.c.city.lamps = 1.5 + 0.5 * Math.log2(Math.max(1, chime)) }
   private smoke(at: Cell) {
     const { fx, city } = this.c, s = city.at(at)?.size ?? 1
     fx.play(0.5, (k) => { const p = city.point(at, 0.2); for (let i = 0; i < 7; i++) { const a = i * 0.9, r = (22 + ease.out(k) * 34) * s; fx.icon('puff', p, { x: Math.cos(a) * r, y: Math.sin(a) * r * 0.55 + k * 10, size: (30 + k * 30) * s, spin: a, color: '#e8dcc0', alpha: (1 - k) * 0.6 }) } })

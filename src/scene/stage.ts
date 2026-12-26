@@ -32,7 +32,8 @@ export class Stage {
 
   constructor(canvas: HTMLCanvasElement, o: StageOptions = {}) {
     this.canvas = canvas
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: o.background === null, powerPreference: 'high-performance' })
+    // Прозрачный холст нужен только витрине. Остальные кадры копят яркость больше единицы: из неё получается ореол.
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: o.background === null, powerPreference: 'high-performance', outputBufferType: o.background === null ? THREE.UnsignedByteType : THREE.HalfFloatType })
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.NeutralToneMapping
     this.renderer.toneMappingExposure = o.exposure ?? 1

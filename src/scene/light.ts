@@ -1,0 +1,49 @@
+import * as THREE from 'three'
+import { Bloom } from './bloom.ts'
+import type { Stage } from './stage.ts'
+
+/** Комната часовщика для отражений: темно, сверху слева тёплая лампа, справа холодное окно, вокруг огоньки. В латуни и стекле видны именно они. */
+function room(): THREE.Scene {
+  const s = new THREE.Scene(), add = (g: THREE.BufferGeometry, color: string, power: number, at: [number, number, number]) => {
+    const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power), side: THREE.DoubleSide }))
+    m.position.set(...at); m.lookAt(0, 0, 0); s.add(m)
+  }
+  s.add(new THREE.Mesh(new THREE.SphereGeometry(20, 24, 16), new THREE.MeshBasicMaterial({ color: '#1b2352', side: THREE.BackSide })))
+  s.add(new THREE.Mesh(new THREE.CircleGeometry(19, 32).rotateX(-Math.PI / 2).translate(0, -4, 0), new THREE.MeshBasicMaterial({ color: '#0c1030' })))
+  add(new THREE.PlaneGeometry(9, 6), '#ffe0b0', 3.6, [-8, 11, 5])
+  add(new THREE.PlaneGeometry(1.2, 12), '#a9c4ff', 3.4, [13, 6, 2])
+  add(new THREE.PlaneGeometry(14, 1), '#ffd9a0', 3, [2, 7, -13])
+  add(new THREE.PlaneGeometry(5, 5), '#ffcf90', 1.8, [3, 14, 1])
+  for (let i = 0; i < 9; i++) { const a = i * 0.7 + 0.3; add(new THREE.PlaneGeometry(0.7, 0.7), i % 3 ? '#ffc070' : '#9db8ff', 9, [Math.sin(a) * 14, 1.5 + (i % 4), Math.cos(a) * 14]) }
+  return s
+}
+
+/** Свет сцены. mood 0 это стройка, 1 это оборот: город темнеет, и видно только то, что светится само. */
+export function createLight(stage: Stage) {
+  const pmrem = new THREE.PMREMGenerator(stage.renderer)
+  stage.scene.environment = pmrem.fromScene(room(), 0.02).texture
+  pmrem.dispose()
+  const { sun } = stage, moon = new THREE.DirectionalLight('#8fa8ff', 1), sky = new THREE.HemisphereLight('#aebcff', '#4a3a2a', 1)
+  sun.color.set('#ffe6c2'); sun.position.set(-7.5, 12, 7.5)
+  const cam = sun.shadow.camera
+  cam.left = cam.bottom = -8.2; cam.right = cam.top = 8.2; cam.near = 4; cam.far = 30; cam.updateProjectionMatrix()
+  sun.shadow.radius = 5; sun.shadow.normalBias = 0.02
+  moon.position.set(9, 6, -9)
+  stage.scene.add(moon, sky)
+  const bloom = new Bloom()
+  stage.renderer.setEffects([bloom])
+  stage.renderer.shadowMap.autoUpdate = false
+  let mood = -1
+  return {
+    bloom,
+    set(k: number) {
+      if (Math.abs(k - mood) < 0.001) return
+      mood = k
+      sun.intensity = 2.7 - 1.35 * k; moon.intensity = 1.2 - 0.2 * k; sky.intensity = 1.05 - 0.45 * k
+      stage.scene.environmentIntensity = 0.75 - 0.25 * k
+      bloom.strength = 0.6 + 0.4 * k
+    },
+    /** Кто-то из отбрасывающих тень сдвинулся. */
+    shadows() { stage.renderer.shadowMap.needsUpdate = true },
+  }
+}

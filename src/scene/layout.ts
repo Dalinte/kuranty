@@ -17,10 +17,10 @@ export const BEZEL = 5.75, BODY = 6.15
 /** По этому радиусу корзина едет по ободу. */
 export const RAIL = 5.36
 const TAU = Math.PI * 2
-const INNER: Record<TowerId, number> = { kitchen: 1.5, townhall: 1.45, station: 2.15 }
 
 export function layoutOf(tower: TowerId): Layout {
-  const t = towers.find((x) => x.id === tower)!, inner = INNER[tower], outer = 4.9
+  // Узким секторам нужен большой круг, иначе внутренние дома сожмутся.
+  const t = towers.find((x) => x.id === tower)!, inner = t.sectors > 12 ? 2.15 : 1.45, outer = 4.9
   return { sectors: t.sectors, rings: t.rings, inner, outer, depth: (outer - inner) / t.rings, step: TAU / t.sectors }
 }
 export const radiusOf = (l: Layout, ring: number) => l.inner + (ring + 0.5) * l.depth
@@ -28,10 +28,9 @@ export const radiusOf = (l: Layout, ring: number) => l.inner + (ring + 0.5) * l.
 export const angleOf = (l: Layout, sector: number) => (sector + 0.5) * l.step
 export const polar = (r: number, a: number) => ({ x: Math.sin(a) * r, z: -Math.cos(a) * r })
 
-/** Во сколько раз растянуть здание, чтобы оно заполнило участок и не вылезло за дорожку. Модель занимает круг диаметром 0,9. */
+/** Во сколько раз растянуть здание, чтобы оно заполнило участок. Модель занимает круг диаметром 0,9; дальние от центра кольца чуть крупнее. */
 export function fitOf(l: Layout, ring: number): number {
-  const width = radiusOf(l, ring) * l.step
-  return Math.min(1.5, (Math.min(l.depth, width) * 0.95) / 0.95)
+  return Math.min(1.8, l.depth * 1.1, radiusOf(l, ring) * l.step * 1.06) * (0.97 + 0.04 * ring)
 }
 
 /** Кольцо и угол под точкой плоскости. null в центре и за городом. */

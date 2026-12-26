@@ -2,15 +2,17 @@ import * as THREE from 'three'
 import { settings } from '../app/settings.ts'
 import { buildings } from '../content/buildings.ts'
 import type { Building, BuildingDef, Cell, RunState } from '../core/types.ts'
-import { plots } from './ground.ts'
+import type { Fx } from './fx.ts'
+import { brass, marksOf, noise, plots, type Marks } from './ground.ts'
 import { angleOf, cellKey, fitOf, polar, radiusOf, type Layout } from './layout.ts'
-import { skin, type Models, type Part, type Skin } from './models.ts'
+import { skin, toy, type Models, type Part, type Skin } from './models.ts'
 import { ease } from './motion.ts'
 
+const tone = new THREE.Color(), spot = new THREE.Vector3()
 const defs = new Map<string, BuildingDef>(buildings.map((b) => [b.id, b]))
 /** Свет гильдии: им вспыхивает здание и круг у его основания. */
-const LIGHT: Record<string, string> = { bakers: '#ff8a52', ringers: '#c08bff', clockmakers: '#4fe3d6', gardeners: '#a8e65a', common: '#8fb4ff' }
-export const lightOf = (id: string) => LIGHT[defs.get(id)?.guild ?? 'common']!
+const LIGHT: Record<string, string> = { bakers: '#ff8a52', ringers: '#c08bff', clockmakers: '#4fe3d6', gardeners: '#a8e65a', lunatics: '#9fb6ff', smugglers: '#ffb25a' }
+export const lightOf = (id: string) => LIGHT[defs.get(id)?.guild ?? ''] ?? '#8fb4ff'
 export const kindOf = (id: string) => defs.get(id)?.kind
 
 /** Здание на циферблате. root стоит на участке, body прыгает и сжимается, не трогая место. */
@@ -25,24 +27,93 @@ export interface House {
   /** Появление и рост уровня: масштаб от from до обычного. */
   pop: { t: number; time: number; from: number; to: number; end?: () => void } | null
   flash: number; kick: number
+  /** У модели есть окна или огонь. */
+  lit: boolean
 }
 
-/** Кольца и дома на них. offset: на сколько кольцо сейчас повёрнуто глазами относительно своих участков. */
+interface Ring {
+  group: THREE.Group
+  /** На сколько кольцо сейчас повёрнуто глазами относительно своих участков. */
+  offset: number
+  /** На сколько секторов оно повёрнуто по правилам с начала забега. Земля под домами крутится вместе с ними. */
+  turn: number
+  /** Приподнято под мышью: сейчас и куда едет. */
+  lift: number; rise: number
+  /** Подсветка участков: сейчас и к чему идёт. */
+  marks: Marks; goals: Marks
+  /** Латунные кнопки пустых участков. */
+  buttons: THREE.InstancedMesh
+}
+const button = new THREE.LatheGeometry([[0.17, 0], [0.17, 0.025], [0.13, 0.045], [0.125, 0.035], [0.1, 0.035], [0.085, 0.07], [0.045, 0.092], [0, 0.098]].map(([x, y]) => new THREE.Vector2(x, y)), 24)
+
+/** Зелень и камни по краям участков. Места не зависят от застройки: дом встаёт в середину и ничего не сдвигает. */
+function yard(l: Layout, ring: number, models: Models, group: THREE.Group) {
+  const r0 = l.inner + ring * l.depth + 0.12, r1 = r0 + l.depth - 0.24, home = polar(radiusOf(l, ring), l.step / 2), clear = 0.47 * fitOf(l, ring)
+  const sorts = [['tree', 0.2], ['bush', 0.15], ['stone', 0.12]] as const, list: THREE.Matrix4[][] = [[], [], []], at = new THREE.Object3D()
+  for (let s = 0; s < l.sectors; s++) {
+    const done: { x: number; z: number; r: number }[] = [], seed = ring * 1000 + s * 37
+    for (let i = 0; i < 40 && done.length < 5; i++) {
+      const pick = noise(seed + i * 3.3), k = pick < 0.34 ? 0 : pick < 0.8 ? 1 : 2, size = 0.95 + noise(seed + i * 5.1) * 0.45, r = sorts[k]![1] * size
+      const far = r0 + r + noise(seed + i * 7.7) * (r1 - r0 - r * 2), side = (noise(seed + i * 9.1) - 0.5) * (l.step - (0.26 + r * 2) / far), p = polar(far, l.step / 2 + side)
+      if (Math.hypot(p.x - home.x, p.z - home.z) < clear + r || done.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < q.r + r)) continue
+      done.push({ ...p, r })
+      const spot = polar(far, (s + 0.5) * l.step + side)
+      at.position.set(spot.x, 0.05, spot.z); at.rotation.y = pick * 40; at.scale.setScalar(size); at.updateMatrix()
+      list[k]!.push(at.matrix.clone())
+    }
+  }
+  sorts.forEach(([name], k) => {
+    const shape = models.shape(name), spots = list[k]!
+    if (!shape || !spots.length) return
+    const m = new THREE.InstancedMesh(shape, toy.material, spots.length)
+    spots.forEach((x, i) => m.setMatrixAt(i, x))
+    m.castShadow = m.receiveShadow = true
+    group.add(m)
+  })
+}
+
+/** Кольца и дома на них. */
 export class City {
   readonly root = new THREE.Group()
-  /** turn: на сколько секторов кольцо повёрнуто по правилам с начала забега. Земля под домами крутится вместе с ними. */
-  readonly rings: { group: THREE.Group; offset: number; turn: number; lift: number }[] = []
+  readonly rings: Ring[] = []
+  /** Краска секторов под знаками. Знаки лежат на циферблате и вместе с кольцом не едут. */
+  readonly tints: Marks
   readonly houses = new Map<number, House>()
   readonly l: Layout
   /** Яркость окон всего города: растёт вместе со звоном. */
-  lamps = 1
-  private lampsNow = 1
+  lamps = 1.5
+  private lampsNow = 1.5
   private readonly models: Models
   private readonly box = new THREE.Box3()
 
   constructor(l: Layout, models: Models) {
-    this.l = l; this.models = models
-    for (let r = 0; r < l.rings; r++) { const group = new THREE.Group(); group.add(plots(l, r)); this.root.add(group); this.rings.push({ group, offset: 0, turn: 0, lift: 0 }) }
+    this.l = l; this.models = models; this.tints = marksOf(l.sectors)
+    for (let r = 0; r < l.rings; r++) {
+      const group = new THREE.Group(), marks = marksOf(l.sectors), buttons = new THREE.InstancedMesh(button, brass, l.sectors)
+      buttons.castShadow = buttons.receiveShadow = true
+      group.add(plots(l, r, marks, this.tints), buttons)
+      yard(l, r, models, group)
+      this.root.add(group)
+      this.rings.push({ group, offset: 0, turn: 0, lift: 0, rise: 0, marks, goals: marksOf(l.sectors), buttons })
+    }
+  }
+
+  /** Номер участка на самом кольце: он едет вместе с землёй. */
+  private slot(c: Cell) { const n = this.l.sectors; return (((c.sector - this.rings[c.ring]!.turn) % n) + n) % n }
+  /** Подсветить участок. power 0 гасит. */
+  mark(c: Cell, color: THREE.ColorRepresentation, power: number) {
+    const g = this.rings[c.ring]!.goals[this.slot(c)]!, k = tone.set(color)
+    g.set(k.r, k.g, k.b, power)
+  }
+  unmark() { for (const r of this.rings) for (const g of r.goals) g.w = 0 }
+  /** Кнопки лежат только на пустых участках. */
+  private vacant() {
+    const at = new THREE.Object3D()
+    this.rings.forEach((ring, r) => {
+      const taken = new Set([...this.houses.values()].filter((h) => h.ring === r).map((h) => this.slot(h)))
+      for (let s = 0; s < this.l.sectors; s++) { const p = polar(radiusOf(this.l, r), angleOf(this.l, s)); at.position.set(p.x, 0.06, p.z); at.scale.setScalar(taken.has(s) ? 0 : 1); at.updateMatrix(); ring.buttons.setMatrixAt(s, at.matrix) }
+      ring.buttons.instanceMatrix.needsUpdate = true
+    })
   }
 
   /** Привести дома к состоянию без движения. */
@@ -51,6 +122,7 @@ export class City {
     run.rings.forEach((ring, r) => ring.forEach((b, s) => { if (b) { seen.add(b.uid); this.put(b, { ring: r, sector: s }) } }))
     for (const uid of [...this.houses.keys()]) if (!seen.has(uid)) this.remove(uid)
     this.rings.forEach((_, r) => this.turn(r, 0))
+    this.vacant()
   }
   /** Оборвать все движения домов. */
   settle() {
@@ -70,7 +142,7 @@ export class City {
       root.add(body)
       h = {
         uid: b.uid, id: b.id, level: 0, growth: 0, ring: -1, sector: -1, hidden: false, root, body, skin: own, size: 1,
-        height: this.box.setFromObject(body).max.y, hop: null, pop: null, flash: 0, kick: 0,
+        height: this.box.setFromObject(body).max.y, hop: null, pop: null, flash: 0, kick: 0, lit: this.models.lit(b.id),
         parts: body.children.filter((n) => n.userData.part).map((node) => ({ node, part: node.userData.part as Part, rest: node.rotation.clone(), speed: 0, swing: 0 })),
       }
       this.houses.set(b.uid, h)
@@ -79,6 +151,7 @@ export class City {
     this.place(h, at)
     h.root.visible = !h.hidden
     this.pose(h, 0)
+    this.vacant()
     return h
   }
   place(h: House, at: Cell) {
@@ -91,7 +164,7 @@ export class City {
     h.root.scale.setScalar(h.size)
     h.root.rotation.y = -ring.group.rotation.y
   }
-  remove(uid: number) { const h = this.houses.get(uid); if (h) { h.root.removeFromParent(); h.skin.material.dispose(); this.houses.delete(uid) } }
+  remove(uid: number) { const h = this.houses.get(uid); if (h) { h.root.removeFromParent(); h.skin.material.dispose(); this.houses.delete(uid); this.vacant() } }
 
   /** Повернуть кольцо глазами. Дома при этом всё время смотрят на игрока. */
   turn(ring: number, offset: number) {
@@ -116,6 +189,11 @@ export class City {
   /** Точка над домом: part это доля его высоты. */
   over(h: House, part = 1, out = new THREE.Vector3()) { return this.point(h, 0.06 + h.height * h.size * part + h.body.position.y * h.size, out) }
 
+  /** Тёплые пятна у домов, где горят окна. Чем ярче окна, тем шире свет. */
+  warm(fx: Fx) {
+    for (const h of this.houses.values()) if (h.lit && h.root.visible) fx.ring(this.point(h, 0.06, spot).setZ(spot.z + 0.22 * h.size), 0.78 * h.size, { color: '#ffa94d', fill: 0.42, band: 0.001, alpha: Math.min(1, h.skin.lamp.value * 0.3) })
+  }
+
   // ── движение ──
 
   jump(h: House, high: number, time = 0.34) {
@@ -132,6 +210,11 @@ export class City {
   update(dt: number, time: number): boolean {
     let busy = Math.abs(this.lamps - this.lampsNow) > 0.004
     this.lampsNow += (this.lamps - this.lampsNow) * (1 - Math.exp(-dt * 7))
+    const soon = 1 - Math.exp(-dt * 16)
+    for (const r of this.rings) {
+      if (Math.abs(r.rise - r.lift) > 0.0005) { r.lift += (r.rise - r.lift) * soon; r.group.position.y = r.lift; busy = true }
+      r.goals.forEach((g, i) => { const m = r.marks[i]!; if (Math.abs(g.w - m.w) > 0.004) busy = true; if (g.w > 0) { m.x = g.x; m.y = g.y; m.z = g.z } m.w += (g.w - m.w) * soon })
+    }
     for (const h of this.houses.values()) {
       if (h.hop) { h.hop.t += dt; if (h.hop.t > h.hop.time * 1.55) h.hop = null }
       if (h.pop) { h.pop.t += dt; if (h.pop.t >= h.pop.time) { const { end } = h.pop; h.body.scale.setScalar(h.pop.to); h.pop = null; end?.() } }

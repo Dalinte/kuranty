@@ -90,6 +90,8 @@ export class Models {
   has(name: string) { return this.shapes.has(name) }
   /** Подвижные части сами по себе не модели, их показывает здание. */
   names() { const inner = new Set(Object.values(this.parts).flat().map((p) => p.part)); return [...this.shapes.keys()].filter((n) => !inner.has(n)) }
+  /** Есть ли у модели светящиеся окна. */
+  lit(name: string) { const s = this.shapes.get(name)?.attributes.surface; if (s) for (let i = 0; i < s.count; i++) if (s.getZ(i) > 0.5) return true; return false }
   /** Форма модели без частей: для инстансов. */
   shape(name: string): THREE.BufferGeometry | undefined { return this.shapes.get(name) }
 

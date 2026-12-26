@@ -3,7 +3,7 @@ import { settings } from '../app/settings.ts'
 import type { GameEvent, HandId } from '../core/types.ts'
 import { brass } from './ground.ts'
 import { angleOf, polar, RAIL, type Layout } from './layout.ts'
-import type { Models } from './models.ts'
+import { skin, type Models } from './models.ts'
 import { ease } from './motion.ts'
 
 const TAU = Math.PI * 2
@@ -19,6 +19,7 @@ export class Hand {
   glow = 0
   private glowNow = 0
   private readonly light: THREE.ShaderMaterial
+  private readonly metal = skin()
   private readonly arm = new THREE.Group()
   private readonly cart = new THREE.Group()
   private readonly l: Layout
@@ -28,7 +29,9 @@ export class Hand {
 
   constructor(l: Layout, models: Models, id: HandId) {
     this.l = l
-    const arm = models.make('hand-' + id)
+    const arm = models.make(models.has('hand-' + id) ? 'hand-' + id : 'hand-hour', this.metal.material)
+    // Рука светится и сама: золото в тени иначе читается коричневым.
+    this.metal.flash.set(1, 0.72, 0.3, 0.32)
     // Длина под циферблат, ширина меньше: рука тонкая, узор узнаётся.
     arm.scale.set(2.9, 2.2, l.outer - 0.02)
     this.arm.add(arm)
@@ -117,6 +120,7 @@ export class Hand {
     s.scale.set(2.5 * (1 + this.bump * 0.12 * k), 2.5 * (1 - this.bump * 0.16 * k), 2.5 * (1 + this.bump * 0.12 * k))
     this.light.uniforms.uPower!.value = this.glowNow
     this.beam.visible = this.glowNow > 0.01
+    this.metal.flash.w = 0.32 + this.glowNow * 0.6
   }
   tint(color: THREE.ColorRepresentation) { (this.light.uniforms.uColor!.value as THREE.Color).set(color) }
 }
