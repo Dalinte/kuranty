@@ -48,7 +48,6 @@ export class Probe {
   private readonly ghosts = new Map<BuildingId, THREE.Object3D>()
   private readonly look = skin()
   private ghost: THREE.Object3D | null = null
-  private over: Cell | null = null
   private view: View | null = null
   private chain: Chain | null = null
   private chainOf: Forecast | null = null
@@ -70,8 +69,11 @@ export class Probe {
     return h ? this.city.over(h, part) : this.city.point(at, 0.06 + 0.8 * fitOf(this.l, at.ring) * part)
   }
 
-  /** Высота крыши призрака над участком: метка с прибавкой встаёт над домом, а не поверх него. */
-  roof(at: Cell): number | null { const g = this.ghost, c = this.over; return g && c && c.ring === at.ring && c.sector === at.sector ? 0.16 + (g.userData.tall as number) * g.scale.y : null }
+  /** Крыша призрака: у примерки есть номер будущего здания, по нему интерфейс ставит метку над домом, а не поверх него. */
+  roof(uid: number, out: THREE.Vector3): THREE.Vector3 | null {
+    const g = this.ghost, p = this.view?.preview
+    return g && p?.ok && p.uid === uid ? out.copy(g.position).setY(g.position.y + (g.userData.tall as number) * g.scale.y) : null
+  }
 
   /** Новый вид: переставить призрак и подсветку участков. */
   sync(view: View) {
@@ -97,7 +99,7 @@ export class Probe {
       let g = this.ghosts.get(build.id)
       if (!g) { g = this.models.make(build.id, this.look.material); g.traverse((o) => { o.castShadow = false }); g.userData.tall = new THREE.Box3().setFromObject(g).max.y; this.ghosts.set(build.id, g) }
       g.position.copy(city.point(hover, 0.16)); g.scale.setScalar(fitOf(l, hover.ring) * 1.02)
-      this.root.add((this.ghost = g)); this.over = hover
+      this.root.add((this.ghost = g))
     }
   }
 

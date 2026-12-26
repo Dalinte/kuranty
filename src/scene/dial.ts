@@ -149,8 +149,12 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
     place(what): Place | null {
       if (!cast) return null
       const p = new THREE.Vector3(), { city, l, hand, tower } = cast
-      if ('cell' in what) { const h = city.at(what.cell); if (h) city.over(h, 0.9, p); else city.point(what.cell, probe!.roof(what.cell) ?? 0.3, p) }
-      else if ('building' in what) { const h = city.houses.get(what.building); if (!h) return null; city.over(h, 0.95, p) }
+      if ('cell' in what) {
+        // С постройкой в руке метка указывает в стену, а не в крышу: крыша накрывает участок позади.
+        const h = city.at(what.cell), type = game.view.tool?.type
+        if (h) city.over(h, type === 'build' || type === 'blueprint' ? 0.5 : 0.9, p); else city.point(what.cell, 0.3, p)
+      }
+      else if ('building' in what) { const h = city.houses.get(what.building); if (h) city.over(h, 0.95, p); else if (!probe!.roof(what.building, p)) return null }
       else if ('sector' in what) { const q = polar(RAIL, angleOf(l, what.sector)); p.set(q.x, 0.1, q.z) }
       else if ('ring' in what) { const q = polar(l.inner + (what.ring + 0.5) * l.depth, Math.PI * 0.75); p.set(q.x, 0.1, q.z) }
       else if ('hand' in what) hand.basket(p)

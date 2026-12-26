@@ -1,6 +1,6 @@
 // Сцена на большом городе: записанное состояние кладётся в сохранение, дальше настоящая игра.
 //   WHO=scene npm run shot -- --query "?play" --steps tools/steps/scene.ts
-// PART=rest,play,try,ring,chain,sign,master,medal,idle,fps что снимать. FIX=early,late,kitchen,station,astro,ghosts состояния, все за один запуск. AT=0.4,1.2 моменты показа в секундах. BARE=1 без приборов, FOG=1 туман, COILS=1 запас витков, GUILDS=a,b гильдии.
+// PART=rest,play,try,ring,chain,sign,master,medal,idle,fps что снимать, aim проверяет попадание мышью. FIX=early,late,kitchen,station,astro,ghosts состояния, все за один запуск. AT=0.4,1.2 моменты показа в секундах. BARE=1 без приборов, FOG=1 туман, COILS=1 запас витков, GUILDS=a,b гильдии.
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 import { signsAt, town, type Plot } from '../../tests/kit.ts'
@@ -24,7 +24,9 @@ async function scene(page: Page, shot: (name: string) => Promise<void>, fix: str
   const choice = parts.includes('sign') ? { type: 'sign', options: ['golden', 'lucky', 'mirrored'] } : parts.includes('master') ? { type: 'master' } : null
   if (choice) Object.assign(before, { phase: 'choice', choices: [choice] })
   if (process.env.FOG) before.plan = { ...(before.plan as object), rules: ['fog'] }
-  before.offers = [{ id: 'belfry', sector: null }, { id: 'field', sector: null }, { id: 'theatre', sector: 4 }]
+  // Вторые часы повторяют здание города ниже третьего уровня: на них проверяется улучшение.
+  const twin = (before.rings as ({ id: string; level: number } | null)[][]).flat().find((b) => b && b.level < 3 && b.id !== 'ghost')!.id
+  before.offers = [{ id: 'belfry', sector: null }, { id: twin, sector: null }, { id: 'theatre', sector: 4 }]
   // Игра должна сперва загрузиться, иначе новый забег затрёт подложенное сохранение.
   await page.waitForFunction('window.game && window.game.game.view', undefined, { timeout: 30000 })
   await page.evaluate((data) => { localStorage.setItem('kuranty.run', JSON.stringify({ v: 1, data })); localStorage.setItem('settings', JSON.stringify({ hints: false })) }, before)
@@ -73,6 +75,25 @@ async function scene(page: Page, shot: (name: string) => Promise<void>, fix: str
     await run('window.game.game.undo()'); await page.waitForTimeout(400)
   }
   if (parts.includes('chain')) { await run('window.game.game.showChain(true)'); await page.waitForTimeout(500); await snap('chain'); await run('window.game.game.showChain(false)'); await page.waitForTimeout(300) }
+  if (parts.includes('aim')) {
+    // Мышь идёт в середину каждого участка и в крышу каждого дома: туда ли смотрит игра.
+    const frame = () => page.evaluate('new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))')
+    const walk = async (what: string, cells: { ring: number; sector: number }[]) => {
+      const bad: string[] = []
+      for (const c of cells) {
+        const at = await spot(c.ring, c.sector)
+        await page.mouse.move(at.x, at.y); await frame()
+        const h = await run<{ ring: number; sector: number } | null>('window.game.game.view.hover')
+        if (h?.ring !== c.ring || h.sector !== c.sector) bad.push(`${c.ring}:${c.sector}→${h ? h.ring + ':' + h.sector : 'пусто'}`)
+      }
+      console.log(`${fix}, ${what}: точек ${cells.length}, мимо ${bad.length} ${bad.join(' ')}`)
+    }
+    const cells = (filter: string) => run<{ ring: number; sector: number }[]>(`(() => { const v = window.game.game.view; return v.run.rings.flatMap((r, ring) => r.map((b, sector) => ({ ring, sector, b }))).filter(({ ring, sector, b }) => ${filter}).map(({ ring, sector }) => ({ ring, sector })) })()`), may = 'v.allowed.some((a) => a.ring === ring && a.sector === sector)'
+    await page.mouse.move(4, 500); await run('window.game.game.pick(1)')
+    await walk('постройка на пустые участки', await cells(`!b && ${may}`)); await walk('постройка на такое же здание', await cells(`b && ${may}`)); await run('window.game.game.drop()')
+    await run('window.game.game.demolishMode()'); await walk('снос', await cells('b')); await run('window.game.game.drop()')
+    await walk('свободная рука на домах', await cells('b')); await walk('свободная рука на пустых участках', await cells('!b'))
+  }
   if (parts.includes('idle')) {
     await page.waitForTimeout(1500)
     console.log('в покое:', await run(`new Promise((done) => { const s = window.game.stage, draw = s.renderNow.bind(s); let n = 0; s.renderNow = () => { n++; draw() }; setTimeout(() => { s.renderNow = draw; done((n / 8).toFixed(1) + ' кадров в секунду') }, 8000) })`))

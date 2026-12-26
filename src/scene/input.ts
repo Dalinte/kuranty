@@ -34,26 +34,44 @@ export class Mouse {
     c.addEventListener('contextmenu', (e) => { e.preventDefault(); game.drop() })
   }
 
-  /** Что под мышью: сначала сами дома (крыша важнее участка за ней), потом земля. */
-  private spot(e: PointerEvent): { ring: number; angle: number; cell: Cell } | null {
-    const city = this.city()
-    if (!city) return null
+  private aim(e: PointerEvent) {
     const r = this.stage.canvas.getBoundingClientRect()
     this.ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), this.stage.camera)
+  }
+  /** Ближний дом под лучом: столбик вокруг своей оси. only оставляет подходящие, tall это доля высоты, до которой дом ловит мышь. */
+  private house(city: City, only: (c: Cell) => boolean = () => true, tall = 1.1): Cell | null {
     const { origin, direction } = this.ray.ray
     let best = Infinity, cell: Cell | null = null
     for (const h of city.houses.values()) {
-      // Дом это столбик: ближайшая точка луча к его оси.
-      const p = city.point(h, 0.06, this.point), s = h.root.scale.x, top = h.height * s, rad = 0.36 * s
-      for (const y of [top * 0.35, top * 0.75]) {
-        const t = (p.x - origin.x) * direction.x + (p.y + y - origin.y) * direction.y + (p.z - origin.z) * direction.z
+      if (!only(h)) continue
+      const p = city.point(h, 0.06, this.point), top = h.height * h.size, rad = 0.36 * h.size
+      for (const part of [0.35, tall - 0.35]) {
+        const y = top * part, t = (p.x - origin.x) * direction.x + (p.y + y - origin.y) * direction.y + (p.z - origin.z) * direction.z
         const dx = origin.x + direction.x * t - p.x, dy = origin.y + direction.y * t - p.y - y, dz = origin.z + direction.z * t - p.z
         if (dx * dx + dz * dz < rad * rad && Math.abs(dy) < top * 0.35 && t < best) { best = t; cell = { ring: h.ring, sector: h.sector } }
       }
     }
+    return cell
+  }
+  /**
+   * Что под мышью. Со свободной рукой, при сносе и у мастера игрок выбирает дом, поэтому крыша важнее участка за ней.
+   * С постройкой в руке он целится в место: дома прозрачны. Исключение это здание, которое можно улучшить,
+   * но и его крыша уступает середине пустого участка за ней.
+   */
+  private spot(e: PointerEvent): { ring: number; angle: number; cell: Cell } | null {
+    const city = this.city()
+    if (!city) return null
+    this.aim(e)
+    const { tool, allowed } = this.game.view, may = (c: Cell) => allowed.some((a) => a.ring === c.ring && a.sector === c.sector)
+    const type = tool?.type, build = type === 'build' || type === 'blueprint', choose = type === 'demolish' || type === 'master'
+    const house = (choose && this.house(city, may)) || (build ? this.house(city, may, 0.95) : type === 'sign' ? null : this.house(city))
     const hit = this.ray.ray.intersectPlane(this.ground, this.point), g = hit && spotOf(city.l, hit.x, hit.z)
-    if (cell) return { ring: cell.ring, angle: g?.angle ?? 0, cell }
-    return g ? { ...g, cell: { ring: g.ring, sector: sectorAt(city.l, g.angle, city.rings[g.ring]!.offset) } } : null
+    let land: Cell | null = g && { ring: g.ring, sector: sectorAt(city.l, g.angle, city.rings[g.ring]!.offset) }
+    // Знак ложится на обод, поэтому и сам обод отвечает за свой сектор.
+    if (type === 'sign' && !land) { const s = this.rim(e); if (s !== null) land = { ring: city.l.rings - 1, sector: s } }
+    const middle = build && hit && land && may(land) && hit.distanceTo(city.point(land, hit.y)) < city.l.depth * 0.28
+    const cell = middle ? land : house ?? land
+    return cell && { ring: cell.ring, angle: g?.angle ?? 0, cell }
   }
   /** Сектор обода под мышью. */
   private rim(e: PointerEvent): number | null {
@@ -73,8 +91,7 @@ export class Mouse {
     })
   }
   private angle(e: PointerEvent): number | null {
-    const r = this.stage.canvas.getBoundingClientRect()
-    this.ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2), this.stage.camera)
+    this.aim(e)
     const hit = this.ray.ray.intersectPlane(this.ground, this.point)
     return hit ? Math.atan2(hit.x, -hit.z) : null
   }

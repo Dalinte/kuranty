@@ -10,12 +10,16 @@ import { ease } from './motion.ts'
 const TAU = Math.PI * 2
 type Move = Extract<GameEvent, { type: 'hand' }>
 
-/** Верх руки плоский. Нормали, наклонённые от середины к краям, делают из него выпуклый полированный металл. */
-function swell(o: THREE.Object3D) {
+/**
+ * Верх руки плоский. Нормали, наклонённые от середины к краям, делают из него выпуклый полированный металл.
+ * tail: во сколько раз укоротить хвост за втулкой. Рука длиннее, чем шире, и круглый противовес растянулся бы в овал.
+ */
+function swell(o: THREE.Object3D, tail: number) {
   const v = new THREE.Vector3()
   o.traverse((m) => {
     if (!(m instanceof THREE.Mesh)) return
     const g = m.geometry.clone() as THREE.BufferGeometry, p = g.attributes.position!, n = g.attributes.normal!
+    for (let i = 0; i < p.count; i++) if (p.getZ(i) < -0.15) p.setZ(i, -0.15 + (p.getZ(i) + 0.15) * tail)
     for (let i = 0; i < p.count; i++) if (n.getY(i) > 0.8) { v.set(THREE.MathUtils.clamp(p.getX(i) * 9, -1, 1) * 0.85, 1, 0.12).normalize(); n.setXYZ(i, v.x, v.y, v.z) }
     g.userData = {}
     m.geometry = g
@@ -45,7 +49,7 @@ export class Hand {
     const arm = models.make(models.has('hand-' + id) ? 'hand-' + id : 'hand-hour', this.metal.material)
     // Рука светится и сама: золото в тени иначе читается коричневым.
     this.metal.flash.set(1, 0.72, 0.3, 0.05)
-    swell(arm)
+    swell(arm, id === 'heavy' ? 0.5 : 1)
     // Длина под циферблат, ширина меньше: рука тонкая, узор узнаётся.
     arm.scale.set(2.35, 2.4, l.outer - 0.02)
     this.arm.add(arm)
