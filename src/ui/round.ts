@@ -22,12 +22,13 @@ export function createRound(game: Game) {
   const past = h('div', { class: 'past' }), ahead = h('div', { class: 'ahead' }), turns = h('div', { class: 'turns' })
   const name = h('b', { class: 'plate now-name' }), rules = h('span', { class: 'rules' }), pay = h('b'), sum = h('b', { class: 'sum' }), verdict = h('div', { class: 'verdict' })
   const fill = h('i', { class: 'fill' }), ghost = h('i', { class: 'ghost' }), goal = h('div', { class: 'goal' }, h('small', null, 'Цель'), pay, icon('coin'))
-  const now = h('div', { class: 'framed now' }, h('div', { class: 'now-top' }, name, rules), h('div', { class: 'now-row' }, turns, goal), h('div', { class: 'tube' }, ghost, fill, sum), verdict)
+  const now = h('div', { class: 'framed now' }, h('div', { class: 'now-top' }, name, rules), h('div', { class: 'now-row' }, turns, goal), h('div', { class: 'tube' }, ghost, fill, sum))
   const value = h('b'), bell = h('div', { class: 'bell' }, icon('chime'), value)
   const gain = h('span', { class: 'gain' }), early = h('button', { class: 'early', onclick: () => game.payEarly() }, icon('tool-pay'), h('span', { class: 'early-text' }, h('b', null, 'Закончить раунд сразу'), gain))
   // Тот же рычаг наоборот: монет не хватит, и витки уходят в звон последнего хода.
   const push = h('span', { class: 'gain' }), crank = h('button', { class: 'early crank', onclick: () => game.crank() }, icon('reward-spring'), h('span', { class: 'early-text' }, h('b', null, 'Подкрутить пружину'), push))
-  const lane = h('div', { class: 'velvet lane' }, past, now, ahead), el = h('div', { class: 'rounds' }, lane, bell, early, crank)
+  // Ответ висит под полосой слева от арки: посередине он закрывал бы её бонусы.
+  const lane = h('div', { class: 'velvet lane' }, past, now, ahead, verdict), el = h('div', { class: 'rounds' }, lane, bell, early, crank)
 
   /** Что стоит на полосе. earned: сколько уже упало в место нынешнего хода. */
   let slots: HTMLElement[] = [], key = '', at = 0, coins = 0, payment = 1, earned = 0, last = false, plan: Forecast | null = null, left = 0, length = 3, foggy = false

@@ -6,7 +6,7 @@ import { signsAt, town, type Plot } from '../../tests/kit.ts'
 import type { BonusId, RunState } from '../../src/core/types.ts'
 import { kit } from './qa-kit.ts'
 
-const { SHOW = 'rest,hover,low,keys,drag,spun', CITY = 'hall', LEFT = 'coins', RIGHT = 'again', TAG = '' } = process.env
+const { SHOW = 'rest,hover,low,keys,drag,spun', CITY = 'hall', LEFT = 'coins', RIGHT = 'again', TAG = '', LAST } = process.env
 const offers = (...ids: string[]) => ids.map((id) => ({ id, sector: null })), fresh = { built: 0, coils: 6 }
 const cities: Record<string, () => RunState> = {
   /** Третий раунд ратуши: арка пришла впервые. */
@@ -17,6 +17,8 @@ const cities: Record<string, () => RunState> = {
 }
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const show = SHOW.split(','), k = kit(page), before = cities[CITY]!(), snap = (name: string) => shot(`arch${TAG}-${CITY}-${name}`)
+  // LAST=12345: последний ход раунда с такой целью, полоса говорит, хватит ли монет.
+  if (LAST) Object.assign(before, { turn: 3, taken: [40, 60], coins: 100, plan: { ...before.plan, payment: +LAST } })
   before.arch = { ...before.arch!, left: LEFT as BonusId, right: RIGHT as BonusId }
   const profile = readFileSync('tools/steps/tour.ts', 'utf8').match(/JSON\.stringify\((\{ v: 1, data: \{[\s\S]*?\} \} \})\)/)![1]!
   const open = async (run: RunState) => {
