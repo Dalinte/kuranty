@@ -14,7 +14,7 @@ const REST = 450
 /** Мышь на циферблате: наведение, щелчок и поворот города рукой. Город прилипает к арке там, где сектор возьмёт бонус. */
 export class Mouse {
   /** Город тянут: где была рука и на сколько она его увела. */
-  private hand: { last: number; raw: number; moved: boolean } | null = null
+  private hand: { last: number; raw: number; moved: boolean; x: number; y: number } | null = null
   private readonly ray = new THREE.Raycaster()
   private readonly ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.06)
   private readonly point = new THREE.Vector3()
@@ -97,11 +97,10 @@ export class Mouse {
       const a = this.angle(e)
       if (a === null) return
       d.raw += wrap(a - d.last); d.last = a
-      if (!d.moved && Math.abs(d.raw) < 0.07) return
-      if (!d.moved) { d.moved = true; game.aimCity(null); this.on.tell(null, null) }
       const { stops } = game.view
-      // Крутить уже нечем: город в руку не берётся.
-      if (!stops.length) return
+      // Крутить уже нечем: город в руку не берётся, и дрогнувшая рука остаётся щелчком.
+      if (!stops.length || (!d.moved && (Math.abs(d.raw) < 0.07 || Math.hypot(e.clientX - d.x, e.clientY - d.y) < 8))) return
+      if (!d.moved) { d.moved = true; game.aimCity(null); this.on.tell(null, null) }
       game.dragCity(dish.drag(d.raw, stops))
       canvas.style.cursor = 'grabbing'
       this.on.wake()
@@ -120,7 +119,7 @@ export class Mouse {
     if (a === null || v.playing) return
     if (v.run?.phase !== 'build') { if (cell) this.game.clickCell(cell); return }
     if (!cell && this.rim(e) === null) return
-    this.hand = { last: a, raw: 0, moved: false }
+    this.hand = { last: a, raw: 0, moved: false, x: e.clientX, y: e.clientY }
     this.stage.canvas.setPointerCapture(e.pointerId)
   }
   private up = (e: PointerEvent) => {
