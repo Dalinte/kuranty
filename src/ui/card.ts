@@ -155,6 +155,17 @@ export function upgrade(id: BuildingId, have: Level, k: Known) {
     next === 3 && h('p', { class: 'better-master' }, h('b', null, 'Мастерство. '), rich(masterText(id))))
 }
 
+/** Три уровня рядом: в столбике только то, что растёт. У кого числа не растут, тот говорит фразой. */
+export function levels(id: BuildingId, k: Known) {
+  const all = ([1, 2, 3] as Level[]).map((n) => rowsOf(id, n, k.growth))
+  const facts = all.map((rows) => rows.flatMap((r) => [...split(r.row).flatMap((p) => { const g = p.find((x): x is Bit => 'icon' in x && !!x.n); return g ? [{ n: /^\d/.test(g.n!) && !r.row.some((x) => 'sign' in x && x.sign === 'into') ? `+${g.n}` : g.n!, icon: g.icon, max: false }] : [] }), ...(r.max ? [{ n: decimal(r.max.n), icon: r.max.icon, max: true }] : [])]))
+  // Строка нужна, если число хотя бы раз поменялось.
+  const grows = facts[0]!.map((f, i) => facts.some((x) => x[i]?.n !== f.n))
+  const plainly = !grows.some(Boolean) || facts.some((x) => x.length !== facts[0]!.length)
+  return h('div', { class: `levels ${plainly ? 'spoken' : ''}` }, ([1, 2, 3] as Level[]).map((n) => h('div', { class: 'level' }, icon(`level-${n}`),
+    plainly ? h('p', null, rich(buildingText(id, n))) : facts[n - 1]!.map((f, i) => grows[i] && h('span', null, f.max && h('small', null, 'максимум'), h('b', null, f.n), pic(f.icon))))))
+}
+
 // ── в этот ход ──
 /** Чем цех занят. Остальные товар «переделывают». */
 const WORK: Record<string, string> = { mill: 'смелет', bakery: 'испечёт', confectionery: 'испечёт' }

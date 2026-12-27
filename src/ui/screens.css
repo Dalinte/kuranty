@@ -237,7 +237,7 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .book h3{font-size:max(22px,2.5rem);color:var(--ink)}.book-left>h3,.book-count{margin-left:1.8rem}
 .book-count{color:#8a6a3a;font-size:var(--s)}
 .book-list{flex:1;overflow:auto;margin-top:.4rem;scrollbar-width:thin;scrollbar-color:#b99250 #0000}
-.book-list.more{mask-image:linear-gradient(#000 calc(100% - 3.6rem),#0000)}
+.book-list.more,.book-right.more{mask-image:linear-gradient(#000 calc(100% - 3.6rem),#0000)}
 .book-seals{display:flex;gap:.3rem;margin:.3rem 0 0 1.6rem}.book-seals button{padding:.15rem;border-radius:50%;transition:scale .12s}.book-seals button:hover{scale:1.18}.book-seals .ic{width:2.6rem;height:2.6rem}
 .book-list h4{margin:.5rem 0 .1rem;font:400 max(16px,1.45rem)/1.1 var(--title);color:#7a4a12;border-bottom:.08rem solid #b9925077}
 .book-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:.2rem}
@@ -246,11 +246,21 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .leaf .gear{width:100%}
 .leaf:hover{background:#c6973f33;scale:1.08}
 .leaf.on{background:#c6973f55;box-shadow:inset 0 0 0 .12rem #a87b2c}
+/* Закрытое лежит размытым силуэтом: видно, что оно есть, но не видно, что это. */
+.leaf.unknown>*{filter:brightness(0) opacity(.34) blur(.13rem)}.book-pic.unknown>*{filter:brightness(0) opacity(.3) blur(.42rem)!important}
 .book-pic{--g:13rem;display:grid;place-items:center;height:15rem;flex:none}.book-pic>.ic,.book-pic>.thumb{width:14rem;height:14rem;object-fit:contain;filter:drop-shadow(0 .5rem .5rem #0005)}
 .book-pic .rim{animation:turn 18s linear infinite}
 .book-right p{font-size:max(15px,1.4rem)}
 .book-right .traits{justify-content:center}
-.level-line{display:grid;grid-template-columns:3.4rem 1fr;align-items:center;gap:.8rem;width:100%;text-align:left;padding:.35rem 0;border-top:.07rem solid #b9925066}.level-line .ic{width:3.2rem;height:3.2rem}
+/* Страница здания собрана из частей карточки: картинка и имя наверху, под ними дело, место и три уровня рядом. */
+.book-right:has(.levels){gap:.5rem}.book-right:has(.levels) .book-pic{height:8.4rem}.book-right:has(.levels) .book-pic>.thumb{width:9rem;height:9rem}
+.book-right>.deeds,.book-right>.where,.book-right>.levels,.book-right>.card-text,.book-right>.book-master{width:100%;text-align:left}
+.book-right>.deeds{--art:3.4rem}.book-right .deed{padding:.55rem .85rem .5rem}.book-right .where p{font-size:max(14px,1.3rem)}
+.levels{display:grid;grid-template-columns:repeat(3,1fr);gap:.6rem}
+.level{display:grid;justify-items:center;align-content:start;gap:.1rem;padding:.5rem .4rem .6rem;border-radius:.8rem;background:#eef6d8;box-shadow:inset 0 0 0 .14rem #6fa53a99;color:var(--ink)}
+.level>.ic{width:2.5rem;height:2.5rem}.level span{display:flex;align-items:center;gap:.2rem;font:400 1.75rem/1.1 var(--title);white-space:nowrap}.level b{font-weight:400}.level span .ic{width:1.8rem;height:1.8rem}
+.level small{font:500 max(14px,1.12rem)/1 'Alegreya Sans',sans-serif}
+.levels.spoken{grid-template-columns:1fr}.spoken .level{grid-template-columns:2.6rem 1fr;align-items:center;gap:.7rem;justify-items:start;padding:.35rem .7rem}.spoken p{font-size:max(14px,1.25rem);line-height:1.18}
 .marks{position:absolute;right:98.5%;top:9%;display:grid;gap:.45rem}
 .mark{display:flex;align-items:center;gap:.5rem;justify-content:flex-end;padding:.3rem 1.3rem .35rem 1rem;color:#f4e6c6;font:400 var(--l)/1.1 var(--title);white-space:nowrap;background:linear-gradient(90deg,#26307a,#141b4d);border-radius:.6rem 0 0 .6rem;box-shadow:inset 0 0 0 .1rem #a87b2c,0 .2rem .4rem #000a;translate:.4rem 0;transition:translate .15s,background .15s}
 .mark .ic{width:2.4rem;height:2.4rem}
