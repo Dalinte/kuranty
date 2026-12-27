@@ -1,6 +1,9 @@
 // Боты играют забеги без картинки.
 //   npm run bots -- --tower townhall --bot smart --runs 10 --hand hour --step 0 [--pairs br,rc] [--from 0] [--immortal]
 //   npm run bots -- --first --bot novice --pairs br --runs 200          учебный забег
+//   npm run bots -- --journey 8 --bot pupil --runs 100 --tower kitchen  путь новичка: 8 забегов подряд с одним профилем, башня не выше названной
+// Игроки: random ставит что попало куда попало, novice примеряет пять участков, pupil берёт лучшее число и больше ничего не умеет,
+// smart перебирает повороты, обновления, шестерни и мастера, master ещё и заглядывает вперёд.
 //   npm run bots -- --tower station --pairs lg --immortal --keep .shots/states/station.json    один забег, все его ходы для проверки в браузере
 // runs считается на каждую пару гильдий. Больше четырёх потоков не берём: процессор перегревается.
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -10,14 +13,16 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import { apply, forecast, rules, start } from '../src/core/index.ts'
-import { firstRun } from '../src/core/profile.ts'
-import { chance, int, makeRng, pick, type RngState } from '../src/core/rng.ts'
-import { buildings, gears, goods, guilds, hourRules, openings, signs } from '../src/content/index.ts'
-import type { Building, BuildingId, Cell, Command, GuildId, HandId, RunState, TowerId } from '../src/core/types.ts'
+import { buyWheel, canBuy, finishRun, firstRun, fresh, remember, unlocked } from '../src/core/profile.ts'
+import { chance, int, makeRng, pick, type RngState, shuffle } from '../src/core/rng.ts'
+import { buildings, gears, goods, guilds, hourRules, openings, signs, towers, wheels } from '../src/content/index.ts'
+import type { Building, BuildingId, Cell, Command, GuildId, HandId, Profile, RunSetup, RunState, System, TowerId } from '../src/core/types.ts'
 
-type Bot = 'novice' | 'smart' | 'master'
-interface Job { tower: TowerId; bot: Bot; hand: HandId; step: number; pair: [GuildId, GuildId]; seed: string; immortal: boolean; love: string[]; once: string; gift: boolean; first?: boolean; keep?: RunState[] }
-export interface Result { pair: string; win: boolean; hour: number; sums: number[]; pays: number[]; offered: Record<string, number>; taken: Record<string, number>; gears: Record<string, number>; rotations: number; chime: number; coins: Record<string, number> }
+type Bot = 'random' | 'novice' | 'pupil' | 'smart' | 'master'
+interface Job { tower: TowerId; bot: Bot; hand: HandId; step: number; pair: [GuildId, GuildId]; seed: string; immortal: boolean; love: string[]; once: string; gift: boolean; first?: boolean; keep?: RunState[]; without: System[]; journey: number }
+/** Один забег пути новичка. news: новых зданий, most: больше всего новых за раунд, gears: сколько шестерён пришлось прочесть, fresh: сколько из них впервые. */
+export interface Step { tower: TowerId; win: boolean; hour: number; news: number; most: number; gears: number; fresh: number; opened: System[]; bought: string[] }
+export interface Result { pair: string; win: boolean; hour: number; sums: number[]; pays: number[]; offered: Record<string, number>; taken: Record<string, number>; gears: Record<string, number>; rotations: number; chime: number; coins: Record<string, number>; shown: number; left: number; idle: number; turns: number; path: Step[] }
 
 const kindOf = new Map(buildings.map((b) => [b.id, b.kind])), goldBuilding = new Set(buildings.filter((b) => b.rarity === 'gold').map((b) => b.id))
 /** Шестерни, пользы которых не видно в ближайшем обороте: ценим на глаз, долей дохода. */
@@ -28,7 +33,10 @@ const swap = (s: RunState, map: (b: Building) => Building): RunState => ({ ...s,
 
 /** Во что игрок верит: доход сейчас и доход через несколько полудней, когда подрастут сады. */
 function worth(s: RunState, bot: Bot): number {
-  const now = forecast(s).coins, left = (s.road.length - s.hour) * 3 + 3 - s.turn, k = Math.min(6, left)
+  const now = forecast(s).coins
+  // Ученик верит только числу на экране.
+  if (bot === 'pupil') return now
+  const left = (s.road.length - s.hour) * 3 + 3 - s.turn, k = Math.min(6, left)
   const grows = s.rings.some((r) => r.some((b) => b && kindOf.get(b.id) === 'garden')), turns = s.setup.hand === 'reverse' || s.setup.hand === 'lame' || s.signs.includes('rusty')
   let value = now
   if (k > 0 && (grows || turns)) value = (now + forecast({ ...swap(s, (b) => (kindOf.get(b.id) === 'garden' ? { ...b, growth: b.growth + k } : b)), revolution: s.revolution + 1 }).coins) / 2
@@ -161,22 +169,23 @@ function shop(s: RunState, bot: Bot, note: (kind: 'gears', id: string) => void):
 }
 
 function decide(s: RunState, bot: Bot, rng: RngState): RunState {
-  const c = s.choices[0]!, sectors = s.rings[0]!.length, go = (cmd: Command) => { const r = apply(s, cmd); return r.ok ? r.state : null }
+  const c = s.choices[0]!, sectors = s.rings[0]!.length, blind = bot === 'novice' || bot === 'random', go = (cmd: Command) => { const r = apply(s, cmd); return r.ok ? r.state : null }
   const refuse = () => go({ type: 'choose', option: -1 }) ?? go({ type: 'choose', option: 0 })!
-  if (bot === 'novice') {
+  if (blind) {
     if (c.type === 'fork') return go({ type: 'choose', option: chance(rng, 0.3) ? 1 : 0 })!
     if (c.type === 'gear') return go({ type: 'choose', option: int(rng, 0, c.options.length - 1) }) ?? refuse()
     for (let i = 0; i < 40; i++) { const x = go({ type: 'choose', option: c.type === 'master' ? 0 : int(rng, 0, c.options.length - 1), at: { ring: int(rng, 0, s.rings.length - 1), sector: int(rng, 0, sectors - 1) }, sector: int(rng, 0, sectors - 1) }); if (x) return x }
     return refuse()
   }
+  if (c.type === 'fork' && bot === 'pupil') return go({ type: 'choose', option: 0 })!
   if (c.type === 'fork') {
     // На особый час идёт, если запаса дохода хватает.
     const safe = c.options.map((h, option) => ({ option, x: go({ type: 'choose', option })!, h })), hard = safe[1]!
     return h3(hard.x, bot) > hard.h.payment * 1.3 ? hard.x : safe[0]!.x
   }
   let best: RunState | null = null, top = worth(s, bot)
-  const look = (cmd: Command, plus = 0) => { const x = go(cmd); if (!x) return; const v = worth(x, bot) * (1 + plus); if (v > top || !best) { top = v; best = x } }
-  if (c.type === 'gear') c.options.forEach((id, option) => look({ type: 'choose', option }, HIDDEN_WORTH[id] ?? 0))
+  const wise = bot === 'pupil' ? 0 : 1, look = (cmd: Command, plus = 0) => { const x = go(cmd); if (!x) return; const v = worth(x, bot) * (1 + plus); if (v > top || !best) { top = v; best = x } }
+  if (c.type === 'gear') c.options.forEach((id, option) => look({ type: 'choose', option }, wise * (HIDDEN_WORTH[id] ?? 0)))
   if (c.type === 'blueprint') c.options.forEach((_, option) => { for (const { at } of spots(s)) look({ type: 'choose', option, at }) })
   if (c.type === 'master') for (const { b, at } of spots(s)) if (b && b.level < 3) look({ type: 'choose', option: 0, at })
   if (c.type === 'sign') c.options.forEach((_, option) => { for (let sector = 0; sector < sectors; sector++) look({ type: 'choose', option, sector }) })
@@ -199,6 +208,27 @@ function noviceTurn(s0: RunState, rng: RngState, note: (kind: 'offered' | 'taken
   }
   const item = s.stand.findIndex((g) => !g.sold && g.price <= s.coils)
   if (item >= 0) { const r = apply(s, { type: 'buyGear', item }); if (r.ok) { note('gears', s.stand[item]!.id); s = r.state } }
+  return s
+}
+
+/** Случайное здание на случайный участок, где оно встанет. */
+function randomTurn(s: RunState, rng: RngState): RunState {
+  const can = s.offers.flatMap((_, offer) => spots(s).flatMap(({ at }) => { const r = apply(s, { type: 'build', offer, at }); return r.ok ? [{ offer, s: r.state }] : [] }))
+  if (!can.length) return s
+  const offer = pick(rng, [...new Set(can.map((x) => x.offer))])
+  return pick(rng, can.filter((x) => x.offer === offer)).s
+}
+/** Ровно то, чему учит урок: лучшее число среди всех часов и участков. Шестерню берёт, если число растёт. */
+function pupilTurn(s: RunState, rng: RngState, note: (kind: 'taken' | 'gears', id: string) => void): RunState {
+  for (let left = rules(s).builds; left > 0; left--) {
+    let best: { s: RunState; id: string }[] = [], top = -1
+    s.offers.forEach((o, offer) => { for (const { at } of o ? spots(s) : []) { const r = apply(s, { type: 'build', offer, at }); if (!r.ok) continue; const v = forecast(r.state).coins; if (v > top) { top = v; best = [] } if (v === top) best.push({ s: r.state, id: o!.id }) } })
+    if (!best.length) break
+    const x = pick(rng, best)
+    note('taken', x.id)
+    s = x.s
+  }
+  for (const [item, g] of s.stand.entries()) { const r = apply(s, { type: 'buyGear', item }); if (r.ok && forecast(r.state).coins > forecast(s).coins) { note('gears', g.id); s = r.state } }
   return s
 }
 
@@ -225,20 +255,27 @@ function gift(s: RunState, bot: Bot): RunState {
   return best!.reduce((x, g) => put(x, g.id as BuildingId, g.at), s)
 }
 
-export function playRun(j: Job): Result {
-  love = new Set(j.love)
-  once = j.once
-  const rng = makeRng(j.seed, 'bot'), sums: number[] = [], pays: number[] = [], res: Result = { pair: code(j.pair), win: false, hour: 0, sums, pays, offered: {}, taken: {}, gears: {}, rotations: 0, chime: 1, coins: {} }
-  const note = (kind: 'offered' | 'taken' | 'gears', id: string) => { if (kind === 'taken' && id === once) once = ''; res[kind][id] = (res[kind][id] ?? 0) + 1 }
-  let s = start(j.first ? firstRun(j.seed) : { seed: j.seed, tower: j.tower, hand: j.hand, guilds: j.pair, step: j.step, open: all }).state, sum = 0
-  if (j.gift) s = gift(s, j.bot)
+type Note = (kind: 'offered' | 'taken' | 'gears', id: string) => void
+const turnOf = (s: RunState, bot: Bot, rng: RngState, note: Note) =>
+  bot === 'random' ? randomTurn(s, rng) : bot === 'novice' ? noviceTurn(s, rng, note) : bot === 'pupil' ? pupilTurn(s, rng, note) : smartTurn(s, bot, note)
+
+/** Забег от начала до конца. see: заглянуть в каждое состояние, которое увидел бы игрок. */
+function play(s: RunState, j: Job, rng: RngState, res: Result, see?: (s: RunState) => void): RunState {
+  const { sums, pays } = res
+  const note: Note = (kind, id) => { if (kind === 'taken' && id === once) once = ''; res[kind][id] = (res[kind][id] ?? 0) + 1 }
+  let sum = 0
   for (let guard = 0; guard < 400; guard++) {
     j.keep?.push(s)
+    see?.(s)
     if (s.phase === 'choice') { s = decide(s, j.bot, rng); continue }
     if (s.phase !== 'build') break
     for (const o of s.offers) if (o) note('offered', o.id)
-    s = j.bot === 'novice' ? noviceTurn(s, rng, note) : smartTurn(s, j.bot, note)
+    s = turnOf(s, j.bot, rng, note)
+    see?.(s)
     res.rotations += s.rotations
+    res.turns++
+    res.left += s.coils
+    if (s.coils + rules(s).coilsPerTurn > rules(s).coilsMax) res.idle++
     const f = forecast(s), hour = s.hour, pay = s.plan.payment
     if (j.immortal) s = { ...s, coins: s.coins + 1e9 }
     res.chime = f.chime
@@ -251,6 +288,49 @@ export function playRun(j: Job): Result {
   }
   res.win = s.phase === 'won'
   res.hour = s.hour
+  res.shown = s.shown?.length ?? 0
+  return s
+}
+
+const trim = (setup: RunSetup, without: readonly System[]): RunSetup => ({ ...setup, open: { ...setup.open, systems: setup.open.systems.filter((x) => !without.includes(x)) } })
+const empty = (j: Job): Result => ({ pair: code(j.pair), win: false, hour: 0, sums: [], pays: [], offered: {}, taken: {}, gears: {}, rotations: 0, chime: 1, coins: {}, shown: 0, left: 0, idle: 0, turns: 0, path: [] })
+
+/** Несколько забегов подряд с одним профилем, от урока. Проваленный раунд урока повторяют, рубины тратят на ближайшее колесо, башню берут самую позднюю из открытых. */
+function journey(j: Job): Result {
+  const rng = makeRng(j.seed, 'bot'), res = empty(j), order = towers.map((t) => t.id as TowerId), last = order.indexOf(j.tower), known = new Set<string>()
+  let p: Profile = fresh()
+  for (let i = 0; i < j.journey; i++) {
+    const have = unlocked(p), tower = order.filter((t, k) => k <= last && have.towers.includes(t)).at(-1)!, pair = shuffle(rng, have.guilds)
+    const seed = `${j.seed}-${i}`, setup = trim(i ? { seed, tower, hand: 'hour', guilds: [pair[0]!, pair[1] ?? pair[0]!], step: 0, open: have.open } : firstRun(seed), j.without)
+    const step: Step = { tower: setup.tower, win: false, hour: 0, news: 0, most: 0, gears: 0, fresh: 0, opened: [], bought: [] }, byHour = new Map<number, number>(), read = new Set<string>()
+    let round = start(setup).state, end = round
+    const see = (s: RunState) => {
+      const before = p.seen.buildings.length
+      p = remember(p, s)
+      // Рынок и поле стоят на первой же картинке урока, дальше новое считаем по раундам.
+      byHour.set(s.hour, (byHour.get(s.hour) ?? 0) + p.seen.buildings.length - before)
+      const c = s.choices[0]
+      for (const id of [...s.stand.map((g) => g.id), ...(c?.type === 'gear' ? c.options : [])]) { read.add(id); if (!known.has(id)) { known.add(id); step.fresh++ } }
+      if (s.phase === 'build' && s.turn === 1 && s.built === 0) round = s
+    }
+    for (let guard = 0; guard < 200; guard++) { end = play(round, j, rng, res, see); if (!setup.script || end.phase === 'won') break }
+    const done = finishRun(p, end)
+    p = done.profile
+    for (let guard = 0; guard < 9; guard++) { const w = wheels.filter((x) => canBuy(p, x.id) === 'yes').sort((a, b) => Number(!!b.opens.towers) - Number(!!a.opens.towers) || a.cost - b.cost)[0]; if (!w) break; p = buyWheel(p, w.id); step.bought.push(w.id) }
+    const news = [...byHour.values()]
+    res.path.push({ ...step, win: end.phase === 'won', hour: end.hour, news: news.reduce((a, n) => a + n, 0), most: Math.max(...news), gears: read.size, opened: done.opened })
+  }
+  return res
+}
+
+export function playRun(j: Job): Result {
+  love = new Set(j.love)
+  once = j.once
+  if (j.journey) return journey(j)
+  const res = empty(j)
+  let s = start(trim(j.first ? firstRun(j.seed) : { seed: j.seed, tower: j.tower, hand: j.hand, guilds: j.pair, step: j.step, open: all }, j.without)).state
+  if (j.gift) s = gift(s, j.bot)
+  play(s, j, makeRng(j.seed, 'bot'), res)
   return res
 }
 
@@ -261,10 +341,12 @@ const PAIRS: [GuildId, GuildId][] = guilds.flatMap((a, i) => guilds.slice(i + 1)
 if (!isMainThread && workerData?.jobs) {
   for (const j of workerData.jobs as Job[]) parentPort!.postMessage(playRun(j))
 } else if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { values: v } = parseArgs({ options: { tower: { type: 'string', default: 'townhall' }, bot: { type: 'string', default: 'smart' }, runs: { type: 'string', default: '6' }, hand: { type: 'string', default: 'hour' }, step: { type: 'string', default: '0' }, pairs: { type: 'string', default: '' }, from: { type: 'string', default: '0' }, immortal: { type: 'boolean', default: false }, full: { type: 'boolean', default: false }, love: { type: 'string', default: '' }, once: { type: 'string', default: '' }, gift: { type: 'boolean', default: false }, json: { type: 'string' }, first: { type: 'boolean', default: false }, keep: { type: 'string' } } })
-  const pairs = PAIRS.filter((p) => !v.pairs || v.pairs.split(',').includes(code(p)))
+  const { values: v } = parseArgs({ options: { tower: { type: 'string', default: 'townhall' }, bot: { type: 'string', default: 'smart' }, runs: { type: 'string', default: '6' }, hand: { type: 'string', default: 'hour' }, step: { type: 'string', default: '0' }, pairs: { type: 'string', default: '' }, from: { type: 'string', default: '0' }, immortal: { type: 'boolean', default: false }, full: { type: 'boolean', default: false }, love: { type: 'string', default: '' }, once: { type: 'string', default: '' }, gift: { type: 'boolean', default: false }, json: { type: 'string' }, first: { type: 'boolean', default: false }, keep: { type: 'string' }, journey: { type: 'string', default: '0' },
+    // Поворот колец сейчас переделывают, поэтому баланс считаем без него. --without '' вернёт все системы.
+    without: { type: 'string', default: 'spin' } } })
+  const pairs = +v.journey ? PAIRS.slice(0, 1) : PAIRS.filter((p) => !v.pairs || v.pairs.split(',').includes(code(p)))
   // У каждой пары своё зерно: с общим 28 пар играли бы один и тот же расклад часов, и замер был бы в 28 раз беднее.
-  const jobs = pairs.flatMap((pair) => Array.from({ length: +v.runs }, (_, i): Job => ({ tower: v.tower as TowerId, bot: v.bot as Bot, hand: v.hand as HandId, step: +v.step, pair, seed: `${v.tower}-${+v.from + i}-${code(pair)}`, immortal: v.immortal, love: v.love ? v.love.split(',') : [], once: v.once, gift: v.gift, first: v.first })))
+  const jobs = pairs.flatMap((pair) => Array.from({ length: +v.runs }, (_, i): Job => ({ tower: v.tower as TowerId, bot: v.bot as Bot, hand: v.hand as HandId, step: +v.step, pair, seed: `${v.tower}-${+v.from + i}-${code(pair)}`, immortal: v.immortal, love: v.love ? v.love.split(',') : [], once: v.once, gift: v.gift, first: v.first, without: v.without.split(',') as System[], journey: +v.journey })))
   if (v.keep) {
     const keep: RunState[] = [], done = playRun({ ...jobs[0]!, keep })
     mkdirSync(dirname(v.keep), { recursive: true })
@@ -277,11 +359,22 @@ if (!isMainThread && workerData?.jobs) {
     const w = new Worker(fileURLToPath(import.meta.url), { workerData: { jobs: jobs.filter((_, i) => i % n === k) } })
     w.on('message', (r: Result) => out.push(r)); w.on('error', bad); w.on('exit', () => ok())
   })))
+  if (+v.journey) {
+    const share = (n: number, of: number) => `${Math.round((n / Math.max(1, of)) * 100)}%`
+    console.log(`путь новичка, ${v.bot}: игроков ${out.length}, башня не выше ${v.tower}, ${((performance.now() - t0) / 1000).toFixed(0)} с`)
+    for (let i = 0; i < +v.journey; i++) {
+      const row = out.map((r) => r.path[i]!), avg = (f: (x: Step) => number) => (row.reduce((a, x) => a + f(x), 0) / row.length).toFixed(1)
+      const where = towers.flatMap((t) => { const l = row.filter((x) => x.tower === t.id); return l.length ? [`${t.id} ${share(l.filter((x) => x.win).length, l.length)} из ${l.length}`] : [] })
+      console.log(`  ${String(i + 1).padStart(2)}: побед ${where.join(', ')} | новых зданий ${avg((x) => x.news)}, за раунд до ${Math.max(...row.map((x) => x.most))} | шестерён прочёл ${avg((x) => x.gears)}, новых ${avg((x) => x.fresh)} | открылось ${[...new Set(row.flatMap((x) => x.opened))].join(', ') || 'ничего'}, до ${Math.max(...row.map((x) => x.opened.length))} | куплено ${avg((x) => x.bought.length)}`)
+    }
+    if (v.json) writeFileSync(v.json, JSON.stringify(out.map((r) => r.path)))
+    process.exit(0)
+  }
   // Доход и плата по часам каждого забега: по бессмертным забегам плату подбирают без новых прогонов.
   if (v.json) writeFileSync(v.json, JSON.stringify(out.map(({ pair, sums, pays, win }) => ({ pair, sums, pays, win }))))
   const rate = (l: Result[]) => `${Math.round((l.filter((r) => r.win).length / Math.max(1, l.length)) * 100)}%`, mid = (a: number[]) => a.sort((x, y) => x - y)[a.length >> 1] ?? 0
   const lost = out.filter((r) => !r.win).map((r) => r.hour), hours = Math.max(...out.map((r) => r.sums.length))
-  console.log(`${v.tower}, ${v.hand}, ступень ${v.step}, ${v.bot}: побед ${rate(out)} из ${out.length} | гибель по часам ${Array.from({ length: hours }, (_, h) => lost.filter((x) => x === h + 1).length).join(' ')} | звон ${mid(out.map((r) => r.chime)).toFixed(1)}, поворотов ${(out.reduce((a, r) => a + r.rotations, 0) / out.length).toFixed(1)} | ${((performance.now() - t0) / 1000).toFixed(0)} с`)
+  console.log(`${v.tower}, ${v.hand}, ступень ${v.step}, ${v.bot}: побед ${rate(out)} из ${out.length} | гибель по часам ${Array.from({ length: hours }, (_, h) => lost.filter((x) => x === h + 1).length).join(' ')} | звон ${mid(out.map((r) => r.chime)).toFixed(1)}, поворотов ${(out.reduce((a, r) => a + r.rotations, 0) / out.length).toFixed(1)}, шестерён прочёл ${(out.reduce((a, r) => a + r.shown, 0) / out.length).toFixed(1)}, витков к ключу ${(out.reduce((a, r) => a + r.left, 0) / out.reduce((a, r) => a + r.turns, 0)).toFixed(1)}, сгорает в ${Math.round((out.reduce((a, r) => a + r.idle, 0) / out.reduce((a, r) => a + r.turns, 0)) * 100)}% ходов | ${((performance.now() - t0) / 1000).toFixed(0)} с`)
   console.log('  пары: ' + pairs.map(code).map((p) => `${p} ${rate(out.filter((r) => r.pair === p))}`).join('  '))
   console.log('  доход часа, середина: ' + Array.from({ length: hours }, (_, h) => Math.round(mid(out.flatMap((r) => (r.sums[h] === undefined ? [] : [r.sums[h]!]))))).join(' '))
   if (v.full) {
