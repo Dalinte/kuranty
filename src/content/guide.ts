@@ -1,4 +1,4 @@
-import type { BuildingId, Cell, GuildId, OpeningDef, SchoolRound, TowerId } from '../core/types.ts'
+import type { Anchor, BuildingId, Cell, GuildId, LessonAction, OpeningDef, SchoolRound, System, TowerId } from '../core/types.ts'
 
 // Путь новичка. Одна мысль за раунд, одна новая система за забег, в записке не больше восьми слов.
 // Учим делом: плата учебного раунда не собирается, пока игрок не поймёт, чему раунд учит.
@@ -18,7 +18,7 @@ export const school: readonly SchoolRound[] = [
         { id: 'take', at: 'offer1', until: 'picked', text: 'Возьми поле.' },
         { id: 'place', at: 'cell', until: 'placed', text: 'Поставь сюда: стрелка тронет его первым.' },
         { id: 'wind', at: 'key', until: 'launched', text: 'Поверни ключ.' },
-        { id: 'ride', at: 'hand', until: 'noon', text: 'Стрелка везёт зерно на рынок.' },
+        { id: 'ride', at: 'hand', until: 'noon', text: 'Зерно едет в корзине стрелки на рынок.' },
       ] },
       { offers: ['mill'], cells: at(0, 2, 3), notes: [
         { id: 'mill', at: 'offer1', until: 'picked', text: 'Мельница смелет зерно в муку.' },
@@ -28,7 +28,7 @@ export const school: readonly SchoolRound[] = [
       // Первое решение игрока: места есть и до мельницы, и после рынка.
       { offers: ['bakery'], cells: at(0, 1, 2, 3, 4, 6, 7), notes: [
         { id: 'bakery', at: 'offer1', until: 'picked', text: 'Пекарня печёт из муки хлеб.' },
-        { id: 'where', at: 'goal', until: 'placed', key: true, text: 'Куда её поставить? Цель раунда подскажет.' },
+        { id: 'where', at: 'goal', until: 'placed', key: true, text: 'Куда её поставить? Картинка подскажет.' },
       ] },
     ] },
   // Дома врозь дают за раунд 126, поэтому плата 130.
@@ -55,7 +55,7 @@ export const school: readonly SchoolRound[] = [
         { id: 'early-bell', at: 'cell', until: 'placed', key: true, text: 'Поставь часовню в начало круга.' },
       ] },
       { offers: ['chapel', 'house'], notes: [] },
-      { offers: ['chapel', 'house', 'field'], notes: [{ id: 'speed', at: 'speed', arrives: true, text: 'Показ можно ускорить.' }] },
+      { offers: ['chapel', 'house', 'field'], notes: [] },
     ] },
   // Без второго уровня раунд даёт 444, а самый слабый город с уровнями 449 (перебор в tools/school.ts), поэтому плата 445.
   { title: 'Уровни', payment: 445, goal: { kind: 'level', items: ['market'] },
@@ -111,19 +111,32 @@ export const greetings: Readonly<Record<Exclude<GuildId, 'bakers'>, string>> = {
 /** Чем новая башня отличается от прежних, до восьми слов. */
 export const arrivals: Readonly<Record<Exclude<TowerId, 'kitchen'>, string>> = {
   townhall: 'Участков больше, раундов теперь восемь.',
-  station: 'Двенадцать раундов и двадцать четыре узких сектора.',
+  station: 'Круг длиннее, участков больше, раундов теперь двенадцать.',
   astro: 'Кольца города сами поворачиваются каждый ход.',
 }
 
-/** Подсказки по делу: приходят только тому, кому нужны, и не больше одной за ход. */
+/**
+ * Первое использование. Карточку новинки пролистывают и забывают: витки игрок так и не заметил.
+ * Поэтому записка стоит у предмета и возвращается каждый ход, пока им не воспользуются.
+ */
+export const firsts: Partial<Record<System, { text: string; at: Anchor; until: LessonAction }>> = {
+  coils: { text: 'Нажми: за виток все часы сменятся.', at: 'refresh', until: 'refreshed' },
+  gears: { text: 'Поставь шестерню на вал: она стоит витков.', at: 'stand', until: 'bought' },
+}
+
+/** Подсказки по делу: приходят только тому, кому нужны, и не больше одной за ход. Говорят, что случилось и что с этим делать. */
 export const hints = {
-  early: 'Плата собрана. Рычаг обменяет лишние ходы на витки.',
-  master: 'Лишние витки отдай мастеру: он улучшит здание.',
-  crank: 'Монет не хватит. Подкрути пружину за витки.',
-  refresh: 'Ничего не подходит? Обнови часы.',
+  early: 'Цель собрана! Закончи раунд сразу и получи витки.',
+  master: 'Витков накопилось много. Мастер улучшит за них здание.',
+  crank: 'Монет не хватит. Подкрути пружину: звон вырастет.',
+  refresh: 'Эти здания почти не помогут. Обнови часы.',
   demolish: 'Места мало. Молоток снесёт лишнее здание.',
   ghosts: 'Призракам выгоден снос. Возьми молоток.',
-  tower: 'Рубинов хватает на новую башню.',
-  /** Товар пропадает, а на подносе лежит тот, кто пустит его в дело. */
-  wasted: (good: string, building: string) => `${good} пропадает. Поможет ${building}.`,
+  speed: 'Показ можно ускорить.',
+  rubies: 'У тебя есть рубины. Открой за них новое.',
+  /** Товар остаётся в корзине, а на подносе лежит тот, кто пустит его в дело. good: «зерна», building: «мельница». */
+  wasted: (good: string, building: string) => `${good[0]!.toUpperCase() + good.slice(1)} производится больше, чем продаётся. Поможет ${building}.`,
 }
+
+/** Скорость предлагают, когда на неспешном показе всё уже увидели: в четвёртом раунде второго забега, восьмом по счёту. */
+export const paceFrom = 4

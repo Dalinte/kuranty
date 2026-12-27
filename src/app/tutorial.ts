@@ -1,10 +1,10 @@
 // Путь новичка на экране: записки учебного забега, показ новинок по одной и подсказки тем, кому они нужны.
 // Что говорить, решает src/content/guide.ts, здесь решаем когда.
-import { arrivals, goods, greetings, hints, openings, school, towers, wheels } from '../content/index.ts'
+import { arrivals, firsts, goods, greetings, hints, ofGood, openings, paceFrom, school, wheels } from '../content/index.ts'
 import { buildingDef, goodSet, guildDef, towerDef } from '../core/defs.ts'
 import { core } from '../core/index.ts'
 import { canBuy } from '../core/profile.ts'
-import type { Anchor, Cell, LessonDef, RunState, System } from '../core/types.ts'
+import type { Anchor, BuildingId, Cell, GoodId, LessonDef, RunState, System } from '../core/types.ts'
 import { Guide } from '../ui/guide.ts'
 import type { Place } from '../ui/tip.ts'
 import type { Dial, Novelty, Ui, UiSound, View } from './contract.ts'
@@ -38,7 +38,7 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
   const guide = new Guide([...game.view.profile.hints], (seen) => host.hints(seen))
   /** Новинка на экране: записки ждут, пока игрок её рассмотрит. */
   let showing = false
-  /** Какой раунд идёт и сколько раз подряд не собрана его плата. */
+  /** Какой раунд урока идёт и сколько раз подряд он не собран. */
   let round = 0, fails = 0
 
   function at(name: Anchor): Place | null {
@@ -75,6 +75,7 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
       for (const [system, parts] of Object.entries(PARTS)) if (!run.setup.open.systems.includes(system as System)) for (const p of parts) hidden.add(p)
       if (guide.enabled && !guide.has('demolish') && !crowded(run) && !run.setup.guilds.includes('ghosts')) hidden.add('demolish')
       if (guide.enabled && !guide.has('new-gears')) hidden.add('shaft')
+      if (guide.enabled && !guide.has('speed') && (run.setup.script || (game.view.profile.runs < 2 && run.hour < paceFrom))) hidden.add('speed')
       if (run.setup.script) {
         hidden.add('book')
         const now = run.revolution - 1
@@ -93,27 +94,36 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
   /** Новая башня, потом гильдия, с которой игрок ещё не играл: её первое здание уже стоит в городе. */
   function newcomer({ run }: View): Novelty | null {
     const tower = run?.phase === 'build' && run.setup.tower in arrivals && !guide.has('new-tower-' + run.setup.tower) ? towerDef(run.setup.tower) : null
-    if (tower) return { id: 'tower-' + tower.id, title: tower.name, text: arrivals[tower.id as keyof typeof arrivals], from: 'Из сердца башни', picture: { building: 'tower-' + tower.id } }
+    if (tower) return { id: 'tower-' + tower.id, title: tower.name, text: arrivals[tower.id as keyof typeof arrivals], from: 'За победу', picture: { building: 'tower-' + tower.id } }
     const id = run?.phase === 'build' ? run.setup.guilds.find((g) => g in greetings && !guide.has('new-guild-' + g)) : undefined
     if (!id) return null
     const { name, starter } = guildDef(id)
     return { id: 'guild-' + id, title: name, text: greetings[id as keyof typeof greetings], from: id === 'ringers' ? 'За пройденный забег' : 'Из сердца башни', picture: { building: starter } }
   }
+  /** Здание, которое игрок видит впервые: что оно делает и куда его ставить. В уроке об этом говорят записки. */
+  function stranger({ run, fresh }: View): Novelty | null {
+    const i = run?.phase === 'build' && !run.setup.script ? run.offers.findIndex((o) => o && fresh.has(o.id)) : -1
+    if (i < 0) return null
+    const { id, name, where } = buildingDef(run!.offers[i]!.id)
+    return { id: 'building-' + id, title: name, text: where?.text ?? '', from: 'Новое здание', about: id, picture: { building: id }, to: i ? 'offers' : 'offer1' }
+  }
+  /** Система открыта для этого места: в забеге его собственный список, в меню список профиля. */
+  const open = ({ run, profile }: View, system: System) => (run ? run.setup.open.systems : profile.systems).includes(system)
   function system(view: View): Novelty | null {
-    const next = openings.find((o) => view.profile.systems.includes(o.system) && !guide.has('new-' + o.system) && MOMENT[o.system](view))
-    return next ? { id: next.system, title: next.title, text: next.text, from: 'За пройденный забег', picture: { icon: next.icon }, ...MOMENT[next.system](view)! } : null
+    const next = openings.find((o) => open(view, o.system) && !guide.has('new-' + o.system) && MOMENT[o.system](view))
+    return next ? { id: next.system, title: next.title, text: next.text, from: typeof next.when === 'number' ? 'За пройденный раунд' : 'За пройденный забег', picture: { icon: next.icon }, ...MOMENT[next.system](view)! } : null
   }
   /** Ход, на котором уже была новинка: вторая подождёт следующего. */
   let last = ''
   /** Показать самую раннюю новинку, которой пришло время. Больше одной за ход не бывает. */
   function introduce(view: View): boolean {
     if (showing || view.playing || !guide.enabled) return showing
-    const now = view.run ? `${view.run.setup.seed} ${view.run.revolution}` : 'меню', next = now === last ? null : newcomer(view) ?? system(view)
+    const now = view.run ? `${view.run.setup.seed} ${view.run.revolution} ${view.run.phase}` : 'меню', next = now === last ? null : newcomer(view) ?? stranger(view) ?? system(view)
     if (!next) return false
     // Запоминаем до показа: перезагрузка второй раз его не начнёт.
     last = now
     showing = true
-    guide.know('new-' + next.id)
+    if (!next.about) guide.know('new-' + next.id)
     sound('reward')
     void ui.present(next).then(() => { showing = false; veil(); look(game.view) })
     return true
@@ -125,7 +135,7 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
     if (!run || !good || forecast?.hidden) return null
     const i = goods.findIndex((g) => g.id === good)
     const helper = run.offers.find((o) => o && buildingDef(o.id).effects.some(({ do: e, when }) => when === 'activate' && (e.type === 'convert' || e.type === 'sell') && goodSet(e.goods)[i]))
-    return helper ? hints.wasted(goods[i]!.name, buildingDef(helper.id).name.toLowerCase()) : null
+    return helper ? hints.wasted(ofGood[good as GoodId], buildingDef(helper.id).name.toLowerCase()) : null
   }
 
   /** На подносе нет ничего, что заметно прибавит монет, а виток на новые часы есть. */
@@ -145,8 +155,8 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
     if (!run || run.phase === 'won' || run.phase === 'lost') {
       if (!run) turn = 0
       guide.forget()
-      const next = run ? undefined : wheels.find((w) => w.opens.towers?.length && canBuy(view.profile, w.id) === 'yes')
-      if (next && view.profile.systems.includes('heart')) guide.add({ id: 'tower-' + towers.find((t) => t.id === next.opens.towers![0])!.id, text: hints.tower, at: () => at('heart'), until: 'heart', button: true })
+      // Первые рубины: записка ждёт у сердца башни, пока не куплено первое колесо.
+      if (!run && view.profile.systems.includes('heart') && view.profile.wheels.length < 2 && wheels.some((w) => canBuy(view.profile, w.id) === 'yes')) guide.add({ id: 'rubies', text: hints.rubies, at: () => at('heart'), until: 'wheel' })
       return
     }
     if (run.phase === 'build') {
@@ -157,11 +167,20 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
         guide.add(...notesOf(run).map(note))
       }
       const tell = (id: string, text: string, where: Anchor, button = false) => guide.add({ id, text, at: () => at(where), button })
+      const holds = (id: BuildingId) => { const { tool } = game.view; return tool?.type === 'build' && tool.id === id }
+      // Незнакомое здание взяли в руку: записка показывает лучший участок и говорит, почему он лучший.
+      if (!run.setup.script) for (const id of view.fresh) { const { where } = buildingDef(id); if (where) guide.add({ id: 'where-' + id, text: where.text, at: () => (holds(id) ? at('cell') : null), until: 'placed' }) }
+      for (const [system, { text, at: where, until }] of Object.entries(firsts)) {
+        const id = 'first-' + system, ready = open(view, system as System) && guide.has('new-' + system) && (system === 'coils' ? !run.built && run.coils >= (view.rules?.refreshCost ?? 0) : run.stand.some((x) => !x.sold && x.price <= run.coils))
+        if (ready) guide.add({ id, text, at: () => at(where), until })
+        else guide.forget((x) => x === id)
+      }
       const fee = view.rules?.masterCost ?? 0, helped = run.setup.script ? null : wasted(view)
       if (helped) tell('wasted-' + helped, helped, 'offers')
       else if (view.canPayEarly) tell('early', hints.early, 'early')
       else if (ui.anchor('crank') && !view.forecast?.hidden) tell('crank', hints.crank, 'crank')
-      else if (!guide.has('refresh') && dull(view)) tell('refresh', hints.refresh, 'refresh')
+      else if (!guide.has('speed') && !veiled.has('speed') && !run.setup.script) tell('speed', hints.speed, 'speed')
+      else if (!guide.has('refresh') && guide.has('first-coils') && dull(view)) tell('refresh', hints.refresh, 'refresh')
       else if (fee && run.coils >= fee) tell('master', hints.master, 'master')
       else if (crowded(run) && run.setup.open.systems.includes('coils')) tell('demolish', hints.demolish, 'demolish')
       else if (run.setup.guilds.includes('ghosts') && run.revolution > 2) tell('ghosts', hints.ghosts, 'demolish')
@@ -169,8 +188,8 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
     veil(run)
   }
 
-  // Рубины объяснять уже не нужно тому, кто сам открыл сердце башни.
-  addEventListener('mood', (e) => { if ((e as CustomEvent<string>).detail === 'heart') guide.did('heart') })
+  /** Сколько колёс было куплено: первая покупка закрывает записку о рубинах. */
+  let owned = game.view.profile.wheels.length
   guide.onChange = () => veil()
   game.on((view, change) => {
     // Путь начали заново: всё, что рассказано, снова не рассказано. Кто выключал подсказки, на уроке без них не поймёт ничего.
@@ -179,6 +198,8 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
       last = ''; round = fails = turn = 0
       if (!settings.hints) set({ hints: true })
     }
+    if (view.profile.wheels.length > owned) guide.did('wheel')
+    owned = view.profile.wheels.length
     if (change === 'tool' && view.tool?.type === 'build') { guide.did('picked'); game.showChain(false) }
     if (change === 'playing' && view.playing) { guide.did('launched'); game.showChain(false) }
     if (view.run && view.run.hour !== round) { round = view.run.hour; fails = 0 }
@@ -200,7 +221,7 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
         if (game.view.lesson?.goal.kind === 'order') game.showChain(true)
       }
       if (type === 'rotated' && byPlayer) guide.did('rotated')
-      if (type === 'noon' || type === 'paid') guide.did(type)
+      if (['noon', 'paid', 'refreshed', 'bought'].includes(type)) guide.did(type)
     },
   }
 }

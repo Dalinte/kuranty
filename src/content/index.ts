@@ -1,8 +1,8 @@
 // Всё содержимое игры одним входом.
 export { buildings } from './buildings.ts'
 export { describe } from './describe.ts'
-export { advice } from './advice.ts'
-export { acquaintance, arrivals, greetings, hints, late, openings, school, schoolStart } from './guide.ts'
+export { advice, ofGood } from './advice.ts'
+export { acquaintance, arrivals, firsts, greetings, hints, late, openings, paceFrom, school, schoolStart } from './guide.ts'
 export { gears } from './gears.ts'
 export { glyphs } from './glyphs.ts'
 export { goods } from './goods.ts'

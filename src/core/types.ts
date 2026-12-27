@@ -444,7 +444,7 @@ export interface SchoolRound {
 export type Anchor =
   | 'cell' | 'hand' | 'ring' | 'sign'
   | 'offers' | 'offer1' | 'silver' | 'forecast' | 'key' | 'turns' | 'goal' | 'road' | 'spring' | 'refresh' | 'demolish' | 'master' | 'undo' | 'speed' | 'book' | 'coins' | 'early' | 'crank' | 'chime' | 'stand' | 'shaft' | 'doors' | 'heart' | 'steps'
-export type LessonAction = 'picked' | 'placed' | 'launched' | 'noon' | 'rotated' | 'refreshed' | 'leveled' | 'paid'
+export type LessonAction = 'picked' | 'placed' | 'launched' | 'noon' | 'rotated' | 'refreshed' | 'bought' | 'leveled' | 'paid'
 
 // ── 4. Состояние забега ──────────────────────────────────────────────────────────────────────────────────
 // Обычный объект без функций: его можно сохранить, сравнить и повторить. apply() никогда не меняет переданное состояние.
@@ -480,7 +480,7 @@ export interface RunSetup {
     queue?: readonly BuildingId[]
     /** Первый забег на новой башне: в первом раунде незнакомых часов нет, очередь начинается со второго. */
     calm?: true
-    /** Системы, которые откроются посреди забега: в начале раунда hour система переходит в systems. */
+    /** Системы, которые откроются посреди забега: в начале раунда hour система встаёт в systems. Список за забег не меняется, по нему видно, что было закрыто раньше. */
     later?: readonly { system: System; hour: number }[]
   }
   script?: Script
