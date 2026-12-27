@@ -1,10 +1,11 @@
 // Не врёт ли совет «куда ставить». Берём города, в которые новое здание приходит впервые, ставим его на каждый участок
 // и сравниваем те, что велит совет, со всеми остальными. Совет плох, если по нему город часто беднеет или поставить некуда.
 //   node tools/advice.ts 0 14 3        с какого игрока начать, сколько игроков, сколько забегов подряд у каждого
+//   node tools/advice.ts 0 14 3 spin   то же в городах без арки: последним словом закрывают систему
 import { buildings } from '../src/content/index.ts'
 import { strangers } from '../src/core/draw.ts'
 import { core } from '../src/core/index.ts'
-import type { BuildingId, Cell, RunState } from '../src/core/types.ts'
+import type { BuildingId, Cell, RunState, System } from '../src/core/types.ts'
 import { type Job, playRun } from './bots.ts'
 
 const [from = 0, count = 14, runs = 3] = process.argv.slice(2).map(Number), defs = new Map(buildings.map((b) => [b.id, b]))
@@ -13,14 +14,15 @@ interface Row { city: number[]; best: number[]; told: number[]; any: number[]; c
 const out = new Map<BuildingId, Row>(), avg = (a: readonly number[]) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length), mid = (a: readonly number[]) => [...a].sort((x, y) => x - y)[a.length >> 1] ?? 0
 
 function check(s: RunState, id: BuildingId, offer: number) {
-  const { by, row } = defs.get(id)!.where!, K = s.rings.length, N = s.rings[0]!.length, order = (c: Cell) => c.sector * K + c.ring
+  const { by, row, text } = defs.get(id)!.where!, K = s.rings.length, N = s.rings[0]!.length, order = (c: Cell) => c.sector * K + c.ring
   const city = s.rings.flatMap((r, ring) => r.flatMap((b, sector) => (b ? [{ id: b.id, at: { ring, sector } }] : []))), all = (want: string) => city.filter((c) => is(c.id, want))
   const pre = row.slice(0, row.indexOf('self')), post = row.slice(row.indexOf('self') + 1), side = [...pre, ...post]
   const around = ({ ring, sector }: Cell) => [{ ring, sector: (sector + 1) % N }, { ring, sector: (sector + N - 1) % N }, { ring: ring + 1, sector }, { ring: ring - 1, sector }].filter((c) => s.rings[c.ring])
   /** Насколько участок похож на картинку совета. Кого в городе нет, того и не ждём. */
   const fits = (at: Cell): number => {
-    const seated = (list: readonly string[], ok: (c: Cell) => boolean) => list.every((w) => !all(w).length || all(w).some((c) => ok(c.at)))
-    if (by === 'way') return Number(seated(pre, (c) => order(c) < order(at)) && seated(post, (c) => order(c) > order(at)))
+    // «Раньше всех колоколов» и «в конце круга» понимаем буквально, а «перед рынком» значит перед любым из них.
+    const strict = text.includes('всех'), seated = (list: readonly string[], ok: (c: Cell) => boolean) => list.every((w) => !all(w).length || (strict ? all(w).every((c) => ok(c.at)) : all(w).some((c) => ok(c.at))))
+    if (by === 'way') return Number(seated(pre, (c) => order(c) < order(at)) && seated(post, (c) => order(c) > order(at)) && (!/конце круга/.test(text) || city.every((c) => order(c.at) < order(at))))
     if (by === 'near') return around(at).filter((c) => { const b = s.rings[c.ring]![c.sector]; return side.some((w) => (w === 'empty' ? !b : !!b && is(b.id, w))) }).length
     if (by === 'across') return Number(side.some((w) => all(w).some((c) => c.at.ring === at.ring && (c.at.sector + N / 2) % N === at.sector)) && seated(['market'], (c) => order(c) > order(at)))
     return by === 'any' || (by === 'day') === at.sector < N / 2 ? 1 : 0
@@ -36,7 +38,7 @@ function check(s: RunState, id: BuildingId, offer: number) {
 }
 for (let i = from; i < from + count; i++) {
   const keep: RunState[] = [], seen = new Set<string>()
-  playRun({ tower: 'kitchen', bot: 'pupil', hand: 'hour', step: 0, pair: ['bakers', 'ringers'], seed: `advice-${i}`, immortal: false, love: [], once: '', gift: false, without: ['spin'], journey: runs, refresh: true, keep } satisfies Job)
+  playRun({ tower: 'kitchen', bot: 'pupil', hand: 'hour', step: 0, pair: ['bakers', 'ringers'], seed: `advice-${i}`, immortal: false, love: [], once: '', gift: false, without: process.argv.slice(5) as System[], journey: runs, refresh: true, keep } satisfies Job)
   for (const s of keep) {
     const id = strangers(s.setup).coming[s.hour - 1], offer = s.offers.findIndex((o) => o?.id === id), mark = `${s.setup.seed} ${s.hour}`
     if (s.phase !== 'build' || s.setup.script || s.turn !== 1 || s.built || s.refreshes || !id || offer < 0 || seen.has(mark)) continue
