@@ -33,6 +33,7 @@
 .now-row{display:flex;align-items:center;gap:.75rem}
 .turns{display:flex;align-items:center;gap:.45rem}
 .turn{position:relative;display:flex;align-items:center;justify-content:center;gap:.25rem;min-width:7.4rem;height:3.2rem;padding:0 .7rem;border-radius:.6rem;font:400 2.25rem/1 var(--title);white-space:nowrap;pointer-events:auto}
+.turn-say{font:500 max(12px,1.2rem)/1 'Alegreya Sans',sans-serif;color:#ffd9a0;margin-right:.15rem}.turn:not(.live) .turn-say,.blank .turn-say{display:none}
 .turn b{font-weight:400}.turn .long{font-size:1.75rem}.turn-coin{width:2rem;height:2rem}
 /* Полосатое только обещано: на месте нынешнего хода и на шкале одинаково. */
 .turn.done{color:#ffe7b0;background:linear-gradient(#2d3b8c,#10163f);box-shadow:inset 0 .1rem .3rem #0007,0 0 0 .16rem var(--brass),0 .2rem .3rem #0005}

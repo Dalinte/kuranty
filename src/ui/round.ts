@@ -16,7 +16,9 @@ const turnsText = (n: number) => `${['', 'один', 'два', 'три', 'чет
 /** Длинное число мельче, чтобы место не росло. */
 const write = (el: Element, text: string) => { if (el.textContent !== text) el.textContent = text; el.classList.toggle('long', text.length > 5) }
 /** Место хода: число и ключ лежат в нём оба, видно одно. */
-const digits = (s: HTMLElement, n: number | string) => write(s.firstElementChild!, typeof n === 'string' ? n : num(n))
+const digits = (s: HTMLElement, n: number | string) => write(s.querySelector('b')!, typeof n === 'string' ? n : num(n))
+/** Число говорит, что оно такое: до запуска это прогноз, на показе собранное. Слова одной длины, поэтому полоса не дёргается. */
+const say = (s: HTMLElement, word: 'прогноз' | 'собрано') => { const el = s.querySelector('.turn-say'); if (el) el.textContent = word }
 
 export function createRound(game: Game) {
   const past = h('div', { class: 'past' }), ahead = h('div', { class: 'ahead' }), turns = h('div', { class: 'turns' })
@@ -40,7 +42,7 @@ export function createRound(game: Game) {
 
   /** Место хода. Сыгранный показывает, сколько принёс, нынешний считает, в будущем ждёт ключ. */
   function slot(i: number, taken: readonly number[]) {
-    const done = i < taken.length, s = h('span', { class: `turn ${done ? 'done' : i === at ? 'live' : 'wait'}` }, h('b'), icon('coin', 'turn-coin'), !done && image('key', 'turn-key'))
+    const done = i < taken.length, s = h('span', { class: `turn ${done ? 'done' : i === at ? 'live' : 'wait'}` }, i === at && !done && h('small', { class: 'turn-say' }, 'прогноз'), h('b'), icon('coin', 'turn-coin'), !done && image('key', 'turn-key'))
     if (done) digits(s, taken[i]!)
     tip(s, () => i === at && !done
       ? { title: 'Этот ход', text: plan?.hidden ? 'Туман скрывает прогноз.' : `${plan ? 'Принесёт' : 'Уже принёс'} ${coinsText(plan?.coins ?? earned)}.`, body: () => { const { wasted = {} } = plan ?? {}; return h('div', { class: 'facts' }, !plan?.hidden && Object.values(wasted).some(Boolean) ? ['Пропадёт', goodsRow(wasted)] : []) }, foot: 'Зажми Tab, и увидишь порядок зданий и путь товара' }
@@ -97,7 +99,8 @@ export function createRound(game: Game) {
       write(pay, num(payment))
       row(v)
     }
-    live()?.classList.remove('counting')
+    const s = live()
+    if (s) { s.classList.remove('counting'); say(s, 'прогноз') }
     early.classList.toggle('on', v.canPayEarly && r.earlyCoils > 0)
     gain.replaceChildren(`+${r.earlyCoils * rest}`, icon('coil'))
     // Рычаг появляется, только когда стройка этого хода уже не спасла. В тумане прогноза нет, поэтому рычаг виден всегда: спрятать его значило бы выдать прогноз.
@@ -163,7 +166,7 @@ export function createRound(game: Game) {
     /** Новый раунд ещё стоит посреди экрана: остальное ждёт, пока он сядет в лоток. */
     get opening() { return !!flight }, landed: () => landed,
     ring: () => kick(bell, 'ring'),
-    start(n: number) { earned = 0; plan = null; chime(n); const s = live(); if (s) { digits(s, 0); s.classList.remove('up', 'down'); s.classList.add('counting') } paint() },
+    start(n: number) { earned = 0; plan = null; chime(n); const s = live(); if (s) { digits(s, 0); say(s, 'собрано'); s.classList.remove('up', 'down'); s.classList.add('counting') } paint() },
     /** Монеты долетели до места хода. Шкала растёт следом за ними. */
     earned(total: number) { if (total < earned) return; earned = total; const s = live(); if (s) { digits(s, total); kick(s, 'lands') } paint() },
     noon(turn: number) { earned = turn; const s = live(); if (s) { digits(s, turn); s.classList.remove('counting', 'live'); s.classList.add('done') } chime(1); paint() },
