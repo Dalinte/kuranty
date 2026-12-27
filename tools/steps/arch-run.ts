@@ -37,6 +37,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     }
     const h = await k.hint()
     if (h && !texts.has(h)) { texts.add(h); say(`раунд ${hour}, записка:`, JSON.stringify(h)); if (/кра[йя]|арк/i.test(h)) await snap(`note-${hour}`) }
+    if (h && /ускорить/.test(h)) await k.click('.hint-ok')
   }
   const rim = (angle: number, r = 5.4) => get<Point>(`(() => { const p = G.stage.camera.position.clone().set(Math.sin(${angle}) * ${r}, 0.1, -Math.cos(${angle}) * ${r}), q = G.stage.project(p); return { x: q.x, y: q.y } })()`)
   const angle = (sector: number) => get<number>(`(() => { const n = v.run.rings[0].length, step = Math.PI * 2 / n, u = v.run.arch.under, a = (${sector} + 0.5) * step - (u === null ? 0 : (u + 0.5) * step); return Math.atan2(Math.sin(a), Math.cos(a)) })()`)
@@ -97,8 +98,9 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     await cards()
     await spin()
     await cards()
-    if (s.turn === 2) await snap(`town-${hour}`)
-    await page.mouse.move(24, 420); await page.keyboard.press('Space'); await wait(160)
+    await page.mouse.move(24, 420)
+    if (s.turn === 2) { await wait(700); await snap(`town-${hour}`) }
+    await page.keyboard.press('Space'); await wait(160)
     if (see.includes(hour)) { for (let i = 0; i < 5 && (await get('v.playing')); i++) { await wait(1300); await snap(`play-${hour}-${s.turn}-${i}`) } await k.idle() }
     else { await page.keyboard.press('Space'); await k.idle() }
     const e = await get<{ taken: number[]; coins: number }>('({ taken: v.run.taken, coins: v.run.coins })')
