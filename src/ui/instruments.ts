@@ -286,6 +286,8 @@ export function createShaft(game: Game, spend: Spend) {
 export function createKey(game: Game, open: { pause(): void; book(): void; wind(): void }) {
   const wings = h('img', { class: 'key-wings', src: picture('key'), alt: '', draggable: 'false' }), word = h('span', { class: 'plate key-word' })
   const key = h('button', { class: 'key', 'aria-label': 'Завести ключ', onclick: open.wind }, h('img', { class: 'key-plate', src: picture('key-plate'), alt: '', draggable: 'false' }), wings, word)
+  // Встряхнули один раз: оставшийся класс встряхнул бы ключ снова, когда погаснет ready.
+  key.addEventListener('animationend', () => key.classList.remove('shake'))
   const speeds = ([1, 2, 4] as const).map((n) => { const b = h('button', { class: 'speed', onclick: () => set({ speed: n }) }, `×${n}`); tip(b, () => ({ title: 'Скорость показа', text: n === 1 ? 'Стрелка идёт не спеша.' : `Стрелка идёт в ${n} раза быстрее.`, foot: 'Клавиша F' })); return b })
   onSettings((s) => speeds.forEach((b, i) => b.classList.toggle('on', s.speed === [1, 2, 4][i])))
   const pace = h('div', { class: 'speeds' }, speeds)

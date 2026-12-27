@@ -9,7 +9,7 @@ import { h, num } from './dom.ts'
 import { openHeart } from './heart.ts'
 import { createMenu } from './menu.ts'
 import { openPause, openResult } from './pause.ts'
-import { over, pin, pop, rectOf, refusal, seatOf, send } from './fly.ts'
+import { hush, over, pin, pop, rectOf, refusal, seatOf, send } from './fly.ts'
 import { buildingTip, signTip } from './info.ts'
 import { createQuest, openFailed } from './lesson.ts'
 import { createKey, createShaft, createSpring, createStand, createTools, createTray } from './instruments.ts'
@@ -178,6 +178,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
 
   function change(view: View, why: Change) {
     if (why === 'playing' && !view.playing) rest = performance.now() + REST
+    if (why === 'playing' || why === 'tool') hush()
     if ((why === 'run' || why === 'profile') && view.profile.runs > 0) preloadBench()
     if (why === 'profile') { menu.refresh(); finish(view) }
     if (why === 'run') {
@@ -198,7 +199,8 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
 
   // ── клавиши ──
   const finished = () => game.view.run?.phase === 'won' || game.view.run?.phase === 'lost'
-  screens.onChange = () => game.still(screens.open)
+  // Слой отказов лежит выше экранов: без этого плашка повисла бы поверх паузы.
+  screens.onChange = () => { if (screens.open) hush(); game.still(screens.open) }
   screens.onEscape = () => { if (!game.drop() && (game.view.playing || !finished())) pause() }
   // Правая кнопка снимает выбор, пустая рука открывает паузу. Шестерня на валу снимается сама.
   addEventListener('contextmenu', (e) => {
@@ -298,8 +300,13 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     event,
     // Пока посреди экрана стоит новый раунд, записки ждут.
     anchor: (name) => (round.opening ? null : box(seen(name))),
-    // Примерка уже назвала причину у руки: вторая такая же надпись не нужна, встряхивается первая.
-    refuse(why) { if (label.classList.contains('on') && label.textContent === refusals[why]) kick(label, 'denied'); else refusal(refusals[why], mouse) },
+    refuse(why) {
+      // Ход без постройки заводят ключом или пробелом, а мышь в это время где угодно: говорим у ключа.
+      if (why === 'idle') { hideTip(); kick(key.key, 'shake'); refusal(refusals.idle, seatOf(key.key), true) }
+      // Примерка уже назвала причину у руки: вторая такая же надпись не нужна, встряхивается первая.
+      else if (label.classList.contains('on') && label.textContent === refusals[why]) kick(label, 'denied')
+      else refusal(refusals[why], mouse)
+    },
     veil,
     present,
     menu: menu.open,

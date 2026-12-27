@@ -67,14 +67,17 @@ export function pin(el: HTMLElement, p: Place, gap = 10, roof?: Place) {
 }
 
 const words = h('div', { class: 'plate refusal' })
-/** Отказ: короткая фраза у руки. */
-export function refusal(text: string, at: Place) {
+/** Отказ: короткая фраза у руки. loud: предупреждение, которое нельзя пропустить, оно крупнее и держится дольше. */
+export function refusal(text: string, at: Place, loud = false) {
   words.textContent = text
+  words.classList.toggle('loud', loud)
   over.append(words)
   pin(words, at, 18)
   const t = words.style.transform
   for (const a of words.getAnimations()) a.cancel()
   words.animate(calm() ? [{ opacity: 1 }, { opacity: 1, offset: 0.85 }, { opacity: 0 }] : [
     { transform: `${t} translateX(-9px)`, opacity: 1 }, { transform: `${t} translateX(8px)`, offset: 0.04 }, { transform: `${t} translateX(-5px)`, offset: 0.08 }, { transform: t, offset: 0.12 }, { transform: t, opacity: 1, offset: 0.86 }, { transform: t, opacity: 0 },
-  ], { duration: 2100 }).onfinish = () => words.remove()
+  ], { duration: loud ? 3800 : 2100 }).onfinish = () => words.remove()
 }
+/** Игрок занялся делом: прежний отказ больше не нужен. */
+export const hush = () => words.remove()
