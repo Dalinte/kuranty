@@ -12,7 +12,7 @@ import { isMainThread, parentPort, Worker, workerData } from 'node:worker_thread
 import { apply, forecast, rules, start } from '../src/core/index.ts'
 import { firstRun } from '../src/core/profile.ts'
 import { chance, int, makeRng, pick, type RngState } from '../src/core/rng.ts'
-import { buildings, gears, goods, guilds, hourRules, signs } from '../src/content/index.ts'
+import { buildings, gears, goods, guilds, hourRules, openings, signs } from '../src/content/index.ts'
 import type { Building, BuildingId, Cell, Command, GuildId, HandId, RunState, TowerId } from '../src/core/types.ts'
 
 type Bot = 'novice' | 'smart' | 'master'
@@ -202,7 +202,7 @@ function noviceTurn(s0: RunState, rng: RngState, note: (kind: 'offered' | 'taken
   return s
 }
 
-const all = { buildings: buildings.filter((b) => !b.token).map((b) => b.id), gears: gears.map((g) => g.id), signs: signs.map((x) => x.id), hourRules: hourRules.map((h) => h.id), systems: ['heart', 'silver', 'gears', 'forks', 'signs', 'special', 'steps'], features: [] } as const
+const all = { buildings: buildings.filter((b) => !b.token).map((b) => b.id), gears: gears.map((g) => g.id), signs: signs.map((x) => x.id), hourRules: hourRules.map((h) => h.id), systems: openings.map((o) => o.system), features: [] }
 
 /**
  * --gift: забег начинается с готовой связкой, двумя лучшими медными зданиями своих гильдий на лучших местах внутреннего кольца.

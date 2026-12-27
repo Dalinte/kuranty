@@ -1,5 +1,5 @@
 import { base, masterFrom, masterMost, steps } from '../content/index.ts'
-import { cents, gearDef, handDef, ruleDef, towerDef } from './defs.ts'
+import { cents, gearDef, handDef, has, ruleDef, towerDef } from './defs.ts'
 import type { HourRuleId, Mods, Rules, RunSetup, RunState } from './types.ts'
 
 type Change = [key: keyof Rules, value: number]
@@ -43,8 +43,10 @@ export function rules(s: RunState): Rules {
   if (features.includes('wideStand')) out.standSize++
   // Счётчика обновлений за час в состоянии нет, поэтому подарок действует на первом ходу часа.
   if (features.includes('freeLook') && s.turn === 1) out.freeRefreshes++
-  out.masterCost = s.setup.script || s.hour < masterFrom ? 0 : Math.min(masterMost, out.masterCost + (s.hired ?? 0))
-  out.crank = s.setup.script || s.turn < out.turnsPerHour ? 0 : cents(out.crank * s.hour)
+  out.masterCost = s.hour < masterFrom ? 0 : Math.min(masterMost, out.masterCost + (s.hired ?? 0))
+  out.crank = s.turn < out.turnsPerHour ? 0 : cents(out.crank * s.hour)
+  // Без пружины витков нет ни в запасе, ни в приходе, и просить их некому.
+  if (!has(s.setup, 'coils')) out.coilsPerTurn = out.coilsMax = out.idleCoils = out.earlyCoils = out.masterCost = out.crank = 0
   return out
 }
 

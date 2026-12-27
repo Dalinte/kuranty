@@ -1,12 +1,11 @@
 // Всё случайное между оборотами: предложения, витрина, знаки, дорога, награды. У каждой цели свой поток.
 import { buildings, draw, gearDraw, gearPrice, gears, rewards } from '../content/index.ts'
-import { buildingDef, type Draft, towerDef } from './defs.ts'
+import { buildingDef, type Draft, has, towerDef } from './defs.ts'
 import { chance, int, makeRng, pick, rand, shuffle, weighted, weightedMany } from './rng.ts'
 import { payment } from './rules.ts'
 import type { BuildingDef, Choice, GearId, GuildId, HourPlan, HourRuleId, Offer, Rarity, RewardId, RngState, Rules, RunSetup, SignId, StandItem } from './types.ts'
 
 const lower: Record<Rarity, Rarity | null> = { gold: 'silver', silver: 'copper', copper: null }
-const has = (setup: RunSetup, system: RunSetup['open']['systems'][number]) => setup.open.systems.includes(system)
 
 function roll(r: RngState, odds: { silver: { first: number; perHour: number }; gold: { first: number; perHour: number } }, hour: number, factor = 1): Rarity {
   const x = rand(r), gold = (odds.gold.first + odds.gold.perHour * (hour - 1)) * factor
@@ -71,10 +70,10 @@ export function layout(setup: RunSetup, r: RngState): (SignId | null)[] {
 // ── дорога и награды ──
 
 const rewardPool = (setup: RunSetup, rich: boolean) => rewards.filter((x) => !!x.rich === rich &&
-  (x.id !== 'sign' || (has(setup, 'signs') && setup.open.signs.length > 0)) && (!['gear', 'goldGear', 'tooth'].includes(x.id) || has(setup, 'gears')))
+  (x.id !== 'sign' || (has(setup, 'signs') && setup.open.signs.length > 0)) && (x.id !== 'spring' || has(setup, 'coils')) && (!['gear', 'goldGear', 'tooth'].includes(x.id) || has(setup, 'gears')))
 
 const plan = (setup: RunSetup, hour: number, rules: readonly HourRuleId[], reward: RewardId | null): HourPlan =>
-  ({ payment: payment(setup, hour, rules), rules, reward: hour === towerDef(setup.tower).payments.length ? null : reward })
+  ({ payment: payment(setup, hour, rules), rules, reward: hour === towerDef(setup.tower).payments.length || !has(setup, 'gifts') ? null : reward })
 
 /** Дорога на начало забега. null: этот час выберут на развилке. */
 export function drawRoad(setup: RunSetup, r: RngState): (HourPlan | null)[] {

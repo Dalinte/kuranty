@@ -34,6 +34,9 @@ export const towers: readonly TowerDef[] = [
 /** Победа на ступени приносит ещё столько рубинов за каждый её номер. */
 export const rubiesPerStep = 2
 
+/** Подарок вместе с сердцем башни: ровно на первое колесо. */
+export const firstRubies = 5
+
 /** Ступени открываются по одной после победы. Правила складываются. */
 export const steps: readonly StepDef[] = [
   { step: 1, text: 'Плата выше на 15%.', mods: { payFactor: { times: 1.15 } } },

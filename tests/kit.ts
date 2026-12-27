@@ -1,9 +1,9 @@
 // Общее для тестов и записанных журналов: города, собранные вручную.
-import { buildings, gears, hourRules, signs } from '../src/content/index.ts'
+import { buildings, gears, hourRules, openings, signs } from '../src/content/index.ts'
 import { core } from '../src/core/index.ts'
 import type { Building, Level, RunSetup, RunState, System } from '../src/core/types.ts'
 
-export const systems: System[] = ['heart', 'silver', 'gears', 'forks', 'signs', 'special', 'steps']
+export const systems: System[] = openings.map((o) => o.system)
 export const everything: RunSetup['open'] = {
   buildings: buildings.filter((b) => !b.token).map((b) => b.id), gears: gears.map((g) => g.id), signs: signs.map((s) => s.id), hourRules: hourRules.map((h) => h.id), systems, features: [],
 }

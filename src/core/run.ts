@@ -1,7 +1,7 @@
 // Команды игрока и ход забега от первого хода до последней платы.
 import { gearPrice, rubiesPerStep, springCoils, startCoils } from '../content/index.ts'
 import { City } from './city.ts'
-import { cents, buildingDef, type Draft, draft, gearDef, guildDef, inside, isGarden, towerDef, wound } from './defs.ts'
+import { cents, buildingDef, type Draft, draft, gearDef, guildDef, has, inside, isGarden, towerDef, wound } from './defs.ts'
 import { drawFork, drawOffers, drawReward, drawRoad, drawStand, firstGear, layout } from './draw.ts'
 import { makeRng } from './rng.ts'
 import { rules } from './rules.ts'
@@ -11,8 +11,9 @@ import type { Building, BuildingId, Cell, Command, GearId, Log, Refusal, Result,
 const player: Source = { player: true }
 const pause = eighths(1)
 
-/** Рубины за забег: за часы, особые часы и победу. */
+/** Рубины за забег: за часы, особые часы и победу. Пока сердце башни закрыто, о рубинах молчим и не считаем их. */
 export function rubies(s: RunState | Draft): number {
+  if (!has(s.setup, 'heart')) return 0
   const { rubies: r } = towerDef(s.setup.tower)
   return s.stats.hoursPaid * r.hour + s.stats.specialPaid * r.special + (s.phase === 'won' ? r.win + rubiesPerStep * s.setup.step : 0)
 }
@@ -230,6 +231,7 @@ export function perform(d: Draft, c: Command, tape: Tape | null, trial = false):
     case 'rotate': {
       const row = d.rings[c.ring], n = row?.length ?? 0
       if (!row || Math.abs(c.by) !== 1) return 'badTarget'
+      if (!has(d.setup, 'spin') || !has(d.setup, 'coils')) return 'notNow'
       const price = rotatePrice(d)
       if (price > d.coils) return 'noCoils'
       d.rings[c.ring] = row.map((_, i) => row[(i - c.by + n) % n]!)
@@ -240,6 +242,7 @@ export function perform(d: Draft, c: Command, tape: Tape | null, trial = false):
     }
     case 'refresh': {
       const r = rules(d), price = refreshPrice(d)
+      if (!has(d.setup, 'coils')) return 'notNow'
       if (d.built >= r.builds) return 'noBuildsLeft'
       if (price > d.coils) return 'noCoils'
       coils(d, -price, tape)
@@ -250,6 +253,7 @@ export function perform(d: Draft, c: Command, tape: Tape | null, trial = false):
     }
     case 'demolish': {
       if (!inside(d, c.at)) return 'badTarget'
+      if (!has(d.setup, 'coils')) return 'notNow'
       const b = d.rings[c.at.ring]![c.at.sector], price = rules(d).demolishCost
       if (!b) return 'cellEmpty'
       if (price > d.coils) return 'noCoils'
@@ -309,6 +313,8 @@ export function perform(d: Draft, c: Command, tape: Tape | null, trial = false):
       return null
     }
     case 'payEarly':
+      // Досрочная плата меняет ходы на витки, без пружины менять не на что.
+      if (!has(d.setup, 'coils')) return 'notNow'
       if (d.coins < d.plan.payment) return 'noCoins'
       pay(d, true, tape)
       return null
@@ -327,12 +333,14 @@ export function apply(s: RunState, c: Command): Result {
   return { ok: true, state: d, log: length ? tape.finish(beatFor(length)) : tape.finish(calm, true) }
 }
 
-export function start(setup: RunSetup): { state: RunState; log: Log } {
+export function start(wish: RunSetup): { state: RunState; log: Log } {
+  // Пока вторая гильдия закрыта, в забег идут одни пекари, что бы ни просил сбор забега.
+  const setup: RunSetup = has(wish, 'guilds') ? wish : { ...wish, guilds: ['bakers', 'bakers'] }
   const { seed } = setup, tower = towerDef(setup.tower), tape = new Tape()
   const rng = { offers: makeRng(seed, 'offers'), stand: makeRng(seed, 'stand'), fork: makeRng(seed, 'fork'), signs: makeRng(seed, 'signs'), reward: makeRng(seed, 'reward'), hour: makeRng(seed, 'hour') }
   const road = drawRoad(setup, rng.hour)
   const d: Draft = {
-    setup, rng, phase: 'build', choices: [], hour: 1, turn: 1, revolution: 1, coins: 0, taken: [], coils: startCoils, built: 0, rotations: 0, refreshes: 0, demolished: 0,
+    setup, rng, phase: 'build', choices: [], hour: 1, turn: 1, revolution: 1, coins: 0, taken: [], coils: has(setup, 'coils') ? startCoils : 0, built: 0, rotations: 0, refreshes: 0, demolished: 0,
     rings: Array.from({ length: tower.rings }, () => Array(tower.sectors).fill(null)),
     offers: [], pocket: null, stand: [], shaft: [], signs: setup.signs ? [...setup.signs] : layout(setup, rng.signs), plan: road[0]!, road,
     prices: {}, kept: {}, carried: 0, extraSlots: 0, nextUid: 1,
@@ -351,7 +359,7 @@ export function start(setup: RunSetup): { state: RunState; log: Log } {
   tape.push({ type: 'hour', hour: 1, plan: d.plan })
   newStand(d, tape)
   beginTurn(d, tape, true)
-  const gift = setup.open.features.includes('firstGear') && setup.open.systems.includes('gears') ? firstGear(d) : null
+  const gift = setup.open.features.includes('firstGear') && has(setup, 'gears') ? firstGear(d) : null
   if (gift) d.choices.push(gift)
   proceed(d, tape)
   return { state: d, log: tape.finish(calm, true) }

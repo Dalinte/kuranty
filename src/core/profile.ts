@@ -1,5 +1,5 @@
 // Прокачка между забегами: колёса, рубины, победы и постепенное открытие систем.
-import { buildings, hourRules, openings, school, schoolStart, startOpen, steps, wheels } from '../content/index.ts'
+import { buildings, firstRubies, hourRules, openings, school, schoolStart, startOpen, steps, wheels } from '../content/index.ts'
 import { rubies } from './run.ts'
 import type { BuildingId, GearId, GuildId, HandId, HourRuleId, Opens, Profile, RunSetup, RunState, SignId, System, TowerId, WheelId } from './types.ts'
 
@@ -15,7 +15,7 @@ export interface Unlocked { towers: TowerId[]; hands: HandId[]; guilds: GuildId[
 /** Что открыто купленными колёсами, победами и числом забегов. */
 export function unlocked(p: Profile): Unlocked {
   const opens: Opens[] = [startOpen, ...wheels.filter((w) => p.wheels.includes(w.id)).map((w) => w.opens)]
-  const guilds = opens.flatMap((o) => o.guilds ?? []), towers = opens.flatMap((o) => o.towers ?? [])
+  const all = opens.flatMap((o) => o.guilds ?? []), guilds = p.systems.includes('guilds') ? all : all.slice(0, 1), towers = opens.flatMap((o) => o.towers ?? [])
   const top = (t: TowerId) => { const won = p.wins[t]; return won === undefined || !p.systems.includes('steps') ? 0 : Math.min(won + 1, steps.length) }
   return {
     towers, guilds, hands: opens.flatMap((o) => o.hands ?? []), topStep: Object.fromEntries(towers.map((t) => [t, top(t)])),
@@ -50,12 +50,14 @@ export const firstRun = (seed: string): RunSetup => {
 }
 
 export function finishRun(p: Profile, run: RunState): { profile: Profile; rubies: number; opened: System[] } {
-  const { tower, step } = run.setup, gain = rubies(run), won = run.phase === 'won', turns = run.revolution - 1
+  const { tower, step } = run.setup, won = run.phase === 'won', turns = run.revolution - 1
   // Обучение проходят до конца: брошенный учебный забег в счёт не идёт, следующий снова учебный.
   const cut = !!run.setup.script && !won, runs = p.runs + (cut ? 0 : 1)
   const wins = won ? { ...p.wins, [tower]: Math.max(p.wins[tower] ?? 0, step) } : p.wins
   // Одна новинка за забег: больше за раз не запомнить.
   const next = cut ? undefined : openings.find((o) => !p.systems.includes(o.system) && (!o.needsWin || wins[o.needsWin] !== undefined)), opened = next ? [next.system] : []
+  // Вместе с сердцем башни приходят рубины ровно на первое колесо.
+  const gain = rubies(run) + (opened.includes('heart') ? firstRubies : 0)
   const { records: r } = p, { stats: s } = run
   return {
     rubies: gain, opened,

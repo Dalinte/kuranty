@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { buildings, gears, openings, towers, wheels } from '../src/content/index.ts'
 import { core, signLayouts } from '../src/core/index.ts'
 import { buyWheel, canBuy, finishRun, firstRun, fresh, remember, unlocked } from '../src/core/profile.ts'
+import { rubies } from '../src/core/run.ts'
 import { int, makeRng, pick, type RngState } from '../src/core/rng.ts'
 import type { Basket, Command, Log, RunSetup, RunState } from '../src/core/types.ts'
 import { everything, run, setup, shaft, systems, town } from './kit.ts'
@@ -208,10 +209,29 @@ test('дорога: постоянные особые часы известны 
 
 test('системы открываются по одной', () => {
   const early = (...open: typeof systems) => core.start(setup({ open: { ...everything, systems: open } })).state
-  assert.deepEqual(early('heart', 'silver', 'gears').road.map((h) => h!.reward), ['blueprint', 'gear', 'blueprint', 'gear', 'blueprint', 'gear', 'blueprint', null])
-  const forks = early('heart', 'silver', 'gears', 'forks')
+  assert.deepEqual(early('gifts', 'heart', 'silver', 'gears').road.map((h) => h!.reward), ['blueprint', 'gear', 'blueprint', 'gear', 'blueprint', 'gear', 'blueprint', null])
+  const forks = early('gifts', 'heart', 'silver', 'gears', 'forks')
   assert.ok(forks.signs.every((x) => !x) && forks.road[3] === null)
   assert.equal(early().stand.length, 0)
+})
+
+test('закрытая система молчит', () => {
+  const play = (...open: typeof systems) => core.start(setup({ guilds: ['ringers', 'gardeners'], open: { ...everything, systems: open } })).state
+  const turn: Command = { type: 'rotate', ring: 0, by: 1 }, none = play(), all = { ...none, coils: 9 }
+  // Без пружины: ни запаса, ни прихода, ни мастера, ни рычага, а всё, что стоит витков, не работает.
+  assert.deepEqual([none.coils, run(none, { type: 'launch' }).coils], [0, 0])
+  for (const c of [turn, { type: 'refresh' }, { type: 'demolish', at: { ring: 0, sector: 1 } }, { type: 'hire', at: { ring: 0, sector: 1 } }, { type: 'crank' }, { type: 'payEarly' }] as const) assert.equal(refusal(rich({ ...all, hour: 5, turn: 3 }), c), 'notNow', c.type)
+  const keymaker = { ...town([['keymaker', 1, 1]], { open: { ...everything, systems: [] } }), coils: 0 }
+  assert.equal(run(keymaker, { type: 'launch' }).coils, 0)
+  // Кручение приходит позже пружины.
+  assert.deepEqual([refusal(play('coils'), { type: 'refresh' }), refusal(play('coils'), turn), refusal(play('coils', 'spin'), turn)], ['ok', 'notNow', 'ok'])
+  // Подарка нет: после платы сразу следующий раунд.
+  assert.ok(none.road.every((h) => h!.reward === null))
+  assert.deepEqual([run(rich({ ...none, turn: 3 }), { type: 'launch' }).phase, run(rich({ ...play('gifts'), turn: 3 }), { type: 'launch' }).choices.map((c) => c.type)], ['build', ['blueprint']])
+  // Вторая гильдия закрыта: в забеге одни пекари.
+  assert.deepEqual([none.setup.guilds, play('guilds').setup.guilds], [['bakers', 'bakers'], ['ringers', 'gardeners']])
+  assert.deepEqual(none.rings.flat().flatMap((b) => (b ? [b.id] : [])), ['field', 'market'])
+  assert.deepEqual([rubies({ ...none, stats: { ...none.stats, hoursPaid: 3 } }), rubies({ ...play('heart'), stats: { ...none.stats, hoursPaid: 3 } })], [0, 3])
 })
 
 test('подаренная шестерня не повторяет витрину', () => {
@@ -234,23 +254,26 @@ test('подкрутить пружину можно только на посл�
 
 test('профиль: рубины, покупки, открытия', () => {
   let p = fresh()
-  assert.deepEqual([unlocked(p).towers, unlocked(p).hands, unlocked(p).guilds], [['kitchen'], ['hour'], ['bakers', 'ringers']])
+  assert.deepEqual([unlocked(p).towers, unlocked(p).hands, unlocked(p).guilds], [['kitchen'], ['hour'], ['bakers']])
   assert.equal(canBuy(p, 'mainspring'), 'owned')
   assert.equal(canBuy(p, 'station'), 'parent')
   assert.equal(canBuy(p, 'townhall'), 'win')
   assert.equal(canBuy(p, 'gardeners'), 'rubies')
   const start = core.start(firstRun('x')).state, won = { ...start, phase: 'won' as const, revolution: 12, stats: { ...start.stats, hoursPaid: 4 } }
   const end = finishRun(p, won)
-  assert.equal(end.rubies, 8)
+  assert.equal(end.rubies, 0)
   // Каждый забег открывает одну новинку, пока они не кончатся.
   const row: string[][] = []
   for (let x = p, i = 0; i < 12; i++) { const r = finishRun(x, won); row.push(r.opened); x = r.profile }
   assert.deepEqual(row, [...openings.map((o) => [o.system]), []])
+  // Сердце башни открывается с рубинами ровно на ратушу, дальше их приносит сам забег.
+  const second = finishRun(end.profile, won), later = finishRun(second.profile, { ...won, setup: setup({ tower: 'kitchen' }) })
+  assert.deepEqual([second.opened, second.profile.rubies, canBuy(second.profile, 'townhall'), later.rubies], [['heart'], 5, 'yes', 8])
   // Учебный забег бросили: он не засчитан и ничего не открыл.
   const cut = finishRun(p, { ...start, phase: 'lost', revolution: 5, stats: { ...start.stats, hoursPaid: 1 } })
-  assert.deepEqual([cut.profile.runs, cut.profile.rubies, cut.opened], [0, 1, []])
-  p = end.profile
-  assert.deepEqual([p.runs, p.rubies, p.wins, p.records.fastestWin, unlocked(p).topStep], [1, 8, { kitchen: 0 }, { kitchen: 11 }, { kitchen: 0 }])
+  assert.deepEqual([cut.profile.runs, cut.profile.rubies, cut.opened], [0, 0, []])
+  p = { ...end.profile, rubies: 8, systems }
+  assert.deepEqual([p.runs, p.rubies, p.wins, p.records.fastestWin, unlocked(p).topStep], [1, 8, { kitchen: 0 }, { kitchen: 11 }, { kitchen: 1 }])
   const bought = buyWheel(p, 'gardeners')
   assert.equal(bought.rubies, 2)
   assert.ok(unlocked(bought).open.buildings.includes('oak') && !unlocked(p).open.buildings.includes('oak'))

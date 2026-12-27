@@ -1,5 +1,5 @@
 // Содержимое по именам и общие мелочи ядра.
-import type { BuildingDef, ByLevel, Cell, Goods, GoodId, RunState } from './types.ts'
+import type { BuildingDef, ByLevel, Cell, Goods, GoodId, RunSetup, RunState, System } from './types.ts'
 import * as all from '../content/index.ts'
 
 const table = <T extends { id: string }>(list: readonly T[], what: string) => {
@@ -53,6 +53,9 @@ export function draft(s: RunState): Draft {
     signs: [...s.signs], road: [...s.road], prices: { ...s.prices }, kept: { ...s.kept }, stats: { ...s.stats },
   }
 }
+
+/** Закрытая система молчит: ни витков, ни подарков, ни поворотов. */
+export const has = (setup: RunSetup, system: System) => setup.open.systems.includes(system)
 
 export const inside = (s: RunState | Draft, c: Cell | undefined): c is Cell => !!c && c.ring in s.rings && c.sector in s.rings[0]!
 export const isGarden = (def: BuildingDef) => def.kind === 'garden'
