@@ -286,10 +286,11 @@ export class Arch {
   }
   /** Прибавка каждого поворота: табличка у края своего сектора. */
   private seats(fx: Fx) {
-    const size = this.l.sectors > 12 ? 18 : 20, high = highOf(size), { wide } = fx, hooks = SIDES.map((s) => this.spot(fx, s))
+    const size = this.l.sectors > 12 ? 16 : 18, high = highOf(size), { wide } = fx, hooks = SIDES.map((s) => this.spot(fx, s))
     return this.stops.flatMap(({ sector, side, diff }) => {
       const id = this.have[side]
-      if (!id) return []
+      // Поворот без прибавки молчит: нули у края только закрывают город.
+      if (!id || (diff === 0 && !(this.aim?.sector === sector && this.aim.side === side))) return []
       const q = polar(6.12, this.angle(sector)), p = new THREE.Vector3(q.x, 0.1, q.z), at = fx.at(p)
       const marks: Mark[] = [diff === null ? { icon: defs.get(id)!.icon } : { text: (diff > 0 ? '+' : diff < 0 ? '−' : '') + num(Math.abs(diff)), icon: 'coin' }], w = widthOf(fx, marks, size)
       let { x, y } = at

@@ -58,7 +58,8 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
     if (!run || !ui.anchor('coins') || (name === 'hand' ? !playing : playing || run.phase !== 'build')) return null
     switch (name) {
       case 'hand': return dial.place({ hand: true })
-      case 'arch': return run.arch ? dial.place({ arch: 'left' }) : null
+      // Записка говорит о секторе с числом, поэтому и смотрит на самый выгодный из них.
+      case 'arch': { const top = [...game.view.stops].sort((a, b) => (b.diff ?? 0) - (a.diff ?? 0))[0]; return !run.arch ? null : top?.diff ? dial.place({ sector: top.sector }) : dial.place({ arch: 'left' }) }
       case 'sign': { const sector = run.signs.findIndex(Boolean); return sector < 0 ? null : dial.place({ sector }) }
       case 'cell': { const cell = best(); return cell ? dial.place({ cell }) : null }
     }
