@@ -37,8 +37,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     else game.launch()
   }
   const key = createKey(game, { pause, book, wind })
-  round.el.append(quest.el)
-  const hud = h('div', { class: 'hud off' }, round.shade, round.el, shaft.el, stand.el, h('div', { class: 'corner bl' }, spring.el, tools.el), tray.el, key.el)
+  const hud = h('div', { class: 'hud off' }, round.shade, round.el, quest.el, shaft.el, stand.el, h('div', { class: 'corner bl' }, spring.el, tools.el), tray.el, key.el)
   const choice = createChoice(game, screens, hud)
   const menu = createMenu(game, screens, { heart: () => openHeart(game, screens), book, settings: pause })
   const label = h('div', { class: 'plate try' }), news = h('div', { class: 'framed news' })

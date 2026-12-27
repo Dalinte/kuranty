@@ -1,29 +1,32 @@
 // Урок на экране: цель раунда картинками и повтор раунда, который не собрался.
 import type { Game, View } from '../app/contract.ts'
 import { h } from './dom.ts'
-import { icon, image, kick, thumb, toward } from './kit.ts'
+import { buildingDef, icon, image, kick, thumb, toward } from './kit.ts'
 import type { Screens } from './screens.ts'
+import { tip } from './tip.ts'
 
 type Goal = NonNullable<View['lesson']>['goal']
 
 /** Здания и то, как они связаны: стрелка «потом», звено «рядом», щит второго уровня. Горит то, что уже работает. */
 function chain({ kind, items }: Goal) {
-  return h('div', { class: `quest-row by-${kind}` }, items.flatMap(({ id, done }, i) => [
-    i > 0 && h('span', { class: `quest-link ${done && items[i - 1]!.done ? 'done' : ''}` }, kind === 'near' ? icon('link') : toward()),
-    h('span', { class: `quest-item ${done ? 'done' : ''}` }, thumb(id), kind === 'level' && icon('level-2', 'quest-star')),
-  ]))
+  return h('div', { class: `quest-row by-${kind}` }, items.flatMap(({ id, done }, i) => {
+    const item = h('span', { class: `quest-item ${done ? 'done' : ''}` }, thumb(id), kind === 'level' && icon('level-2', 'quest-star'))
+    tip(item, () => ({ title: buildingDef(id).name }))
+    return [i > 0 && h('span', { class: `quest-link ${done && items[i - 1]!.done ? 'done' : ''}` }, kind === 'near' ? icon('link') : toward()), item]
+  }))
 }
 
-/** Цель висит под полосой раундов, пока игрок строит. На показе её нет: там смотрят на корзину. */
+/** Цель висит на цепочках в левом верхнем углу: город под ней не прячется. */
 export function createQuest() {
   const el = h('div', { class: 'quest' })
   let key = '', was = 0
   return {
     el,
-    sync({ lesson, failed }: View) {
-      const on = !!lesson && !failed
-      el.classList.toggle('on', on)
-      if (!on) return
+    sync({ lesson, playing }: View) {
+      // На показе звенья не пересчитываются: табличка остаётся, какой была.
+      if (playing) return
+      el.classList.toggle('on', !!lesson)
+      if (!lesson) return
       const now = JSON.stringify(lesson.goal), done = lesson.goal.items.filter((x) => x.done).length
       if (now === key) return
       key = now

@@ -142,9 +142,6 @@ export class Guide {
       ay = above ? p.y - a / 2 + bite : p.y + hgt + a / 2 - bite; turn = above ? 0 : 180
       y = above ? Math.min(ay - a / 2, corner ? corner.getBoundingClientRect().top : H) - bh - 4 : ay + a / 2 + 4
       x = Math.max(12, Math.min(W - bw - 12, cx - bw / 2))
-      // Под полосой висит цель урока: записка о полосе встаёт ниже неё.
-      const goal = above ? undefined : document.querySelector('.quest.on')?.getBoundingClientRect()
-      if (goal && x < goal.right && x + bw > goal.left) y = Math.max(y, goal.bottom + 6)
     }
     // Рука уже над этим местом: прибавка важнее указателя, который её закрыл бы.
     const tag = w ? undefined : document.querySelector('.try.on')?.getBoundingClientRect(), aimed = !!tag && Math.abs(tag.x + tag.width / 2 - p.x) < a * 2 && Math.abs(tag.y - p.y) < a * 2.5

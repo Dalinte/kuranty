@@ -56,6 +56,16 @@ h1,h2,h3{margin:0;font:400 var(--xl)/1.1 var(--title)}
 .hub{position:relative;z-index:1;width:66%;height:66%;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 38% 30%,#35408f,#141b4d 62%,#0b0f2b);box-shadow:inset 0 .1rem .35rem #000b,0 0 0 .1rem #0006}
 .hub .ic{width:86%;height:86%}
 
+/* Строка значков: число при предмете, между предметами знаки. */
+.glyphs{display:inline-flex;align-items:center;justify-content:center;gap:.28em;font:400 1em/1 var(--title);color:var(--ink);white-space:nowrap}
+.glyphs .ic{width:1.35em;height:1.35em;vertical-align:0}.glyphs>.ic{width:1.55em;height:1.55em;margin:0 -.1em}
+.glyph{display:inline-flex;align-items:center;gap:.08em}.glyph b{font-weight:400}
+.glyphs i{font-style:normal;color:#8a6424}.glyphs .per{font-size:1.25em;margin:0 -.04em}
+.glyphs .toward{width:.8em;height:.95em}
+.glyph-face{width:1.35em;height:1.35em;flex:none}
+.glyph-face .rimmed{fill:#fbf3df;stroke:#a87b2c;stroke-width:3}.glyph-face .on{fill:#e0962a;stroke:#5b3c12;stroke-width:1}.glyph-face .off{fill:#cbb88e;stroke:#8a6f3f;stroke-width:1}
+.glyph-face .way{fill:none;stroke:#1f2a55;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+
 /* Подсказка: эмалевая пластина. Термины лежат рядом на бархатных карточках. */
 .tips{gap:.7rem}
 .tip{max-width:25rem;padding:1rem 1.5rem 1.05rem;color:var(--ink);font-size:var(--m)}

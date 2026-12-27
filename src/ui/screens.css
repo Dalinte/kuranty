@@ -18,6 +18,9 @@
 .gift .traits{justify-content:center;color:#b9c1ea;margin:0}
 .gift-text{margin-top:.25rem;font-size:max(15px,1.4rem);line-height:1.25;color:#f1e8d3}
 .gift .term{color:#ffd27a}
+.gift-name{display:inline-flex;align-items:center;gap:.3em}.gift-name .ic{width:1.3em;height:1.3em}
+/* На бархате знаки светлые, а сама строка крупнее: ради неё карточку и читают. */
+.gift .glyphs{font-size:max(22px,2.5rem);color:#f8efd9}.gift .glyphs i{color:#e3b95f}
 button.gift:hover{transform:translateY(-.8rem);background:radial-gradient(ellipse at 50% 30%,#ffc76644,#ffc76600 70%)}
 button.gift:hover .gift-thing{filter:drop-shadow(0 .8rem .7rem #000b) brightness(1.15)}
 button.gift:active{transform:translateY(-.2rem) scale(.98)}

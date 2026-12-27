@@ -4,6 +4,7 @@ import { onSettings, set } from '../app/settings.ts'
 import type { Level, StandItem } from '../core/types.ts'
 import { svg } from './cog.ts'
 import { h } from './dom.ts'
+import { glyphRow } from './glyph.ts'
 import { gearTip, offerTip } from './info.ts'
 import { buildingDef, coilsText, cost, gearDef, gearEl, guildDef, icon, kick, picture, thumb } from './kit.ts'
 import { hideTip, tip } from './tip.ts'
@@ -101,19 +102,19 @@ export function timeDial(sector: number, sectors: number) {
     svg('path', { d: `M${p(9, a + 180)}L${p(5, a + 90)}L${p(36, a)}L${p(5, a - 90)}Z`, fill: '#1f2a55' }), svg('circle', { r: 5, fill: '#c6973f' }))
 }
 
-interface Shown { id: string; sector: number | null; have: Level | null }
+interface Shown { id: string; sector: number | null; have: Level | null; /** Игрок видит это здание впервые. */ fresh?: boolean }
 function watch(take: () => void, describe: () => ReturnType<typeof offerTip> | null) {
-  const cover = h('img', { class: 'case', alt: '', draggable: 'false' }), inside = h('span', { class: 'inside' }), lid = h('span', { class: 'lid' }), name = h('span', { class: 'plate watch-name' }), up = h('span', { class: 'watch-up' })
-  const el = h('button', { class: 'watch', onclick: take }, cover, lid, inside, up, name)
+  const cover = h('img', { class: 'case', alt: '', draggable: 'false' }), inside = h('span', { class: 'inside' }), lid = h('span', { class: 'lid' }), name = h('span', { class: 'plate watch-name' }), up = h('span', { class: 'watch-up' }), tape = h('span', { class: 'tape' }, 'Новое')
+  const el = h('button', { class: 'watch', onclick: take }, cover, lid, inside, up, name, tape)
   let key = ''
   tip(el, describe)
   return {
     el,
     show(s: Shown | null, sectors: number) {
-      const now = s ? `${s.id}|${s.sector}|${s.have}|${sectors}` : 'пусто'
+      const now = s ? `${s.id}|${s.sector}|${s.have}|${s.fresh}|${sectors}` : 'пусто'
       if (now === key) return
       key = now
-      el.classList.toggle('empty', !s)
+      el.classList.toggle('empty', !s); tape.classList.toggle('none', !s?.fresh)
       if (!s) { inside.replaceChildren(); lid.replaceChildren(); name.replaceChildren('Пусто'); up.replaceChildren(); return }
       const def = buildingDef(s.id)
       cover.src = picture(def.rarity === 'gold' ? 'card-watch' : `card-watch-${def.rarity}`)
@@ -121,7 +122,8 @@ function watch(take: () => void, describe: () => ReturnType<typeof offerTip> | n
       inside.replaceChildren(thumb(s.id))
       lid.replaceChildren(...(s.sector === null ? [] : [timeDial(s.sector, sectors)]))
       name.style.setProperty('--gc', def.guild ? guildDef(def.guild).colors.main : '#3f5fa8')
-      name.replaceChildren(icon(`kind-${def.kind}`), h('span', null, def.name))
+      const does = glyphRow(s.id)
+      name.replaceChildren(h('span', { class: 'watch-title' }, icon(`kind-${def.kind}`), def.name), ...(does ? [does] : []))
       up.replaceChildren(...(s.have && s.have < 3 ? [icon(`level-${s.have + 1}`)] : []))
     },
   }
@@ -159,7 +161,7 @@ export function createTray(game: Game) {
         row.dataset.n = String(list.length)
       }
       const open = v.rules!.builds > s.built && !v.playing && s.phase === 'build'
-      list.forEach((w, i) => { const o = s.offers[i]; w.show(o ? { ...o, have: have(o.id) } : null, sectors); lock(w.el, !o || !open) })
+      list.forEach((w, i) => { const o = s.offers[i]; w.show(o ? { ...o, have: have(o.id), fresh: v.fresh.has(o.id) } : null, sectors); lock(w.el, !o || !open) })
       const pocket = s.setup.open.features.includes('pocket')
       pocketWatch.el.classList.toggle('none', !pocket)
       if (pocket) { pocketWatch.show(s.pocket ? { id: s.pocket, sector: null, have: have(s.pocket) } : null, sectors); lock(pocketWatch.el, !open) }

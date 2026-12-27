@@ -2,10 +2,11 @@
 import type { Game, View } from '../app/contract.ts'
 import type { Choice, HourPlan, Rarity } from '../core/types.ts'
 import { h, num } from './dom.ts'
-import { buildingText, gearText, hourText, signText, traits } from './info.ts'
+import { glyphRow } from './glyph.ts'
+import { buildingText, gearText, hourText, offerTip, signText } from './info.ts'
 import { brass, buildingDef, gearDef, gearEl, hourDef, icon, metalName, rewardDef, signDef, thumb } from './kit.ts'
 import type { Screens } from './screens.ts'
-import { rich, tip } from './tip.ts'
+import { rich, tip, type Tip } from './tip.ts'
 
 const TITLE = { gear: 'Башня дарит шестерню', blueprint: 'Башня дарит чертёж', sign: 'Башня дарит знак', master: 'Башня прислала мастера', fork: 'Какой час будет следующим?' } as const
 const HELD = { blueprint: 'Щёлкни участок, на котором встанет здание', sign: 'Щёлкни сектор, на который ляжет знак', master: 'Щёлкни здание, которому мастер поднимет уровень' } as const
@@ -15,18 +16,18 @@ export function createChoice(game: Game, screens: Screens, hud: HTMLElement) {
   const ribbon = h('div', { class: 'framed ribbon' }), full = h('p', { class: 'choice-note' }, 'На валу нет места. Посмотри город и сними одну шестерню, потом возьми новую.')
   hud.append(ribbon)
 
-  /** Предмет на бархате: сам предмет, имя и что он делает. */
-  const item = (i: number, thing: Node, name: string, sub: Node, text: string) => {
-    const b = h('button', { class: 'gift', style: { '--i': i }, onclick: () => game.choose(i) }, h('span', { class: 'gift-thing' }, thing), h('b', null, name), sub, h('span', { class: 'gift-text' }, rich(text)))
-    tip(b, () => ({ terms: text }))
+  /** Предмет на бархате: сам предмет, имя и что он делает. row: значки вместо текста, тогда текст ждёт в подсказке full. */
+  const item = (i: number, thing: Node, name: Node | string, sub: Node | null, text: string, row?: Node | null, full?: Tip) => {
+    const b = h('button', { class: 'gift', style: { '--i': i }, onclick: () => game.choose(i) }, h('span', { class: 'gift-thing' }, thing), h('b', null, name), sub, h('span', { class: 'gift-text' }, row ?? rich(text)))
+    tip(b, () => (row && full ? full : { terms: text }))
     return b
   }
   const metal = (r: Rarity) => h('div', { class: 'traits' }, h('span', { class: `metal ${r}` }, metalName[r]))
   function gifts(c: Exclude<Choice, { type: 'fork' }>) {
     switch (c.type) {
       case 'gear': return c.options.map((id, i) => item(i, gearEl(id), gearDef(id).name, metal(gearDef(id).rarity), gearText(id)))
-      case 'blueprint': return c.options.map((id, i) => item(i, h('span', { class: 'drawing' }, thumb(id)), buildingDef(id).name, traits(id), buildingText(id, 1)))
-      case 'sign': return c.options.map((id, i) => item(i, icon(`sign-${id}`), signDef(id).name, h('div'), signText(id)))
+      case 'blueprint': return c.options.map((id, i) => item(i, h('span', { class: 'drawing' }, thumb(id)), h('span', { class: 'gift-name' }, icon(`kind-${buildingDef(id).kind}`), buildingDef(id).name), null, buildingText(id, 1), glyphRow(id), offerTip(id)))
+      case 'sign': return c.options.map((id, i) => item(i, icon(`sign-${id}`), signDef(id).name, null, signText(id)))
       case 'master': return [h('div', { class: 'gift master' }, h('span', { class: 'gift-thing' }, icon('reward-master')), h('span', { class: 'gift-text' }, 'Мастер поднимет уровень любого здания в городе. Выбери его на циферблате.'), brass('Выбрать здание', () => game.choose(0)))]
     }
   }

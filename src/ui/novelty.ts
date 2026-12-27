@@ -55,6 +55,18 @@ const scenes: Record<string, () => Actor[]> = {
   special: () => [[image('icons/chest', ''), CHEST, stand(-56, shut)], [icon('hour-cuckoo'), 50, [0.08, -56, -80, 1, 0], [0.24, -56, -16], [0.28, -56, -22], [0.32, -56, -19]], [toward(), 20, ...pop(0.42, 0, 4)], [icon('reward-goldGear'), 76, ...pop(0.54, 56, 2)]],
   steps: () => [[thumb('tower-kitchen'), 84, stand(-58, 0)], [icon('step-1'), 42, [0.1, -10, -50, 1, 0], [0.26, -32, 24], [0.32, -32, 24]], [toward(), 20, ...pop(0.42, 8, 0)], ...[40, 65, 90].map((x, i): Actor => [icon('ruby'), 36, ...pop(0.52 + i * 0.07, x, 0)])],
 }
+/** Чем живёт гильдия: справа от её дома то, что он умеет. */
+const crafts: Record<string, () => [Element, number][]> = {
+  ringers: () => [[icon('chime'), 44], [icon('launch'), 46]], gardeners: () => [[icon('growth'), 28], [icon('growth'), 40], [icon('growth'), 54]],
+  clockmakers: () => [[icon('launch'), 34]], lunatics: () => [[icon('moon-half'), 40], [icon('coin'), 48]], smugglers: () => [[icon('empty'), 44], [icon('basket-full'), 44]],
+  alchemists: () => [[icon('herb'), 40], [icon('gold'), 48]], ghosts: () => [[icon('tool-hammer'), 42], [thumb('ghost'), 50]],
+}
+function guild(id: string, home: Element): Actor[] {
+  const list = crafts[id]?.() ?? [], step = 42, x0 = 58 - ((list.length - 1) * step) / 2
+  // Часовщики крутят саму стрелку: туда, назад и ещё раз.
+  if (id === 'clockmakers') return [[home, 84, stand(-58, 0)], [toward(), 20, ...pop(0.24, -4, 0)], [icon('medallion'), 80, stand(56, 0)], [finger(), 40, [0, 56, 0], [0.3, 56, 0], [0.5, 56, 0, 1, 1, 130], [0.6, 56, 0, 1, 1, 130], [0.74, 56, 0, 1, 1, 40], [0.9, 56, 0, 1, 1, 210]]]
+  return [[home, 84, stand(-58, 0)], [toward(), 20, ...pop(0.24, -4, 0)], ...list.map(([el, wide], i): Actor => [el, wide, ...pop(0.36 + i * 0.16, x0 + i * step, 0)])]
+}
 function at(angle: number): [number, number] { const a = (angle * Math.PI) / 180; return [Math.sin(a) * RING, LOW - Math.cos(a) * RING] }
 /** Указатель: стрелка с этих же часов. */
 const finger = () => image('thumbs/hand-hour', 'finger')
@@ -94,6 +106,6 @@ export function openNovelty(screens: Screens, n: Novelty, where: () => Place | n
       el.animate([{ transform: 'none' }, { transform: 'scale(1.35)', offset: 0.22 }, { transform: `translate(${dx * 0.5}px,${dy * 0.5 - innerHeight * 0.08}px) scale(1.2)`, offset: 0.6 }, { transform: `translate(${dx}px,${dy}px) scale(.8)`, opacity: 1, offset: 0.96 }, { transform: `translate(${dx}px,${dy}px) scale(.7)`, opacity: 0 }], { duration: 760, easing: 'cubic-bezier(.4,0,.5,1)' })
         .finished.finally(() => { el.remove(); done() }).catch(() => {})
     } })
-    perform(stage, (scenes[n.id] ?? (() => [[draw(n.picture), 88, ...pop(0.05, 0, 0)] as Actor]))())
+    perform(stage, n.id.startsWith('guild-') ? guild(n.id.slice(6), draw(n.picture)) : scenes[n.id]?.() ?? [[draw(n.picture), 88, ...pop(0.05, 0, 0)]])
   })
 }
