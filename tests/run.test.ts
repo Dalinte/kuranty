@@ -6,7 +6,7 @@ import { buyWheel, canBuy, finishRun, firstRun, fresh, remember, unlocked } from
 import { strangers } from '../src/core/draw.ts'
 import { rubies } from '../src/core/run.ts'
 import { int, makeRng, pick, type RngState } from '../src/core/rng.ts'
-import type { Basket, Command, Log, RunSetup, RunState } from '../src/core/types.ts'
+import type { Basket, Choice, Command, Log, RunSetup, RunState } from '../src/core/types.ts'
 import { everything, run, setup, shaft, systems, town } from './kit.ts'
 
 const freeze = <T>(x: T): T => { if (x && typeof x === 'object' && !Object.isFrozen(x)) { Object.freeze(x); Object.values(x).forEach(freeze) } return x }
@@ -147,18 +147,18 @@ test('цены: повороты, обновления, шестерни, лиш
   assert.equal(s.coils, 6)
   s = run(s, { type: 'buyGear', item: 0 }, { type: 'dropGear', slot: 0 })
   assert.equal(s.coils, 4)
-  assert.equal(run(s, { type: 'launch' }).coils, 4 + 1 + 3) // виток за ход без стройки и новый ход
+  assert.equal(run(s, { type: 'launch' }).coils, 4 + 1 + core.rules(s).coilsPerTurn) // виток за ход без стройки и новый ход
   assert.equal(run({ ...s, coils: 14 }, { type: 'launch' }).coils, 14)
 })
 
 test('плата, досрочная плата, награда, развилка, новый час', () => {
   const s = core.start(setup()).state
-  assert.equal(s.plan.reward, 'gear')
+  assert.equal(s.plan.reward, 'blueprint')
   const early = run({ ...s, turn: 2, revolution: 2, coins: 25, coils: 9 }, { type: 'payEarly' })
   assert.equal(early.coils, 9 + 12)
-  assert.deepEqual(early.choices.map((c) => c.type), ['gear', 'fork'])
-  const fork = run(early, { type: 'choose', option: 0 })
-  assert.equal(fork.shaft.length, 1)
+  assert.deepEqual(early.choices.map((c) => c.type), ['blueprint', 'fork'])
+  const fork = run(early, { type: 'choose', option: 0, at: { ring: 2, sector: 0 } })
+  assert.equal(fork.rings[2]![0]?.id, (early.choices[0] as Extract<Choice, { type: 'blueprint' }>).options[0])
   assert.equal(refusal(fork, { type: 'choose', option: -1 }), 'badTarget')
   const [easy, hard] = (fork.choices[0] as Extract<RunState['choices'][number], { type: 'fork' }>).options
   assert.deepEqual([easy.rules.length, hard.rules.length], [0, 1])

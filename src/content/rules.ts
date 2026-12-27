@@ -5,7 +5,7 @@ export const base: Rules = {
   turnsPerHour: 3,
   offers: 3,
   builds: 1,
-  coilsPerTurn: 3,
+  coilsPerTurn: 2,
   coilsMax: 10,
   rotateCost: 1,
   freeRotations: 0,

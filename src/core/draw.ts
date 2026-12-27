@@ -104,7 +104,7 @@ export function drawRoad(setup: RunSetup, r: RngState): (HourPlan | null)[] {
     }
     if (!forks) return plan(setup, hour, [], hour % 2 || !has(setup, 'gears') ? 'blueprint' : 'gear')
     // Награды в последнем часу нет, поэтому две обычные створки были бы одинаковыми.
-    return hour === 1 ? plan(setup, 1, [], has(setup, 'gears') ? 'gear' : 'blueprint') : hour === count ? plan(setup, hour, [], null) : null
+    return hour === 1 ? plan(setup, 1, [], 'blueprint') : hour === count ? plan(setup, hour, [], null) : null
   })
 }
 
