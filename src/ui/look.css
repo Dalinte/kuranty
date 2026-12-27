@@ -70,15 +70,19 @@ h1,h2,h3{margin:0;font:400 var(--xl)/1.1 var(--title)}
 .metal::before{content:"";width:.75em;height:.75em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff,var(--mt) 45%,#0006);box-shadow:0 0 0 .08em #0004}
 .copper{--mt:#c07a4b}.silver{--mt:#c9d1da}.gold{--mt:#f2c14e}
 
-/* Обучение: записка часовщика. */
-.hint{max-width:25rem;padding:1.1rem 1.7rem 1.2rem;color:#33260f;box-shadow:0 0 2.2rem #ffc76699,0 .6rem 1.6rem #000a;font-size:max(16px,1.35rem);font-weight:500}
-.hint::after{background:#f4e8cd;border:solid var(--brass);border-width:0 .2rem .2rem 0}
-.hint[data-side=bottom]::after{border-width:.2rem 0 0 .2rem}
-.hint[data-side=none]::after{display:none}
-.hint[data-side=left]::after{left:auto;right:-.6rem;top:50%;margin-top:-.6rem;border-width:.2rem .2rem 0 0}
+/* Обучение: записка часовщика и указатель вместо хвостика. */
+.hint{display:flex;align-items:center;gap:1.3rem;max-width:38rem;padding:.95rem 2rem 1.05rem;color:#33260f;box-shadow:0 0 2.2rem #ffc76699,0 .6rem 1.6rem #000a;font-size:max(18px,1.75rem);line-height:1.18;font-weight:500;text-align:center;text-wrap:balance}
+.hint::after{display:none}
+.pointer{position:fixed;left:0;top:0;z-index:81;width:4.2rem;height:5.4rem;margin:-2.7rem -2.1rem;opacity:0;pointer-events:none;transition:opacity .2s}
+.pointer.on{opacity:1}
+.pointer img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 .3rem .3rem #000b) drop-shadow(0 0 .5rem #ffd87399)}
+/* Постукивает вдоль своей оси, куда бы ни смотрел. */
+.pointer.knock img{animation:knock .7s ease-in-out 5}
+@keyframes knock{50%{translate:0 -1.1rem}}
 .hint-line{position:fixed;left:0;top:0;z-index:70;height:.22rem;margin-top:-.11rem;transform-origin:0 50%;pointer-events:none;opacity:0;background:repeating-linear-gradient(90deg,#ffd873 0 .7rem,#0000 .7rem 1.1rem);filter:drop-shadow(0 0 .3rem #ffc766) drop-shadow(0 .1rem .1rem #000a);transition:opacity .2s}
 .hint-line.on{opacity:1}
-.hint-ok{display:block;margin:.6rem 0 0 auto;padding:.3rem 1.3rem .4rem;color:#33200a;font:400 var(--l)/1.1 var(--title);background:linear-gradient(#f3d58b,#c6973f 55%,#a87b2c);border-radius:.5rem;box-shadow:inset 0 .08rem 0 #fff9,0 .15rem .25rem #0007}
+.hint-ok{flex:none;margin:0 -.5rem 0 0;padding:.3rem 1.3rem .4rem;color:#33200a;font:400 var(--l)/1.1 var(--title);background:linear-gradient(#f3d58b,#c6973f 55%,#a87b2c);border-radius:.5rem;box-shadow:inset 0 .08rem 0 #fff9,0 .15rem .25rem #0007}
 .hint-ok:hover{background:linear-gradient(#ffe6a4,#d6a84c 55%,#b98a35)}
 .hint-ok:active{transform:translateY(.1rem)}
-.spot{--spot:#ffd873;border-radius:1.2rem}
+/* Вокруг предмета только мягкий свет: рамка спорила бы с самим предметом. */
+.spot{scale:1.5;border-radius:0;box-shadow:none;background:radial-gradient(closest-side,#ffd8735c,#ffd87300)}

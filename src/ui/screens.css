@@ -288,9 +288,15 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .news>.ic{width:4.6rem;height:4.6rem}
 .news div>b{display:block;font:400 max(20px,2.1rem)/1.1 var(--title)}
 
+/* ── раунд не собран: та же карточка, на сцене цель и звено, которого не хватило ── */
+.novelty-card.failed{width:47rem;padding-top:2.4rem;padding-bottom:2.2rem}.failed .novelty-pic{width:6.4rem}
+.failed .quest-row{justify-content:center;gap:1rem;padding:.8rem 0;background:none;box-shadow:none}
+.failed .quest-item{width:6.4rem;height:6.4rem}.failed .quest-link .ic{width:4rem;height:4rem}.failed .quest-link .toward{width:2rem;height:2.4rem}
+.failed .quest-row:not(:has(:nth-child(5))) .quest-item{width:9rem;height:9rem}
+
 /* ── новинка: карточка посреди тёмного стола, в ней сценка ── */
 .novelty{display:grid;place-items:center;background:radial-gradient(ellipse at 50% 46%,#0b0f2bb8,#04061aef 72%)}
-.novelty-card{position:relative;isolation:isolate;display:grid;justify-items:center;gap:1.1rem;width:41rem;padding:3.6rem 2.6rem 1.5rem;color:var(--ink);text-align:center;background:linear-gradient(#f3e8cc,#f3e8cc) center/calc(100% - .7rem) calc(100% - .7rem) no-repeat;animation:card .42s cubic-bezier(.25,1.45,.5,1)}
+.novelty-card{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:1.1rem;width:41rem;padding:3.6rem 2.6rem 1.5rem;color:var(--ink);text-align:center;background:linear-gradient(#f3e8cc,#f3e8cc) center/calc(100% - .7rem) calc(100% - .7rem) no-repeat;animation:card .42s cubic-bezier(.25,1.45,.5,1)}
 @keyframes card{0%{scale:.7;opacity:0}}
 .novelty-card .tape{position:absolute;top:-1.5rem}
 .novelty-head{display:flex;align-items:center;gap:1.1rem}

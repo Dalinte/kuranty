@@ -11,6 +11,7 @@ import { createMenu } from './menu.ts'
 import { openPause, openResult } from './pause.ts'
 import { over, pin, pop, rectOf, refusal, seatOf, send } from './fly.ts'
 import { buildingTip, signTip } from './info.ts'
+import { createQuest, openFailed } from './lesson.ts'
 import { createKey, createShaft, createSpring, createStand, createTools, createTray } from './instruments.ts'
 import { chimeText, icon, kick, preload, preloadBench, signed } from './kit.ts'
 import { openNovelty } from './novelty.ts'
@@ -25,7 +26,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   defineTerms(terms)
   const screens = new Screens(root)
   const spring = createSpring(), spend = spring.spend
-  const round = createRound(game), tools = createTools(game, spend), tray = createTray(game), stand = createStand(game, spend), shaft = createShaft(game, spend)
+  const round = createRound(game), quest = createQuest(), tools = createTools(game, spend), tray = createTray(game), stand = createStand(game, spend), shaft = createShaft(game, spend)
   const book = () => openBook(game, screens), pause = () => openPause(game, screens, { book, confirm: (...a) => menu.confirm(...a) })
   /** Ключ после показа отдыхает: лишний щелчок, которым пропускали показ, не должен заводить следующий ход. */
   const REST = 600
@@ -36,6 +37,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     else game.launch()
   }
   const key = createKey(game, { pause, book, wind })
+  round.el.append(quest.el)
   const hud = h('div', { class: 'hud off' }, round.shade, round.el, shaft.el, stand.el, h('div', { class: 'corner bl' }, spring.el, tools.el), tray.el, key.el)
   const choice = createChoice(game, screens, hud)
   const menu = createMenu(game, screens, { heart: () => openHeart(game, screens), book, settings: pause })
@@ -53,7 +55,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     const run = view.run
     hud.classList.toggle('off', !run)
     if (!run || !view.rules) { hover(view); return }
-    for (const part of [round, spring, tools, tray, stand, shaft, key]) part.sync(view)
+    for (const part of [round, quest, spring, tools, tray, stand, shaft, key]) part.sync(view)
     choice.sync(view)
     hover(view)
   }
@@ -82,7 +84,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
       const hidden = p.forecast.hidden, d = p.diff, below = view.hover && view.run?.rings[view.hover.ring]?.[view.hover.sector], up = below && ['build', 'blueprint', 'master'].includes(t!.type) ? below.level + 1 : 0
       label.replaceChildren(...(up ? [icon(`level-${up}`)] : []), h('span', { class: hidden || !d ? 'zero' : d > 0 ? 'up' : 'down' }, hidden ? '?' : d ? signed(d) : '0'), icon('coin'), ...(p.coils > 0 ? [h('span', { class: 'try-cost' }, String(p.coils), icon('coil'))] : []))
     }
-    pin(label, at, t!.type === 'ring' ? 26 : 12)
+    pin(label, at, t!.type === 'ring' ? 26 : 12, seatOf(round.lane))
   }
   /** Здание или знак под свободной рукой рассказывают о себе. */
   function cellTip(view: View) {
@@ -184,9 +186,13 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
       playing = !!view.run
     }
     if (why === 'hover' || why === 'tool' || why === 'chain') { if (why === 'tool' && view.run && !view.playing) { tray.tool(view); tools.sync(view); choice.sync(view) } hover(view); return }
-    if (view.playing && view.run) { hideTip(); hover(view); key.turning(true); tools.sync(view); return }
+    if (!view.failed && failing) { screens.close(failing); failing = null }
+    if (view.playing && view.run) { hideTip(); hover(view); key.turning(true); tools.sync(view); quest.sync(view); return }
     sync(view)
+    // Сначала видно, сколько не хватило на шкале, потом приходит экран.
+    if (view.failed && why === 'state') window.setTimeout(() => { if (game.view.failed && !failing) failing = openFailed(game, screens, game.view) }, settings.calm ? 0 : 900)
   }
+  let failing: HTMLElement | null = null
   game.on(change)
   preload()
 
@@ -240,7 +246,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   /** Рычаг, который сейчас не нужен, спрятан, но место на экране занимает. */
   const lit = (el: Element) => (el.classList.contains('on') ? el : null)
   const anchors: Partial<Record<Anchor, () => Element | null | undefined>> = {
-    offers: () => tray.row, offer1: () => tray.row.children[0], forecast: () => round.live(), key: () => key.key, turns: () => round.turns, goal: () => null, spring: () => spring.el, refresh: () => tools.refresh, demolish: () => tools.hammer, master: () => tools.master, undo: () => tools.undo, speed: () => key.pace, book: () => key.book,
+    offers: () => tray.row, offer1: () => tray.row.children[0], forecast: () => round.live(), key: () => key.key, turns: () => round.turns, goal: () => (quest.el.classList.contains('on') ? quest.el : null), spring: () => spring.el, refresh: () => tools.refresh, demolish: () => tools.hammer, master: () => tools.master, undo: () => tools.undo, speed: () => key.pace, book: () => key.book,
     coins: () => round.goal, early: () => lit(round.early), crank: () => lit(round.crank), chime: () => round.bell, stand: () => stand.el, shaft: () => shaft.el, silver: () => tray.silver(), road: () => round.ahead,
     doors: choice.doors, heart: menu.heart, steps: menu.steps,
   }

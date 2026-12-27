@@ -82,14 +82,10 @@ const draw = (p: Novelty['picture']) => ('icon' in p ? icon(p.icon) : 'building'
 /** Показать новинку. where: куда предмету лететь. Обещание исполняется, когда он долетел. */
 export function openNovelty(screens: Screens, n: Novelty, where: () => Place | null): Promise<void> {
   return new Promise((done) => {
-    const pic = h('span', { class: 'novelty-pic' }, draw(n.picture)), stage = h('div', { class: 'stage' }), born = performance.now()
+    const pic = h('span', { class: 'novelty-pic' }, draw(n.picture)), stage = h('div', { class: 'stage' })
     const close = () => screens.close(node), node = h('div', { class: 'novelty' }, h('div', { class: 'framed novelty-card' }, h('span', { class: 'tape' }, 'Новое'),
       h('div', { class: 'novelty-head' }, pic, h('h2', null, n.title)), h('div', { class: 'velvet novelty-stage' }, stage), h('p', null, rich(n.text)), h('button', { class: 'brass big', 'data-sound': 'reward', onclick: close }, h('span', null, 'Понятно ', h('kbd', null, 'Пробел'))), h('small', null, n.from)))
-    // Пробел, которым пропускали показ, не должен закрыть карточку непрочитанной.
-    const key = (e: KeyboardEvent) => { if (e.code !== 'Space' && e.code !== 'Enter') return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && screens.top === node && performance.now() - born > 500) close() }
-    addEventListener('keydown', key, true)
-    screens.show(node, { onClose: () => {
-      removeEventListener('keydown', key, true)
+    screens.show(node, { enter: close, onClose: () => {
       const from = rectOf(pic), to = where()
       if (!to || settings.calm) { done(); return }
       const el = h('span', { class: 'novelty-pic flying' }, draw(n.picture)), dx = to.x + (to.w ?? 0) / 2 - from.x - from.w! / 2, dy = to.y + (to.h ?? 0) / 2 - from.y - from.h! / 2

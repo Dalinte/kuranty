@@ -1,7 +1,8 @@
 import { h } from './dom.ts'
+import { image, kick } from './kit.ts'
 import { rich, type Place } from './tip.ts'
 
-// Обучение: записка стоит рядом с предметом, о котором говорит, и гаснет, когда игрок сделал нужное.
+// Обучение: короткая записка и указатель, который постукивает по предмету. Гаснут, когда игрок сделал нужное.
 export interface Step {
   /** Уникальное имя: показанные шаги хранятся в профиле и второй раз не приходят. */
   id: string
@@ -18,6 +19,8 @@ export interface Step {
 const READ = 4000
 /** Перерыв между двумя записками: старая успевает погаснуть. */
 const GAP = 260
+/** Указатель стучит сериями: бесконечная анимация не давала бы браузеру отдыхать. */
+const KNOCK = 6000
 
 export class Guide {
   enabled = true
@@ -30,6 +33,8 @@ export class Guide {
   private timer = 0
   private readonly bubble = h('div', { class: 'hint', role: 'status' })
   private readonly ring = h('div', { class: 'spot' })
+  private readonly arrow = h('div', { class: 'pointer' }, image('icons/pointer', ''))
+  private knocked = 0
   private readonly line = h('div', { class: 'hint-line' })
   private readonly seen: Set<string>
   private readonly save: (seen: string[]) => void
@@ -104,47 +109,49 @@ export class Guide {
     this.since = performance.now()
     if (step) {
       this.bubble.replaceChildren(h('p', null, rich(step.text)), ...(step.until && !step.button ? [] : [h('button', { class: 'hint-ok', onclick: () => this.close([step]) }, 'Понятно')]))
-      document.body.append(this.line, this.ring, this.bubble)
+      document.body.append(this.line, this.ring, this.bubble, this.arrow)
+      this.knocked = 0
     } else {
       this.quiet = this.since + GAP
       this.line.classList.remove('on')
     }
     this.bubble.classList.toggle('on', !!step)
     this.ring.classList.toggle('on', !!step)
+    this.arrow.classList.toggle('on', !!step)
   }
   private put(p: Place) {
-    const top = p.y, w = p.w ?? 0, hgt = p.h ?? 0, bw = this.bubble.offsetWidth, bh = this.bubble.offsetHeight, W = innerWidth, H = innerHeight
-    let x: number, y: number
-    this.line.classList.toggle('on', !w)
-    const gap = 26
-    if (w && p.x + w / 2 < W * 0.2 && p.y + hgt < H * 0.5) {
-      // Счётчик, рычаг и вал стоят друг под другом: записка ложится ниже всех, на пустое сукно.
-      x = 12; y = Math.max(p.y + hgt + gap, H * 0.36)
-      this.bubble.dataset.side = 'bottom'
-      this.bubble.style.setProperty('--tail', `${Math.max(24, Math.min(bw - 24, p.x + w / 2 - x))}px`)
-    } else if (w && hgt > H * 0.4) {
-      // Створки занимают полэкрана: записка стоит слева от них и не закрывает вопрос над ними.
-      x = Math.max(12, p.x - bw - gap); y = p.y + hgt / 2 - bh / 2
-      this.bubble.dataset.side = 'left'
-    } else if (w) {
-      // Над ключом, скоростью и справочником висит прогноз, над молотком и мастером другие инструменты: записка поднимается выше соседей.
-      const cx = p.x + w / 2, low = p.y + hgt / 2 > H * 0.8, board = low && (cx > W * 0.75 ? document.querySelector('.forecast:not(.veiled)') : cx < W * 0.25 ? document.querySelector('.corner.bl') : null)
-      if (board) p = { ...p, y: board.getBoundingClientRect().top, h: 0 }
-      const above = p.y - bh - gap > 8
-      // У левого края записка растёт к середине экрана и не закрывает соседние приборы.
-      x = Math.max(12, p.x + w / 2 < W * 0.4 ? p.x : 0, Math.min(W - bw - 12, p.x + w / 2 - bw / 2)); y = above ? p.y - bh - gap : Math.min(H - bh - 12, p.y + hgt + gap)
-      this.bubble.dataset.side = above ? 'top' : 'bottom'
-      this.bubble.style.setProperty('--tail', `${Math.max(24, Math.min(bw - 24, p.x + w / 2 - x))}px`)
-    } else {
-      // Точка на циферблате: записка лежит на поле сбоку и не закрывает город, к участку от неё идёт линия.
+    const w = p.w ?? 0, hgt = p.h ?? 0, cx = p.x + w / 2, cy = p.y + hgt / 2, bw = this.bubble.offsetWidth, bh = this.bubble.offsetHeight, a = this.arrow.offsetHeight, W = innerWidth, H = innerHeight
+    /** Остриё заходит на край предмета. */
+    const bite = Math.min(a * 0.35, hgt * 0.16)
+    let x: number, y: number, ax = cx, ay: number, turn = 0
+    if (!w) {
+      // Точка на циферблате: записка лежит на поле сбоку и не закрывает город, к указателю от неё идёт линия.
       const full = !!document.querySelector('.stand:not(.none)'), right = p.x > W / 2 && !full
-      x = right ? W - bw - 12 : 12; y = Math.max(H * (full ? 0.44 : 0.31), Math.min(H * (right ? 0.66 : 0.75) - bh, p.y - bh / 2))
-      const fx = right ? x : x + bw, fy = y + bh / 2, dx = p.x - fx, dy = p.y - fy
-      this.bubble.dataset.side = 'none'
+      ay = p.y - a * 0.62
+      x = right ? W - bw - 12 : 12; y = Math.max(H * (full ? 0.5 : 0.31), Math.min(H * (right ? 0.66 : 0.72) - bh, ay - bh / 2))
+      const fx = right ? x : x + bw, fy = y + bh / 2, dx = ax - fx, dy = ay - fy
       this.line.style.transform = `translate(${fx}px, ${fy}px) rotate(${Math.atan2(dy, dx)}rad)`
-      this.line.style.width = `${Math.max(0, Math.hypot(dx, dy) - 12)}px`
+      this.line.style.width = `${Math.max(0, Math.hypot(dx, dy) - a * 0.6)}px`
+    } else if (hgt > H * 0.4) {
+      // Створки занимают полэкрана: записка стоит слева от них и не закрывает вопрос над ними.
+      ax = p.x - a / 2 + bite * 0.4; ay = cy; turn = -90
+      x = Math.max(12, ax - a / 2 - bw - 4); y = cy - bh / 2
+    } else {
+      // Предметы нижней половины объясняем сверху, верхней снизу. В левом нижнем углу инструменты стоят в два ряда: записка поднимается выше обоих.
+      const above = cy > H * 0.5, corner = above && cx < W * 0.25 ? document.querySelector('.corner.bl') : null
+      ay = above ? p.y - a / 2 + bite : p.y + hgt + a / 2 - bite; turn = above ? 0 : 180
+      y = above ? Math.min(ay - a / 2, corner ? corner.getBoundingClientRect().top : H) - bh - 4 : ay + a / 2 + 4
+      x = Math.max(12, Math.min(W - bw - 12, cx - bw / 2))
+      // Под полосой висит цель урока: записка о полосе встаёт ниже неё.
+      const goal = above ? undefined : document.querySelector('.quest.on')?.getBoundingClientRect()
+      if (goal && x < goal.right && x + bw > goal.left) y = Math.max(y, goal.bottom + 6)
     }
+    // Рука уже над этим местом: прибавка важнее указателя, который её закрыл бы.
+    const tag = w ? undefined : document.querySelector('.try.on')?.getBoundingClientRect(), aimed = !!tag && Math.abs(tag.x + tag.width / 2 - p.x) < a * 2 && Math.abs(tag.y - p.y) < a * 2.5
+    this.arrow.classList.toggle('on', !aimed); this.line.classList.toggle('on', !w && !aimed)
     this.bubble.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`
-    Object.assign(this.ring.style, { left: `${p.x - 8}px`, top: `${top - 8}px`, width: `${w + 16}px`, height: `${hgt + 16}px` })
+    this.arrow.style.transform = `translate(${ax.toFixed(1)}px, ${ay.toFixed(1)}px) rotate(${turn}deg)`
+    Object.assign(this.ring.style, { left: `${p.x}px`, top: `${p.y}px`, width: `${w}px`, height: `${hgt}px` })
+    if (performance.now() - this.knocked > KNOCK) { this.knocked = performance.now(); kick(this.arrow, 'knock') }
   }
 }

@@ -26,7 +26,7 @@ export function createRound(game: Game) {
   const gain = h('span', { class: 'gain' }), early = h('button', { class: 'early', onclick: () => game.payEarly() }, icon('tool-pay'), h('span', { class: 'early-text' }, h('b', null, 'Заплатить сразу'), gain))
   // Тот же рычаг наоборот: монет не хватит, и витки уходят в звон последнего хода.
   const push = h('span', { class: 'gain' }), crank = h('button', { class: 'early crank', onclick: () => game.crank() }, icon('reward-spring'), h('span', { class: 'early-text' }, h('b', null, 'Подкрутить пружину'), push))
-  const el = h('div', { class: 'rounds' }, h('div', { class: 'velvet lane' }, past, now, ahead), bell, early, crank)
+  const lane = h('div', { class: 'velvet lane' }, past, now, ahead), el = h('div', { class: 'rounds' }, lane, bell, early, crank)
 
   /** Что стоит на полосе. earned: сколько уже упало в место нынешнего хода. */
   let slots: HTMLElement[] = [], key = '', at = 0, coins = 0, payment = 1, earned = 0, last = false, plan: Forecast | null = null, left = 0, foggy = false
@@ -39,7 +39,7 @@ export function createRound(game: Game) {
 
   /** Место хода. Сыгранный показывает, сколько принёс, нынешний считает, в будущем ждёт ключ. */
   function slot(i: number, taken: readonly number[]) {
-    const done = i < taken.length, s = h('span', { class: `turn ${done ? 'done' : i === taken.length ? 'live' : 'wait'}` }, h('b'), !done && image('key', 'turn-key'))
+    const done = i < taken.length, s = h('span', { class: `turn ${done ? 'done' : i === at ? 'live' : 'wait'}` }, h('b'), !done && image('key', 'turn-key'))
     if (done) digits(s, taken[i]!)
     tip(s, () => i === at && !done
       ? { title: 'Этот ход', text: plan?.hidden ? 'Туман скрывает прогноз.' : `${plan ? 'Принесёт' : 'Уже принёс'} ${coinsText(plan?.coins ?? earned)}.`, body: () => { const { wasted = {} } = plan ?? {}; return h('div', { class: 'facts' }, !plan?.hidden && Object.values(wasted).some(Boolean) ? ['Пропадёт', goodsRow(wasted)] : []) }, foot: 'Зажми Tab, и увидишь порядок зданий и путь товара' }
@@ -80,11 +80,13 @@ export function createRound(game: Game) {
     const run = v.run!, r = v.rules!, open = run.phase === 'build' ? Math.max(1, r.turnsPerHour - run.turn + 1) : Math.max(0, r.turnsPerHour - run.taken.length)
     // Награда выбирается уже после платы: сундук полон, хотя в башне снова ноль.
     const paid = run.phase === 'choice' && run.stats.hoursPaid >= run.hour
-    payment = run.plan.payment; coins = paid ? payment : run.coins; earned = 0; last = open <= 1; left = open; at = run.taken.length; plan = v.forecast
+    payment = run.plan.payment; coins = paid ? payment : run.coins; earned = 0; last = open <= 1; left = open
+    // После платы и после провала нынешнего хода нет.
+    at = run.phase === 'build' ? run.taken.length : -1
     const k = JSON.stringify([run.hour, run.phase, run.taken, open, run.plan, run.road])
     if (k !== key) {
       key = k
-      slots = Array.from({ length: at + open }, (_, i) => slot(i, run.taken))
+      slots = Array.from({ length: run.taken.length + open }, (_, i) => slot(i, run.taken))
       turns.replaceChildren(...slots.flatMap((s, i) => (i ? [h('i', { class: 'plus' }, '+'), s] : [s])))
       write(pay, num(payment))
       row(v)
@@ -102,8 +104,10 @@ export function createRound(game: Game) {
   }
   /** Прогноз хода ложится полосатым в место хода и на шкалу. base: прогноз без примерки, с ним сравниваем. */
   function forecast(f: Forecast | null, base: Forecast | null) {
+    const s = live()
+    if (!s) f = null
     plan = f
-    const s = live(), d = f && base && !f.hidden ? f.coins - base.coins : 0
+    const d = f && base && !f.hidden ? f.coins - base.coins : 0
     if (s && !s.classList.contains('done')) { digits(s, f?.hidden ? '?' : f?.coins ?? earned); s.classList.toggle('up', d > 0); s.classList.toggle('down', d < 0) }
     if (f) { value.textContent = f.hidden ? '?' : chimeText(f.chime); bell.classList.toggle('loud', f.hidden || f.chime > 1.001) }
     paint()
@@ -147,7 +151,7 @@ export function createRound(game: Game) {
   }
 
   return {
-    el, shade, bell, early, crank, turns, goal, ahead,
+    el, lane, shade, bell, early, crank, turns, goal, ahead,
     /** Место нынешнего хода: сюда падают монеты и сюда же смотрит записка о прогнозе. */
     live, sync, forecast, chime, open,
     /** Новый раунд ещё стоит посреди экрана: остальное ждёт, пока он сядет в лоток. */

@@ -58,10 +58,11 @@ export function send(sign: string, from: Place | null, to: Place, count: number,
   }
 }
 
-/** Ставит метку над точкой и не даёт ей вылезти за окно. */
-export function pin(el: HTMLElement, p: Place, gap = 10) {
+/** Ставит метку над точкой и не даёт ей вылезти за окно. roof: предмет наверху, на который метка не ложится. */
+export function pin(el: HTMLElement, p: Place, gap = 10, roof?: Place) {
   const w = el.offsetWidth, hgt = el.offsetHeight
-  const x = Math.max(6, Math.min(innerWidth - w - 6, p.x + (p.w ?? 0) / 2 - w / 2)), up = p.y - hgt - gap, y = up < 6 ? p.y + (p.h ?? 0) + gap : up
+  const x = Math.max(6, Math.min(innerWidth - w - 6, p.x + (p.w ?? 0) / 2 - w / 2)), up = p.y - hgt - gap
+  const y = roof && x < roof.x + roof.w! && x + w > roof.x ? Math.max(up, roof.y + roof.h! + 4) : up < 6 ? p.y + (p.h ?? 0) + gap : up
   el.style.transform = `translate(${Math.round(x)}px,${Math.round(y)}px)`
 }
 

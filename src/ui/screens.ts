@@ -1,7 +1,7 @@
 import { hideTip } from './tip.ts'
 
 // Экраны лежат стопкой: сверху открытый, под ним игра. Esc закрывает верхний, фокус возвращается туда, откуда пришли.
-interface Entry { el: HTMLElement; back: Element | null; closable: boolean; onClose?: () => void }
+interface Entry { el: HTMLElement; back: Element | null; closable: boolean; onClose?: () => void; enter?: () => void; born: number }
 
 export class Screens {
   private readonly stack: Entry[] = []
@@ -14,6 +14,13 @@ export class Screens {
   constructor(root: HTMLElement) {
     this.root = root
     addEventListener('keydown', (e) => {
+      const top = this.stack.at(-1)
+      if (!top?.enter || (e.code !== 'Space' && e.code !== 'Enter')) return
+      e.preventDefault(); e.stopImmediatePropagation()
+      // Пробел, которым пропускали показ, не должен закрыть экран непрочитанным.
+      if (!e.repeat && performance.now() - top.born > 500) top.enter()
+    }, true)
+    addEventListener('keydown', (e) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return
       const top = this.stack.at(-1)
       if (top?.closable) this.close()
@@ -23,10 +30,11 @@ export class Screens {
   get open() { return this.stack.length > 0 }
   get top() { return this.stack.at(-1)?.el ?? null }
 
-  show(el: HTMLElement, o: { closable?: boolean; onClose?: () => void } = {}) {
+  /** enter: главная кнопка экрана, её нажимают и пробелом. */
+  show(el: HTMLElement, o: { closable?: boolean; onClose?: () => void; enter?: () => void } = {}) {
     hideTip()
     this.stack.at(-1)?.el.setAttribute('inert', '')
-    this.stack.push({ el, back: document.activeElement, closable: o.closable ?? true, onClose: o.onClose })
+    this.stack.push({ el, back: document.activeElement, closable: o.closable ?? true, onClose: o.onClose, enter: o.enter, born: performance.now() })
     this.onChange()
     el.classList.add('screen')
     el.setAttribute('role', 'dialog')

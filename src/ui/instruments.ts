@@ -295,7 +295,7 @@ export function createKey(game: Game, open: { pause(): void; book(): void; wind(
       if (!on) requestAnimationFrame(() => requestAnimationFrame(() => { if (!key.classList.contains('turning')) wings.style.transition = '' }))
     },
     turned(angle: number) { if (key.classList.contains('turning')) wings.style.setProperty('--turn', `${((angle * 4.76) % (Math.PI * 2)).toFixed(3)}rad`) },
-    /** Строить больше нечего: ключ зовёт к себе. */
-    sync(v: View) { key.classList.toggle('ready', !v.playing && v.run!.phase === 'build' && v.run!.built >= v.rules!.builds); this.turning(v.playing) },
+    /** Строить больше нечего: ключ зовёт к себе. На первом экране урока лишнего нет, даже паузы: её открывает Esc. */
+    sync(v: View) { pause.classList.toggle('none', !!v.run!.setup.script && v.run!.revolution < 2); key.classList.toggle('ready', !v.playing && v.run!.phase === 'build' && v.run!.built >= v.rules!.builds); this.turning(v.playing) },
   }
 }

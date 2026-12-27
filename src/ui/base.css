@@ -35,6 +35,5 @@ p{margin:0}
 .hint[data-side=top]::after{bottom:-.5rem}.hint[data-side=bottom]::after{top:-.5rem}
 .hint-ok{margin-top:.6rem;padding:.35rem 1rem;border-radius:.5rem;background:#0002;font-weight:700}.hint-ok:hover{background:#0003}
 .spot{position:fixed;z-index:70;border-radius:.9rem;pointer-events:none;opacity:0;transition:opacity .2s;box-shadow:0 0 0 .2rem var(--spot,#ffd76a),0 0 1.6rem var(--spot,#ffd76a)}
-.spot.on{opacity:1;animation:spot 1.4s ease-in-out 3}
-@keyframes spot{50%{opacity:.55}}
+.spot.on{opacity:1}
 .screen{position:fixed;inset:0;z-index:50;opacity:0;transition:opacity .24s}.screen.on{opacity:1}
