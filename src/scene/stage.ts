@@ -14,7 +14,13 @@ export interface StageOptions {
 
 export type Task = (dt: number, time: number) => boolean | void | 'still'
 /** Последний проход кадра: берёт сцену с яркостью больше единицы и рисует её на холст. */
-export interface Finish { setSize(w: number, h: number): void; render(renderer: THREE.WebGLRenderer, from: THREE.WebGLRenderTarget): void }
+export interface Finish {
+  /** Часть прохода осталась от прошлого кадра. */
+  readonly late: boolean
+  setSize(w: number, h: number): void
+  /** hurry: кадр и так тяжёлый, размытое можно взять из прошлого. */
+  render(renderer: THREE.WebGLRenderer, from: THREE.WebGLRenderTarget, hurry?: boolean): void
+}
 
 /**
  * Рендер, свет, размер окна и цикл кадров.
@@ -92,13 +98,18 @@ export class Stage {
 
   /** Рисовать кадр через последний проход: ореол, цвет, виньетка. */
   finishWith(f: Finish) { this.finish = f; this.resize() }
-  renderNow() {
-    const { renderer, finish, buffer } = this
+  /** flow: кадры идут подряд. Тогда в кадре, где считается тень, ореол берётся из прошлого: тяжёлая работа делится между кадрами. */
+  renderNow(flow = false) {
+    const { renderer, finish, buffer } = this, hurry = flow && renderer.shadowMap.needsUpdate
     this.dirty = false
     if (!finish) { renderer.render(this.scene, this.camera); return }
     renderer.setRenderTarget(buffer); renderer.render(this.scene, this.camera); renderer.setRenderTarget(null)
-    finish.render(renderer, buffer)
+    this.hasten()
+    finish.render(renderer, buffer, hurry)
   }
+
+  /** Отдать видеокарте то, что уже готово: она начнёт, пока процессор готовит остальное. */
+  hasten() { this.renderer.getContext().flush() }
 
   private resize() {
     const w = this.canvas.clientWidth || innerWidth, h = this.canvas.clientHeight || innerHeight
@@ -128,6 +139,8 @@ export class Stage {
     this.sharp *= 0.82; this.seen = 0; this.slow = 16
     this.resize()
   }
+  /** Рисовался ли прошлый кадр. */
+  private drew = false
   /** Один шаг времени. Проверки ставят speed = 0 и шагают сами, поэтому снимок не зависит от скорости машины. */
   step(dt: number) {
     // На паузе время стоит, и рисовать нечего.
@@ -135,6 +148,10 @@ export class Stage {
       this.time += dt
       for (const task of [...this.tasks]) { const r = task(dt, this.time); if (r === false) this.tasks.delete(task); if (r !== 'still') this.dirty = true }
     }
-    if (this.dirty) this.renderNow()
+    const flow = this.drew
+    this.drew = this.dirty
+    if (this.dirty) this.renderNow(flow)
+    // Движение кончилось на таком кадре: ореол догоняет сцену.
+    else if (this.finish?.late) this.renderNow()
   }
 }

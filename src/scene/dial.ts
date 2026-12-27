@@ -38,6 +38,8 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
   stage.scene.add(world)
   // Места всех узлов и камера к этому времени уже посчитаны.
   stage.scene.onBeforeRender = (renderer, scene, camera) => { if (cast && world.visible) { clock.backdrop.draw(renderer, scene, camera); crowd.gather(cast.city.houses.values(), cast.tower.node) } }
+  // Тень и дома готовы первыми, видеокарта может за них браться.
+  crowd.mesh.onAfterRender = () => stage.hasten()
   stage.canvas.addEventListener('webglcontextrestored', () => { clock.backdrop.forget(); stage.invalidate() })
   let cast: Cast | null = null, play: Play | null = null, probe: Probe | null = null, key = '', seed = '', gardens = false
 
