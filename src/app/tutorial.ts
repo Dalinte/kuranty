@@ -137,7 +137,10 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
   let turn = 0
   function look(view: View) {
     const { run } = view
-    if (view.playing || introduce(view)) return
+    if (view.playing) return
+    // Сперва прячем то, чего игрок ещё не знает: иначе оно видно под карточкой новинки.
+    if (run) veil(run)
+    if (introduce(view)) return
     if (!run || run.phase === 'won' || run.phase === 'lost') {
       if (!run) turn = 0
       guide.forget()

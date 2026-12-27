@@ -118,7 +118,8 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
         cast!.signs.draw(fx, mood)
         table.draw(fx)
       },
-      () => { if (!probe!.dim) city.growths(fx, gardens) },
+      // В уроке о росте ещё не рассказано, и число на поле было бы загадкой.
+      () => { if (!probe!.dim && !game.view.run?.setup.script) city.growths(fx, gardens) },
       () => probe!.draw(),
       () => { hand.draw(fx); cast!.load.draw(fx) },
       // Под цепочкой и пока награда ищет своё место, таблички не мешают целиться. Потом они вернутся.

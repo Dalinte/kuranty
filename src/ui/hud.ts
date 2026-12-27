@@ -146,7 +146,8 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
         if ('player' in e.source) spring.coils(e.total)
         else { const at = placeOf(e.source), n = e.total; pop('+' + e.amount, at, 'coil', 'coil'); send('coil', at, seatOf(spring.el), 1, () => spring.coils(n)) }
         break
-      case 'grow': if (!quiet) { wink(e.source); pop('+' + e.amount, dial.place({ building: e.uid }), 'growth', 'growth') } break
+      // В уроке о росте ещё не рассказано.
+      case 'grow': if (!quiet && !game.view.run?.setup.script) { wink(e.source); pop('+' + e.amount, dial.place({ building: e.uid }), 'growth', 'growth') } break
       case 'react': if (!quiet) wink(e.source); break
       // Только что поставленное здание не рассказывает о себе, пока мышь не ушла с участка.
       case 'built': case 'leveled': muted = game.view.hover; break
