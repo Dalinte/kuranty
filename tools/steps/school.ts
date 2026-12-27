@@ -35,5 +35,10 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     console.log(`    ход принёс ${hope}, в сундуке ${await get<number>('v.run.coins')} из ${await get<number>('v.run.plan.payment')}, раунд ${await get<number>('v.run.hour')}, ${await get<string>('v.run.phase')}`)
   }
   await shot(`${name}-end`)
+  // Победа ведёт дальше: одна кнопка, и сразу следующий уровень.
+  if (await get(`v.run && v.run.phase === 'won'`)) {
+    await wait(1200); await shot(`${name}-won`); await page.getByRole('button', { name: 'Дальше' }).click(); await wait(2600)
+    console.log('дальше:', await get(`v.run ? v.run.setup.tower + ', придёт ' + (v.run.setup.open.later ?? []).map((l) => l.hour + ' ' + l.system).join(', ') : 'забег не начался'`)); await shot(`${name}-next`)
+  }
   console.log('провал:', await get('v.failed && v.failed.again'), ' победа:', await get(`v.run && v.run.phase === 'won'`), ' открылось:', await get('v.profile.systems.join()'))
 }
