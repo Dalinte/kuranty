@@ -1,10 +1,10 @@
 import type { HourRuleDef } from '../core/types.ts'
 
 const second: readonly HourRuleDef[] = [
-  // Поверни кольца заранее, пока дёшево.
+  // Единственный раунд, где бонусов нет: строй город, который справится без них.
   { id: 'ice', name: 'Гололёд',
-    text: 'Поворот кольца стоит 3 [[виток|витка]].',
-    mods: { rotateCost: { set: 3 }, payFactor: { times: 1.1 } } },
+    text: 'Арка замёрзла: город до конца раунда не повернуть.',
+    mods: { spins: { set: 0 }, payFactor: { times: 0.6 } } },
   // Копи витки до этого часа.
   { id: 'miser', name: 'Скупой мастер',
     text: 'Каждый ход приносит только 1 [[виток]].',
@@ -22,7 +22,7 @@ export const hourRules: readonly HourRuleDef[] = [
   { id: 'cuckoo', name: 'Кукушка',
     text: 'Прячет одно случайное здание до конца раунда.',
     effects: [{ when: 'hour', to: { area: 'all', order: 'random', take: 1 }, do: { type: 'hide' } }] },
-  // Поверни кольца так, чтобы на пропуск пришлись слабые.
+  // Ставь на пропуск слабых.
   { id: 'lagging', name: 'Отстающие часы',
     text: 'Стрелка проходит мимо каждого четвёртого сектора.',
     mods: { skipEvery: { set: 4 }, payFactor: { times: 0.75 } } },
@@ -30,11 +30,10 @@ export const hourRules: readonly HourRuleDef[] = [
   { id: 'fog', name: 'Туман',
     text: 'Туман скрывает прогноз хода.',
     mods: { noForecast: { set: 1 } } },
-  // Держи витки или строй город, которому всё равно.
+  // Крути каждый ход: копить бонусы к концу раунда больше незачем.
   { id: 'gust', name: 'Сквозняк',
-    text: 'После каждого хода все кольца поворачиваются на один сектор вперёд.',
-    effects: [{ when: 'noon', do: { type: 'rotate', by: 1 } }],
-    mods: { payFactor: { times: 0.85 } } },
+    text: 'Задувает бонусы арки в конце каждого хода.',
+    mods: { brief: { set: 1 }, payFactor: { times: 0.8 } } },
   // Нужны монеты, а не только множитель.
   { id: 'hush', name: 'Тишина',
     text: '[[звон|Звон]] прибавляется вдвое медленнее.',

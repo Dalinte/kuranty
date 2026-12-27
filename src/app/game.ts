@@ -1,6 +1,6 @@
 // Управление игрой: рука игрока, отмена, показ, сохранение, профиль. Правила считает ядро, картинку рисуют другие.
 import type { Anchor, BuildingId, Cell, Command, Core, GameEvent, Log, Preview, Profile, Refusal, RunSetup, RunState, SignId, System, TowerId, WheelId } from '../core/types.ts'
-import type { Change, Game, RunChoice, Tool, UiSound, View } from './contract.ts'
+import type { Aim, Change, Game, RunChoice, Tool, UiSound, View } from './contract.ts'
 import { lessonOf, whyLost } from './lesson.ts'
 import type { Slot } from './save.ts'
 
@@ -43,7 +43,8 @@ export interface Deps {
 
 const same = (a: Cell | null, b: Cell | null) => a === b || (!!a && !!b && a.ring === b.ring && a.sector === b.sector)
 const key = (c: Cell) => c.ring * 100 + c.sector
-const SOUNDS: Partial<Record<Command['type'], UiSound>> = { rotate: 'ringClick', refresh: 'refresh', demolish: 'demolish', buyGear: 'gear', dropGear: 'gearDrop', moveGear: 'gearDrop', stash: 'drop', payEarly: 'paid', crank: 'coils' }
+const sameAim = (a: Aim | null, b: Aim | null) => a === b || (!!a && !!b && a.sector === b.sector && a.side === b.side)
+const SOUNDS: Partial<Record<Command['type'], UiSound>> = { spin: 'spin', refresh: 'refresh', demolish: 'demolish', buyGear: 'gear', dropGear: 'gearDrop', moveGear: 'gearDrop', stash: 'drop', payEarly: 'paid', crank: 'coils' }
 
 /**
  * hints: сохранить показанные подсказки. skipLessons: игрок отказался от обучения, все системы открыты сразу.
@@ -59,7 +60,7 @@ export function createGame(d: Deps): GameHost {
   /** Примерка каждого участка для того, что в руке: считается один раз, наведение только достаёт готовое. */
   let tries = new Map<number, Preview>()
   let saved = slots.run.load()
-  /** Что было в руке до того, как взялись за кольцо: здание остаётся в руке. */
+  /** Что было в руке до того, как взялись за город: здание остаётся в руке. */
   let held: Tool | null = null
   let locked: ReadonlySet<Anchor> = new Set()
   /** Кого игрок знал к началу этого хода: остальные приходят с лентой «Новое». */
@@ -70,7 +71,7 @@ export function createGame(d: Deps): GameHost {
   let given = false
 
   const view: View = {
-    run: null, rules: null, forecast: null, tool: null, hover: null, hoverRing: null, allowed: [], good: [], preview: null,
+    run: null, rules: null, forecast: null, tool: null, hover: null, aim: null, stops: [], allowed: [], good: [], preview: null,
     eyed: null, playing: false, chain: false, canUndo: false, canPayEarly: false, choice: null, lesson: null, failed: null, fresh: new Set(), next: 'kitchen', profile: profiles.adopt(slots.profile.load() ?? profiles.fresh()),
   }
   view.next = profiles.nextTower(view.profile)
@@ -116,14 +117,16 @@ export function createGame(d: Deps): GameHost {
       case 'blueprint': return { type: 'choose', option: tool.option, at }
       case 'master': return view.choice ? { type: 'choose', option: 0, at } : { type: 'hire', at }
       case 'sign': return { type: 'choose', option: tool.option, sector: at.sector }
-      case 'ring': return null
+      case 'city': return null
     }
   }
   function retry() {
     tries = new Map()
     const run = view.run, tool = view.tool
     view.allowed = view.good = []
-    if (run && tool && tool.type !== 'ring') {
+    view.stops = ways().map(({ try: _, ...x }) => x)
+    if (tool?.type !== 'city') view.aim = null
+    if (run && tool && tool.type !== 'city') {
       const ok: Cell[] = []
       for (const at of cells(run)) {
         const c = command(tool, at)!, p = core.preview(run, [c])
@@ -141,8 +144,9 @@ export function createGame(d: Deps): GameHost {
     return good.length * 3 <= ok.length ? good : []
   }
   function look() {
-    if (view.tool?.type === 'ring') return
-    view.preview = view.hover ? tries.get(key(view.hover)) ?? null : null
+    // Со свободной рукой примеряют поворот, с занятой постройку.
+    const free = !view.tool || view.tool.type === 'city'
+    view.preview = free ? ways().find((x) => sameAim(x, view.aim))?.try ?? null : view.hover ? tries.get(key(view.hover)) ?? null : null
   }
 
   /** В уроке каждое здание чему-то учит: без него ключ не заводится. */
@@ -165,27 +169,35 @@ export function createGame(d: Deps): GameHost {
     return true
   }
 
-  /** Кольцо в руке, повёрнутое на steps секторов: примерка показывает новый доход. */
-  function turn(ring: number, steps: number) {
-    const s = view.run, was = view.tool
-    if (!s || view.playing || s.phase !== 'build' || locked.has('ring')) return
-    if (was?.type === 'ring' && was.ring === ring && was.steps === steps) return
-    if (was?.type !== 'ring') held = was
-    view.tool = { type: 'ring', ring, steps }
+  /** Кого можно остановить под аркой и что это даст. Считаем один раз на город, наведение и перетаскивание достают готовое. */
+  let turns: { run: RunState; list: (Aim & { diff: number | null; try: Preview })[] } | null = null
+  function ways() {
+    const s = view.run
+    if (!s?.arch || view.playing || s.phase !== 'build' || locked.has('arch')) return []
+    if (turns?.run !== s) turns = { run: s, list: core.stops(s).map((a) => { const p = core.preview(s, [{ type: 'spin', ...a }]); return { ...a, diff: p.ok && !p.forecast.hidden ? p.diff : null, try: p } }) }
+    return turns.list
+  }
+  /** Город подтянули к арке: на экране то, что выйдет, если отпустить сейчас. */
+  function pull(aim: Aim | null) {
+    const was = view.tool
+    if (view.playing || view.run?.phase !== 'build' || (was?.type === 'city' && sameAim(was.aim, aim))) return
+    if (was?.type !== 'city') held = was
+    view.tool = { type: 'city', aim }
+    view.aim = aim
     view.allowed = []
-    view.preview = steps ? core.preview(s, turns(ring, steps)) : null
-    d.sound(view.preview && !view.preview.ok ? 'ringStuck' : 'ringClick')
+    look()
+    d.sound(aim ? 'ringClick' : 'ringStuck')
     tell('tool')
   }
-  /** Поворот клавишей показывает то же, что перетаскивание: кольцо уехало, прибавки видны, а ход засчитан чуть позже. */
+  /** Поворот клавишей показывает то же, что перетаскивание: город уехал, прибавки видны, а ход засчитан чуть позже. */
   const SETTLE = 700
   let turning: ReturnType<Deps['later']> | undefined
-  /** Рука занялась другим: кольцо встаёт на место сразу. */
+  /** Рука занялась другим: город встаёт на место сразу. */
   function settle() {
     if (!turning) return
     clearTimeout(turning)
     turning = undefined
-    game.releaseRing()
+    game.releaseCity()
   }
 
   function hold(tool: Tool | null) { view.tool = tool; retry(); tell('tool') }
@@ -203,7 +215,7 @@ export function createGame(d: Deps): GameHost {
 
   /** Команда стройки: события сразу уходят на экран. */
   function act(c: Command, sound = SOUNDS[c.type]): boolean {
-    if (c.type !== 'rotate') settle()
+    if (c.type !== 'spin') settle()
     if (!view.run || view.playing) return false
     const r = core.apply(view.run, c)
     if (!r.ok) { d.refuse(r.why); d.sound('refuse'); return false }
@@ -214,7 +226,7 @@ export function createGame(d: Deps): GameHost {
     const leveled = r.log.events.some((e) => e.type === 'leveled' && 'player' in e.source)
     const s = c.type === 'build' ? (leveled ? 'levelUp' : 'place') : sound
     if (s) d.sound(s)
-    if (c.type !== 'rotate') view.tool = null
+    if (c.type !== 'spin') view.tool = null
     refreshView()
     for (const e of r.log.events) d.emit(e)
     tell('state')
@@ -240,19 +252,13 @@ export function createGame(d: Deps): GameHost {
     metAt = 0
     const round = slots.round.load()
     kept = round ? roundOf(round) : ''
-    Object.assign(view, { tool: null, hover: null, hoverRing: null, playing: false, chain: false })
+    Object.assign(view, { tool: null, hover: null, aim: null, playing: false, chain: false })
     run(state)
     refreshView()
     d.sync()
     tell('run')
     for (const e of log?.events ?? []) if (e.type !== 'built') d.emit(e)
     after()
-  }
-
-  /** Сколько из желаемых секторов кольцо пройдёт на имеющиеся витки. */
-  function turns(ring: number, steps: number): Command[] {
-    const by = steps > 0 ? 1 : -1
-    return Array.from({ length: Math.abs(steps) }, () => ({ type: 'rotate', ring, by }))
   }
 
   /** Первый забег на новой башне начинается спокойно: сперва игрок осматривается, незнакомые часы приходят потом. */
@@ -292,12 +298,12 @@ export function createGame(d: Deps): GameHost {
       hold({ type: 'master' })
     },
     drop() {
-      // Кольцо, повёрнутое клавишей, ещё не встало: отпустить значит вернуть его на место.
-      if (turning && view.tool?.type === 'ring') {
+      // Город, повёрнутый клавишей, ещё не встал: отпустить значит вернуть его на место.
+      if (turning && view.tool?.type === 'city') {
         clearTimeout(turning)
         turning = undefined
-        turn(view.tool.ring, 0)
-        game.releaseRing()
+        pull(null)
+        game.releaseCity()
         return true
       }
       if (!view.tool) return false
@@ -308,7 +314,6 @@ export function createGame(d: Deps): GameHost {
     hoverCell(cell) {
       if (same(cell, view.hover)) return
       view.hover = cell
-      if (cell && !locked.has('ring')) view.hoverRing = cell.ring
       look()
       if (view.tool && view.preview?.ok) d.sound('hover')
       tell('hover')
@@ -318,43 +323,44 @@ export function createGame(d: Deps): GameHost {
       view.eyed = id
       tell('hover')
     },
-    hoverRing(ring) {
-      if (ring === view.hoverRing || (ring !== null && locked.has('ring'))) return
-      view.hoverRing = ring
+    aimCity(aim) {
+      const next = !view.tool && ways().some((x) => sameAim(x, aim)) ? aim : null
+      if (sameAim(next, view.aim) || view.tool) return
+      view.aim = next
+      look()
+      if (next) d.sound('hover')
       tell('hover')
     },
     clickCell(cell) {
       const tool = view.tool
-      if (!tool || tool.type === 'ring' || view.playing) return
+      if (!tool || tool.type === 'city' || view.playing) return
       const c = command(tool, cell)
       if (c) act(c, tool.type === 'blueprint' ? 'place' : tool.type === 'master' ? 'levelUp' : 'reward')
     },
-    dragRing(ring, steps) { settle(); turn(ring, steps) },
-    releaseRing() {
-      const tool = view.tool, s = view.run
-      if (tool?.type !== 'ring' || !s) return
-      let list = turns(tool.ring, tool.steps)
-      while (list.length && !core.preview(s, list).ok) list = list.slice(1)
+    dragCity(aim) { settle(); pull(aim) },
+    releaseCity() {
+      const tool = view.tool
+      if (tool?.type !== 'city') return
       view.tool = held
       held = null
-      if (!list.length) { retry(); d.sync(); tell('tool'); return }
-      // Все секторы одного движения отменяются вместе.
-      const before = view.run!
-      let state = before
-      const events: GameEvent[] = []
-      for (const c of list) { const r = core.apply(state, c); if (!r.ok) break; state = r.state; events.push(...r.log.events) }
-      history.push(before)
-      run(state)
-      refreshView()
-      for (const e of events) d.emit(e)
-      tell('state')
+      if (tool.aim && act({ type: 'spin', ...tool.aim })) return
+      retry()
+      tell('tool')
     },
-    rotate(ring, by) {
-      if (!view.run || view.playing || view.run.phase !== 'build' || locked.has('ring')) return
-      if (turning && view.tool?.type === 'ring' && view.tool.ring !== ring) settle()
-      const steps = (turning && view.tool?.type === 'ring' ? view.tool.steps : 0) + by
+    spin(aim) { if (!view.tool) act({ type: 'spin', ...aim }) },
+    nudge(side) {
+      const list = ways(), now = turning && view.tool?.type === 'city' ? view.tool.aim : null
+      if (!list.length) {
+        // Город уже крутили, или арка ещё не пришла: говорим почему, только если арка есть.
+        if (view.run?.arch && !view.playing && !view.tool && view.run.rotations) { d.refuse('spun'); d.sound('refuse') }
+        return
+      }
+      // Клавиши идут по одной дороге: дальние слева, ближние слева, город на месте, ближние справа, дальние справа.
+      const road: (Aim | null)[] = [...list.filter((x) => x.side === 'left').reverse(), null, ...list.filter((x) => x.side === 'right')], at = road.findIndex((x) => sameAim(x, now))
+      const next = road[at + (side === 'left' ? -1 : 1)]
       clearTimeout(turning)
-      turn(ring, steps)
+      turning = undefined
+      pull(next === undefined ? now : next && { sector: next.sector, side: next.side })
       turning = d.later(settle, SETTLE)
     },
 
@@ -466,7 +472,12 @@ export function createGame(d: Deps): GameHost {
   return {
     game,
     hints(seen) { setProfile({ ...view.profile, hints: seen }) },
-    lock(parts) { locked = parts },
+    lock(parts) {
+      const was = locked.has('arch')
+      locked = parts
+      // Об арке рассказали посреди хода: город можно крутить сразу.
+      if (was !== parts.has('arch') && view.run) { retry(); tell('hover') }
+    },
     skipLessons(all) { setProfile({ ...view.profile, systems: all }); tell('profile') },
   }
 }

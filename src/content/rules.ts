@@ -7,8 +7,7 @@ export const base: Rules = {
   builds: 1,
   coilsPerTurn: 2,
   coilsMax: 10,
-  rotateCost: 1,
-  freeRotations: 0,
+  spins: 1,
   refreshCost: 1,
   freeRefreshes: 0,
   demolishCost: 1,
@@ -31,8 +30,12 @@ export const base: Rules = {
   cutoff: 0,
   payFactor: 1,
   anyTime: 0,
+  brief: 0,
   noForecast: 0,
 }
+
+/** Сколько секторов встаёт под арку разом: на вокзале они вдвое уже. */
+export const sectorsUnderArch = (sectors: number) => (sectors > 12 ? 2 : 1)
 
 /** Цена шестерни на витрине. Снятая шестерня возвращает половину цены, дробь отбрасывается. */
 export const gearPrice: Record<Rarity, number> = { copper: 4, silver: 6, gold: 9 }

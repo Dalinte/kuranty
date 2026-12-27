@@ -50,8 +50,9 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   root.append(hud, over)
   onSettings((s) => document.documentElement.classList.toggle('calm', s.calm))
 
-  let mouse: Place = { x: innerWidth / 2, y: innerHeight / 2 }
-  addEventListener('pointermove', (e) => { mouse = { x: e.clientX, y: e.clientY }; if (game.view.tool?.type === 'ring') tryLabel(game.view) }, { passive: true })
+  let mouse: Place = { x: innerWidth / 2, y: innerHeight / 2 }, pulls = false
+  // На захват: сцена на том же событии уже спросит, где рука.
+  addEventListener('pointermove', (e) => { mouse = { x: e.clientX, y: e.clientY }; pulls = e.buttons === 1; if (pulls && game.view.tool?.type === 'city') tryLabel(game.view) }, { passive: true, capture: true })
 
   // ── состояние целиком ──
   function sync(view: View) {
@@ -69,15 +70,15 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     const p = view.preview, f = view.forecast
     tryLabel(view)
     if (view.playing || !view.run) { spend(0); return }
-    const trying = p?.ok && view.tool ? p : null, soon = trying?.forecast ?? f
+    const trying = p?.ok && (view.tool || view.aim) ? p : null, soon = trying?.forecast ?? f
     round.forecast(soon, trying && f)
     spend(trying?.coils ?? 0)
     cellTip(view)
   }
   function tryLabel(view: View) {
     const p = view.preview, t = view.tool
-    // Метка стоит над крышей примеряемого здания, а без него над участком.
-    const at = !p || !t || view.playing ? null : t.type === 'ring' ? mouse : (p.ok && p.uid !== null && dial.place({ building: p.uid })) || (view.hover && dial.place({ cell: view.hover }))
+    // Метка стоит над крышей примеряемого здания, а без него над участком. Когда город тянут, она идёт за рукой: у клавиш есть числа у края и на полосе раунда.
+    const at = !p || !t || view.playing ? null : t.type === 'city' ? (t.aim && pulls ? mouse : null) : (p.ok && p.uid !== null && dial.place({ building: p.uid })) || (view.hover && dial.place({ cell: view.hover }))
     label.classList.toggle('on', !!at)
     label.classList.remove('denied')
     if (!at || !p) return
@@ -87,7 +88,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
       const hidden = p.forecast.hidden, d = p.diff, below = view.hover && view.run?.rings[view.hover.ring]?.[view.hover.sector], up = below && ['build', 'blueprint', 'master'].includes(t!.type) ? below.level + 1 : 0
       label.replaceChildren(...(up ? [icon(`level-${up}`)] : []), h('span', { class: hidden || !d ? 'zero' : d > 0 ? 'up' : 'down' }, hidden ? '?' : d ? signed(d) : '0'), icon('coin'), h('small', null, 'за ход'), ...(p.coils > 0 ? [h('span', { class: 'try-cost' }, String(p.coils), icon('coil'))] : []))
     }
-    pin(label, at, t!.type === 'ring' ? 26 : 12, seatOf(round.lane))
+    pin(label, at, t!.type === 'city' ? 26 : 12, seatOf(round.lane))
   }
   /** Здание или знак под свободной рукой рассказывают о себе. */
   function cellTip(view: View) {
@@ -96,9 +97,11 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     hideTip(dial)
     if (c !== muted) muted = null
     if (!c || !run || view.tool || view.playing || view.chain || muted || (screens.open && !screens.top!.classList.contains('aside'))) return
-    const b = run.rings[c.ring]?.[c.sector], sign = run.signs[c.sector] ?? null
-    if (!b && !sign) return
-    wait = window.setTimeout(() => { const at = dial.place({ cell: c }); if (at) showTip(b ? buildingTip(b, view, sign) : signTip(sign!), at, dial) }, 220)
+    const b = run.rings[c.ring]?.[c.sector], sign = run.signs[c.sector] ?? null, turn = view.aim && view.preview?.ok ? view.preview.forecast : null
+    // Когда мышь примеряет поворот, знак рассказывает о себе только сам, со своего медальона: иначе он закрывал бы город на каждом участке.
+    if (!b && (!sign || view.aim)) return
+    // На карточке то же число, что на табличке дома: с поворотом, который сейчас примеряют.
+    wait = window.setTimeout(() => { const at = dial.place({ cell: c }); if (at) showTip(b ? buildingTip(b, turn ? { ...view, forecast: turn } : view, sign) : signTip(sign!), at, dial) }, 220)
   }
 
   /** Спасённый раунд: табличка под полосой, которая уходит сама. */
@@ -115,6 +118,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   const placeOf = (s: Source): Place | null => {
     if ('building' in s) return dial.place({ building: s.building, number: true })
     if ('sign' in s) return dial.place({ sector: s.sign })
+    if ('bonus' in s) return dial.place({ sector: s.bonus })
     if ('gear' in s) { const el = shaft.gear(s.gear); return el && seatOf(el) }
     if ('hand' in s) return dial.place({ hand: true })
     return dial.place({ tower: true })
@@ -215,7 +219,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   hud.addEventListener('click', () => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur() })
   addEventListener('keydown', (e) => {
     if (!game.view.run || e.ctrlKey || e.altKey || e.metaKey) return
-    const ring = game.view.hoverRing, code = e.code, digit = /^(?:Digit|Numpad)([0-4])$/.exec(code)
+    const code = e.code, digit = /^(?:Digit|Numpad)([0-4])$/.exec(code)
     // Награду и створку тоже можно взять цифрой.
     if (screens.open) { if (digit && digit[1] !== '0' && !e.repeat && choice.showing(screens.top)) choice.take(Number(digit[1]) - 1); return }
     if (code === 'Tab') { e.preventDefault(); game.showChain(true); return }
@@ -228,7 +232,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     else if (code === 'KeyH') { if (!veiled.has('book')) book() }
     else if (code === 'Space') { e.preventDefault(); wind() }
     else if (code === 'KeyF' && !veiled.has('speed')) set({ speed: settings.speed === 1 ? 2 : 1 })
-    else if ((code === 'KeyQ' || code === 'KeyE') && ring !== null) game.rotate(ring, code === 'KeyE' ? 1 : -1)
+    else if (code === 'KeyQ' || code === 'KeyE') game.nudge(code === 'KeyQ' ? 'left' : 'right')
   })
   addEventListener('keyup', (e) => { if (e.code === 'Tab') game.showChain(false) })
   addEventListener('blur', () => game.showChain(false))
@@ -261,12 +265,12 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   // ── новинки ──
   /** Где новинка живёт: у сцены спрашиваем каждый раз, она плывёт за мышью. */
   const home = (name: Anchor): Place | null => {
-    if (name === 'ring') return dial.place({ ring: 0 })
+    if (name === 'arch') return dial.place({ arch: 'left' })
     if (name === 'sign') { const sector = game.view.run?.signs.findIndex(Boolean) ?? -1; return sector < 0 ? null : dial.place({ sector }) }
     return box(seen(name))
   }
   /** Чем пользуются на этом месте: после такого события оно гаснет. По остальным местам щёлкают. */
-  const USED: Partial<Record<Anchor, readonly GameEvent['type'][]>> = { spring: ['coils'], ring: ['rotated'], sign: ['built', 'leveled'], silver: ['built'], shaft: ['gearAdded'], doors: ['hour'], road: ['hour'] }
+  const USED: Partial<Record<Anchor, readonly GameEvent['type'][]>> = { spring: ['coils'], arch: ['spun'], sign: ['built', 'leveled'], silver: ['built'], shaft: ['gearAdded'], doors: ['hour'], road: ['hour'] }
   /** Место новинки светится, пока игрок им не воспользуется. */
   function light(name: Anchor) {
     dark()

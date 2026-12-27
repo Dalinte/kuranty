@@ -32,7 +32,7 @@ export const ringers: readonly BuildingDef[] = [
   // Доход звонарей: стоят где угодно и поют на каждый удар.
   { id: 'choir', name: 'Певчие', guild: 'ringers', kind: 'house', rarity: 'copper', note: 7,
     text: 'Приносят {0.amount:coin}, когда звонит любой колокол.',
-    where: { text: 'Ставь куда угодно: колокола слышно отовсюду.', by: 'any', row: ['bell', 'self', 'bell'] },
+    where: { text: 'Ставь в конце круга: колокола слышно отовсюду.', by: 'way', row: ['bell', 'bell', 'self'], vs: ['В начале круга', 'В конце круга'] },
     master: 'Каждое пятое срабатывание колоколов за ход добавляет {1.amount:chime}.',
     effects: [
       { when: 'activate', from: { area: 'all', kind: 'bell' }, do: { type: 'coins', amount: [1, 2, 3] } },
@@ -41,7 +41,7 @@ export const ringers: readonly BuildingDef[] = [
   // Первый сектор: вдвое сильнее часовни, пока молчат остальные колокола.
   { id: 'cloister', name: 'Обитель', guild: 'ringers', kind: 'bell', rarity: 'copper', note: 12,
     text: 'Добавляет {0.amount:chime}, если до неё не звонил ни один колокол.',
-    where: { text: 'Ставь в начале круга, раньше всех колоколов.', by: 'way', row: ['self', 'bell', 'market'], vs: ['После колоколов', 'До колоколов'], bad: ['bell', 'self', 'market'] },
+    where: { text: 'Ставь раньше всех колоколов, иначе она промолчит.', by: 'way', row: ['self', 'bell', 'market'], vs: ['После колоколов', 'До колоколов'], bad: ['bell', 'self', 'market'] },
     master: 'В конце хода даёт {1.amount:coil}, если остальные колокола молчали.',
     effects: [
       { when: 'activate', if: [{ count: { of: 'fired', kind: 'bell' }, max: 0 }], do: { type: 'chime', amount: [1, 2, 3] } },

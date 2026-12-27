@@ -28,6 +28,7 @@ function openKeys({ view: { profile, run } }: Game, screens: Screens) {
   const has = (s: System) => profile.systems.includes(s) || !!run?.setup.open.systems.includes(s), pocket = unlocked(profile).open.features.includes('pocket')
   const list: (false | [readonly string[], string])[] = [
     [['Пробел'], 'Завести ключ, а на показе пропустить его'], [['1', '2', '3'], 'Взять часы с подноса'], pocket && [['0'], 'Взять часы из кармана'],
+    has('spin') && [['Q', 'E'], 'Повернуть город под аркой'],
     has('coils') && [['R'], 'Обновить часы'], has('coils') && [['X'], 'Снести здание'], has('coils') && [['V'], 'Позвать мастера'], [['Z'], 'Отменить действие'],
     [['F'], 'Сменить скорость показа'], [['Tab'], 'Показать порядок зданий и путь товара'], [['H'], 'Открыть справочник'], [['Esc'], 'Положить часы обратно или открыть паузу'],
   ]

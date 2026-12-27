@@ -20,11 +20,12 @@ const SYSTEMS = openings.map((o) => o.system)
 
 /** Циферблат, дома которого ещё едут: меню живёт без него, а место любого предмета пока неизвестно. */
 function lateDial(coming: Promise<Dial>): Dial {
-  let real: Dial | null = null, turned: Dial['turned'], shown = true
-  coming.then((d) => { real = d; d.turned = (angle) => turned?.(angle); d.visible(shown) }, () => {})
+  let real: Dial | null = null, turned: Dial['turned'], shown = true, veiled: Parameters<Dial['veil']>[0] = new Set()
+  coming.then((d) => { real = d; d.turned = (angle) => turned?.(angle); d.visible(shown); d.veil(veiled) }, () => {})
   return {
     sync: (view) => real?.sync(view), event: (e, skipped) => real?.event(e, skipped), place: (what) => real?.place(what) ?? null,
     visible(on) { shown = on; real?.visible(on) },
+    veil(parts) { veiled = parts; real?.veil(parts) },
     get turned() { return turned }, set turned(f) { turned = f },
   }
 }
@@ -44,7 +45,7 @@ export async function start(stage: Stage, root: HTMLElement, { curtain, broken }
     play: (log) => { music?.prepare(log, host.game.view); return show.play(log) },
     skip: () => { hush(false); show.skip() },
     still: hush,
-    emit: (e) => { if ('source' in e && (e.type === 'built' || e.type === 'leveled' || e.type === 'rotated')) lessonsHear(e.type, !!e.source && 'player' in e.source); if (e.type === 'offers' && e.refreshed) lessonsHear('refreshed', true); if (e.type === 'gearAdded') lessonsHear('bought', true); show.emit(e) },
+    emit: (e) => { if ('source' in e && (e.type === 'built' || e.type === 'leveled')) lessonsHear(e.type, !!e.source && 'player' in e.source); if (e.type === 'spun') lessonsHear('spun', true); if (e.type === 'offers' && e.refreshed) lessonsHear('refreshed', true); if (e.type === 'gearAdded') lessonsHear('bought', true); show.emit(e) },
     sync: () => { for (const p of parts) p.sync(host.game.view) },
     refuse: (why) => ui?.refuse(why),
     later: (f, ms) => setTimeout(f, ms),

@@ -1,3 +1,4 @@
+import { stops } from './arch.ts'
 import { City } from './city.ts'
 import { type Draft, draft } from './defs.ts'
 import { rules } from './rules.ts'
@@ -47,6 +48,6 @@ function preview(s: RunState, commands: readonly Command[]): Preview {
   }
 }
 
-export const core: Core = { start, apply, forecast, preview, rules }
-export { apply, preview, rules, start }
+export const core: Core = { start, apply, forecast, preview, rules, stops }
+export { apply, preview, rules, start, stops }
 export { signLayouts } from './draw.ts'

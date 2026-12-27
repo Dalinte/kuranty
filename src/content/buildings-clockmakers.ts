@@ -65,13 +65,13 @@ export const clockmakers: readonly BuildingDef[] = [
       { master: true, when: 'twelve', do: { type: 'chime', amount: 1 } },
       { when: 'twelve', do: { type: 'hand', move: 'over', sectors: [2, 3, 4] } },
     ] },
-  // Витки, которые некуда деть: повороты туда и обратно превращаются в звон ещё до первого сектора.
+  // Кто крутит город каждый ход, получает звон ещё до первого сектора.
   { id: 'turntable', name: 'Поворотный круг', guild: 'clockmakers', kind: 'device', rarity: 'copper', note: 4,
-    text: 'Когда стрелка трогается, добавляет {0.amount.per:chime} за каждый поворот колец в этот ход.',
+    text: 'Если город в этот ход повернули, сразу добавляет {0.amount.per:chime}.',
     where: { text: 'Ставь куда угодно: он звонит раньше всех.', by: 'any', row: ['self'] },
     master: 'Раз за ход даёт {1.amount:coil}.',
     effects: [
-      { when: 'start', do: { type: 'chime', amount: { per: [0.4, 0.6, 0.8], count: { of: 'rotations' } } } },
+      { when: 'start', do: { type: 'chime', amount: { per: [0.5, 1, 1.5], count: { of: 'rotations' } } } },
       { master: true, when: 'activate', limit: 1, do: { type: 'coils', amount: 1 } },
     ] },
   // Большой город с повторами: сорок срабатываний будят ходики шесть раз.

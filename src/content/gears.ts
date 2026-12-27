@@ -80,10 +80,10 @@ export const gears: readonly GearDef[] = [
   { id: 'scales', name: 'Весы', rarity: 'copper',
     text: 'Лавки продают каждый товар на {0.amount.per:coin} дороже.',
     effects: [{ when: 'sell', do: { type: 'coins', amount: { per: 1, count: { of: 'event' } } } }] },
-  // Поворотный круг, знаки, хромая стрелка: повороты становятся ресурсом.
+  // Город, который крутят каждый ход: масло звонит вместе с ним.
   { id: 'oil', name: 'Капля масла', rarity: 'copper',
-    text: 'Два поворота колец каждый ход бесплатные.',
-    mods: { freeRotations: { add: 2 } } },
+    text: 'Если город в этот ход повернули, добавляет {0.amount.per:chime}.',
+    effects: [{ when: 'start', do: { type: 'chime', amount: { per: 0.3, count: { of: 'rotations' } } } }] },
   // Дорогой первый товар: мастерская или пасека в первом секторе.
   { id: 'ladle', name: 'Ковш', rarity: 'copper',
     text: 'Первое здание, которое кладёт товар, кладёт ещё {0.amount} таких же.',

@@ -61,13 +61,15 @@ export function advice(run: RunState, f: Forecast): string {
   const city = run.rings.flat().filter((b) => b !== null), placed = city.reduce((sum, b) => sum + b.level, 0) + run.demolished
   const chain = torn(run, f), bell = late(run, f)
   if (chain) return chain
+  // Цели считаны на того, кто крутит город: без бонусов арки их почти не собрать.
+  if (run.arch && !run.arch.used.length && !run.plan.rules.includes('ice')) return 'За весь раунд город ни разу не повернулся. Поставь под арку сектор, у края которого самое большое число.'
   if (lost(f) > Math.max(4, f.coins * 0.25)) return 'Товар остался непроданным. Поставь рынок или лавку дальше по кругу, чем тех, кто кладёт товар в корзину.'
   if (bell) return bell
   if (placed < run.revolution * 0.8) return 'Город вырос слишком медленно. Ставь здание каждый ход: пропущенную стройку потом не догнать.'
   if (run.hour > 1 && f.chime < 1.6) return 'Звона почти не было. Поставь часовню или колокол раньше лавок: звон умножает все монеты, которые придут после него.'
   if (run.hour > 1 && !city.some((b) => b.level > 1)) return 'Ни одно здание не улучшено. Поставь такое же поверх старого, и оно станет сильнее.'
   // Называем только то, что игрок уже открыл.
-  const { systems } = run.setup.open, ways = [systems.includes('gears') ? 'шестерни' : '', systems.includes('spin') ? 'повороты колец' : ''].filter(Boolean)
-  if (run.coils >= 6) return `Витки остались в запасе. Трать их на ${[...(ways.length ? [ways.join(', ')] : []), 'новые часы'].join(' и ')}.`
+  const { systems } = run.setup.open, ways = systems.includes('gears') ? 'шестерни и новые часы' : 'новые часы'
+  if (run.coils >= 6) return `Витки остались в запасе. Трать их на ${ways}.`
   return 'Сравнивай участки перед стройкой: порядок зданий решает больше, чем их число.'
 }

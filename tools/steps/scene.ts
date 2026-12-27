@@ -1,6 +1,6 @@
 // Сцена на большом городе: записанное состояние кладётся в сохранение, дальше настоящая игра.
 //   WHO=scene npm run shot -- --query "?play" --steps tools/steps/scene.ts
-// PART=rest,play,try,ring,chain,sign,master,medal,idle,fps что снимать, aim проверяет попадание мышью. FIX=early,late,kitchen,station,astro,ghosts состояния, все за один запуск. AT=0.4,1.2 моменты показа в секундах. BARE=1 без приборов, FOG=1 туман, COILS=1 запас витков, GUILDS=a,b гильдии.
+// PART=rest,play,try,chain,sign,master,medal,idle,fps что снимать, aim проверяет попадание мышью. FIX=early,late,kitchen,station,astro,ghosts состояния, все за один запуск. AT=0.4,1.2 моменты показа в секундах. BARE=1 без приборов, FOG=1 туман, COILS=1 запас витков, GUILDS=a,b гильдии.
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 import { signsAt, town, type Plot } from '../../tests/kit.ts'
@@ -65,14 +65,6 @@ async function scene(page: Page, shot: (name: string) => Promise<void>, fix: str
     await run('window.game.game.demolishMode()')
     const old = await spot(0, 2); await page.mouse.move(old.x, old.y + 10); await page.waitForTimeout(400); await snap('try-demolish')
     await run('window.game.game.drop()')
-  }
-  if (parts.includes('ring')) {
-    const a = await spot(1, 11), b = await spot(1, 1)
-    await page.mouse.move(a.x, a.y + 14); await page.waitForTimeout(350); await snap('ring-hover')
-    await page.mouse.down(); await page.mouse.move(b.x + 10, b.y + 30, { steps: 12 }); await page.waitForTimeout(250); await snap('ring-drag')
-    await page.mouse.up(); await page.waitForTimeout(500); await snap('ring-done')
-    console.log('после поворота:', await run('JSON.stringify({ coils: window.game.game.view.run.coils, ring: window.game.game.view.run.rings[1].map((b) => b && b.id) })'))
-    await run('window.game.game.undo()'); await page.waitForTimeout(400)
   }
   if (parts.includes('chain')) { await run('window.game.game.showChain(true)'); await page.waitForTimeout(500); await snap('chain'); await run('window.game.game.showChain(false)'); await page.waitForTimeout(300) }
   if (parts.includes('aim')) {

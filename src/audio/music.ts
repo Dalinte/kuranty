@@ -76,6 +76,9 @@ export function createMusic(game: Game): Music {
       case 'coils': if (e.amount > 0) hand('coils', at); break
       case 'offers': if (!e.refreshed) hand('offers', at + 0.12); break
       case 'rotated': if (!('player' in e.source)) hand('ringClick', at); break
+      // Бонус звенит, когда долетел до сектора или повис на арке.
+      case 'spun': hand('bonus', at + 0.5 / tempo()); break
+      case 'bonuses': hand('bonus', at + 0.3); break
       case 'hidden': if (e.hidden) hand('cuckoo', at); break
       case 'paid': if (!e.early) hand('paid', at); break
       case 'short': sound.tone({ voice: 'tower', step: -6, at, gain: 0.4 }); break

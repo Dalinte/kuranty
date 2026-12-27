@@ -2,9 +2,11 @@ import * as THREE from 'three'
 import { settings } from '../app/settings.ts'
 import { pace } from '../content/rules.ts'
 import type { Basket, Cell, GameEvent, GoodId, Source } from '../core/types.ts'
+import { LAND, TINT, type Arch } from './arch.ts'
 import { goodColor } from './atlas.ts'
 import type { Load } from './basket.ts'
 import { kindOf, lightOf, type City, type House } from './city.ts'
+import type { Dish } from './dish.ts'
 import type { Fx } from './fx.ts'
 import type { Hand } from './hand.ts'
 import type { Labels } from './labels.ts'
@@ -14,7 +16,7 @@ import type { Signs } from './signs.ts'
 import { highOf, into, listOf as list, marksOf, tag, type Mark } from './tag.ts'
 
 /** Всё, что участвует в показе. */
-export interface Cast { l: Layout; city: City; hand: Hand; load: Load; fx: Fx; signs: Signs; tower: Tower }
+export interface Cast { l: Layout; dish: Dish; arch: Arch; city: City; hand: Hand; load: Load; fx: Fx; signs: Signs; tower: Tower }
 /** Башня в центре: size это обычный масштаб модели, height её высота в сцене. */
 export interface Tower { node: THREE.Object3D; size: number; height: number }
 
@@ -94,11 +96,11 @@ export class Play {
 
   // ── откуда идёт событие ──
   private house(s: Source | undefined): House | undefined { return s && 'building' in s ? this.c.city.houses.get(s.building) : undefined }
-  /** Точка, где лежит знак сектора. */
+  /** Точка на ободе у сектора: там лежит его знак и горит бонус арки. */
   private medal(sector: number) { const p = polar(RAIL, angleOf(this.c.l, sector)); return new THREE.Vector3(p.x, 0.2, p.z) }
   private top() { return new THREE.Vector3(0, this.c.tower.height * 0.8, 0) }
   /** Крыша здания, знак на ободе или башня: у шестерён и правил часа места в сцене нет. */
-  private from(s: Source): THREE.Vector3 { const h = this.house(s); return h ? this.c.city.over(h, 0.75) : 'sign' in s ? this.medal(s.sign) : this.top() }
+  private from(s: Source): THREE.Vector3 { const h = this.house(s); return h ? this.c.city.over(h, 0.75) : 'sign' in s ? this.medal(s.sign) : 'bonus' in s ? this.medal(s.bonus) : this.top() }
 
   // ── кирпичики показа ──
   private burst(p: THREE.Vector3, color: string, n: number, reach = 46, size = 22, life = 0.5) {
@@ -220,7 +222,7 @@ export class Play {
       case 'react': {
         const h = this.house(e.source)
         if (h) { city.color(h, '#ffe3a0'); city.light(h, 0.55, 0.8); fx.play(0.4, (k) => fx.ring(city.point(h), 0.5 * h.size * (1 + k * 0.25), { color: '#ffe3a0', alpha: (1 - k) * 0.75, band: 0.1 })) }
-        else if ('sign' in e.source) { const p = this.medal(e.source.sign); fx.play(0.45, (k) => { fx.ring(p, 0.34 + ease.out(k) * 0.4, { color: '#ffe3a0', power: 1.5, alpha: 1 - k, band: 0.14, fill: (1 - k) * 0.6, y: 0.13 }); fx.icon('glow', p, { size: 120, light: 1, color: GOLD, alpha: (1 - k) * 0.7 }) }) }
+        else if ('sign' in e.source || 'bonus' in e.source) { const p = this.medal('sign' in e.source ? e.source.sign : e.source.bonus); fx.play(0.45, (k) => { fx.ring(p, 0.34 + ease.out(k) * 0.4, { color: '#ffe3a0', power: 1.5, alpha: 1 - k, band: 0.14, fill: (1 - k) * 0.6, y: 0.13 }); fx.icon('glow', p, { size: 120, light: 1, color: GOLD, alpha: (1 - k) * 0.7 }) }) }
         break
       }
       case 'put': {
@@ -271,7 +273,7 @@ export class Play {
       case 'chime': {
         const gain = e.after - e.before, h = this.house(e.source)
         this.count(h)
-        const at = h ? city.point(h, 0.12) : 'sign' in e.source ? this.medal(e.source.sign) : new THREE.Vector3(0, 0.12, 0)
+        const at = h ? city.point(h, 0.12) : 'sign' in e.source ? this.medal(e.source.sign) : 'bonus' in e.source ? this.medal(e.source.bonus) : new THREE.Vector3(0, 0.12, 0)
         this.lamps(e.after)
         this.ringOut(at, (h && kindOf(h.id) === 'bell' ? 1 : 0.7) * Math.min(1.5, 0.6 + gain * 0.5))
         break
@@ -308,8 +310,10 @@ export class Play {
       case 'leveled': {
         const h = city.houses.get(e.uid)
         if (!h) break
-        h.level = e.level; city.place(h, e.at); city.grow(h, 0.6)
-        city.color(h, GOLD); city.light(h, 1, 1.4); this.halo(e.at, GOLD); this.burst(city.over(h, 0.8), '#ffe49a', 12, 64, 28, 0.6)
+        const rise = () => { h.level = e.level; city.place(h, e.at); city.grow(h, 0.6); city.color(h, GOLD); city.light(h, 1, 1.4); this.halo(e.at, GOLD); this.burst(city.over(h, 0.8), '#ffe49a', 12, 64, 28, 0.6) }
+        // Уровень с арки приходит, когда бонус долетел до дома.
+        if ('bonus' in e.source && !soft) fx.after(LAND, rise)
+        else rise()
         break
       }
       case 'demolished': {
@@ -320,6 +324,17 @@ export class Play {
         break
       }
       case 'rotated': city.shift(e.ring, e.by); break
+      case 'spun': {
+        // Бонус долетел: у арки искры, дома под ней вспыхивают его цветом.
+        const color = TINT[e.bonus]
+        fx.after(soft ? 0 : LAND, () => {
+          const { p } = this.c.arch.token(fx, e.sector)
+          this.burst(p, color, 12, 70, 28, 0.6)
+          fx.play(0.5, (k) => fx.ring(p, 0.4 + ease.out(k) * 0.9, { color, power: 1.4, alpha: 1 - k, band: 0.14, y: 0.13 }))
+          for (const h of city.houses.values()) if (this.c.dish.first(h.sector) === e.sector && !h.hidden) { city.color(h, color); city.light(h, 0.8, 1); city.jump(h, 0.16, 0.26); this.halo(h, color) }
+        })
+        break
+      }
       case 'signPlaced': this.c.signs.place(e.sector, e.sign); if (e.sign) this.burst(this.medal(e.sector), '#ffe49a', 10, 60, 26, 0.6); break
       case 'won': {
         for (let i = 0; i < 14; i++) fx.after(i * 0.17, () => { const a = i * 2.4, p = polar(1.2 + (i % 4) * 1.2, a); this.burst(new THREE.Vector3(p.x, 1.6 + (i % 3) * 0.7, p.z), ['#ffd45c', '#8fd3ff', '#ff8aa0', '#b7f06a'][i % 4]!, 16, 120, 34, 0.9) })
@@ -335,7 +350,7 @@ export class Play {
         hand.glow = 0; this.lamps(1)
         break
       }
-      case 'paid': this.strike(1); this.burst(this.top(), '#ffc83d', 18, 130, 34, 0.9); break
+      case 'paid': this.c.arch.dim(); this.strike(1); this.burst(this.top(), '#ffc83d', 18, 130, 34, 0.9); break
     }
   }
   smokes(h: House) { return SMOKY.has(h.id) && !h.hidden }

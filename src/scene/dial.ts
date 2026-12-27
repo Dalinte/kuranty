@@ -3,14 +3,16 @@ import type { Dial, Game, View } from '../app/contract.ts'
 import { onSettings, settings } from '../app/settings.ts'
 import { terms } from '../content/words.ts'
 import type { GameEvent, RunState } from '../core/types.ts'
-import { signTip } from '../ui/info.ts'
-import { hideTip, showTip, type Place } from '../ui/tip.ts'
+import { bonusTip, signTip } from '../ui/info.ts'
+import { hideTip, showTip, type Place, type Tip } from '../ui/tip.ts'
+import { Arch } from './arch.ts'
 import { loadAtlas } from './atlas.ts'
 import { Load } from './basket.ts'
 import { createCamera } from './camera.ts'
 import { City } from './city.ts'
 import { buildClock } from './clock.ts'
 import { Crowd } from './crowd.ts'
+import { Dish } from './dish.ts'
 import { Fx } from './fx.ts'
 import { buildGround, lampSpots } from './ground.ts'
 import { Hand } from './hand.ts'
@@ -42,7 +44,7 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
   // Тень и дома готовы первыми, видеокарта может за них браться.
   crowd.mesh.onAfterRender = () => stage.hasten()
   stage.canvas.addEventListener('webglcontextrestored', () => { clock.backdrop.forget(); stage.invalidate() })
-  let cast: Cast | null = null, play: Play | null = null, probe: Probe | null = null, key = '', seed = '', gardens = false
+  let cast: Cast | null = null, play: Play | null = null, probe: Probe | null = null, key = '', seed = '', gardens = false, veiled = false
 
   // ── кадр: идёт, пока что-нибудь движется ──
   let awake = false, time = 0, mood = 0, tick = 0, spun = 0
@@ -50,26 +52,32 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
   let moved = true
   /** Сколько секунд ещё нужны все кадры. Потом, пока игрок ничего не делает, хватает каждого второго. */
   let brisk = 0, late = 0, count = 0, shade = 0
+  /** Город едет под аркой. Когда встанет, таблички выберут места заново. */
+  let turning = false
   /** Движется одна тень часовщика: она мягкая и медленная, ей хватает двенадцати кадров в секунду. */
   let lonely = false
   light.set(0)
   function frame(dt: number): boolean | 'still' {
-    const { city, hand, load, signs, tower } = cast!, { playing, run, tool, chain } = game.view
+    const { city, hand, load, signs, tower, dish, arch } = cast!, { playing, run, tool, chain } = game.view
     brisk -= dt; late += dt
     if (!playing && !tool && !chain && brisk <= 0 && ++count % (lonely ? 5 : 2)) return 'still'
     dt = late; late = 0
     time += dt
     play!.tick(dt); fx.update(dt)
+    const rolls = dish.update(dt)
+    arch.pulled = dish.held
+    if (turning && !rolls) { probe!.sync(game.view, podium.shown); podium.reseat() }
+    turning = rolls
     // Механизм: на показе идёт ровно, в покое поворачивается тактами.
     tick = Math.max(0, tick - dt * 2.4); city.breath = tick
-    const moving = [city.update(dt, time), hand.update(dt)].some(Boolean) || fx.busy || playing
+    const moving = [city.update(dt, time), hand.update(dt)].some(Boolean) || rolls || dish.held || fx.busy || playing
     const turn = playing ? dt * 0.55 : dt * tick * tick * 1.5
     if (turn) { if (!settings.calm) dial.turned?.((spun += turn)); clock.works.turn(turn); city.idle(turn); for (const n of tower.node.children) if (n.userData.part) n.rotation[(n.userData.part as Part).axis] += turn * (n.userData.part as Part).amount }
     // Когда лучшие здания названы, город вокруг них темнеет ещё немного.
     const want = playing ? (podium.shown ? 1.25 : 1) : run?.phase === 'lost' ? 1.3 : probe!.mood
     mood += (want - mood) * (1 - Math.exp(-dt * 6))
     if (Math.abs(mood - want) < 0.004) mood = want
-    const own = [moving, load.update(dt), signs.update(dt), probe!.update(dt), podium.update(dt), camera.update(dt), tick > 0, mood !== want].some(Boolean), walks = table.update(dt / (stage.speed || 1)), busy = own || walks
+    const own = [moving, load.update(dt), signs.update(dt), arch.update(dt), probe!.update(dt), podium.update(dt), camera.update(dt), tick > 0, mood !== want].some(Boolean), walks = table.update(dt / (stage.speed || 1)), busy = own || walks
     lonely = walks && !own
     light.set(mood, table.dusk)
     // Мягкой тени хватает каждого второго кадра: дома на показе прыгают, а тень под ними размыта.
@@ -101,14 +109,18 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
   /** Собрать циферблат под башню и стрелку забега. */
   function build(run: RunState, split: boolean) {
     night.value = split ? 1 : 0
-    const id = run.setup.tower, l = layoutOf(id), city = new City(l, models), hand = new Hand(l, models, run.setup.hand), name = 'tower-' + id, node = models.make(models.has(name) ? name : 'tower-townhall'), size = l.inner * 0.8
+    const id = run.setup.tower, l = layoutOf(id), city = new City(l, models), hand = new Hand(l, models, run.setup.hand), signs = new Signs(l, city), name = 'tower-' + id, node = models.make(models.has(name) ? name : 'tower-townhall'), size = l.inner * 0.8
     cast?.city.clear(); discard(board); board.clear()
     node.scale.setScalar(size); node.position.y = 0.06
-    cast = { l, city, hand, load: new Load(hand), fx, signs: new Signs(l, city), tower: { node, size, height: new THREE.Box3().setFromObject(node).max.y } }
+    const arch = new Arch(l, (sector) => !!signs.at(sector))
+    arch.veil(veiled)
+    const dish = new Dish(l, () => { city.spun(); hand.spun(); node.rotation.y = l.spin })
+    cast = { l, dish, arch, city, hand, load: new Load(hand), fx, signs, tower: { node, size, height: new THREE.Box3().setFromObject(node).max.y } }
     probe = new Probe(l, city, fx, models)
+    probe.labels.taken = () => arch.boxes(fx)
     play = new Play(cast, probe.labels, camera.kick)
     fx.still.length = 0
-    const lamps = lampSpots(l), up = new THREE.Vector3()
+    const lamps = lampSpots(l), up = new THREE.Vector3(), axis = new THREE.Vector3(0, 1, 0)
     fx.still.push(
       // Свет окон и фонарей на земле: дешёвые круги вместо десятков ламп.
       () => {
@@ -116,7 +128,7 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
           // Днём фонари погашены.
           const on = night.value ? (p.x < 0.01 ? 1.25 : 0) : 1
           // Выше приподнятого кольца, иначе под мышью свет гас бы.
-          if (on) { fx.ring(up.copy(p).multiplyScalar(0.96), 0.52, { color: '#ffb45c', fill: 0.42, band: 0, alpha: 0.5 * on, y: 0.18 }); fx.icon('glow', up.copy(p).setY(0.56), { size: 64 * on, color: '#ffbe6a', light: 1, alpha: 0.8 }) }
+          if (on) { fx.ring(up.copy(p).applyAxisAngle(axis, -l.spin).multiplyScalar(0.96), 0.52, { color: '#ffb45c', fill: 0.42, band: 0, alpha: 0.5 * on, y: 0.18 }); fx.icon('glow', up.copy(p).applyAxisAngle(axis, -l.spin).setY(0.56), { size: 64 * on, color: '#ffbe6a', light: 1, alpha: 0.8 }) }
         }
         city.warm(fx)
         cast!.signs.draw(fx, mood)
@@ -124,24 +136,31 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
       },
       // Пока о росте не рассказано, число на поле было бы загадкой.
       () => { if (!probe!.dim && game.view.run?.setup.open.systems.includes('growth')) city.growths(fx, gardens) },
+      () => arch.draw(fx),
       () => probe!.draw(),
       () => { hand.draw(fx); cast!.load.draw(fx) },
       // Под цепочкой и пока награда ищет своё место, таблички не мешают целиться. Потом они вернутся.
       () => { const { tool, choice } = game.view; if (!probe!.dim && !(tool && choice)) podium.draw(fx, city) },
     )
-    board.add(city.root, probe.root, node, hand.root, hand.beam, buildGround(l, split, models.shape('lamp')))
+    dish.root.add(city.root, node, hand.root, hand.beam, buildGround(l, split, models.shape('lamp')), arch.floor)
+    board.add(dish.root, probe.root, arch.root)
   }
 
-  /** О чём сейчас рассказывает подсказка: сектор знака или корзина. */
-  let told: number | 'basket' | null = null
-  new Mouse(stage, game, () => cast?.city ?? null, {
+  /** Пиксели макета в пиксели окна. */
+  const px = () => stage.canvas.clientHeight / 1080
+  /** О чём сейчас рассказывает подсказка: бонус арки, корзина или знак сектора. */
+  let told: string | null = null
+  new Mouse(stage, game, () => cast, {
     wake,
-    // Корзина и медальон знака рассказывают о себе сами: под ними нет участка.
+    // Эти предметы рассказывают о себе сами: под ними нет участка.
     tell(at, sector) {
-      const p = at && cast && stage.project(cast.hand.basket(new THREE.Vector3(), 0.3)), near = !!p && Math.hypot(p.x - at.x, p.y - at.y) < stage.canvas.clientHeight * 0.03
-      const id = sector === null ? null : cast?.signs.at(sector) ?? null, now = near ? 'basket' : id ? sector : null
-      if (now === null) hideTip(world)
-      else if (now !== told) { const q = near ? p : dial.place({ sector: sector! }); if (q) showTip(near ? terms['корзина']! : signTip(id!), { x: q.x - 24, y: q.y - 24, w: 48, h: 48 }, world) }
+      let now: string | null = null, tip: (() => Tip) | null = null, q: Place | null = null, half = 24
+      const k = px(), boon = at && cast?.arch.under(fx, at.x / k, -at.y / k), p = at && cast && stage.project(cast.hand.basket(new THREE.Vector3(), 0.3))
+      if (boon) { now = boon.key; tip = () => bonusTip(boon.id); q = { x: boon.x * k, y: -boon.y * k }; half = 37 * k }
+      else if (p && Math.hypot(p.x - at.x, p.y - at.y) < stage.canvas.clientHeight * 0.03) { now = 'basket'; tip = () => terms['корзина']!; q = p }
+      else { const id = sector === null ? null : cast?.signs.at(sector); if (id) { now = 'sign' + sector; tip = () => signTip(id); q = dial.place({ sector: sector! }) } }
+      if (!now) hideTip(world)
+      else if (now !== told && q) showTip(tip!(), { x: q.x - half, y: q.y - half, w: half * 2, h: half * 2 }, world)
       told = now
       return now !== null
     },
@@ -156,7 +175,12 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
     // Чертёж, знак и мастер при выборе это ещё награда за прошлый оборот.
     if ((change === 'tool' && view.tool && !view.choice) || view.eyed) settled()
     if (cast && change === 'run' && view.run) { play!.open(); probe!.labels.hold(1); wake() }
-    if (cast && (change === 'hover' || change === 'tool' || change === 'state' || change === 'playing' || change === 'chain')) { probe!.sync(view, podium.shown); if (view.chain) { hideTip(world); told = null } wake() }
+    if (cast && (change === 'hover' || change === 'tool' || change === 'state' || change === 'playing' || change === 'chain')) {
+      cast.dish.lean(view.tool?.type === 'city' ? view.tool.aim : null)
+      cast.arch.sync(view); probe!.sync(view, podium.shown)
+      if (view.chain) { hideTip(world); told = null }
+      wake()
+    }
   })
 
   // Числа над домами включают и выключают в настройках, поверх открытого города.
@@ -170,12 +194,15 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
     if (!run) return
     // Лунатики и лунная стрелка живут временем суток: циферблат делится на день и ночь.
     const { tower: name, hand: arrow, guilds } = run.setup, split = arrow === 'moon' || guilds.includes('lunatics'), want = [name, arrow, split].join()
-    if (want !== key) { key = want; build(run, split) }
-    const { city, hand, load, tower, signs } = cast!
-    if (seed !== run.setup.seed) { seed = run.setup.seed; city.clear(); podium.clear() }
+    const fresh = want !== key
+    if (fresh) { key = want; build(run, split) }
+    const { city, hand, load, tower, signs, dish, arch } = cast!, other = seed !== run.setup.seed
+    if (other) { seed = run.setup.seed; city.clear(); podium.clear() }
+    // Отмена поворота: город едет обратно, а не прыгает.
+    dish.seat(run.arch?.under ?? null, fresh || other)
     city.sync(run); city.lamps = run.phase === 'lost' ? 0.12 : run.phase === 'won' ? 3.6 : 2; city.settle()
     hand.rest(); load.set(run.kept); load.open = false; tower.node.scale.setScalar(tower.size)
-    signs.set(run.signs); gardens = run.setup.guilds.includes('gardeners')
+    signs.set(run.signs); arch.set(run); arch.sync(view); gardens = run.setup.guilds.includes('gardeners')
     probe!.sync(view, podium.shown); podium.reseat()
     moved = true
     wake()
@@ -186,14 +213,16 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
     event(e: GameEvent, skipped) {
       if (!cast) return
       podium.hear(e)
-      if (e.type === 'rotated' && 'player' in e.source) settled()
+      if (e.type === 'spun') { settled(); cast.dish.spun(e); cast.arch.spun(e) }
+      if (e.type === 'bonuses') cast.arch.refill(e)
       if (!skipped) { play!.event(e); moved = true; wake() }
-      if (e.type === 'rotated') podium.reseat()
+      if (e.type === 'rotated' || e.type === 'spun') podium.reseat()
     },
     place(what): Place | null {
       if (!cast) return null
-      const p = new THREE.Vector3(), { city, l, hand, tower } = cast
+      const p = new THREE.Vector3(), { city, l, hand, tower, arch } = cast
       let lift = 0
+      if ('arch' in what) { const q = arch.spot(fx, what.arch), k = px(); return { x: q.x * k, y: -q.y * k } }
       if ('cell' in what) {
         // С постройкой в руке метка указывает в стену, а не в крышу: крыша накрывает участок позади.
         const h = city.at(what.cell), type = game.view.tool?.type
@@ -201,7 +230,6 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
       }
       else if ('building' in what) { const h = city.houses.get(what.building); if (h) city.over(h, 0.95, p); else if (!probe!.roof(what.building, p)) return null; if (what.number) lift = play!.lift(what.building) }
       else if ('sector' in what) { const q = polar(RAIL, angleOf(l, what.sector)); p.set(q.x, 0.1, q.z) }
-      else if ('ring' in what) { const q = polar(l.inner + (what.ring + 0.5) * l.depth, Math.PI * 0.75); p.set(q.x, 0.1, q.z) }
       else if ('hand' in what) hand.basket(p)
       else p.set(0, tower.height, 0)
       const s = stage.project(p)
@@ -211,6 +239,12 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
       return roofed ? { x: s.x + (x < 0 ? -2 : 2) * lift * k, y: s.y } : { x: s.x, y: s.y - lift * k }
     },
     visible(on) { world.visible = on && !!game.view.run; stage.invalidate() },
+    veil(parts) {
+      if (veiled === parts.has('arch')) return
+      veiled = !veiled
+      // Арка выросла: таблички домов уступают место её медальонам.
+      if (cast && game.view.run) { cast.arch.veil(veiled); cast.arch.sync(game.view); probe!.sync(game.view, podium.shown); wake() }
+    },
   }
   return dial
 }

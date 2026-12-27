@@ -4,7 +4,8 @@
 //   npm run bots -- --journey 4 --bot pupil --runs 100  путь новичка: 4 забега подряд с одним профилем, от урока. Победа ведёт на следующую башню, поражение оставляет на той же
 // Игроки: random ставит что попало куда попало, novice примеряет пять участков, pupil берёт лучшее число и больше ничего не умеет,
 // --refresh: ученик ещё и обновляет часы, когда ни одно здание не прибавит хотя бы 4%, как советует подсказка игры.
-// smart перебирает повороты, обновления, шестерни и мастера, master ещё и заглядывает вперёд.
+// smart перебирает обновления, шестерни, мастера и постройку вместе с поворотом города, master ещё и заглядывает вперёд.
+// Город под аркой крутят все: наугад, по лучшему из двух чисел или по лучшему из всех. --without spin: забег без арки.
 //   npm run bots -- --tower station --pairs lg --immortal --keep .shots/states/station.json    один забег, все его ходы для проверки в браузере
 // runs считается на каждую пару гильдий. Больше четырёх потоков не берём: процессор перегревается.
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -13,7 +14,7 @@ import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
-import { apply, forecast, rules, start } from '../src/core/index.ts'
+import { apply, forecast, rules, start, stops } from '../src/core/index.ts'
 import { buyWheel, canBuy, finishRun, firstRun, fresh, nextTower, remember, unlocked } from '../src/core/profile.ts'
 import { chance, int, makeRng, pick, type RngState, shuffle } from '../src/core/rng.ts'
 import { buildings, gears, goods, guilds, hourRules, openings, signs, towers, wheels } from '../src/content/index.ts'
@@ -65,38 +66,49 @@ let once = ''
 interface Try { list: Command[]; value: number; state: RunState }
 const run = (s: RunState, list: Command[]): RunState | null => { let x = s; for (const c of list) { const r = apply(x, c); if (!r.ok) return null; x = r.state } return x }
 
-function builds(s: RunState, bot: Bot, coil: number): Try | null {
-  let best: Try | null = null
-  const base = Math.max(20, worth(s, bot)), free = Math.max(0, rules(s).freeRotations - s.rotations)
-  const look = (list: Command[], cost: number) => { const x = run(s, list), c = list[0]!; if (!x) return; const id = c.type === 'build' && s.offers[c.offer as number]?.id, loved = !id ? 0 : love.has(id) ? 0.25 * base : id === once && s.hour <= 3 ? 1e6 : 0, value = worth(x, bot) - cost * coil * base + loved, t = { list, value, state: x }; if (!best || value > best.value) best = t }
+/** Повернуть город туда, где прибавка больше всех. Нигде не прибавит, значит бонус подождёт следующего хода. */
+function turned(s: RunState, bot: Bot): RunState {
+  for (let guard = 0; guard < 3; guard++) {
+    let best: RunState | null = null, top = worth(s, bot)
+    for (const x of stops(s)) { const next = run(s, [{ type: 'spin', ...x }])!, v = worth(next, bot); if (v > top) { top = v; best = next } }
+    if (!best) break
+    s = best
+  }
+  return s
+}
+/** Сколько лучших построек примерить ещё раз, уже вместе с поворотом. */
+const PAIRED = 4
+
+/** Лучшая постройка хода: ценность считается вместе с поворотом, который за ней последует, а сам поворот ещё впереди. */
+function builds(s: RunState, bot: Bot): Try | null {
+  const all: (Try & { plus: number })[] = [], base = Math.max(20, worth(s, bot))
+  const look = (list: Command[]) => { const x = run(s, list), c = list[0]!; if (!x) return; const id = c.type === 'build' && s.offers[c.offer as number]?.id, plus = !id ? 0 : love.has(id) ? 0.25 * base : id === once && s.hour <= 3 ? 1e6 : 0; all.push({ list, value: worth(x, bot) + plus, plus, state: x }) }
   s.offers.forEach((o, offer) => {
     if (!o) return
     for (const { b, at } of spots(s)) {
       const up = b?.id === o.id && b.level < 3
       if (b && !up && b.id !== 'sprout' && b.id !== 'ghost') continue
       if (!up && goldBuilding.has(o.id) && spots(s).some((x) => x.b?.id === o.id)) continue
-      if (up || o.sector === null) { look([{ type: 'build', offer, at }], 0); continue }
-      if (at.sector !== o.sector) continue
-      const reach = Math.min(6, free + s.coils)
-      for (let d = -reach; d <= reach; d++) look([{ type: 'build', offer, at }, ...Array.from({ length: Math.abs(d) }, (): Command => ({ type: 'rotate', ring: at.ring, by: d > 0 ? 1 : -1 }))], Math.max(0, Math.abs(d) - free))
+      if (up || o.sector === null || at.sector === o.sector) look([{ type: 'build', offer, at }])
     }
   })
-  return best
+  all.sort((a, b) => b.value - a.value)
+  const top = s.arch ? all.slice(0, PAIRED).map((t) => ({ ...t, value: worth(turned(t.state, bot), bot) + t.plus })) : all
+  return top.reduce<Try | null>((a, t) => (a && a.value >= t.value ? a : t), null)
 }
 
 function smartTurn(s0: RunState, bot: Bot, note: (kind: 'offered' | 'taken' | 'gears', id: string) => void): RunState {
   let s = s0
-  const coil = 0.02
   for (let left = rules(s).builds; left > 0; left--) {
     // Когда витки ждёт мастер, часы обновляем, только если предложения совсем плохи.
-    const v0 = worth(s, bot), bar = rules(s).masterCost ? THRIFT : 0.1
-    let top = builds(s, bot, coil)
+    const v0 = worth(turned(s, bot), bot), bar = rules(s).masterCost ? THRIFT : 0.1
+    let top = builds(s, bot)
     for (let guard = 0; guard < 4 && (!top || top.value - v0 < Math.max(2.5, v0 * bar)) && s.coils > 1 + s.refreshes; guard++) {
       const r = apply(s, { type: 'refresh' })
       if (!r.ok) break
       s = r.state
       for (const o of s.offers) if (o) note('offered', o.id)
-      top = builds(s, bot, coil)
+      top = builds(s, bot)
     }
     if (!top || (top.value <= v0 && s.revolution > 8)) break
     const c = top.list[0]!
@@ -111,19 +123,7 @@ function smartTurn(s0: RunState, bot: Bot, note: (kind: 'offered' | 'taken' | 'g
     if (!best) break
     s = best
   }
-  // Повороты, пока они окупаются.
-  for (let guard = 0; guard < 3; guard++) {
-    const v0 = worth(s, bot), r = rules(s), free = Math.max(0, r.freeRotations - s.rotations)
-    let best: Try | null = null
-    for (let ring = 0; ring < s.rings.length; ring++) for (const by of [1, -1] as const) for (let n = 1; n <= Math.min(4, free + s.coils); n++) {
-      const list = Array.from({ length: n }, (): Command => ({ type: 'rotate', ring, by })), x = run(s, list)
-      if (!x) break
-      const value = worth(x, bot) - Math.max(0, n - free) * 0.025 * v0
-      if (value > (best?.value ?? v0 * 1.01)) best = { list, value, state: x }
-    }
-    if (!best) break
-    s = best.state
-  }
+  s = turned(s, bot)
   // Монет на плату не хватает: сперва звон последнего оборота, потом всё остальное.
   if (s.turn >= rules(s).turnsPerHour && s.coins + forecast(s).coins < s.plan.payment) {
     const saved = rescue(s) ?? rescue(hire(shop(s, bot, note), bot))
@@ -208,13 +208,18 @@ function noviceTurn(s0: RunState, rng: RngState, note: (kind: 'offered' | 'taken
     note('taken', o.id)
     s = best
   }
+  // Из двух секторов наугад выбирает тот, где число больше.
+  const two = shuffle(rng, stops(s)).slice(0, 2).map((x) => run(s, [{ type: 'spin', ...x }])!).sort((a, b) => forecast(b).coins - forecast(a).coins)[0]
+  if (two && forecast(two).coins > forecast(s).coins) s = two
   const item = s.stand.findIndex((g) => !g.sold && g.price <= s.coils)
   if (item >= 0) { const r = apply(s, { type: 'buyGear', item }); if (r.ok) { note('gears', s.stand[item]!.id); s = r.state } }
   return s
 }
 
-/** Случайное здание на случайный участок, где оно встанет. */
+/** Случайное здание на случайный участок, где оно встанет, и город поворачивается куда попало. */
 function randomTurn(s: RunState, rng: RngState): RunState {
+  const to = stops(s), spun = to.length ? run(s, [{ type: 'spin', ...pick(rng, to) }]) : null
+  if (spun) s = spun
   const can = s.offers.flatMap((_, offer) => spots(s).flatMap(({ at }) => { const r = apply(s, { type: 'build', offer, at }); return r.ok ? [{ offer, s: r.state }] : [] }))
   if (!can.length) return s
   const offer = pick(rng, [...new Set(can.map((x) => x.offer))])
@@ -243,6 +248,7 @@ function pupilTurn(s: RunState, rng: RngState, note: Note, renew: boolean): RunS
     note('taken', x.id)
     s = x.s
   }
+  s = turned(s, 'pupil')
   for (const [item, g] of s.stand.entries()) { const r = apply(s, { type: 'buyGear', item }); if (r.ok && forecast(r.state).coins > forecast(s).coins) { note('gears', g.id); s = r.state } }
   return s
 }
@@ -307,7 +313,8 @@ function play(s: RunState, j: Job, rng: RngState, res: Result, see?: (s: RunStat
   return s
 }
 
-const trim = (setup: RunSetup, without: readonly System[]): RunSetup => ({ ...setup, open: { ...setup.open, systems: setup.open.systems.filter((x) => !without.includes(x)) } })
+/** Закрыть системы насовсем: и те, что открыты сразу, и те, что пришли бы посреди забега. */
+const trim = (setup: RunSetup, without: readonly System[]): RunSetup => ({ ...setup, open: { ...setup.open, systems: setup.open.systems.filter((x) => !without.includes(x)), later: (setup.open.later ?? []).filter((l) => !without.includes(l.system)) } })
 const empty = (j: Job): Result => ({ pair: code(j.pair), win: false, hour: 0, sums: [], pays: [], offered: {}, taken: {}, gears: {}, rotations: 0, chime: 1, coins: {}, shown: 0, left: 0, idle: 0, turns: 0, path: [] })
 
 /** Несколько забегов подряд с одним профилем, от урока. Проваленный раунд урока повторяют, рубины тратят на ближайшее колесо, башню берут самую позднюю из открытых. */
@@ -360,11 +367,10 @@ if (!isMainThread && workerData?.jobs) {
   for (const j of workerData.jobs as Job[]) parentPort!.postMessage(playRun(j))
 } else if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { values: v } = parseArgs({ options: { tower: { type: 'string', default: 'townhall' }, bot: { type: 'string', default: 'smart' }, runs: { type: 'string', default: '6' }, hand: { type: 'string', default: 'hour' }, step: { type: 'string', default: '0' }, pairs: { type: 'string', default: '' }, from: { type: 'string', default: '0' }, immortal: { type: 'boolean', default: false }, full: { type: 'boolean', default: false }, love: { type: 'string', default: '' }, once: { type: 'string', default: '' }, gift: { type: 'boolean', default: false }, json: { type: 'string' }, first: { type: 'boolean', default: false }, keep: { type: 'string' }, journey: { type: 'string', default: '0' }, refresh: { type: 'boolean', default: false },
-    // Поворот колец сейчас переделывают, поэтому баланс считаем без него. --without '' вернёт все системы.
-    without: { type: 'string', default: 'spin' } } })
+    without: { type: 'string', default: '' } } })
   const pairs = +v.journey ? PAIRS.slice(0, 1) : PAIRS.filter((p) => !v.pairs || v.pairs.split(',').includes(code(p)))
   // У каждой пары своё зерно: с общим 28 пар играли бы один и тот же расклад часов, и замер был бы в 28 раз беднее.
-  const jobs = pairs.flatMap((pair) => Array.from({ length: +v.runs }, (_, i): Job => ({ tower: v.tower as TowerId, bot: v.bot as Bot, hand: v.hand as HandId, step: +v.step, pair, seed: `${v.tower}-${+v.from + i}-${code(pair)}`, immortal: v.immortal, love: v.love ? v.love.split(',') : [], once: v.once, gift: v.gift, first: v.first, without: v.without.split(',') as System[], journey: +v.journey, refresh: v.refresh })))
+  const jobs = pairs.flatMap((pair) => Array.from({ length: +v.runs }, (_, i): Job => ({ tower: v.tower as TowerId, bot: v.bot as Bot, hand: v.hand as HandId, step: +v.step, pair, seed: `${v.tower}-${+v.from + i}-${code(pair)}`, immortal: v.immortal, love: v.love ? v.love.split(',') : [], once: v.once, gift: v.gift, first: v.first, without: v.without.split(',').filter(Boolean) as System[], journey: +v.journey, refresh: v.refresh })))
   if (v.keep) {
     const keep: RunState[] = [], done = playRun({ ...jobs[0]!, keep })
     mkdirSync(dirname(v.keep), { recursive: true })

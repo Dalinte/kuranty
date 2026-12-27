@@ -3,8 +3,8 @@
 //
 // Место на пути (pos) считается по ходу стрелки: 0 первый сектор, sectors - 1 последний. Для обратного хода оно не равно номеру сектора.
 // В событии hand двенадцать часов это -1 перед первым сектором и sectors после последнего.
-import { goods as goodDefs, pace } from '../content/index.ts'
-import { at, buildingDef, cents, type Draft, gearDef, goodIds, goodIndex, goodNext, goodSet, handDef, isGarden, ruleDef, signDef, towerDef, wound } from './defs.ts'
+import { goods as goodDefs, pace, sectorsUnderArch } from '../content/index.ts'
+import { at, bonusDef, buildingDef, cents, type Draft, gearDef, goodIds, goodIndex, goodNext, goodSet, handDef, isGarden, ruleDef, signDef, towerDef, wound } from './defs.ts'
 import { rand } from './rng.ts'
 import { rules } from './rules.ts'
 import { eighths, type Moment, type Tape } from './tape.ts'
@@ -38,7 +38,8 @@ export interface Work {
 }
 /** Чей эффект: здание, знак (pos его сектора), шестерня, стрелка или особый час. */
 interface Owner { b: Work | null; pos: number; source: Source; gone?: boolean }
-interface Hook { owner: Owner; e: Effect; busy: boolean; seen: number; used: number }
+/** twin: тот же бонус в соседнем узком секторе. Что случается при входе под арку, случается один раз на двоих. */
+interface Hook { owner: Owner; e: Effect; busy: boolean; seen: number; used: number; twin?: Hook }
 interface Happening { when: When; b: Work | null; pos: number; by?: 'hand' | 'launch'; good: number; sold?: readonly number[]; size: number; paid: number }
 interface Order { move: 'stay' | 'back' | 'jump' | 'leap'; sectors: number; source: Source; b: Work | null }
 type Hooks = Partial<Record<When, Hook[]>>
@@ -108,6 +109,8 @@ export class City {
   private uid: number
   private brokenGears = new Set<number>()
   private erased = new Set<number>()
+  /** Во сколько раз дороже монеты сектора: бонус арки. */
+  private rich: number[] = []
 
   constructor(s: RunState | Draft, tape: Tape | null) {
     this.s = s
@@ -133,6 +136,14 @@ export class City {
     this.index()
     for (const b of this.list) this.listen({ b, pos: b.pos, source: { building: b.uid } }, b.def.effects, this.heard, b.own)
     s.signs.forEach((id, sector) => { if (id) this.listen({ b: null, pos: this.flip(sector), source: { sign: sector } }, signDef(id).effects, null, this.signs) })
+    // Бонус арки откликается сразу за знаком того же сектора.
+    const wide = sectorsUnderArch(this.N), doors = new Map<number, Hook>()
+    for (const { sector, bonus } of s.arch?.lit ?? []) {
+      const def = bonusDef(bonus), pos = this.flip(sector), pair = Math.floor(sector / wide), was = this.signs.length
+      this.rich[pos] = def.coins ?? 1
+      this.listen({ b: null, pos, source: { bonus: sector } }, def.effects, null, this.signs)
+      for (const h of this.signs.slice(was)) if (h.e.when === 'sector') { const twin = doors.get(pair); if (twin) { h.twin = twin; twin.twin = h } else doors.set(pair, h) }
+    }
     this.listen({ b: null, pos: -1, source: { hand: true } }, this.hand.effects, this.outer)
     this.listen({ b: null, pos: -1, source: { hand: true } }, towerDef(s.setup.tower).effects, this.outer)
     s.shaft.forEach((g, i) => {
@@ -339,7 +350,7 @@ export class City {
     for (const h of this.outer[when] ?? nothing) this.hear(h, ev)
   }
   private concerns(o: Owner, e: Effect, ev: Happening): boolean {
-    if (broad.has(ev.when)) return ev.when !== 'sector' || !('sign' in o.source) || ev.pos === o.pos
+    if (broad.has(ev.when)) return ev.when !== 'sector' || !!o.b || o.pos < 0 || ev.pos === o.pos
     if (!e.from) return o.b ? ev.b === o.b : o.pos < 0 || ev.b?.pos === o.pos
     if (!ev.b || !this.fits(ev.b, e.from)) return false
     switch (e.from.area) {
@@ -352,7 +363,7 @@ export class City {
   private hear(h: Hook, ev: Happening) {
     const { owner: o, e } = h
     // Эффект не откликается на то, что вызвал сам или по цепочке.
-    if (h.busy || o.gone || o.b?.hidden || (e.master && o.b!.level < 3)) return
+    if (h.busy || h.twin?.used || o.gone || o.b?.hidden || (e.master && o.b!.level < 3)) return
     if (e.by && e.by !== ev.by) return
     if (!this.concerns(o, e, ev)) return
     if (e.goods) { const set = goodSet(e.goods); if (ev.sold ? !ev.sold.some((n, i) => n && set[i]) : !set[ev.good]) return }
@@ -386,7 +397,8 @@ export class City {
     if ('sign' in o.source) { this.erased.add(o.source.sign); this.tape?.push({ type: 'signPlaced', sector: o.source.sign, sign: null }) }
   }
 
-  private earn(o: Owner, base: number) {
+  private earn(o: Owner, worth: number) {
+    const base = worth * (o.b ? this.rich[o.b.pos] ?? 1 : 1)
     const amount = Math.floor(base * this.chime + 1e-6)
     if (amount <= 0) return
     this.coins += amount

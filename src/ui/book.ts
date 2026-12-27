@@ -7,7 +7,7 @@ import { unlocked } from '../core/profile.ts'
 import type { GuildId } from '../core/types.ts'
 import { h, plural } from './dom.ts'
 import { deeds, knownTo, levels, phrase, traits, whereTo } from './card.ts'
-import { buildingText, gearText, hourText, masterText, signText } from './info.ts'
+import { bonusText, buildingText, gearText, hourText, masterText, signText } from './info.ts'
 import { gearEl, goodsRow, icon, metalName, thumb } from './kit.ts'
 import type { Screens } from './screens.ts'
 import { rich, tip } from './tip.ts'
@@ -16,7 +16,7 @@ interface Entry { id: string; name: string; seen: boolean; pic: () => Node; /** 
 interface Chapter { name: string; pic: string; list: Entry[] }
 
 export function openBook(game: Game, screens: Screens) {
-  const { seen, systems } = game.view.profile, open = unlocked(game.view.profile), k = knownTo(game.view), para = (text: string) => h('p', null, rich(text, undefined, true)), known = content.buildings.filter((b) => seen.buildings.includes(b.id) && !b.token)
+  const { seen, systems, bonuses } = game.view.profile, open = unlocked(game.view.profile), k = knownTo(game.view), para = (text: string) => h('p', null, rich(text, undefined, true)), known = content.buildings.filter((b) => seen.buildings.includes(b.id) && !b.token)
   // Товар и слово знакомы, если о них говорило хотя бы одно встреченное здание.
   const effects = JSON.stringify(known.map((b) => b.effects)), told = known.map((b) => buildingText(b.id, 1) + masterText(b.id)).join() + (systems.includes('coils') ? '[[виток' : '')
   const met = new Set(content.goods.filter((g) => effects.includes(`"${g.id}"`)).map((g) => g.id))
@@ -30,6 +30,7 @@ export function openBook(game: Game, screens: Screens) {
       id: g.id, name: g.name, group: metalName[metal], seen: seen.gears.includes(g.id), shape: () => icon(`gear-${g.id}`), pic: () => gearEl(g.id), page: () => [h('div', { class: 'traits' }, h('span', { class: `metal ${metal}` }, metalName[metal])), para(gearText(g.id))],
     }))) },
     { name: 'Знаки', pic: 'sign-double', list: content.signs.map((s) => ({ id: s.id, name: s.name, seen: seen.signs.includes(s.id), pic: () => icon(`sign-${s.id}`), page: () => [para(signText(s.id))] })) },
+    { name: 'Бонусы арки', pic: 'launch', list: content.bonuses.map((b) => ({ id: b.id, name: b.name, seen: bonuses?.includes(b.id) ?? systems.includes('spin'), pic: () => icon(b.icon), page: () => [para(bonusText(b.id))] })) },
     { name: 'Особые раунды', pic: 'hour-cuckoo', list: content.hourRules.map((r) => ({ id: r.id, name: r.name, seen: seen.hourRules.includes(r.id), pic: () => icon(`hour-${r.id}`), page: () => [para(hourText(r.id))] })) },
     { name: 'Башни', pic: 'medallion', list: content.towers.map((t) => ({ id: t.id, name: t.name, seen: open.towers.includes(t.id), pic: () => thumb(`tower-${t.id}`), page: () => [para(t.text), h('div', { class: 'facts' }, h('span', null, `${t.sectors} ${plural(t.sectors, 'сектор', 'сектора', 'секторов')}, ${t.rings} кольца, ${t.payments.length} ${plural(t.payments.length, 'раунд', 'раунда', 'раундов')}`))] })) },
     { name: 'Стрелки', pic: 'pointer', list: content.hands.map((x) => ({ id: x.id, name: `${x.name} стрелка`, seen: open.hands.includes(x.id), pic: () => thumb(`hand-${x.id}`), page: () => [para(x.text)] })) },

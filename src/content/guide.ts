@@ -1,4 +1,4 @@
-import type { Anchor, BuildingId, Cell, GuildId, LessonAction, OpeningDef, SchoolRound, System, TowerId } from '../core/types.ts'
+import type { Anchor, BonusId, BuildingId, Cell, GuildId, LessonAction, OpeningDef, SchoolRound, System, TowerId } from '../core/types.ts'
 
 // Путь новичка. Одна мысль за раунд, одна новая система за забег, в записке не больше восьми слов.
 // Учим делом: плата учебного раунда не собирается, пока игрок не поймёт, чему раунд учит.
@@ -87,21 +87,26 @@ export const acquaintance: readonly BuildingId[] = [
 
 /**
  * Порядок открытий. Внутри забега новое приходит раз в два раунда, поэтому между новинками есть время пожить с прошлой.
- * Ратуша учит подаркам, росту, пружине, шестерням и серебряным часам, потом открывается сердце башни, вокзал приносит вторую гильдию и остальное.
+ * Ратуша учит подаркам, росту, арке, пружине и шестерням, потом открывается сердце башни, вокзал приносит вторую гильдию, серебряные часы и остальное.
  */
 export const openings: readonly OpeningDef[] = [
   { system: 'gifts', when: 1, title: 'Подарок башни', text: 'За каждый раунд башня дарит здание.', icon: 'reward-blueprint' },
   { system: 'growth', when: 2, title: 'Рост', text: 'Поле растёт: каждые три хода ещё одно зерно.', icon: 'growth' },
-  { system: 'coils', when: 3, title: 'Пружина', text: 'За виток часы покажут другие здания.', icon: 'coil' },
-  // Кручение встанет сюда, когда игрок выберет, каким ему быть: docs/ideas/spin.md. До тех пор поворот колец спрятан.
-  { system: 'gears', when: 5, title: 'Шестерни', text: 'Шестерня помогает до конца забега.', icon: 'reward-gear' },
-  { system: 'silver', when: 7, title: 'Серебряные часы', text: 'Стрелка на них показывает сектор здания.', icon: 'watch' },
+  { system: 'spin', when: 3, title: 'Арка', text: 'Поверни город: сектор под аркой получит бонус.', icon: 'coin' },
+  { system: 'coils', when: 5, title: 'Пружина', text: 'За виток часы покажут другие здания.', icon: 'coil' },
+  { system: 'gears', when: 7, title: 'Шестерни', text: 'Шестерня помогает до конца забега.', icon: 'reward-gear' },
   { system: 'heart', when: 'menu', title: 'Сердце башни', text: 'За рубины здесь открывают новое.', icon: 'ruby' },
   { system: 'guilds', when: 'start', title: 'Вторая гильдия', text: 'В забег идут сразу две гильдии.', icon: 'guild-ringers' },
-  { system: 'forks', when: 2, title: 'Развилка', text: 'Следующий раунд ты выбираешь сам.', icon: 'lantern' },
-  { system: 'signs', when: 5, title: 'Знаки', text: 'Знак меняет свой сектор.', icon: 'sign-golden' },
-  { system: 'special', when: 8, title: 'Особые раунды', text: 'Они мешают, зато награда лучше.', icon: 'hour-cuckoo' },
+  { system: 'silver', when: 2, title: 'Серебряные часы', text: 'Стрелка на них показывает сектор здания.', icon: 'watch' },
+  { system: 'forks', when: 4, title: 'Развилка', text: 'Следующий раунд ты выбираешь сам.', icon: 'lantern' },
+  { system: 'signs', when: 6, title: 'Знаки', text: 'Знак меняет свой сектор.', icon: 'sign-golden' },
+  { system: 'special', when: 9, title: 'Особые раунды', text: 'Они мешают, зато награда лучше.', icon: 'hour-cuckoo' },
   { system: 'steps', when: 'menu', title: 'Ступени', text: 'Покорённую башню можно усложнить.', icon: 'step-1', needsWin: 'townhall' },
+]
+
+/** Бонусы арки приходят по одному, номера раундов читаются так же, как у систем. Первый приходит вместе с аркой, уровень ждёт вокзала. */
+export const boons: readonly { bonus: BonusId; when: number }[] = [
+  { bonus: 'coins', when: 3 }, { bonus: 'again', when: 4 }, { bonus: 'chime', when: 6 }, { bonus: 'star', when: 3 },
 ]
 
 /** Гильдия представляется в первом забеге с ней: чем живёт, до восьми слов. Пекарей представляет сам урок. */
@@ -127,6 +132,7 @@ export const arrivals: Readonly<Record<Exclude<TowerId, 'kitchen'>, string>> = {
  * Поэтому записка стоит у предмета несколько ходов подряд, пока им не воспользуются. Кому предмет не нужен, тот её закроет.
  */
 export const firsts: Partial<Record<System, { text: string; at: Anchor; until: LessonAction }>> = {
+  spin: { text: 'Щёлкни по сектору с числом у края.', at: 'arch', until: 'rotated' },
   coils: { text: 'Нажми: за виток все часы сменятся.', at: 'refresh', until: 'refreshed' },
   gears: { text: 'Поставь шестерню на вал: она стоит витков.', at: 'stand', until: 'bought' },
 }

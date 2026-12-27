@@ -1,5 +1,6 @@
 // Команды игрока и ход забега от первого хода до последней платы.
 import { gearPrice, rubiesPerStep, springCoils, startCoils } from '../content/index.ts'
+import { dim, openArch, refill, spin } from './arch.ts'
 import { City } from './city.ts'
 import { cents, buildingDef, type Draft, draft, gearDef, guildDef, has, inside, isGarden, towerDef, wound } from './defs.ts'
 import { drawFork, drawOffers, drawReward, drawRoad, drawStand, firstGear, guest, layout, redrawRoad } from './draw.ts'
@@ -26,7 +27,6 @@ function coils(d: Draft, amount: number, tape: Tape | null, over = false) {
   if (change) tape?.push({ type: 'coils', amount: change, total, source: player })
 }
 const refreshPrice = (d: Draft) => { const r = rules(d); return d.refreshes < r.freeRefreshes ? 0 : r.refreshCost + d.refreshes - r.freeRefreshes }
-const rotatePrice = (d: Draft) => { const r = rules(d); return d.rotations < r.freeRotations ? 0 : r.rotateCost }
 
 /** Дать зданиям и шестерням откликнуться на событие стройки. */
 function happen(d: Draft, tape: Tape | null, act: (city: City) => void) {
@@ -82,6 +82,7 @@ function beginTurn(d: Draft, tape: Tape | null, first = false) {
   tape?.push({ type: 'turn', hour: d.hour, turn: d.turn, revolution: d.revolution })
   const r = rules(d)
   if (!first) coils(d, r.coilsPerTurn, tape)
+  refill(d, tape)
   const offers = drawOffers(d, r), news = offers[0]
   d.offers = news && news.sector !== null && news.id === guest(d) ? [{ ...news, sector: aim(d, news) }, ...offers.slice(1)] : offers
   tape?.push({ type: 'offers', offers: [...d.offers], refreshed: false })
@@ -107,6 +108,7 @@ function unlock(d: Draft, tape: Tape | null): System[] {
     d.signs.forEach((sign, sector) => { if (sign) tape?.push({ type: 'signPlaced', sector, sign }) })
   }
   if (news.includes('coils')) coils(d, startCoils, tape)
+  if (news.includes('spin')) openArch(d)
   return news
 }
 function nextHour(d: Draft, tape: Tape | null) {
@@ -138,6 +140,7 @@ function pay(d: Draft, early: boolean, tape: Tape | null) {
   const { plan } = d
   tape?.wait(pause)
   tape?.push({ type: 'paid', payment: plan.payment, coins: d.coins, early })
+  dim(d)
   if (early) { const r = rules(d); coils(d, r.earlyCoils * (r.turnsPerHour - d.turn + 1), tape, true) }
   d.coins = 0
   d.stats.hoursPaid++
@@ -172,6 +175,8 @@ function launch(d: Draft, tape: Tape | null): number {
   const city = new City(d, tape).revolve(), last = d.turn >= city.rules.turnsPerHour
   city.saveRevolution(d)
   d.taken.push(city.coins)
+  // Сквозняк задувает бонусы сразу, но второй раз за раунд сектор их всё равно не берёт.
+  if (city.rules.brief) dim(d, true)
   const length = tape?.now ?? 0
   tape?.wait(pause)
   if (!last) { d.turn++; beginTurn(d, tape) } else if (d.coins >= d.plan.payment) pay(d, false, tape)
@@ -262,18 +267,7 @@ export function perform(d: Draft, c: Command, tape: Tape | null, trial = false):
       tape?.push({ type: 'stashed', building: offer.id })
       return null
     }
-    case 'rotate': {
-      const row = d.rings[c.ring], n = row?.length ?? 0
-      if (!row || Math.abs(c.by) !== 1) return 'badTarget'
-      if (!has(d.setup, 'spin') || !has(d.setup, 'coils')) return 'notNow'
-      const price = rotatePrice(d)
-      if (price > d.coils) return 'noCoils'
-      d.rings[c.ring] = row.map((_, i) => row[(i - c.by + n) % n]!)
-      d.rotations++
-      tape?.push({ type: 'rotated', ring: c.ring, by: c.by, source: player })
-      coils(d, -price, tape)
-      return null
-    }
+    case 'spin': return spin(d, c.sector, c.side, tape)
     case 'refresh': {
       const r = rules(d), price = refreshPrice(d)
       if (!has(d.setup, 'coils')) return 'notNow'
@@ -391,6 +385,7 @@ export function start(wish: RunSetup): { state: RunState; log: Log } {
     d.rings[ring]![sector] = building
     tape.push({ type: 'built', building, at: { ring, sector }, source: player })
   })
+  if (has(setup, 'spin')) openArch(d)
   tape.wait(pause)
   tape.push({ type: 'hour', hour: 1, plan: d.plan })
   beginTurn(d, tape, true)

@@ -1,10 +1,11 @@
 // Новинка: стол темнеет, посередине карточка. Живая сценка показывает, что было и что стало, потом предмет улетает на своё место.
 import type { Novelty, View } from '../app/contract.ts'
 import { settings } from '../app/settings.ts'
+import { bonuses } from '../content/bonuses.ts'
 import { towers } from '../content/towers.ts'
-import type { BuildingId } from '../core/types.ts'
+import type { BonusId, BuildingId } from '../core/types.ts'
 import { deeds, knownTo, phrase, whereTo } from './card.ts'
-import { cog } from './cog.ts'
+import { cog, svg } from './cog.ts'
 import { h } from './dom.ts'
 import { over, rectOf } from './fly.ts'
 import { timeDial } from './instruments.ts'
@@ -23,9 +24,6 @@ const TIME = 3000, TIMES = 3
 /** Предмет появляется на месте и чуть подпрыгивает. */
 const pop = (at: number, x: number, y: number): Frame[] => [[at, x, y, 0.3, 0], [at + 0.07, x, y, 1.15], [at + 0.12, x, y]]
 const gone = (at: number, x: number, y: number): Frame[] => [[at, x, y], [at + 0.06, x, y, 0.3, 0]]
-/** Дуга по циферблату. Угол от двенадцати по ходу стрелки. */
-const arc = (x: number, y: number, r: number, from: number, to: number, start: number, end: number): Frame[] =>
-  Array.from({ length: 7 }, (_, i) => { const a = ((from + ((to - from) * i) / 6) * Math.PI) / 180; return [start + ((end - start) * i) / 6, x + Math.sin(a) * r, y - Math.cos(a) * r] })
 const label = (text: string) => h('b', { class: 'stage-num' }, text)
 const dial = (tower = 'kitchen') => image(`bench/dial-${tower}`, 'stage-dial')
 /** Циферблат стоит под сценой, виден его верх. Внешнее кольцо домов лежит на этом радиусе. */
@@ -45,8 +43,11 @@ const scenes: Record<string, () => Actor[]> = {
   heart: () => [[icon('lock'), 56, stand(48, 0), ...gone(0.46, 48, 0)], [icon('ruby'), 44, ...pop(0.04, -58, 0), [0.26, -58, 0], [0.44, 44, 4, 0.5], [0.47, 46, 4, 0.2, 0]], [wheel(), 84, [0.46, 48, 0, 0.3, 0], [0.58, 48, 0, 1.12], [0.64, 48, 0]], [icon('ruby'), 44, ...pop(0.7, -58, 0)], [toward(), 20, ...pop(0.76, -10, 0)]],
   // Виток летит в часы, и в них уже другое здание.
   coils: () => [[image('card-watch-copper', ''), 66, stand(48, 0)], [thumb('field'), 42, stand(48, 18), [0.42, 48, 18], [0.5, 48, 18, 0.2, 0]], [icon('coil'), 46, ...pop(0.04, -58, 0), [0.24, -58, 0], [0.42, 36, 6, 0.6], [0.46, 46, 14, 0.2, 0]], [thumb('house'), 44, [0.46, 48, 14, 0.2, 0], [0.56, 48, 10, 1.2], [0.62, 48, 14]], [icon('coil'), 46, ...pop(0.7, -58, 0)], [toward(), 20, ...pop(0.76, -10, 0)]],
-  // Кольцо повернулось вместе с домами.
-  spin: () => [[dial(), WIDE, stand(0, LOW)], [thumb('field'), 50, stand(...at(-67)), ...arc(0, LOW, RING, -67, -22, 0.3, 0.6)], [thumb('mill'), 50, stand(...at(-22)), ...arc(0, LOW, RING, -22, 23, 0.3, 0.6)], [toward(), 20, [0.2, -30, -36, 0.6, 0, -24], [0.3, -20, -41, 1.1, 1, -12], [0.6, 22, -41, 1.1, 1, 14], [0.7, 30, -36, 0.6, 0, 24]]],
+  // Арка и каждый её бонус: тот же поворот, меняется только то, что даёт сектор.
+  spin: () => turned('coins', 'market', ['+8', 'coin'], ['+16', 'coin']),
+  'bonus-again': () => turned('again', 'field', ['+3', 'grain'], ['+6', 'grain']),
+  'bonus-chime': () => turned('chime', 'chapel', ['×2', 'chime'], ['×3', 'chime']),
+  'bonus-star': () => turned('star', 'market', ['', 'level-1'], ['', 'level-2']),
   // Шестерня встала на вал и приносит монеты.
   gears: () => [[h('i', { class: 'stage-rod' }), 126, stand(-38, 0)], ...[-74, -34, 6].map((x): Actor => [icon('seat'), 38, stand(x, 0)]), [gearEl('scales'), 58, [0.06, -74, -70, 1.2, 0], [0.26, -74, 0, 1], [0.3, -74, 0, 0.9], [0.34, -74, 0]], [toward(), 18, ...pop(0.46, 40, 0)], ...[62, 76, 90].map((x, i): Actor => [icon('coin'), 32, ...pop(0.54 + i * 0.07, x, 0)])],
   guilds: () => [[icon('guild-bakers'), 66, ...pop(0.04, -50, 0)], [label('+'), 20, ...pop(0.3, 0, 0)], [icon('guild-ringers'), 66, [0.34, 130, 0, 1, 0], [0.52, 44, 0], [0.56, 54, 0], [0.6, 50, 0]]],
@@ -59,6 +60,27 @@ const scenes: Record<string, () => Actor[]> = {
   // Раунд труднее, зато награда лучше.
   special: () => [[image('icons/chest', ''), CHEST, stand(-56, shut)], [icon('hour-cuckoo'), 50, [0.08, -56, -80, 1, 0], [0.24, -56, -16], [0.28, -56, -22], [0.32, -56, -19]], [toward(), 20, ...pop(0.42, 0, 4)], [icon('reward-goldGear'), 76, ...pop(0.54, 56, 2)]],
   steps: () => [[thumb('tower-kitchen'), 84, stand(-58, 0)], [icon('step-1'), 42, [0.1, -10, -50, 1, 0], [0.26, -32, 24], [0.32, -32, 24]], [toward(), 20, ...pop(0.42, 8, 0)], ...[40, 65, 90].map((x, i): Actor => [icon('ruby'), 36, ...pop(0.52 + i * 0.07, x, 0)])],
+}
+/** Под арку: игрок щёлкает по сектору, город поворачивается целиком, сектор забирает левый бонус, и число у дома растёт. */
+function turned(id: BonusId, home: BuildingId, was: Said, now: Said): Actor[] {
+  const bonus = bonuses.find((b) => b.id === id)!, turn: Frame[] = [stand(0, LOW), [0.28, 0, LOW], [0.52, 0, LOW, 1, 1, 45]]
+  return [
+    [dial(), WIDE, ...turn], [wedge(-0.5, 8, bonus.tint), WIDE, [0.6, 0, LOW, 1, 0], [0.64, 0, LOW], [0.78, 0, LOW, 1, 0.6]], [homes([home, -45], ['mill', 0]), WIDE, ...turn],
+    [gate(), 100, stand(0, -30)], [medal(bonuses[0]!), 34, stand(47, -19)], [medal(bonus), 34, stand(-47, -19), [0.5, -47, -19], [0.62, 0, -27, 1.25], [0.68, 0, -27]],
+    [plate(was), 40, ...pop(0.06, -88, 20), ...gone(0.26, -88, 20)], [plate(now), 48, ...pop(0.66, -48, 24)],
+    [finger(), 50, [0.1, 26, 56, 1, 0], [0.17, -4, 36], [0.21, -10, 32, 0.86], [0.25, -4, 36], [0.32, 26, 56, 1, 0]],
+  ]
+}
+/** Что табличка говорит о доме: число и значок. */
+type Said = [text: string, icon: string]
+const plate = ([text, name]: Said) => h('span', { class: 'stage-plate' }, text, icon(name))
+const medal = ({ icon: name, badge, tint }: (typeof bonuses)[number]) => h('span', { class: 'stage-medal', style: { '--tint': tint } }, icon(name), h('b', null, badge))
+/** Дома на циферблате стоят головой наружу и едут вместе с ним. */
+const homes = (...list: [id: BuildingId, angle: number][]) => h('span', { class: 'stage-homes' }, list.map(([id, a]) => h('span', { style: { rotate: `${a}deg` } }, thumb(id))))
+/** Арка: две дуги и перемычки между ними, как в самой игре. */
+function gate() {
+  const on = (rx: number, ry: number, k: number) => { const a = Math.PI * (1 - k); return `${(50 + Math.cos(a) * rx).toFixed(1)} ${(42 - Math.sin(a) * ry).toFixed(1)}` }, bow = (rx: number, ry: number) => `M${on(rx, ry, 0)}A${rx} ${ry} 0 0 1 ${on(rx, ry, 1)}`
+  return svg('svg', { viewBox: '0 0 100 44', class: 'stage-gate' }, svg('path', { d: Array.from({ length: 9 }, (_, i) => `M${on(46, 36, (i + 1.5) / 11)}L${on(40, 24, (i + 1.5) / 11)}`).join('') }), svg('path', { d: bow(40, 24) }), svg('path', { d: bow(46, 36), class: 'big' }))
 }
 /** Чем живёт гильдия: справа от её дома то, что он умеет. */
 const crafts: Record<string, () => [Element, number][]> = {
@@ -86,11 +108,7 @@ function at(angle: number): [number, number] { const a = (angle * Math.PI) / 180
 /** Указатель: стрелка с этих же часов. */
 const finger = () => image('thumbs/hand-hour', 'finger')
 /** Светящийся сектор маленького циферблата. */
-function wedge(sector: number, n: number) {
-  const el = h('i', { class: 'stage-wedge' }), a = (360 / n) * sector
-  el.style.setProperty('--from', `${a}deg`); el.style.setProperty('--wide', `${360 / n}deg`)
-  return el
-}
+const wedge = (sector: number, n: number, tint = '#ffcf5a') => h('i', { class: 'stage-wedge', style: { '--from': `${(360 / n) * sector}deg`, '--wide': `${360 / n}deg`, '--tint': tint } })
 
 /** Ставит сценку на сцену и проигрывает её. Без движения виден сразу последний кадр. */
 function perform(stage: HTMLElement, cast: Actor[]) {

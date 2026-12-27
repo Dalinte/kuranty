@@ -129,7 +129,8 @@ export class Guide {
     if (!w) {
       // Точка на циферблате: записка лежит на поле сбоку и не закрывает город, к указателю от неё идёт линия.
       const full = !!document.querySelector('.stand:not(.away)'), right = p.x > W / 2 && !full
-      ay = p.y - a * 0.62
+      // Под самой полосой раундов указатель приходит сбоку: сверху он закрыл бы счёт монет.
+      if (p.y - a * 1.12 < H * 0.13) { ax += (right ? 1 : -1) * (a * 0.62 + H * 0.02); ay = cy; turn = right ? 90 : -90 } else ay = p.y - a * 0.62
       x = right ? W - bw - 12 : 12; y = Math.max(H * (full ? 0.5 : 0.31), Math.min(H * (right ? 0.66 : 0.72) - bh, ay - bh / 2))
       const fx = right ? x : x + bw, fy = y + bh / 2, dx = ax - fx, dy = ay - fy
       this.line.style.transform = `translate(${fx}px, ${fy}px) rotate(${Math.atan2(dy, dx)}rad)`

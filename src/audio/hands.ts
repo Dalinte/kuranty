@@ -14,7 +14,7 @@ export const QUARTERS = [[2, 1, 0, -2], [0, 2, 1, -2], [0, 1, 2, 0], [2, 0, 1, -
 export type HandSound = UiSound | 'offers' | 'cuckoo'
 /** Поправки громкости по проверке: щелчки держатся около −24 дБ, крупные действия около −18, редкие события около −15. */
 const LOUD: Record<HandSound, number> = {
-  hover: 3.2, pick: 1.9, drop: 1.8, place: 0.74, levelUp: 0.93, demolish: 0.68, ringClick: 1.55, ringStuck: 1, refresh: 2.8, gear: 1.7, gearDrop: 2.1, coils: 2.1, key: 1.5,
+  hover: 3.2, pick: 1.9, drop: 1.8, place: 0.74, levelUp: 0.93, demolish: 0.68, ringClick: 1.55, ringStuck: 1, spin: 1, bonus: 0.8, refresh: 2.8, gear: 1.7, gearDrop: 2.1, coils: 2.1, key: 1.5,
   refuse: 0.74, page: 1.7, open: 0.9, close: 1, wheel: 0.87, door: 0.66, paid: 0.68, lost: 1, won: 0.72, reward: 0.78, offers: 1.6, cuckoo: 1,
 }
 
@@ -53,6 +53,10 @@ export function createHands(sound: Sound): (what: HandSound, at?: number) => voi
     },
     // Трещотка кольца: каждый второй зуб ниже.
     ringClick: (t) => { const low = turn++ % 2; click(t, low ? 1700 : 2100, 0.42, 0.03, 4); thud(t, low ? 190 : 215, 0.16, 0.05); ping(t, low ? 1180 : 1320, 0.03, 0.08) },
+    // Город проворачивается под аркой: низкий гул камня и трещотка, которая замедляется.
+    spin: (t) => { hiss(t, { type: 'lowpass', freq: 420, to: 180, q: 0.5, gain: 0.3, attack: 0.05, decay: 0.5 }); for (let k = 0; k < 6; k++) click(t + 0.05 * k + 0.012 * k * k, 1500 + k * 90, 0.3 - k * 0.035, 0.03, 4) },
+    // Бонус упал на сектор: удар о медальон и короткий перезвон вверх.
+    bonus: (t) => { metal(t, 990, 0.08, 0.3); run(t + 0.03, 'celesta', [2, 4, 7], 0.07, 0.24) },
     ringStuck: (t) => { click(t, 620, 0.45, 0.06, 2); thud(t, 130, 0.3, 0.1); metal(t, 410, 0.06, 0.12) },
     refresh: (t) => { for (let k = 0; k < 3; k++) click(t + k * 0.065, 2500 + k * 500, 0.26 - k * 0.04); hiss(t, { freq: 700, to: 2600, q: 0.8, gain: 0.08, attack: 0.05, decay: 0.2 }) },
     // Шестерня села на ось и прокрутилась на три зуба.

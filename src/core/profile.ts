@@ -1,8 +1,8 @@
 // Прокачка между забегами: колёса, рубины, победы и постепенное открытие систем.
-import { acquaintance, buildings, firstRubies, hourRules, openings, retired, school, schoolStart, startOpen, steps, towers as levels, wheels } from '../content/index.ts'
+import { acquaintance, boons, buildings, firstRubies, hourRules, openings, retired, school, schoolStart, startOpen, steps, towers as levels, wheels } from '../content/index.ts'
 import { buildingDef, comes } from './defs.ts'
 import { rubies } from './run.ts'
-import type { BuildingId, GearId, GuildId, HandId, HourRuleId, Opens, Profile, RunSetup, RunState, SignId, System, TowerId, WheelDef, WheelId } from './types.ts'
+import type { BonusId, BuildingId, GearId, GuildId, HandId, HourRuleId, Opens, Profile, RunSetup, RunState, SignId, System, TowerId, WheelDef, WheelId } from './types.ts'
 
 /** Главная пружина есть у всех с самого начала. */
 const root = wheels.filter((w) => !w.parent).map((w) => w.id)
@@ -36,6 +36,14 @@ function agenda(p: Profile): { now: System[]; later: { system: System; hour: num
   return { now, later }
 }
 
+/** Какие бонусы арки игрок знает и какие придут в этом забеге. Порядок читается так же, как у систем. */
+function boonsOf(p: Profile): Pick<RunSetup['open'], 'bonuses' | 'laterBonuses'> {
+  if (!p.bonuses && p.systems.includes('spin')) return {}
+  const known = p.bonuses ?? [], later: { bonus: BonusId; hour: number }[] = []
+  for (const { bonus, when } of boons) if (!known.includes(bonus)) { if (when <= (later.at(-1)?.hour ?? 0)) break; later.push({ bonus, hour: when }) }
+  return { bonuses: known, laterBonuses: later }
+}
+
 export interface Unlocked { towers: TowerId[]; hands: HandId[]; guilds: GuildId[]; topStep: Partial<Record<TowerId, number>>; open: RunSetup['open'] }
 /** Что открыто купленными колёсами, победами и числом забегов. */
 export function unlocked(p: Profile): Unlocked {
@@ -52,7 +60,7 @@ export function unlocked(p: Profile): Unlocked {
     open: {
       buildings: open.filter(met), queue: open.filter((id) => !met(id) && comes(buildingDef(id), soon)).sort((a, b) => place(a) - place(b)),
       gears: opens.flatMap((o) => o.gears ?? []), signs: opens.flatMap((o) => o.signs ?? []), hourRules: hourRules.map((h) => h.id),
-      systems, features: opens.flatMap((o) => o.feature ?? []), ...(later.length && { later }),
+      systems, features: opens.flatMap((o) => o.feature ?? []), ...(later.length && { later }), ...boonsOf(p),
     },
   }
 }
@@ -129,6 +137,6 @@ export function remember(p: Profile, run: RunState): Profile {
     signs: add(p.seen.signs, run.signs) as SignId[],
     hourRules: add(p.seen.hourRules, run.plan.rules) as HourRuleId[],
   }
-  const systems = learned(p, run)
-  return systems === p.systems && (Object.keys(seen) as (keyof typeof seen)[]).every((k) => seen[k] === p.seen[k]) ? p : { ...p, seen, systems }
+  const systems = learned(p, run), hung = run.arch && (p.bonuses || !p.systems.includes('spin')) ? add(p.bonuses ?? [], [run.arch.left, run.arch.right]) as BonusId[] : p.bonuses
+  return systems === p.systems && hung === p.bonuses && (Object.keys(seen) as (keyof typeof seen)[]).every((k) => seen[k] === p.seen[k]) ? p : { ...p, seen, systems, ...(hung && { bonuses: hung }) }
 }

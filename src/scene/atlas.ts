@@ -50,20 +50,25 @@ draw('disc', 128, 128, () => {
   g.save(); g.translate(17, 17); circle(47, 47, 47, round(47, [[0, '#34429c'], [0.7, '#1b2358'], [1, '#0d1236']])); g.restore()
   g.strokeStyle = 'rgba(255,240,200,.85)'; g.lineWidth = 2.5; g.beginPath(); g.arc(64, 64, 56, 3.5, 5.6); g.stroke()
 })
+/** Бонус арки: белый ободок красится в цвет бонуса, середина остаётся тёмной. */
+draw('medal', 128, 128, () => {
+  circle(64, 65, 63, 'rgba(8,10,34,.6)'); circle(64, 64, 59, '#ffffff'); circle(64, 64, 51, '#6f7396')
+  g.save(); g.translate(15, 15); circle(49, 49, 48, round(49, [[0, '#4a5596'], [0.7, '#2b3370'], [1, '#1a2050']])); g.restore()
+})
 /** Номер порядка: светлая эмаль в латуни, как цифры на ободе. */
 draw('seal', 128, 128, () => {
   circle(64, 66, 61, 'rgba(8,10,34,.6)'); circle(64, 64, 57, '#7a5520'); circle(64, 64, 55, '#f0cb73'); circle(64, 64, 48, '#9c6f28')
   g.save(); g.translate(19, 19); circle(45, 45, 45, round(45, [[0, '#fffaf0'], [0.75, '#f4ead2'], [1, '#d9c69c']])); g.restore()
 })
-/** Таблички: металл у лучших зданий, тёмная эмаль у чисел над домами, серая у тех, кто в этот ход ничего не даст. Из краёв и середины собирается любая ширина. */
-const METALS = { gold: ['#fff6d2', '#f6cd62', '#c2872a', '#6b4310'], silver: ['#ffffff', '#cfd8e3', '#8b97a8', '#3f4a5e'], bronze: ['#ffe0c4', '#dc9763', '#9a5a30', '#4f2a14'], enamel: ['#3c4aa0', '#212c6c', '#10163e', '#d9ac52'], dull: ['#6d7186', '#4a4e63', '#31344a', '#8a8fa6'] } as const
+/** Таблички: металл у лучших зданий, тёмная эмаль у чисел над домами, серая у тех, кто в этот ход ничего не даст, с белым краем у поворотов: край красится в цвет бонуса. Из краёв и середины собирается любая ширина. */
+const METALS = { gold: ['#fff6d2', '#f6cd62', '#c2872a', '#6b4310'], silver: ['#ffffff', '#cfd8e3', '#8b97a8', '#3f4a5e'], bronze: ['#ffe0c4', '#dc9763', '#9a5a30', '#4f2a14'], enamel: ['#3c4aa0', '#212c6c', '#10163e', '#d9ac52'], dull: ['#6d7186', '#4a4e63', '#31344a', '#8a8fa6'], boon: ['#4d5590', '#353c70', '#232953', '#ffffff'] } as const
 for (const [metal, [light, body, dark, line]] of Object.entries(METALS)) {
   draw(metal, 216, 100, () => {
     const plaque = (d: number) => { g.beginPath(); g.roundRect(d, d, 216 - d * 2, 100 - d * 2, 26 - d * 0.6) }
     plaque(2); g.fillStyle = 'rgba(8,10,34,.75)'; g.fill(); plaque(5); g.fillStyle = line; g.fill()
     const f = g.createLinearGradient(0, 8, 0, 92); f.addColorStop(0, light); f.addColorStop(0.42, body); f.addColorStop(1, dark)
     plaque(9); g.fillStyle = f; g.fill()
-    const soft = metal === 'enamel' || metal === 'dull'
+    const soft = metal === 'enamel' || metal === 'dull' || metal === 'boon'
     plaque(15); g.strokeStyle = `rgba(255,255,255,${soft ? 0.14 : 0.55})`; g.lineWidth = 2; g.stroke()
     if (!soft) { plaque(17.5); g.strokeStyle = line; g.globalAlpha = 0.35; g.stroke(); g.globalAlpha = 1 }
   })
