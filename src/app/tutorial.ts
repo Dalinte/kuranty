@@ -99,6 +99,13 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
     return helper ? hints.wasted(goods[i]!.name, buildingDef(helper.id).name.toLowerCase()) : null
   }
 
+  /** На подносе нет ничего, что заметно прибавит монет, а виток на новые часы есть. */
+  function dull({ run, rules, forecast }: View): boolean {
+    if (!run || !rules || !forecast || forecast.hidden || run.built || !run.setup.open.systems.includes('coils') || run.coils < rules.refreshCost) return false
+    const cells = run.rings.flatMap((r, ring) => r.map((_, sector): Cell => ({ ring, sector })))
+    return !run.offers.some((o, offer) => o && cells.some((at) => { const p = core.preview(run, [{ type: 'build', offer, at }]); return p.ok && p.diff > forecast.coins * 0.04 }))
+  }
+
   let turn = 0
   function look(view: View) {
     const { run } = view
@@ -123,6 +130,7 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
       if (helped) tell('wasted-' + helped, helped, 'offers')
       else if (view.canPayEarly) tell('early', hints.early, 'early')
       else if (ui.anchor('crank') && !view.forecast?.hidden) tell('crank', hints.crank, 'crank')
+      else if (!guide.has('refresh') && dull(view)) tell('refresh', hints.refresh, 'refresh')
       else if (fee && run.coils >= fee) tell('master', hints.master, 'master')
       else if (free < 2) tell('demolish', hints.demolish, 'demolish')
       else if (run.setup.guilds.includes('ghosts') && run.revolution > 2) tell('ghosts', hints.ghosts, 'demolish')
