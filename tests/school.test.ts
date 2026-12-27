@@ -23,10 +23,10 @@ function play(steps: Step[], s = first()): RunState {
 const cells = (s: RunState): Cell[] => s.rings.flatMap((r, ring) => r.map((_, sector) => ({ ring, sector })))
 const ways = (s: RunState) => s.offers.flatMap((_, offer) => cells(s).flatMap((at) => { const r = core.apply(s, { type: 'build', offer, at }); return r.ok ? [r.state] : [] }))
 
-const chain: Step[] = [[0, 0, 0], [0, 0, 2], [0, 0, 3]], homes: Step[] = [[0, 1, 6], [0, 1, 7], [0, 0, 6]], bells: Step[] = [[0, 1, 0], [0, 0, 1], [1, 0, 7]]
+const chain: Step[] = [[0, 0, 0], [0, 0, 2], [0, 0, 3]], homes: Step[] = [[0, 1, 6], [0, 1, 7], [0, 0, 6]], bells: Step[] = [[0, 1, 0], [0, 0, 1], [1, 0, 7]], levels: Step[] = [[0, 0, 0], [0, 0, 5]]
 
 test('урок: кто делает как сказано, проходит четыре раунда', () => {
-  const s = play([...chain, ...homes, ...bells, [0, 0, 5], [0, 0, 0], [1, 1, 0]])
+  const s = play([...chain, ...homes, ...bells, ...levels, [1, 1, 0]])
   assert.equal(s.phase, 'won')
   assert.deepEqual(s.road.map((h) => [h!.payment, h!.reward]), school.map((r) => [r.payment, null]))
 })
@@ -58,7 +58,7 @@ test('урок: из любого пройденного раунда следу
 
 test('урок: из города любого раунда плату ещё можно собрать', () => {
   // Второй раунд целиком, третий и четвёртый выборкой. Все города перебирает tools/school.ts.
-  for (const [round, of] of [[2, 1], [3, 8], [4, 477]] as const) { const { cities, dead } = check(round, 0, of); assert.ok(cities > 0); assert.deepEqual(dead, [], `раунд ${round}`) }
+  for (const [round, of] of [[2, 1], [3, 8], [4, 477]] as const) { const { cities, dead, idle } = check(round, 0, of); assert.ok(cities > 0); assert.deepEqual([dead, idle], [[], []], `раунд ${round}`) }
 })
 
 test('цель урока загорается по звеньям', () => {
@@ -67,6 +67,23 @@ test('цель урока загорается по звеньям', () => {
   assert.deepEqual(done(play(chain.slice(0, 2)), 0), [true, true, false, true])
   assert.deepEqual(done(play(chain.slice(0, 3)), 0), [true, true, true, true])
   assert.deepEqual([done(play([...chain, ...homes.slice(0, 1)]), 1), done(play([...chain, ...homes.slice(0, 2)]), 1)], [[true, false], [true, true]])
+})
+
+test('урок об уровнях не врёт: второе поле заваливает рынок хлебом, и улучшать его есть зачем', () => {
+  const market = (s: RunState) => core.core.forecast(s).byBuilding[s.rings[0]![5]!.uid]!
+  const before = play([...chain, ...homes, ...bells]), more = put(before, levels[0]!)
+  assert.ok(more.ok)
+  // Три хлеба рынок продаёт целиком, шесть уже нет: над крышей стоит «4 из 6».
+  assert.deepEqual([market(before).took, market(before).came], [3, 3])
+  assert.deepEqual([market(more.state).took, market(more.state).came], [4, 6])
+  const next = wind(more.state), up = put(next, levels[1]!)
+  assert.ok(up.ok)
+  assert.deepEqual([market(up.state).took, market(up.state).came], [6, 6])
+  assert.ok(core.core.forecast(up.state).coins > core.core.forecast(next).coins)
+  // До четвёртого раунда поле не поднять выше второго уровня, поэтому первый ход всегда можно сделать.
+  const early = school.slice(1, 3).flatMap((r) => r.turns.filter((t) => t.offers.includes('field')))
+  assert.equal(early.length, 1)
+  assert.deepEqual(reached(school[3]!.goal, up.state, null).items.map((x) => x.done), [true, true])
 })
 
 test('проваленный раунд проходят ещё раз с того же города, профиль не страдает', async () => {

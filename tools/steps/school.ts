@@ -2,7 +2,7 @@
 //   WHO=lead npm run shot -- --steps tools/steps/school.ts        UPTO=6: остановиться после шестого хода
 import type { Page } from 'playwright-core'
 type Put = [offer: number, ring: number, sector: number]
-const RIGHT: Put[] = [[0, 0, 0], [0, 0, 2], [0, 0, 3], [0, 1, 6], [0, 1, 7], [0, 0, 6], [0, 1, 0], [0, 0, 1], [1, 0, 7], [0, 0, 5], [0, 0, 0], [1, 1, 0]]
+const RIGHT: Put[] = [[0, 0, 0], [0, 0, 2], [0, 0, 3], [0, 1, 6], [0, 1, 7], [0, 0, 6], [0, 1, 0], [0, 0, 1], [1, 0, 7], [0, 0, 0], [0, 0, 5], [1, 1, 0]]
 /** Пекарня раньше мельницы, потом тот же раунд ещё раз как надо. */
 const WRONG: Put[] = [[0, 0, 0], [0, 0, 2], [0, 0, 1], ...RIGHT.slice(0, 3)]
 
@@ -22,7 +22,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     await read()
     await page.locator('.watch:not(.pocket)').nth(offer).click(); await wait(450); await read()
     const p = await spot(ring, sector); await page.mouse.move(p.x, p.y, { steps: 6 }); await wait(250)
-    if (i < 3 || i === 4 || i === 6 || i === 9) await shot(`${name}-${String(i + 1).padStart(2, '0')}-try`)
+    if (i < 3 || i === 4 || i === 6 || i === 9 || i === 10) await shot(`${name}-${String(i + 1).padStart(2, '0')}-try`)
     await page.mouse.click(p.x, p.y); await wait(900); await read()
     if (i < 3) await shot(`${name}-${String(i + 1).padStart(2, '0')}-built`)
     const hope = await get<number>('v.forecast.coins')

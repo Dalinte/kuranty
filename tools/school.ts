@@ -13,7 +13,8 @@ import { firstRun } from '../src/core/profile.ts'
 import { perform } from '../src/core/run.ts'
 import type { RunState } from '../src/core/types.ts'
 
-export interface Found { cities: number; greedy: number; worst: number; dead: string[] }
+/** idle: после первого хода урока об уровнях рынок и так продаёт всё, и улучшать его незачем. */
+export interface Found { cities: number; greedy: number; worst: number; dead: string[]; idle: string[] }
 
 /** --pay примеряет другую плату, не трогая guide.ts. */
 function lesson(pay?: readonly number[]) {
@@ -61,16 +62,24 @@ export function check(round: number, share: number, of: number, pay?: readonly n
   for (let i = 1; i < round - 1; i++) list = through(list)
   const mine = <T>(all: T[]) => all.filter((_, i) => i % of === share)
   const cities = round < 4 ? mine(round < 2 ? list : through(list)) : unique(mine(list).flatMap((s) => through([s])))
-  // Дом никогда не мешает, поэтому дальше ход приносит не меньше первого. Запас в 20 монет оставлен, чтобы худший город посчитать точно.
-  const calm = school[round - 1]!.turns.slice(1).every((t) => t.offers.includes('house'))
-  const out: Found = { cities: cities.length, greedy: 0, worst: Infinity, dead: [] }
+  // Дом и улучшенный рынок никогда не мешают, поэтому дальше ход приносит не меньше первого. Запас в 20 монет оставлен, чтобы худший город посчитать точно.
+  const calm = school[round - 1]!.turns.slice(1).every((t) => t.offers.some((id) => id === 'house' || id === 'market'))
+  const out: Found = { cities: cities.length, greedy: 0, worst: Infinity, dead: [], idle: [] }
+  const show = (s: RunState) => s.rings.map((r) => r.map((b) => (b ? b.id + (b.level > 1 ? b.level : '') : '·')).join(' ')).join('  /  ')
   for (const s of cities) {
-    if (calm && 3 * ranked(s)[0]!.coins >= s.plan.payment + 20) continue
+    const first = ranked(s)[0]
+    // Ход, который никуда не ставится, это тоже тупик.
+    if (!first) { out.dead.push(`ставить некуда: ${show(s)}`); continue }
+    if (school[round - 1]!.goal.kind === 'level') {
+      const market = first.next.rings.flat().find((b) => b?.id === 'market')!, { came = 0, took = 0 } = forecast(first.next).byBuilding[market.uid]!
+      if (came <= took) out.idle.push(`${took} из ${came}: ${show(s)}`)
+    }
+    if (calm && 3 * first.coins >= s.plan.payment + 20) continue
     const simple = greedy(s)
     if (simple < s.plan.payment) out.greedy++
     const best = simple < s.plan.payment ? most(s) : simple
     out.worst = Math.min(out.worst, best)
-    if (best < s.plan.payment) out.dead.push(`${best} из ${s.plan.payment}: ${s.rings.map((r) => r.map((b) => (b ? b.id + (b.level > 1 ? b.level : '') : '·')).join(' ')).join('  /  ')}`)
+    if (best < s.plan.payment) out.dead.push(`${best} из ${s.plan.payment}: ${show(s)}`)
   }
   return out
 }
@@ -86,10 +95,11 @@ else if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const all = await Promise.all(Array.from({ length: threads }, (_, k) => new Promise<Found>((ok, no) => {
       new Worker(fileURLToPath(import.meta.url), { workerData: { round, share: part - 1 + k * parts, of: parts * threads, pay } }).on('message', ok).on('error', no)
     })))
-    const sum = (f: (x: Found) => number) => all.reduce((a, x) => a + f(x), 0), dead = all.flatMap((x) => x.dead)
+    const sum = (f: (x: Found) => number) => all.reduce((a, x) => a + f(x), 0), dead = all.flatMap((x) => x.dead), idle = all.flatMap((x) => x.idle)
     console.log(`раунд ${round} «${school[round - 1]!.title}»${parts > 1 ? `, часть ${v.part}` : ''}: городов ${sum((x) => x.cities)}, тупиков ${dead.length}, лучшее число не спасает в ${sum((x) => x.greedy)}, худший город приносит ${Math.min(...all.map((x) => x.worst))} из ${pay?.[round - 1] ?? school[round - 1]!.payment}, ${((performance.now() - t0) / 1000).toFixed(0)} с`)
-    for (const d of dead.slice(0, 5)) console.log('  ' + d)
-    bad ||= dead.length > 0
+    if (school[round - 1]!.goal.kind === 'level') console.log(`  рынок после первого хода продаёт всё, что приехало, в ${idle.length} городах`)
+    for (const d of [...dead.slice(0, 5), ...idle.slice(0, 5)]) console.log('  ' + d)
+    bad ||= dead.length + idle.length > 0
   }
   process.exitCode = bad ? 1 : 0
 }
