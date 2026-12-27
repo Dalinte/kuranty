@@ -16,7 +16,7 @@ import { highOf, tag, widthOf, type Mark } from './tag.ts'
 
 const defs = new Map(bonuses.map((b) => [b.id, b]))
 /** Цвет бонуса: медальон, край секторов, которые его возьмут, и сектор, который его держит. */
-export const TINT: Record<BonusId, string> = { coins: '#ffd257', again: '#ff9f6b', chime: '#8fd6ff', star: '#d3a6ff' }
+export const TINT = Object.fromEntries(bonuses.map((b) => [b.id, b.tint])) as Record<BonusId, string>
 /** Тот же цвет гуще: на светлой эмали обода нежный не виден. */
 const DEEP: Record<BonusId, string> = { coins: '#ffb300', again: '#ff6a2b', chime: '#2f9dff', star: '#9a4dff' }
 const SIDES = ['left', 'right'] as const

@@ -329,6 +329,8 @@ export interface BonusDef {
   icon: string
   /** Число на медальоне рядом с картинкой: «×2», «+1». */
   badge: string
+  /** Цвет медальона и сектора, который держит бонус. */
+  tint: string
   effects?: readonly Effect[]
   /** Во сколько раз дороже монеты, которые заработали здания сектора. */
   coins?: number
