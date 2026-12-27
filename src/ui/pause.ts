@@ -35,7 +35,7 @@ export function openPause(game: Game, screens: Screens, o: { book(): void; fresh
       run && !run.setup.script && brass('Справочник', o.book, '', 'open'),
       // Решённый забег отсюда не бросить: рубины за него приходят в конце показа.
       going && brass('Выйти в меню', () => quit(game.leave), '', 'close'),
-      going && !run.setup.script && brass('Сдаться', () => o.confirm('Сдаться?', `Забег закончится.${run.setup.open.systems.includes('heart') ? ' Рубины за пройденные раунды останутся у тебя.' : ''}`, () => quit(game.surrender))),
+      going && !run.setup.script && brass('Закончить забег', () => o.confirm('Закончить забег?', `Начатый раунд пропадёт.${run.setup.open.systems.includes('heart') ? ' Рубины за пройденные раунды останутся у тебя.' : ''}`, () => quit(game.surrender))),
       // Стереть есть что, если игрок уже видел хотя бы одно здание.
       !run && profile.seen.buildings.length > 0 && brass('Начать путь заново', () => o.confirm('Прогресс сотрётся', 'Начать с первого урока?', () => { screens.close(node); game.restart(); o.fresh() }))),
     run && h('small', { class: 'seed' }, `Зерно забега: ${run.setup.seed}`)),

@@ -28,8 +28,8 @@ export function createSpring() {
   face.append(svg('defs', {}, ...([['on', '#ffd9b0', '#e58b4a', '#8a431b'], ['spend', '#ffffff', '#ff8f7a', '#c21f4b'], ['gain', '#ffffff', '#c9f08a', '#6fa53a']] as const).map(([id, a, b, c]) =>
     svg('linearGradient', { id: `coil-${id}`, gradientUnits: 'userSpaceOnUse', x1: -50, y1: -50, x2: 50, y2: 50 }, svg('stop', { offset: '.1', 'stop-color': a }), svg('stop', { offset: '.5', 'stop-color': b }), svg('stop', { offset: '.95', 'stop-color': c })))))
   const badge = h('div', { class: 'plate coil-num' }, number, of), el = h('div', { class: 'spring' }, face, badge)
-  let turns: SVGElement[] = [], have = 0, max = 10, plan = 0
-  tip(el, () => ({ title: 'Пружина', text: `В запасе ${coilsText(have)} из ${max}. Витками ты платишь за поворот кольца, новые часы, снос и шестерни. Каждый ход прибавляются новые.` }))
+  let turns: SVGElement[] = [], have = 0, max = 10, plan = 0, gears = false
+  tip(el, () => ({ title: 'Пружина', text: `В запасе ${coilsText(have)} из ${max}. За витки ты обновляешь часы${gears ? ', сносишь здания и покупаешь шестерни' : ' и сносишь здания'}. Каждый ход прибавляются новые.` }))
 
   /** Один виток запаса это один оборот спирали, поэтому запас можно сосчитать глазами. */
   function wind(n: number) {
@@ -57,7 +57,7 @@ export function createSpring() {
     /** Больше нуля: столько уйдёт. Меньше нуля: столько прибавится. */
     spend: ((n) => { if (n !== plan) { plan = n; paint() } }) as Spend,
     coils(n: number) { if (n > have) kick(el, 'wound'); have = n; paint() },
-    sync(v: View) { have = v.run!.coils; max = v.rules!.coilsMax; paint() },
+    sync(v: View) { have = v.run!.coils; max = v.rules!.coilsMax; gears = v.run!.setup.open.systems.includes('gears'); paint() },
   }
 }
 
@@ -72,7 +72,7 @@ export function createTools(game: Game, spend: Spend) {
   }
   const refresh = tool({ name: 'refresh', icon: 'tool-refresh', title: 'Обновить часы', text: 'Все часы на подносе покажут другие здания. Каждое следующее обновление за ход дороже на 1 виток.', key: 'R', act: () => game.refresh() })
   const hammer = tool({ name: 'hammer', icon: 'tool-hammer', title: 'Снести здание', text: 'Возьми молоток и щёлкни здание. Участок сразу освободится.', key: 'X', act: () => game.demolishMode() })
-  const master = tool({ name: 'hire', icon: 'reward-master', title: 'Позвать мастера', text: 'Щёлкни здание, и мастер поднимет его уровень. Каждый следующий мастер дороже на 1 виток, самый дорогой стоит 10.', key: 'V', act: () => game.hireMode() })
+  const master = tool({ name: 'hire', icon: 'reward-master', title: 'Позвать мастера', text: 'Щёлкни здание, и мастер поднимет его уровень. Каждый следующий мастер дороже на 1 виток, максимум 10.', key: 'V', act: () => game.hireMode() })
   master.el.classList.add('none')
   const undo = tool({ name: 'undo', icon: 'tool-undo', title: 'Отменить действие', text: 'Возвращает последнее действие этого хода.', key: 'Z', act: () => game.undo() })
   return {
@@ -305,7 +305,7 @@ export function createKey(game: Game, open: { pause(): void; book(): void; wind(
   onSettings((s) => speeds.forEach((b, i) => b.classList.toggle('on', s.speed === i + 1)))
   const pace = h('div', { class: 'speeds' }, speeds)
   const book = h('button', { class: 'tool', 'data-sound': 'open', onclick: open.book }, icon('tool-book')), pause = h('button', { class: 'tool', 'data-sound': 'open', onclick: open.pause }, icon('tool-pause'))
-  tip(book, () => ({ title: 'Справочник', text: 'Здесь записано всё, что ты уже видел.', foot: 'Клавиша H' }))
+  tip(book, () => ({ title: 'Справочник', text: 'Здесь всё, что есть в игре. Что ты уже видел, открыто целиком.', foot: 'Клавиша H' }))
   tip(pause, () => ({ title: 'Пауза и настройки', foot: 'Клавиша Esc' }))
   tip(key, () => (game.view.playing ? { title: 'Пропустить показ', foot: 'Пробел' } : { title: 'Завести ключ', text: ['Стрелка пойдёт по кругу и запустит здания.', !game.view.run!.built && 'В этот ход ты ещё ничего не поставил.', !game.view.run!.built && game.view.rules!.idleCoils > 0 && `За пропуск стройки дают ${coilsText(game.view.rules!.idleCoils)}.`].filter(Boolean).join(' '), foot: 'Пробел' }))
   return {

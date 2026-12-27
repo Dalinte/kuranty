@@ -43,8 +43,8 @@ export function createChoice(game: Game, screens: Screens, hud: HTMLElement) {
       h('span', { class: 'door-niche' }, icon(rule ? `hour-${rule}` : 'moon-full')),
       h('span', { class: 'door-panel' },
         h('b', null, rule ? plan.rules.map((r) => hourDef(r).name).join(' и ') : 'Обычный раунд'),
-        h('span', { class: 'door-rule' }, rule ? plan.rules.flatMap((r) => rich(hourText(r))) : 'Никаких помех, только плата.'),
-        h('span', { class: 'door-pay' }, icon('coin'), 'Плата ', h('b', null, num(plan.payment))),
+        h('span', { class: 'door-rule' }, rule ? plan.rules.flatMap((r) => rich(hourText(r))) : 'Никаких помех, только цель.'),
+        h('span', { class: 'door-pay' }, 'Цель ', h('b', null, num(plan.payment)), icon('coin')),
         reward && h('span', { class: 'door-reward' }, icon(`reward-${reward.id}`), h('span', null, h('b', null, `Награда: ${reward.name.toLowerCase()}`), h('span', null, rich(reward.text)))))))
     return leaf
   }

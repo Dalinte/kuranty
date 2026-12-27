@@ -101,7 +101,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     wait = window.setTimeout(() => { const at = dial.place({ cell: c }); if (at) showTip(b ? buildingTip(b, view, sign) : signTip(sign!), at, dial) }, 220)
   }
 
-  /** Спасённая плата: табличка под полосой, которая уходит сама. */
+  /** Спасённый раунд: табличка под полосой, которая уходит сама. */
   let gone = 0
   function announce(pic: string, title: string, text: string) {
     news.replaceChildren(icon(pic), h('div', null, h('b', null, title), h('p', null, text)))
@@ -156,7 +156,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
       case 'offers': tray.deal(); break
       case 'gearAdded': { const el = shaft.gear(e.gear.uid); if (el) kick(el, 'fresh'); break }
       case 'noon': round.noon(e.coins); break
-      case 'paid': if (!quiet) { const chest = seatOf(round.goal); send('coin', chest, dial.place({ tower: true }) ?? chest, 7, () => {}) } break
+      case 'paid': if (!quiet) { const goal = seatOf(round.goal); send('coin', goal, dial.place({ tower: true }) ?? goal, 7, () => {}) } break
       case 'won': case 'lost': gain = e.rubies; known = [...game.view.profile.systems]; break
       case 'hour': round.open(game.view, e.hour === 1); break
       case 'short':
