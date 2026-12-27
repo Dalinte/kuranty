@@ -136,6 +136,17 @@ export function createGame(d: Deps): GameHost {
     return true
   }
 
+  /** Город, в котором игрок подтвердил ход без постройки. */
+  let idle: RunState | null = null
+  /** Лишний пробел не сжигает ход: пустой ход заводят вторым нажатием, и не раньше чем через полсекунды. */
+  function empty(s: RunState): boolean {
+    if (s.built || idle === s || !s.offers.some(Boolean) || s.rings.every((r) => r.every(Boolean))) return false
+    d.refuse('idle')
+    d.sound('refuse')
+    d.later(() => { idle = s }, 500)
+    return true
+  }
+
   /** Кольцо в руке, повёрнутое на steps секторов: примерка показывает новый доход. */
   function turn(ring: number, steps: number) {
     const s = view.run, was = view.tool
@@ -334,7 +345,7 @@ export function createGame(d: Deps): GameHost {
       settle()
       if (view.playing) { d.skip(); return }
       const s = view.run
-      if (!s || s.phase !== 'build' || untaught()) return
+      if (!s || s.phase !== 'build' || untaught() || empty(s)) return
       const r = core.apply(s, { type: 'launch' })
       if (!r.ok) { d.refuse(r.why); return }
       history = []

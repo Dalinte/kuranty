@@ -127,6 +127,11 @@ test('кольцо не уезжает дальше, чем хватает ви�
 test('ключ: пока идёт показ, ввод закрыт, второй ключ пропускает', async () => {
   const t = table({ profile: seasoned })
   t.game.newRun(choice)
+  // Лишний пробел не сжигает ход: первое нажатие без постройки только предупреждает.
+  t.game.launch()
+  t.game.launch()
+  assert.deepEqual([t.game.view.playing, t.refused], [false, ['idle', 'idle']])
+  await new Promise((ok) => setTimeout(ok, 5))
   t.game.launch()
   assert.equal(t.game.view.playing, true)
   assert.equal(t.game.view.forecast, null)

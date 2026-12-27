@@ -1,11 +1,9 @@
-import type { BuildingId, Cell, GuildId, OpeningDef, SchoolRound } from '../core/types.ts'
+import type { BuildingId, Cell, GuildId, OpeningDef, SchoolRound, TowerId } from '../core/types.ts'
 
 // Путь новичка. Одна мысль за раунд, одна новая система за забег, в записке не больше восьми слов.
 // Учим делом: плата учебного раунда не собирается, пока игрок не поймёт, чему раунд учит.
 
 const at = (ring: number, ...sectors: number[]): Cell[] => sectors.map((sector) => ({ ring, sector }))
-/** Начало круга во втором раунде бережём для часовни: займёт его дом, и третий раунд уже не пройти никак. */
-const spare = [...at(0, 1, 2, 3, 4, 5, 6, 7), ...at(1, 1, 2, 3, 4, 5, 6, 7)]
 
 /** В начале стоит один рынок: всю цепочку игрок строит сам и видит, как зерно, мука и хлеб втрое дорожают. */
 export const schoolStart: readonly { id: BuildingId; at: Cell }[] = [{ id: 'market', at: { ring: 0, sector: 5 } }]
@@ -15,9 +13,10 @@ export const school: readonly SchoolRound[] = [
   { title: 'Порядок', payment: 45, goal: { kind: 'order', items: ['field', 'mill', 'bakery', 'market'] },
     again: 'Сначала мука, потом хлеб: пекарню ставь после мельницы.',
     turns: [
-      { offers: ['field'], cells: at(0, 1), notes: [
+      // Поле встаёт сразу после двенадцати: стрелка стоит рядом, и видно, кого она тронет первым. Для часовни место раньше монет останется при любой застройке.
+      { offers: ['field'], cells: at(0, 0), notes: [
         { id: 'take', at: 'offer1', until: 'picked', text: 'Возьми поле.' },
-        { id: 'place', at: 'cell', until: 'placed', text: 'Поставь его перед рынком.' },
+        { id: 'place', at: 'cell', until: 'placed', text: 'Поставь сюда: стрелка тронет его первым.' },
         { id: 'wind', at: 'key', until: 'launched', text: 'Поверни ключ.' },
         { id: 'ride', at: 'hand', until: 'noon', text: 'Стрелка везёт зерно на рынок.' },
       ] },
@@ -27,9 +26,9 @@ export const school: readonly SchoolRound[] = [
         { id: 'forecast', at: 'forecast', text: 'Столько монет принесёт этот ход.' },
       ] },
       // Первое решение игрока: места есть и до мельницы, и после рынка.
-      { offers: ['bakery'], cells: at(0, 0, 2, 3, 4, 6), notes: [
+      { offers: ['bakery'], cells: at(0, 1, 2, 3, 4, 6, 7), notes: [
         { id: 'bakery', at: 'offer1', until: 'picked', text: 'Пекарня печёт из муки хлеб.' },
-        { id: 'where', at: 'goal', until: 'placed', text: 'Куда её поставить? Цель раунда подскажет.' },
+        { id: 'where', at: 'goal', until: 'placed', key: true, text: 'Куда её поставить? Цель раунда подскажет.' },
       ] },
     ] },
   // Дома врозь дают за раунд 126, поэтому плата 130.
@@ -38,21 +37,22 @@ export const school: readonly SchoolRound[] = [
     turns: [
       { offers: ['house'], cells: [...at(0, 6, 7), ...at(1, 5, 6)], notes: [
         { id: 'house', at: 'offer1', until: 'picked', text: 'Дом сам приносит монеты.' },
+        { id: 'home', at: 'cell', until: 'placed', text: 'Поставь его на свободное место.' },
         { id: 'undo', at: 'undo', arrives: true, text: 'Передумал? Отмени ход.' },
       ] },
-      { offers: ['house'], cells: spare, notes: [
+      { offers: ['house'], notes: [
         { id: 'near', at: 'offer1', until: 'picked', text: 'Соседние дома приносят больше.' },
-        { id: 'beside', at: 'cell', until: 'placed', text: 'Поставь второй дом вплотную к первому.' },
+        { id: 'beside', at: 'cell', until: 'placed', key: true, text: 'Поставь второй дом вплотную к первому.' },
       ] },
-      { offers: ['house', 'field'], cells: spare, notes: [{ id: 'choose', at: 'offers', until: 'picked', text: 'Теперь выбирай сам.' }] },
+      { offers: ['house', 'field'], notes: [{ id: 'choose', at: 'offers', until: 'picked', text: 'Теперь выбирай сам.' }] },
     ] },
   // Часовня после рынка даёт за раунд 178, поэтому плата 250.
   { title: 'Звон', payment: 250, goal: { kind: 'order', items: ['chapel', 'market'] },
     again: 'Звон помогает только тем, кто стоит после часовни.',
     turns: [
-      { offers: ['chapel'], cells: [...at(0, 0, 6, 7), ...at(1, 0, 6, 7)], notes: [
+      { offers: ['chapel'], notes: [
         { id: 'chime', at: 'chime', arrives: true, text: 'Звон это множитель: монеты после него дороже.' },
-        { id: 'early-bell', at: 'cell', until: 'placed', text: 'Поставь часовню в начало круга.' },
+        { id: 'early-bell', at: 'cell', until: 'placed', key: true, text: 'Поставь часовню в начало круга.' },
       ] },
       { offers: ['chapel', 'house'], notes: [] },
       { offers: ['chapel', 'house', 'field'], notes: [{ id: 'speed', at: 'speed', arrives: true, text: 'Показ можно ускорить.' }] },
@@ -63,12 +63,15 @@ export const school: readonly SchoolRound[] = [
     turns: [
       { offers: ['market'], cells: at(0, 5), notes: [
         { id: 'level', at: 'offer1', until: 'picked', text: 'Рынок не успевает продать весь хлеб.' },
-        { id: 'over', at: 'cell', until: 'placed', text: 'Поставь новый рынок поверх старого.' },
+        { id: 'over', at: 'cell', until: 'placed', key: true, text: 'Поставь новый рынок поверх старого.' },
       ] },
       { offers: ['field', 'chapel', 'house'], notes: [] },
       { offers: ['bakery', 'chapel', 'house'], notes: [] },
     ] },
 ]
+
+/** Мысль раунда понята на последнем ходу, когда плату уже не спасти. */
+export const late = 'Теперь верно. Сделай так с первого хода.'
 
 /** Порядок знакомства со зданиями. Незнакомое приходит по одному в раунд, первым же ходом. */
 export const acquaintance: readonly BuildingId[] = [
@@ -99,6 +102,13 @@ export const greetings: Readonly<Record<Exclude<GuildId, 'bakers'>, string>> = {
   smugglers: 'Любят пустые участки и переправляют товар.',
   alchemists: 'Превращают дешёвый товар в дорогой.',
   ghosts: 'Снесённые здания продолжают им служить.',
+}
+
+/** Чем новая башня отличается от прежних, до восьми слов. */
+export const arrivals: Readonly<Record<Exclude<TowerId, 'kitchen'>, string>> = {
+  townhall: 'Участков больше, раундов теперь восемь.',
+  station: 'Двенадцать раундов и двадцать четыре узких сектора.',
+  astro: 'Кольца города сами поворачиваются каждый ход.',
 }
 
 /** Подсказки по делу: приходят только тому, кому нужны, и не больше одной за ход. */

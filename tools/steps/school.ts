@@ -2,8 +2,9 @@
 //   WHO=lead npm run shot -- --steps tools/steps/school.ts        UPTO=6: остановиться после шестого хода
 import type { Page } from 'playwright-core'
 type Put = [offer: number, ring: number, sector: number]
-const RIGHT: Put[] = [[0, 0, 1], [0, 0, 2], [0, 0, 3], [0, 1, 6], [0, 1, 7], [0, 0, 6], [0, 0, 0], [0, 1, 0], [1, 0, 7], [0, 0, 5], [0, 0, 1], [1, 0, 0]]
-const WRONG: Put[] = [[0, 0, 1], [0, 0, 3], [0, 0, 2]]
+const RIGHT: Put[] = [[0, 0, 0], [0, 0, 2], [0, 0, 3], [0, 1, 6], [0, 1, 7], [0, 0, 6], [0, 1, 0], [0, 0, 1], [1, 0, 7], [0, 0, 5], [0, 0, 0], [1, 1, 0]]
+/** Пекарня раньше мельницы, потом тот же раунд ещё раз как надо. */
+const WRONG: Put[] = [[0, 0, 0], [0, 0, 2], [0, 0, 1], ...RIGHT.slice(0, 3)]
 
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const get = <T>(code: string) => page.evaluate(`(() => { const g = window.game.game, v = g.view; return ${code} })()`) as Promise<T>
@@ -30,6 +31,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     // Второй пробел пропускает показ: первый ход смотрим целиком.
     if (i) { await wait(300); await page.keyboard.press('Space') }
     await page.waitForFunction('!window.game.game.view.playing', undefined, { timeout: 20000 }); await wait(900)
+    if (await get('!!v.failed')) { console.log('    карточка:', await get('v.failed.again')); await wait(500); await shot(`${name}-failed`); await page.getByRole('button', { name: /Ещё раз/ }).click(); await wait(2600); await read() }
     console.log(`    ход принёс ${hope}, в сундуке ${await get<number>('v.run.coins')} из ${await get<number>('v.run.plan.payment')}, раунд ${await get<number>('v.run.hour')}, ${await get<string>('v.run.phase')}`)
   }
   await shot(`${name}-end`)

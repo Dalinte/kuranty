@@ -1,7 +1,7 @@
 // Путь новичка на экране: записки учебного забега, показ новинок по одной и подсказки тем, кому они нужны.
 // Что говорить, решает src/content/guide.ts, здесь решаем когда.
-import { goods, greetings, hints, openings, school, towers, wheels } from '../content/index.ts'
-import { buildingDef, goodSet, guildDef } from '../core/defs.ts'
+import { arrivals, goods, greetings, hints, openings, school, towers, wheels } from '../content/index.ts'
+import { buildingDef, goodSet, guildDef, towerDef } from '../core/defs.ts'
 import { core } from '../core/index.ts'
 import { canBuy } from '../core/profile.ts'
 import type { Anchor, Cell, LessonDef, RunState, System } from '../core/types.ts'
@@ -13,7 +13,9 @@ import { notesOf } from './lesson.ts'
 import { set, settings } from './settings.ts'
 
 /** Предметы, которые появляются вместе со своей системой. Пока её нет, их нет и на экране. */
-const PARTS: Partial<Record<System, readonly Anchor[]>> = { coils: ['spring', 'refresh', 'demolish', 'early'], spin: ['ring'] }
+const PARTS: Partial<Record<System, readonly Anchor[]>> = { coils: ['spring', 'refresh', 'demolish', 'early'], spin: ['ring'], gears: ['shaft'] }
+/** Города осталось мало: пора рассказать про молоток. До этого он лишний на экране. */
+const crowded = (run: RunState) => { const all = run.rings.flat(); return all.filter((b) => !b).length * 4 <= all.length }
 /** Когда новинку пора показать и куда улетает её предмет. null: ещё не время. */
 const MOMENT: Record<System, (v: View) => { to?: Anchor } | null> = {
   gifts: ({ choice }) => (choice?.type === 'blueprint' ? {} : null),
@@ -35,8 +37,8 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
   const guide = new Guide([...game.view.profile.hints], (seen) => host.hints(seen))
   /** Новинка на экране: записки ждут, пока игрок её рассмотрит. */
   let showing = false
-  /** Сколько раз подряд не собрана плата этого учебного раунда. После второго раза записка показывает лучшее место. */
-  let fails = 0
+  /** Какой раунд идёт и сколько раз подряд не собрана его плата. */
+  let round = 0, fails = 0
 
   function at(name: Anchor): Place | null {
     const { run, playing } = game.view
@@ -70,6 +72,8 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
     const hidden = new Set<Anchor>()
     if (run) {
       for (const [system, parts] of Object.entries(PARTS)) if (!run.setup.open.systems.includes(system as System)) for (const p of parts) hidden.add(p)
+      if (guide.enabled && !guide.has('demolish') && !crowded(run) && !run.setup.guilds.includes('ghosts')) hidden.add('demolish')
+      if (guide.enabled && !guide.has('new-gears')) hidden.add('shaft')
       if (run.setup.script) {
         hidden.add('book')
         const now = run.revolution - 1
@@ -82,10 +86,13 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
     host.lock(hidden)
     ui.veil(hidden)
   }
-  const note = (l: LessonDef) => ({ id: l.id, text: l.text, at: () => at(l.at), until: l.until })
+  /** На повторе раунда решающая записка говорит прямо и показывает место. */
+  const note = (l: LessonDef) => (fails && l.key ? { id: l.id, text: school[round - 1]!.again, at: () => at('cell'), until: 'placed' } : { id: l.id, text: l.text, at: () => at(l.at), until: l.until })
 
-  /** Гильдия, с которой игрок ещё не играл: её первое здание уже стоит в городе. */
+  /** Новая башня, потом гильдия, с которой игрок ещё не играл: её первое здание уже стоит в городе. */
   function newcomer({ run }: View): Novelty | null {
+    const tower = run?.phase === 'build' && run.setup.tower in arrivals && !guide.has('new-tower-' + run.setup.tower) ? towerDef(run.setup.tower) : null
+    if (tower) return { id: 'tower-' + tower.id, title: tower.name, text: arrivals[tower.id as keyof typeof arrivals], from: 'Из сердца башни', picture: { building: 'tower-' + tower.id } }
     const id = run?.phase === 'build' ? run.setup.guilds.find((g) => g in greetings && !guide.has('new-guild-' + g)) : undefined
     if (!id) return null
     const { name, starter } = guildDef(id)
@@ -144,16 +151,15 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
         // Рассказ живёт один ход: дальше у игрока другие дела.
         guide.forget()
         guide.add(...notesOf(run).map(note))
-        if (run.setup.script && fails > 1) guide.add({ id: `best-${turn}-${fails}`, text: 'Попробуй сюда.', at: () => at('cell'), until: 'placed' })
       }
       const tell = (id: string, text: string, where: Anchor, button = false) => guide.add({ id, text, at: () => at(where), button })
-      const fee = view.rules?.masterCost ?? 0, free = run.rings.flat().filter((b) => !b).length, helped = run.setup.script ? null : wasted(view)
+      const fee = view.rules?.masterCost ?? 0, helped = run.setup.script ? null : wasted(view)
       if (helped) tell('wasted-' + helped, helped, 'offers')
       else if (view.canPayEarly) tell('early', hints.early, 'early')
       else if (ui.anchor('crank') && !view.forecast?.hidden) tell('crank', hints.crank, 'crank')
       else if (!guide.has('refresh') && dull(view)) tell('refresh', hints.refresh, 'refresh')
       else if (fee && run.coils >= fee) tell('master', hints.master, 'master')
-      else if (free < 2) tell('demolish', hints.demolish, 'demolish')
+      else if (crowded(run) && run.setup.open.systems.includes('coils')) tell('demolish', hints.demolish, 'demolish')
       else if (run.setup.guilds.includes('ghosts') && run.revolution > 2) tell('ghosts', hints.ghosts, 'demolish')
     }
     veil(run)
@@ -162,8 +168,6 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
   // Рубины объяснять уже не нужно тому, кто сам открыл сердце башни.
   addEventListener('mood', (e) => { if ((e as CustomEvent<string>).detail === 'heart') guide.did('heart') })
   guide.onChange = () => veil()
-  /** Раунд, который не собрался: повтор начнёт его записки заново. */
-  let round = 0
   game.on((view, change) => {
     // Путь начали заново: всё, что рассказано, снова не рассказано. Кто выключал подсказки, на уроке без них не поймёт ничего.
     if (change === 'profile' && !view.profile.runs && !view.profile.hints.length) {
@@ -175,7 +179,11 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
     if (change === 'playing' && view.playing) { guide.did('launched'); game.showChain(false) }
     if (view.run && view.run.hour !== round) { round = view.run.hour; fails = 0 }
     if (change === 'state' && view.failed) fails++
-    if (change === 'run') turn = 0
+    if (change === 'run') {
+      turn = 0
+      // Кто ошибся или вернулся в урок, слышит записки раунда ещё раз: помощи ему нужно больше, а не меньше.
+      if (view.run?.setup.script) guide.renew(school[round - 1]!.turns.slice(view.run.turn - 1).flatMap((t) => t.notes.map((l) => l.id)))
+    }
     if (change === 'run' || change === 'state' || change === 'playing') look(view)
   })
   return {

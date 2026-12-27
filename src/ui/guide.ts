@@ -47,6 +47,8 @@ export class Guide {
   has(id: string) { return this.seen.has(id) }
   /** Об этом игрок узнал без записки. */
   know(id: string) { this.seen.add(id); this.save([...this.seen]) }
+  /** Рассказать это ещё раз. */
+  renew(ids: readonly string[]) { for (const id of ids) this.seen.delete(id); this.save([...this.seen]) }
   /** Шаг стоит в рассказе не первым: до него ещё не дошла очередь. */
   waits(id: string) { return this.tales.some((t) => t.findIndex((s) => s.id === id) > 0) }
 

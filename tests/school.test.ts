@@ -2,9 +2,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { createGame } from '../src/app/game.ts'
-import { reached } from '../src/app/lesson.ts'
+import { lessonOf, reached } from '../src/app/lesson.ts'
 import type { Slot } from '../src/app/save.ts'
-import { greetings, guilds, hints, openings, school } from '../src/content/index.ts'
+import { arrivals, greetings, guilds, hints, late, openings, school } from '../src/content/index.ts'
 import * as core from '../src/core/index.ts'
 import * as profiles from '../src/core/profile.ts'
 import { int, makeRng } from '../src/core/rng.ts'
@@ -22,18 +22,18 @@ function play(steps: Step[], s = first()): RunState {
 const cells = (s: RunState): Cell[] => s.rings.flatMap((r, ring) => r.map((_, sector) => ({ ring, sector })))
 const ways = (s: RunState) => s.offers.flatMap((_, offer) => cells(s).flatMap((at) => { const r = core.apply(s, { type: 'build', offer, at }); return r.ok ? [r.state] : [] }))
 
-const chain: Step[] = [[0, 0, 1], [0, 0, 2], [0, 0, 3]], homes: Step[] = [[0, 1, 6], [0, 1, 7], [0, 0, 6]], bells: Step[] = [[0, 0, 0], [0, 1, 0], [1, 0, 7]]
+const chain: Step[] = [[0, 0, 0], [0, 0, 2], [0, 0, 3]], homes: Step[] = [[0, 1, 6], [0, 1, 7], [0, 0, 6]], bells: Step[] = [[0, 1, 0], [0, 0, 1], [1, 0, 7]]
 
 test('урок: кто делает как сказано, проходит четыре раунда', () => {
-  const s = play([...chain, ...homes, ...bells, [0, 0, 5], [0, 0, 1], [1, 0, 0]])
+  const s = play([...chain, ...homes, ...bells, [0, 0, 5], [0, 0, 0], [1, 1, 0]])
   assert.equal(s.phase, 'won')
   assert.deepEqual(s.road.map((h) => [h!.payment, h!.reward]), school.map((r) => [r.payment, null]))
 })
 
 test('урок: кто не понял мысль раунда, платы не соберёт', () => {
   const failed = (steps: Step[], hour: number) => { const s = play(steps); assert.deepEqual([s.phase, s.hour], ['lost', hour], `${steps}`) }
-  failed([[0, 0, 1], [0, 0, 3], [0, 0, 2]], 1)
-  failed([[0, 0, 1], [0, 0, 2], [0, 0, 6]], 1)
+  failed([[0, 0, 0], [0, 0, 2], [0, 0, 1]], 1)
+  failed([[0, 0, 0], [0, 0, 2], [0, 0, 6]], 1)
   failed([...chain, [0, 1, 5], [0, 1, 7], [0, 1, 3]], 2)
   failed([...chain, ...homes, [0, 0, 7], [1, 1, 5], [1, 1, 4]], 3)
 })
@@ -59,7 +59,6 @@ test('цель урока загорается по звеньям', () => {
   const done = (s: RunState, round: number) => reached(school[round]!.goal, s, core.core.forecast(s)).items.map((x) => x.done)
   assert.deepEqual(done(first(), 0), [false, false, false, true])
   assert.deepEqual(done(play(chain.slice(0, 2)), 0), [true, true, false, true])
-  assert.deepEqual(done(play([[0, 0, 1], [0, 0, 3], [0, 0, 2]].slice(0, 2) as Step[]), 0), [true, true, false, true])
   assert.deepEqual(done(play(chain.slice(0, 3)), 0), [true, true, true, true])
   assert.deepEqual([done(play([...chain, ...homes.slice(0, 1)]), 1), done(play([...chain, ...homes.slice(0, 2)]), 1)], [[true, false], [true, true]])
 })
@@ -74,11 +73,14 @@ test('проваленный раунд проходят ещё раз с тог
   assert.equal(game.view.lesson?.title, 'Порядок')
   game.launch()
   assert.equal(game.view.run!.revolution, 1, 'ключ без постройки не заводится')
-  for (const sector of [1, 3, 2]) { game.pick(0); game.clickCell({ ring: 0, sector }); game.launch(); await rest() }
+  for (const sector of [0, 2, 1]) { game.pick(0); game.clickCell({ ring: 0, sector }); game.launch(); await rest() }
   assert.equal(game.view.failed?.again, school[0]!.again)
   assert.equal(slots.profile.value?.runs ?? 0, 0)
   // Страницу закрыли на проваленном раунде: игра предлагает продолжить с его начала.
   assert.equal(make().saved?.revolution, 1)
+  // Мысль поняли поздно: карточка не ругает за то, что уже верно.
+  const tardy = play(chain, { ...first(), coins: -100 })
+  assert.deepEqual([tardy.phase, lessonOf(tardy, core.core.forecast(tardy))?.again], ['lost', late])
   game.retry()
   assert.deepEqual([game.view.failed, game.view.run!.revolution, game.view.run!.rings.flat().filter(Boolean).length], [null, 1, 1])
 })
@@ -87,7 +89,7 @@ test('записки, новинки и подсказки не длиннее �
   const short = (where: string, text: string) => assert.ok(text.split(/\s+/).length <= 8, `${where}: ${text}`)
   for (const r of school) { short(r.title, r.again); for (const t of r.turns) for (const n of t.notes) short(n.id, n.text) }
   for (const o of openings) short(o.system, o.text)
-  for (const [id, text] of Object.entries(greetings)) short(id, text)
+  for (const [id, text] of Object.entries({ ...greetings, ...arrivals, late })) short(id, text)
   for (const [id, text] of Object.entries(hints)) short(id, typeof text === 'string' ? text : text('Зерно', 'мельница'))
   assert.deepEqual(Object.keys(greetings).sort(), guilds.map((g) => g.id).filter((id) => id !== 'bakers').sort())
 })

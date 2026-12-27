@@ -1,5 +1,5 @@
 // Учебный раунд: чему он учит и какие звенья цели уже работают.
-import { school } from '../content/index.ts'
+import { late, school } from '../content/index.ts'
 import type { BuildingId, Forecast, Goal, RunState } from '../core/types.ts'
 
 type Reached = Omit<Goal, 'items'> & { items: { id: BuildingId; done: boolean }[] }
@@ -20,9 +20,11 @@ export function reached({ kind, items }: Goal, run: RunState, f: Forecast | null
 
 export function lessonOf(run: RunState, f: Forecast | null) {
   const round = school[run.hour - 1]
-  return round ? { title: round.title, again: round.again, goal: reached(round.goal, run, f) } : null
+  if (!round) return null
+  const goal = reached(round.goal, run, f)
+  return { title: round.title, again: goal.items.every((x) => x.done) ? late : round.again, goal }
 }
 
-/** Новое здание урока, которое ещё не стоит: его участки подсвечены. */
+/** Записки этого хода урока. */
 export const notesOf = (run: RunState) => (run.setup.script ? school[run.hour - 1]?.turns[run.turn - 1]?.notes ?? [] : [])
 
