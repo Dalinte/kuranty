@@ -1,9 +1,9 @@
 // Всё случайное между оборотами: предложения, витрина, знаки, дорога, награды. У каждой цели свой поток.
 import { buildings, draw, gearDraw, gearPrice, gears, rewards } from '../content/index.ts'
-import { buildingDef, type Draft, has, towerDef } from './defs.ts'
+import { buildingDef, comes, type Draft, guildDef, has, towerDef } from './defs.ts'
 import { chance, int, makeRng, pick, rand, shuffle, weighted, weightedMany } from './rng.ts'
 import { payment } from './rules.ts'
-import type { BuildingDef, Choice, GearId, GuildId, HourPlan, HourRuleId, Offer, Rarity, RewardId, RngState, Rules, RunSetup, SignId, StandItem } from './types.ts'
+import type { BuildingDef, BuildingId, Choice, GearId, GuildId, HourPlan, HourRuleId, Offer, Rarity, RewardId, RngState, Rules, RunSetup, SignId, StandItem } from './types.ts'
 
 const lower: Record<Rarity, Rarity | null> = { gold: 'silver', silver: 'copper', copper: null }
 
@@ -12,16 +12,23 @@ function roll(r: RngState, odds: { silver: { first: number; perHour: number }; g
   return x < gold ? 'gold' : x < gold + (odds.silver.first + odds.silver.perHour * (hour - 1)) * factor ? 'silver' : 'copper'
 }
 
-/** Что вообще может выпасть: открытое, своих гильдий, без побегов и без золота, которое уже выросло до предела. */
+/** Незнакомые здания этого забега по порядку знакомства, по одному на раунд. Первыми идут те, с кого начинаются гильдии. */
+export function strangers({ guilds, open }: RunSetup): BuildingId[] {
+  const own = (open.queue ?? []).filter((id) => { const { guild } = buildingDef(id); return !guild || guilds.includes(guild) })
+  return [...new Set([...guilds.map((g) => guildDef(g).starter).filter((id) => own.includes(id)), ...own])]
+}
+
+/** Что вообще может выпасть: знакомое, своих гильдий, без побегов и без золота, которое уже выросло до предела. */
 function pool(d: Draft): BuildingDef[] {
-  const { open, guilds } = d.setup, grown = new Set(d.rings.flat().filter((b) => b?.level === 3).map((b) => b!.id))
-  return buildings.filter((b) => !b.token && open.buildings.includes(b.id) && (!b.guild || guilds.includes(b.guild)) &&
-    (b.rarity === 'copper' || has(d.setup, 'silver')) && !(b.rarity === 'gold' && grown.has(b.id)))
+  const { open, guilds } = d.setup, known = new Set([...open.buildings, ...strangers(d.setup).slice(0, d.hour)]), grown = new Set(d.rings.flat().filter((b) => b?.level === 3).map((b) => b!.id))
+  return buildings.filter((b) => !b.token && known.has(b.id) && (!b.guild || guilds.includes(b.guild)) &&
+    comes(b, open.systems) && !(b.rarity === 'gold' && grown.has(b.id)))
 }
 
 export function drawOffers(d: Draft, rules: Rules): Offer[] {
   const r = d.rng.offers, all = pool(d), out: string[] = []
   const script = d.setup.script?.turns[d.revolution - 1]?.offers
+  if (!script && d.turn === 1 && !d.refreshes) out.push(...strangers(d.setup).slice(d.hour - 1, d.hour))
   if (script) out.push(...script)
   else while (out.length < rules.offers && out.length < all.length) {
     const rest = all.filter((b) => !out.includes(b.id))

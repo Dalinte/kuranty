@@ -56,6 +56,9 @@ export function draft(s: RunState): Draft {
 
 /** Закрытая система молчит: ни витков, ни подарков, ни поворотов. */
 export const has = (setup: RunSetup, system: System) => setup.open.systems.includes(system)
+/** Чьё время пришло: серебро и золото ждут своей системы, а здание, которое даёт витки, ждёт пружину. */
+export const comes = (def: BuildingDef, systems: readonly System[]) =>
+  (def.rarity === 'copper' || systems.includes('silver')) && (systems.includes('coils') || !def.effects.some((e) => !e.master && e.do.type === 'coils'))
 
 export const inside = (s: RunState | Draft, c: Cell | undefined): c is Cell => !!c && c.ring in s.rings && c.sector in s.rings[0]!
 export const isGarden = (def: BuildingDef) => def.kind === 'garden'

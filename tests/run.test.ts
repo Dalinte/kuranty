@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import { buildings, gears, openings, towers, wheels } from '../src/content/index.ts'
 import { core, signLayouts } from '../src/core/index.ts'
 import { buyWheel, canBuy, finishRun, firstRun, fresh, remember, unlocked } from '../src/core/profile.ts'
+import { strangers } from '../src/core/draw.ts'
 import { rubies } from '../src/core/run.ts'
 import { int, makeRng, pick, type RngState } from '../src/core/rng.ts'
 import type { Basket, Command, Log, RunSetup, RunState } from '../src/core/types.ts'
@@ -276,13 +277,45 @@ test('профиль: рубины, покупки, открытия', () => {
   assert.deepEqual([p.runs, p.rubies, p.wins, p.records.fastestWin, unlocked(p).topStep], [1, 8, { kitchen: 0 }, { kitchen: 11 }, { kitchen: 1 }])
   const bought = buyWheel(p, 'gardeners')
   assert.equal(bought.rubies, 2)
-  assert.ok(unlocked(bought).open.buildings.includes('oak') && !unlocked(p).open.buildings.includes('oak'))
+  assert.ok(unlocked(bought).open.queue!.includes('oak') && !unlocked(p).open.queue!.includes('oak'))
   assert.equal(buyWheel(bought, 'clockmakers'), bought)
   const seen = remember(p, start)
   assert.deepEqual(seen.seen.buildings, ['market', 'field'])
   assert.equal(remember(seen, start), seen)
   const all: RunSetup['open'] = unlocked({ ...p, wheels: wheels.map((w) => w.id) }).open
   assert.equal(all.gears.length, gears.length)
+  assert.equal(all.buildings.length + all.queue!.length, buildings.filter((b) => !b.token).length)
+})
+
+test('незнакомые здания приходят по одному в раунд, первым предложением первого хода', () => {
+  const p = { ...fresh(), runs: 1 }, open = unlocked(p).open
+  assert.deepEqual(open.buildings, ['house', 'market', 'chapel', 'field', 'mill', 'bakery'])
+  // Ключнику нечего дать без пружины, серебро ждёт своей системы.
+  assert.deepEqual(open.queue, ['tavern', 'barn', 'square', 'pier', 'bakeshop', 'weighhouse', 'post'])
+  assert.ok(unlocked({ ...p, systems: ['coils'] }).open.queue!.includes('keymaker') && !unlocked({ ...p, systems: ['coils'] }).open.queue!.includes('canteen'))
+  assert.ok(unlocked({ ...p, systems: ['silver'] }).open.queue!.includes('oven'))
+  for (let i = 0; i < 20; i++) {
+    let s = core.start(setup({ seed: `n${i}`, tower: 'kitchen', open })).state
+    const met = new Set<string>(open.buildings)
+    while (s.phase !== 'won') {
+      const news: string[] = s.offers.flatMap((o) => (o && !met.has(o.id) ? [o.id] : []))
+      assert.deepEqual(news, s.turn === 1 ? [open.queue![s.hour - 1]] : [])
+      if (s.turn === 1) assert.equal(s.offers[0]!.id, news[0])
+      news.forEach((id) => met.add(id))
+      s = run(rich(s), { type: 'launch' })
+      for (const c of s.choices) if (c.type === 'blueprint') assert.ok(c.options.every((id) => met.has(id)))
+      while (s.phase === 'choice') s = run(s, { type: 'choose', option: -1 })
+    }
+    assert.equal(met.size, open.buildings.length + 4)
+  }
+})
+
+test('первое здание незнакомой гильдии приходит в часах, а чужая очередь не мешает', () => {
+  const open = unlocked({ ...fresh(), runs: 6, systems, wheels: ['mainspring', 'gardeners'] }).open
+  const s = core.start(setup({ guilds: ['ringers', 'gardeners'], open })).state
+  assert.deepEqual([s.rings.flat().flatMap((b) => (b ? [b.id] : [])), s.offers[0]!.id], [['market'], 'belfry'])
+  assert.deepEqual(strangers(s.setup).slice(0, 3), ['belfry', 'bed', 'tavern'])
+  assert.ok(!strangers(s.setup).includes('barn'))
 })
 
 test('ходы раунда: видно, сколько принёс каждый, новый раунд начинает с пустых мест', () => {
