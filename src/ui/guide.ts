@@ -126,6 +126,8 @@ export class Guide {
     /** Остриё заходит на край предмета. */
     const bite = Math.min(a * 0.35, hgt * 0.16)
     let x: number, y: number, ax = cx, ay: number, turn = 0
+    // Рука уже над этим местом: указатель закрыл бы прибавку, а линия остаётся, иначе записка у края висит сама по себе.
+    const tag = w ? undefined : document.querySelector('.try.on')?.getBoundingClientRect(), aimed = !!tag && Math.abs(tag.x + tag.width / 2 - p.x) < a * 2 && Math.abs(tag.y - p.y) < a * 2.5
     if (!w) {
       // Точка на циферблате: записка лежит на поле сбоку и не закрывает город, к указателю от неё идёт линия.
       const full = !!document.querySelector('.stand:not(.away)'), right = p.x > W / 2 && !full
@@ -134,7 +136,7 @@ export class Guide {
       x = right ? W - bw - 12 : 12; y = Math.max(H * (full ? 0.5 : 0.31), Math.min(H * (right ? 0.66 : 0.72) - bh, ay - bh / 2))
       const fx = right ? x : x + bw, fy = y + bh / 2, dx = ax - fx, dy = ay - fy
       this.line.style.transform = `translate(${fx}px, ${fy}px) rotate(${Math.atan2(dy, dx)}rad)`
-      this.line.style.width = `${Math.max(0, Math.hypot(dx, dy) - a * 0.6)}px`
+      this.line.style.width = `${Math.max(0, Math.hypot(dx, dy) - a * (aimed ? 1.7 : 0.6))}px`
     } else if (hgt > H * 0.4) {
       // Створки занимают полэкрана: записка стоит слева от них и не закрывает вопрос над ними.
       ax = p.x - a / 2 + bite * 0.4; ay = cy; turn = -90
@@ -147,9 +149,7 @@ export class Guide {
       // Предмет наверху слева, например звон: записка отходит к краю экрана, иначе ляжет на дома.
       x = Math.max(12, Math.min(W - bw - 12, !above && cx < W * 0.36 ? p.x + w - bw : cx - bw / 2))
     }
-    // Рука уже над этим местом: прибавка важнее указателя, который её закрыл бы.
-    const tag = w ? undefined : document.querySelector('.try.on')?.getBoundingClientRect(), aimed = !!tag && Math.abs(tag.x + tag.width / 2 - p.x) < a * 2 && Math.abs(tag.y - p.y) < a * 2.5
-    this.arrow.classList.toggle('on', !aimed); this.line.classList.toggle('on', !w && !aimed)
+    this.arrow.classList.toggle('on', !aimed); this.line.classList.toggle('on', !w)
     this.bubble.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`
     this.arrow.style.transform = `translate(${ax.toFixed(1)}px, ${ay.toFixed(1)}px) rotate(${turn}deg)`
     Object.assign(this.ring.style, { left: `${p.x}px`, top: `${p.y}px`, width: `${w}px`, height: `${hgt}px` })

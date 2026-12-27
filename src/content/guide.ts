@@ -45,7 +45,7 @@ export const school: readonly SchoolRound[] = [
       ] },
       { offers: ['market'], cells: at(0, 5), notes: [
         { id: 'crowded', at: 'offer1', until: 'picked', text: 'Рынок не успевает продать весь хлеб.' },
-        { id: 'over-market', at: 'cell', until: 'placed', text: 'Улучши его так же.' },
+        { id: 'over-market', at: 'cell', until: 'placed', text: 'Поставь новый рынок поверх старого.' },
       ] },
       { offers: ['house'], cells: [...at(0, 6, 7), ...at(1, 5, 6)], notes: [
         { id: 'house', at: 'offer1', until: 'picked', text: 'Дом сам приносит монеты.' },
