@@ -36,7 +36,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
       await wait(520); await page.keyboard.press('Space'); await wait(1150)
     }
     const h = await k.hint()
-    if (h && !texts.has(h)) { texts.add(h); say(`раунд ${hour}, записка:`, JSON.stringify(h)); if (/край|арк/i.test(h)) await snap(`note-${hour}`) }
+    if (h && !texts.has(h)) { texts.add(h); say(`раунд ${hour}, записка:`, JSON.stringify(h)); if (/кра[йя]|арк/i.test(h)) await snap(`note-${hour}`) }
   }
   const rim = (angle: number, r = 5.4) => get<Point>(`(() => { const p = G.stage.camera.position.clone().set(Math.sin(${angle}) * ${r}, 0.1, -Math.cos(${angle}) * ${r}), q = G.stage.project(p); return { x: q.x, y: q.y } })()`)
   const angle = (sector: number) => get<number>(`(() => { const n = v.run.rings[0].length, step = Math.PI * 2 / n, u = v.run.arch.under, a = (${sector} + 0.5) * step - (u === null ? 0 : (u + 0.5) * step); return Math.atan2(Math.sin(a), Math.cos(a)) })()`)
@@ -76,7 +76,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   for (let guard = 0; guard < 70; guard++) {
     await k.idle(); await wait(260)
     const s = await k.state()
-    if (s.hour !== hour && s.phase === 'build') { hour = s.hour; if (hour > +TO) break; writeFileSync(file(hour), await page.evaluate('JSON.stringify(localStorage)') as string) }
+    if (s.hour !== hour && s.phase === 'build') { hour = s.hour; writeFileSync(file(hour), await page.evaluate('JSON.stringify(localStorage)') as string); if (hour > +TO) break }
     await cards()
     if (s.phase === 'won' || (await get('!!v.failed'))) { await wait(2200); await snap('end'); say('КОНЕЦ:', s.phase, 'раунд', s.hour, (await page.locator('.screen.on').first().innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 240)); break }
     if (s.phase === 'choice') {

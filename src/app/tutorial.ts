@@ -195,7 +195,7 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
       /** Новинку ещё не пробовали: советы подождут, иначе они лягут поверх её записки. */
       let untried = false
       for (const [system, { text, at: where, until }] of Object.entries(firsts)) {
-        const id = 'first-' + system, ready = open(view, system as System) && guide.has('new-' + system) && (system === 'coils' ? !run.built && run.coils >= (view.rules?.refreshCost ?? 0) : system === 'spin' ? !run.rotations && !!run.arch : run.stand.some((x) => !x.sold && x.price <= run.coils))
+        const id = 'first-' + system, ready = open(view, system as System) && guide.has('new-' + system) && (system === 'coils' ? !run.built && run.coils >= (view.rules?.refreshCost ?? 0) : system === 'spin' ? !run.rotations && view.stops.length > 0 : run.stand.some((x) => !x.sold && x.price <= run.coils))
         if (ready && !guide.has(id)) {
           const turns = (begged.get(id) ?? new Set<number>()).add(run.revolution)
           begged.set(id, turns)

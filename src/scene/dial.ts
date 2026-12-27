@@ -242,7 +242,8 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
     veil(parts) {
       if (veiled === parts.has('arch')) return
       veiled = !veiled
-      if (cast && game.view.run) { cast.arch.veil(veiled); cast.arch.sync(game.view); wake() }
+      // Арка выросла: таблички домов уступают место её медальонам.
+      if (cast && game.view.run) { cast.arch.veil(veiled); cast.arch.sync(game.view); probe!.sync(game.view, podium.shown); wake() }
     },
   }
   return dial
