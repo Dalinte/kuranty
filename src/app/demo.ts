@@ -39,7 +39,7 @@ const late: RunState = {
   road: [{ payment: 20, rules: [], reward: 'gear' }, { payment: 70, rules: ['leaky'], reward: 'tooth' }, { payment: 200, rules: [], reward: 'sign' }, { payment: 500, rules: ['gust'], reward: 'goldGear' }, { payment: 1200, rules: [], reward: 'blueprint' }, { payment: 2700, rules: ['hush'], reward: 'master' }, null, { payment: 9000, rules: ['lagging'], reward: null }],
 }
 const profile: Profile = {
-  rubies: 23, wheels: ['mainspring', 'townhall', 'gardeners', 'copperbox', 'fairground'], runs: 6, wins: { kitchen: 1 },
+  rubies: 23, wheels: ['mainspring', 'gardeners', 'copperbox', 'fairground'], runs: 6, wins: { kitchen: 1 },
   seen: { buildings: ['field', 'mill', 'bakery', 'market', 'house', 'chapel', 'oak', 'bed'], gears: ['scales', 'twin'], signs: ['double'], hourRules: ['fog'] },
   hints: [], systems: ['heart', 'silver', 'gears', 'forks', 'signs', 'special', 'steps'], records: { bestRevolution: 1840, bestChime: 7.5, fastestWin: {} },
 }

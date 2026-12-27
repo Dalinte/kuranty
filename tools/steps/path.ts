@@ -43,6 +43,15 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   }
   console.log(`  до забега: системы ${await get('v.profile.systems.join()')}, рубины ${await get('v.profile.rubies')}, следующий уровень ${await get('v.next')}`)
   await read('меню'); await shot(`${name}-menu`)
+  // Первые рубины: заходим в сердце башни и покупаем то, что зовёт к себе.
+  if (await get(`v.profile.systems.includes('heart') && v.profile.wheels.length === 1`)) {
+    await page.click('.thing.at-box'); await wait(1600); await shot(`${name}-heart`)
+    const ready = page.locator('.wheel.ready'), names = await ready.evaluateAll((l) => l.map((e) => e.getAttribute('aria-label')))
+    console.log('  можно купить:', names.join(', ') || 'ничего')
+    if (names.length) { await ready.first().click(); await wait(700); await shot(`${name}-wheel`); await page.locator('.wheel-card .brass').click(); await wait(1500); await shot(`${name}-bought`) }
+    console.log('  колёса:', await get('v.profile.wheels.join()'), 'рубины', await get('v.profile.rubies'))
+    await page.locator('.heart-back').click(); await wait(1000); await read('после покупки')
+  }
   await page.click('.thing.at-clock'); await wait(1600)
   if (!(await get('!!v.run'))) { await shot(`${name}-bench`); await page.getByRole('button', { name: 'Завести часы' }).click(); await wait(1600) }
   console.log(`  забег: ${await get('v.run.setup.tower + ", " + v.run.setup.guilds.join("+") + ", придёт: " + (v.run.setup.open.later ?? []).map((l) => l.hour + " " + l.system).join(", ")')}`)
