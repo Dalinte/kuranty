@@ -119,7 +119,8 @@ test('шаблоны заполняются на трёх уровнях, тер
 
 test('куда ставить: коротко, с глаголом, и картинками из того, что в игре есть', () => {
   const kinds = new Set<string>(c.buildings.map((b) => b.kind))
-  for (const { id, where } of c.buildings) {
+  for (const { id, token, where } of c.buildings) {
+    assert.equal(!where, !!token, id)
     if (!where) continue
     assert.match(where.text, /^Ставь /, id)
     assert.ok(where.text.split(' ').length <= 8, `${id}: ${where.text}`)
