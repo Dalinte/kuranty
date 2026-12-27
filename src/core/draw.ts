@@ -1,6 +1,6 @@
 // Всё случайное между оборотами: предложения, витрина, знаки, дорога, награды. У каждой цели свой поток.
 import { buildings, draw, gearDraw, gearPrice, gears, giftSize, rewards, standEvery } from '../content/index.ts'
-import { buildingDef, comes, type Draft, guildDef, has, towerDef } from './defs.ts'
+import { buildingDef, comes, type Draft, guildDef, has, systemsAt, towerDef } from './defs.ts'
 import { chance, int, makeRng, pick, rand, shuffle, weighted, weightedMany } from './rng.ts'
 import { payment } from './rules.ts'
 import type { BuildingDef, BuildingId, Choice, GearId, GuildId, HourPlan, HourRuleId, Offer, Rarity, RewardId, RngState, Rules, RunSetup, SignId, StandItem } from './types.ts'
@@ -17,11 +17,19 @@ function roll(r: RngState, odds: { silver: { first: number; perHour: number }; g
  * а с двумя незнакомыми гильдиями заняты два раунда. standing: кто стоит, coming: кого каждый раунд приносят часы, null у занятого раунда.
  * Спокойное начало (calm) тоже занимает первый раунд: на новой башне хватает и нового циферблата.
  */
-export function strangers({ guilds, open }: RunSetup): { standing: BuildingId[]; coming: (BuildingId | null)[] } {
-  const own = (open.queue ?? []).filter((id) => { const { guild } = buildingDef(id); return !guild || guilds.includes(guild) })
+export function strangers(setup: RunSetup): { standing: BuildingId[]; coming: (BuildingId | null)[] } {
+  const { guilds, open } = setup, own = (open.queue ?? []).filter((id) => { const { guild } = buildingDef(id); return !guild || guilds.includes(guild) })
   const standing = own.filter((id) => guilds.some((g) => guildDef(g).starter === id))
-  const busy = Math.max(standing.length, open.calm ? 1 : 0)
-  return { standing, coming: [...Array<null>(busy).fill(null), ...own.filter((id) => !standing.includes(id))] }
+  const busy = Math.max(standing.length, open.calm ? 1 : 0), rest = own.filter((id) => !standing.includes(id))
+  // Ключник ждёт пружину, серебро серебряных часов. Пришла система посреди забега: первым идёт тот, кто ждал её, на нём новинку и видно.
+  const coming = towerDef(setup.tower).payments.map((_, i) => {
+    if (i < busy) return null
+    const ready = (hour: number) => (id: BuildingId) => comes(buildingDef(id), systemsAt(setup, hour)), can = rest.filter(ready(i + 1))
+    const next = (i ? can.find((id) => !ready(i)(id)) : undefined) ?? can[0]
+    if (next) rest.splice(rest.indexOf(next), 1)
+    return next ?? null
+  })
+  return { standing, coming }
 }
 
 /** Что вообще может выпасть: знакомое, своих гильдий, без побегов и без золота, которое уже выросло до предела. */
@@ -71,8 +79,13 @@ function drawGears(d: Draft, r: RngState, count: number, metals: readonly Rarity
   return out
 }
 const gearRarity = Object.fromEntries(gears.map((g) => [g.id, g.rarity]))
+/** Витрина приезжает вместе с шестернями и дальше раз в два раунда. Кто знал о них до забега, видит её со второго. */
+const standDue = ({ setup, hour }: Draft) => {
+  const first = setup.open.later?.find((l) => l.system === 'gears')?.hour ?? standEvery
+  return has(setup, 'gears') && hour >= first && (hour - first) % standEvery === 0
+}
 export const drawStand = (d: Draft, rules: Rules): StandItem[] =>
-  has(d.setup, 'gears') && d.hour % standEvery === 0 ? drawGears(d, d.rng.stand, rules.standSize, ['copper', 'silver', 'gold']).map((id) => ({ id, price: gearPrice[gearRarity[id]!] + rules.standExtra })) : []
+  standDue(d) ? drawGears(d, d.rng.stand, rules.standSize, ['copper', 'silver', 'gold']).map((id) => ({ id, price: gearPrice[gearRarity[id]!] + rules.standExtra })) : []
 
 /** Две раскладки знаков для колеса «Гравёр». Первая та же, что выпадет без выбора. */
 export function signLayouts(setup: RunSetup): [(SignId | null)[], (SignId | null)[]] {
@@ -93,6 +106,9 @@ export function layout(setup: RunSetup, r: RngState): (SignId | null)[] {
 const rewardPool = (setup: RunSetup, rich: boolean) => rewards.filter((x) => !!x.rich === rich &&
   (x.id !== 'sign' || (has(setup, 'signs') && setup.open.signs.length > 0)) && (x.id !== 'spring' || has(setup, 'coils')) && (!['gear', 'goldGear', 'tooth'].includes(x.id) || has(setup, 'gears')))
 
+/** Подарок обычного раунда, пока нет развилки: здание, а через раз шестерня. */
+const present = (setup: RunSetup, hour: number): RewardId => (hour % 2 || !has(setup, 'gears') ? 'blueprint' : 'gear')
+
 const plan = (setup: RunSetup, hour: number, rules: readonly HourRuleId[], reward: RewardId | null): HourPlan =>
   ({ payment: payment(setup, hour, rules), rules, reward: hour === towerDef(setup.tower).payments.length || !has(setup, 'gifts') ? null : reward })
 
@@ -109,10 +125,17 @@ export function drawRoad(setup: RunSetup, r: RngState): (HourPlan | null)[] {
       before = shuffle(r, fresh.length ? fresh : open).slice(0, both && hour === count ? 2 : 1)
       return plan(setup, hour, before, weighted(r, rewardPool(setup, true), (x) => x.weight).id)
     }
-    if (!forks) return plan(setup, hour, [], hour % 2 || !has(setup, 'gears') ? 'blueprint' : 'gear')
+    if (!forks) return plan(setup, hour, [], present(setup, hour))
     // Награды в последнем часу нет, поэтому две обычные створки были бы одинаковыми.
     return hour === 1 ? plan(setup, 1, [], 'blueprint') : hour === count ? plan(setup, hour, [], null) : null
   })
+}
+
+/** Система открылась посреди забега: дорога впереди рисуется заново. Нынешний раунд уже объявлен, у него меняется только подарок. */
+export function redrawRoad(d: Draft) {
+  const ahead = drawRoad(d.setup, d.rng.hour), i = d.hour - 1, now = d.road[i]!
+  d.plan = has(d.setup, 'forks') ? now : { ...now, reward: plan(d.setup, d.hour, now.rules, present(d.setup, d.hour)).reward }
+  d.road = d.road.map((old, k) => (k < i ? old : k === i ? d.plan : ahead[k]!))
 }
 
 export function drawFork(d: Draft): Extract<Choice, { type: 'fork' }> {

@@ -45,6 +45,8 @@ export function rules(s: RunState): Rules {
   if (features.includes('freeLook') && s.turn === 1) out.freeRefreshes++
   out.masterCost = s.hour < masterFrom ? 0 : Math.min(masterMost, out.masterCost + (s.hired ?? 0))
   out.crank = s.turn < out.turnsPerHour ? 0 : cents(out.crank * s.hour)
+  // Пока игрок не знает о росте, сады стоят как посажены, и поле всегда кладёт одно и то же.
+  if (!has(s.setup, 'growth')) out.growth = 0
   // Без пружины витков нет ни в запасе, ни в приходе, и просить их некому.
   if (!has(s.setup, 'coils')) out.coilsPerTurn = out.coilsMax = out.idleCoils = out.earlyCoils = out.masterCost = out.crank = 0
   return out

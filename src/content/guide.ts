@@ -9,8 +9,9 @@ const at = (ring: number, ...sectors: number[]): Cell[] => sectors.map((sector) 
 export const schoolStart: readonly { id: BuildingId; at: Cell }[] = [{ id: 'market', at: { ring: 0, sector: 5 } }]
 
 export const school: readonly SchoolRound[] = [
-  // Зерно приносит 3 монеты, мука 12, хлеб 38. Пекарня до мельницы даёт за раунд 33, поэтому плата 45.
-  { title: 'Порядок', payment: 45, goal: { kind: 'order', items: ['field', 'mill', 'bakery', 'market'] },
+  // Плату проверяет полным перебором tools/school.ts: понявший собирает её из любого города.
+  // Ходы приносят 3, 12 и 29 монет, вместе 44. Пекарня до мельницы даёт за раунд 29, поэтому плата 40.
+  { title: 'Порядок', payment: 40, goal: { kind: 'order', items: ['field', 'mill', 'bakery', 'market'] },
     again: 'Сначала мука, потом хлеб: пекарню ставь после мельницы.',
     turns: [
       // Поле встаёт сразу после двенадцати: стрелка стоит рядом, и видно, кого она тронет первым. Для часовни место раньше монет останется при любой застройке.
@@ -31,8 +32,8 @@ export const school: readonly SchoolRound[] = [
         { id: 'where', at: 'goal', until: 'placed', key: true, text: 'Куда её поставить? Картинка подскажет.' },
       ] },
     ] },
-  // Дома врозь дают за раунд 126, поэтому плата 130.
-  { title: 'Соседи', payment: 130, goal: { kind: 'near', items: ['house', 'house'] },
+  // Дома врозь дают за раунд до 106, вплотную не меньше 114, поэтому плата 110.
+  { title: 'Соседи', payment: 110, goal: { kind: 'near', items: ['house', 'house'] },
     again: 'Ставь дома вплотную: каждый сосед приносит монеты.',
     turns: [
       { offers: ['house'], cells: [...at(0, 6, 7), ...at(1, 5, 6)], notes: [
@@ -46,8 +47,8 @@ export const school: readonly SchoolRound[] = [
       ] },
       { offers: ['house', 'field'], notes: [{ id: 'choose', at: 'offers', until: 'picked', text: 'Теперь выбирай сам.' }] },
     ] },
-  // Часовня после рынка даёт за раунд 178, поэтому плата 250.
-  { title: 'Звон', payment: 250, goal: { kind: 'order', items: ['chapel', 'market'] },
+  // Часовня после рынка даёт за раунд до 192, самый слабый город с часовней вовремя 245, поэтому плата 220.
+  { title: 'Звон', payment: 220, goal: { kind: 'order', items: ['chapel', 'market'] },
     again: 'Звон помогает только тем, кто стоит после часовни.',
     turns: [
       { offers: ['chapel'], notes: [
@@ -57,8 +58,8 @@ export const school: readonly SchoolRound[] = [
       { offers: ['chapel', 'house'], notes: [] },
       { offers: ['chapel', 'house', 'field'], notes: [] },
     ] },
-  // Без второго уровня раунд даёт 444, а самый слабый город с уровнями 449 (перебор в tools/school.ts), поэтому плата 445.
-  { title: 'Уровни', payment: 445, goal: { kind: 'level', items: ['market'] },
+  // Уровню учит первый ход, а не плата: в часах один рынок, и встаёт он только поверх старого. Самый слабый город собирает 359, поэтому плата 350.
+  { title: 'Уровни', payment: 350, goal: { kind: 'level', items: ['market'] },
     again: 'Поставь такое же здание поверх старого.',
     turns: [
       { offers: ['market'], cells: at(0, 5), notes: [

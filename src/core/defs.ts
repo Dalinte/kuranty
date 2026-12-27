@@ -56,6 +56,12 @@ export function draft(s: RunState): Draft {
 
 /** Закрытая система молчит: ни витков, ни подарков, ни поворотов. */
 export const has = (setup: RunSetup, system: System) => setup.open.systems.includes(system)
+/** Что открыто в раунде hour. Нужно тем, кто смотрит на забег целиком: очереди новых зданий и витрине. */
+export const systemsAt = ({ open }: RunSetup, hour: number): System[] => {
+  const later = open.later ?? []
+  return [...open.systems.filter((x) => !later.some((l) => l.system === x)), ...later.filter((l) => l.hour <= hour).map((l) => l.system)]
+}
+
 /** Чьё время пришло: серебро и золото ждут своей системы, а здание, которое даёт витки, ждёт пружину. */
 export const comes = (def: BuildingDef, systems: readonly System[]) =>
   (def.rarity === 'copper' || systems.includes('silver')) && (systems.includes('coils') || !def.effects.some((e) => !e.master && e.do.type === 'coils'))

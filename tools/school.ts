@@ -1,5 +1,5 @@
 // Ищет тупики урока: города, с которыми игрок вошёл в раунд, а плату собрать уже не может никак.
-//   /srv/projects/city-builder/tools/heavy node tools/school.ts [--round 4] [--part 1/8]
+//   /srv/projects/city-builder/tools/heavy node tools/school.ts [--round 4] [--part 1/8] [--pay 40,110,220,300]
 // Перебирает все ходы предыдущих раундов. Город, где плату собирает лучшее число каждого хода, сразу хороший, остальные перебирает целиком.
 // Без --round проверяет первые три раунда за 3 секунды. В четвёртый входят сотни тысяч городов, поэтому он делится на части по минуте:
 //   for i in 1 2 3 4 5 6 7 8; do /srv/projects/city-builder/tools/heavy node tools/school.ts --round 4 --part $i/8; done
@@ -15,7 +15,12 @@ import type { RunState } from '../src/core/types.ts'
 
 export interface Found { cities: number; greedy: number; worst: number; dead: string[] }
 
-const cells = start(firstRun('урок')).state.rings.flatMap((r, ring) => r.map((_, sector) => ({ ring, sector })))
+/** --pay примеряет другую плату, не трогая guide.ts. */
+function lesson(pay?: readonly number[]) {
+  const run = firstRun('урок')
+  return start(pay ? { ...run, script: { ...run.script!, payments: pay } } : run).state
+}
+const cells = lesson().rings.flatMap((r, ring) => r.map((_, sector) => ({ ring, sector })))
 const key = (s: RunState) => s.coins + '|' + s.rings.map((r) => r.map((b) => (b ? `${b.id}${b.level}.${b.growth}` : '')).join()).join('/')
 /** Без журнала: здесь перебираются миллионы построек. */
 const builds = (s: RunState): RunState[] => s.offers.flatMap((_, offer) => cells.flatMap((at) => { const d = draft(s); return typeof perform(d, { type: 'build', offer, at }, null) === 'string' ? [] : [d] }))
@@ -51,8 +56,8 @@ function most(s: RunState): number {
 }
 
 /** Кто входит в раунд. Последний шаг перед ним делит между потоками и частями: share из of. */
-export function check(round: number, share: number, of: number): Found {
-  let list = [start(firstRun('урок')).state]
+export function check(round: number, share: number, of: number, pay?: readonly number[]): Found {
+  let list = [lesson(pay)]
   for (let i = 1; i < round - 1; i++) list = through(list)
   const mine = <T>(all: T[]) => all.filter((_, i) => i % of === share)
   const cities = round < 4 ? mine(round < 2 ? list : through(list)) : unique(mine(list).flatMap((s) => through([s])))
@@ -70,18 +75,19 @@ export function check(round: number, share: number, of: number): Found {
   return out
 }
 
-if (!isMainThread && workerData?.round) parentPort!.postMessage(check(workerData.round, workerData.share, workerData.of))
+if (!isMainThread && workerData?.round) parentPort!.postMessage(check(workerData.round, workerData.share, workerData.of, workerData.pay))
 else if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { values: v } = parseArgs({ options: { round: { type: 'string' }, part: { type: 'string', default: '1/1' } } })
+  const { values: v } = parseArgs({ options: { round: { type: 'string' }, part: { type: 'string', default: '1/1' }, pay: { type: 'string' } } })
+  const pay = v.pay?.split(',').map(Number)
   const [part, parts] = v.part.split('/').map(Number) as [number, number], threads = 4
   let bad = false
   for (const round of v.round ? [+v.round] : [1, 2, 3]) {
     const t0 = performance.now()
     const all = await Promise.all(Array.from({ length: threads }, (_, k) => new Promise<Found>((ok, no) => {
-      new Worker(fileURLToPath(import.meta.url), { workerData: { round, share: part - 1 + k * parts, of: parts * threads } }).on('message', ok).on('error', no)
+      new Worker(fileURLToPath(import.meta.url), { workerData: { round, share: part - 1 + k * parts, of: parts * threads, pay } }).on('message', ok).on('error', no)
     })))
     const sum = (f: (x: Found) => number) => all.reduce((a, x) => a + f(x), 0), dead = all.flatMap((x) => x.dead)
-    console.log(`раунд ${round} «${school[round - 1]!.title}»${parts > 1 ? `, часть ${v.part}` : ''}: городов ${sum((x) => x.cities)}, тупиков ${dead.length}, лучшее число не спасает в ${sum((x) => x.greedy)}, худший город приносит ${Math.min(...all.map((x) => x.worst))} из ${school[round - 1]!.payment}, ${((performance.now() - t0) / 1000).toFixed(0)} с`)
+    console.log(`раунд ${round} «${school[round - 1]!.title}»${parts > 1 ? `, часть ${v.part}` : ''}: городов ${sum((x) => x.cities)}, тупиков ${dead.length}, лучшее число не спасает в ${sum((x) => x.greedy)}, худший город приносит ${Math.min(...all.map((x) => x.worst))} из ${pay?.[round - 1] ?? school[round - 1]!.payment}, ${((performance.now() - t0) / 1000).toFixed(0)} с`)
     for (const d of dead.slice(0, 5)) console.log('  ' + d)
     bad ||= dead.length > 0
   }

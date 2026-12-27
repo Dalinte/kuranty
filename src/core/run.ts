@@ -2,11 +2,11 @@
 import { gearPrice, rubiesPerStep, springCoils, startCoils } from '../content/index.ts'
 import { City } from './city.ts'
 import { cents, buildingDef, type Draft, draft, gearDef, guildDef, has, inside, isGarden, towerDef, wound } from './defs.ts'
-import { drawFork, drawOffers, drawReward, drawRoad, drawStand, firstGear, layout } from './draw.ts'
+import { drawFork, drawOffers, drawReward, drawRoad, drawStand, firstGear, layout, redrawRoad } from './draw.ts'
 import { makeRng } from './rng.ts'
 import { rules } from './rules.ts'
 import { beatFor, calm, eighths, Tape } from './tape.ts'
-import type { Building, BuildingId, Cell, Command, GearId, Log, Refusal, Result, RunSetup, RunState, Source } from './types.ts'
+import type { Building, BuildingId, Cell, Command, GearId, Log, Refusal, Result, RunSetup, RunState, Source, System } from './types.ts'
 
 const player: Source = { player: true }
 const pause = eighths(1)
@@ -79,6 +79,23 @@ function newStand(d: Draft, tape: Tape | null) {
   // Пустая витрина тоже событие: она уезжает до следующего чётного раунда.
   if (had || d.stand.length) tape?.push({ type: 'stand', items: [...d.stand] })
 }
+/** Что приходит в этом раунде, если его номер есть в later. */
+const due = ({ open }: RunSetup, hour: number): System[] => (open.later ?? []).filter((l) => l.hour === hour && !open.systems.includes(l.system)).map((l) => l.system)
+const opened = (setup: RunSetup, more: readonly System[]): RunSetup => (more.length ? { ...setup, open: { ...setup.open, systems: [...setup.open.systems, ...more] } } : setup)
+
+/** Новое приходит посреди забега и сразу работает. */
+function unlock(d: Draft, tape: Tape | null): System[] {
+  const news = due(d.setup, d.hour)
+  if (!news.length) return news
+  d.setup = opened(d.setup, news)
+  if (news.some((x) => x === 'gifts' || x === 'gears' || x === 'forks' || x === 'special')) redrawRoad(d)
+  if (news.includes('signs')) {
+    d.signs = layout(d.setup, d.rng.signs)
+    d.signs.forEach((sign, sector) => { if (sign) tape?.push({ type: 'signPlaced', sector, sign }) })
+  }
+  if (news.includes('coils')) coils(d, startCoils, tape)
+  return news
+}
 function nextHour(d: Draft, tape: Tape | null) {
   d.plan = d.road[d.hour]!
   d.hour++
@@ -86,11 +103,13 @@ function nextHour(d: Draft, tape: Tape | null) {
   d.taken = []
   d.phase = 'build'
   tape?.wait(pause)
+  const news = unlock(d, tape)
   tape?.push({ type: 'hour', hour: d.hour, plan: d.plan })
   happen(d, tape, (city) => city.emit('hour'))
   newStand(d, tape)
   tape?.wait(pause)
-  beginTurn(d, tape)
+  // Пружина приходит уже заведённой, поэтому доход хода к ней не прибавляется.
+  beginTurn(d, tape, news.includes('coils'))
 }
 /** Показать следующий выбор, а когда они кончились, продолжить забег. */
 function proceed(d: Draft, tape: Tape | null) {
@@ -337,7 +356,9 @@ export function apply(s: RunState, c: Command): Result {
 
 export function start(wish: RunSetup): { state: RunState; log: Log } {
   // Пока вторая гильдия закрыта, в забег идут одни пекари, что бы ни просил сбор забега.
-  const setup: RunSetup = has(wish, 'guilds') ? wish : { ...wish, guilds: ['bakers', 'bakers'] }
+  // Что приходит в первом раунде, открыто сразу, а что не помещается в башню, ждёт следующего забега.
+  const later = wish.open.later?.filter((l) => l.hour <= towerDef(wish.tower).payments.length)
+  const setup = opened({ ...wish, ...(has(wish, 'guilds') ? {} : { guilds: ['bakers', 'bakers'] }), open: { ...wish.open, ...(later && { later }) } }, due(wish, 1))
   const { seed } = setup, tower = towerDef(setup.tower), tape = new Tape()
   const rng = { offers: makeRng(seed, 'offers'), stand: makeRng(seed, 'stand'), fork: makeRng(seed, 'fork'), signs: makeRng(seed, 'signs'), reward: makeRng(seed, 'reward'), hour: makeRng(seed, 'hour') }
   const road = drawRoad(setup, rng.hour)

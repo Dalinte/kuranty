@@ -661,7 +661,7 @@ export class City {
     this.emit('noon', null, { pos: this.N - 1 })
     this.queue.length = 0
     tape?.settle()
-    for (const b of this.list) if (isGarden(b.def)) this.grow(b, r.growth, { building: b.uid })
+    if (r.growth) for (const b of this.list) if (isGarden(b.def)) this.grow(b, r.growth, { building: b.uid })
     this.carried = cents((this.chime - 1) * r.chimeCarry)
     if (path === 'swing' && !this.back) {
       this.carried = cents(this.chime - 1)
