@@ -15,11 +15,13 @@ function roll(r: RngState, odds: { silver: { first: number; perHour: number }; g
 /**
  * Незнакомые здания забега, по одному на раунд. Первое здание незнакомой гильдии уже стоит в городе: оно и есть новое в первом раунде,
  * а с двумя незнакомыми гильдиями заняты два раунда. standing: кто стоит, coming: кого каждый раунд приносят часы, null у занятого раунда.
+ * Спокойное начало (calm) тоже занимает первый раунд: на новой башне хватает и нового циферблата.
  */
 export function strangers({ guilds, open }: RunSetup): { standing: BuildingId[]; coming: (BuildingId | null)[] } {
   const own = (open.queue ?? []).filter((id) => { const { guild } = buildingDef(id); return !guild || guilds.includes(guild) })
   const standing = own.filter((id) => guilds.some((g) => guildDef(g).starter === id))
-  return { standing, coming: [...standing.map(() => null), ...own.filter((id) => !standing.includes(id))] }
+  const busy = Math.max(standing.length, open.calm ? 1 : 0)
+  return { standing, coming: [...Array<null>(busy).fill(null), ...own.filter((id) => !standing.includes(id))] }
 }
 
 /** Что вообще может выпасть: знакомое, своих гильдий, без побегов и без золота, которое уже выросло до предела. */

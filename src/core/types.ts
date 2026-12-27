@@ -400,6 +400,8 @@ export interface LessonDef {
   until?: LessonAction
   /** До этого шага предмета нет на экране: он въезжает вместе со своей запиской. */
   arrives?: true
+  /** Здесь решается мысль раунда. На повторе вместо этой записки стоит фраза again и показано лучшее место. */
+  key?: true
 }
 /** Чему учит раунд. order: стрелка проходит здания в этом порядке. near: они стоят рядом. level: здание второго уровня. */
 export interface Goal { kind: 'order' | 'near' | 'level'; items: readonly BuildingId[] }
@@ -452,6 +454,8 @@ export interface RunSetup {
     buildings: readonly BuildingId[]; gears: readonly GearId[]; signs: readonly SignId[]; hourRules: readonly HourRuleId[]; systems: readonly System[]; features: readonly Feature[]
     /** Здания, которых игрок ещё не видел. Каждый раунд добавляет к выпадающим одно следующее, и оно приходит первым ходом раунда. */
     queue?: readonly BuildingId[]
+    /** Первый забег на новой башне: в первом раунде незнакомых часов нет, очередь начинается со второго. */
+    calm?: true
   }
   script?: Script
   /** Раскладка знаков, если игрок выбирал её сам. */
@@ -582,7 +586,7 @@ export type Command =
 /** Почему команда не прошла. Интерфейс показывает готовую фразу из src/content/words.ts. */
 export type Refusal =
   | 'notNow' | 'noCoils' | 'noOffer' | 'cellTaken' | 'wrongTime' | 'cellEmpty' | 'topLevel' | 'onlyOne'
-  | 'noBuildsLeft' | 'shaftFull' | 'pocketFull' | 'noCoins' | 'badTarget' | 'buildFirst' | 'notHere'
+  | 'noBuildsLeft' | 'shaftFull' | 'pocketFull' | 'noCoins' | 'badTarget' | 'buildFirst' | 'notHere' | 'idle'
 
 export type Result = { ok: true; state: RunState; log: Log } | { ok: false; why: Refusal }
 

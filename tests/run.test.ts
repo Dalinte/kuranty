@@ -332,8 +332,8 @@ test('незнакомые здания приходят по одному в р
 
 test('первое здание незнакомой гильдии стоит в городе и занимает раунд, а чужая очередь не мешает', () => {
   const open = unlocked({ ...fresh(), runs: 6, systems, wheels: ['mainspring', 'gardeners'] }).open
-  const play = (...guilds: RunSetup['guilds']) => {
-    let s = core.start(setup({ guilds, open })).state
+  const play = (guilds: RunSetup['guilds'], calm?: true) => {
+    let s = core.start(setup({ guilds, open: calm ? { ...open, calm } : open })).state
     const city = s.rings.flat().flatMap((b) => (b ? [b.id] : [])), met = new Set([...open.buildings, ...city]), news: string[][] = []
     for (; s.hour < 5; s = run(rich(s), { type: 'launch' })) {
       while (s.phase === 'choice') s = run(s, { type: 'choose', option: s.choices[0]!.type === 'fork' ? 0 : -1 })
@@ -342,9 +342,15 @@ test('первое здание незнакомой гильдии стоит �
     }
     return { city: city.sort(), news: news.slice(0, 4) }
   }
-  assert.deepEqual(play('bakers', 'ringers'), { city: ['belfry', 'field', 'market'], news: [[], ['tavern'], ['barn'], ['square']] })
+  assert.deepEqual(play(['bakers', 'ringers']), { city: ['belfry', 'field', 'market'], news: [[], ['tavern'], ['barn'], ['square']] })
   // Незнакомы обе гильдии: стоят оба здания, часы приносят новое с третьего раунда. Амбар чужой, его в очереди нет.
-  assert.deepEqual(play('ringers', 'gardeners'), { city: ['bed', 'belfry', 'market'], news: [[], [], ['tavern'], ['square']] })
+  assert.deepEqual(play(['ringers', 'gardeners']), { city: ['bed', 'belfry', 'market'], news: [[], [], ['tavern'], ['square']] })
+  // Спокойное начало освобождает только первый раунд и с незнакомой гильдией не складывается.
+  const known = { ...open, buildings: [...open.buildings, 'belfry'], queue: open.queue!.filter((id) => id !== 'belfry') }
+  const first = (calm?: true) => core.start(setup({ open: calm ? { ...known, calm } : known })).state.offers.filter((o) => !known.buildings.includes(o!.id)).map((o) => o!.id)
+  assert.deepEqual([first(), first(true)], [['tavern'], []])
+  assert.deepEqual(play(['bakers', 'ringers'], true), play(['bakers', 'ringers']))
+  assert.deepEqual(play(['ringers', 'gardeners'], true), play(['ringers', 'gardeners']))
 })
 
 test('ходы раунда: видно, сколько принёс каждый, новый раунд начинает с пустых мест', () => {
