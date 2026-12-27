@@ -1,7 +1,7 @@
 import { words, type Word } from './words.ts'
 import type { Effect, Level } from '../core/types.ts'
 
-const number = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',')
+export const number = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',')
 /** После дроби всегда вторая форма: «0,5 звона». */
 function form(n: number, [one, few, many]: readonly [string, string, string]) {
   const a = Math.abs(n) % 100, b = a % 10
