@@ -6,6 +6,8 @@ import type { Slot } from './save.ts'
 
 export interface ProfileRules {
   fresh(): Profile
+  /** Профиль прошлой версии: исчезнувшие колёса возвращают рубины. */
+  adopt(p: Profile): Profile
   unlocked(p: Profile): { open: RunSetup['open'] }
   /** Уровень, который пора проходить. */
   nextTower(p: Profile): TowerId
@@ -69,7 +71,7 @@ export function createGame(d: Deps): GameHost {
 
   const view: View = {
     run: null, rules: null, forecast: null, tool: null, hover: null, hoverRing: null, allowed: [], preview: null,
-    eyed: null, playing: false, chain: false, canUndo: false, canPayEarly: false, choice: null, lesson: null, failed: null, fresh: new Set(), next: 'kitchen', profile: slots.profile.load() ?? profiles.fresh(),
+    eyed: null, playing: false, chain: false, canUndo: false, canPayEarly: false, choice: null, lesson: null, failed: null, fresh: new Set(), next: 'kitchen', profile: profiles.adopt(slots.profile.load() ?? profiles.fresh()),
   }
   view.next = profiles.nextTower(view.profile)
   // Страницу закрыли во время последнего оборота: забег уже решён, рубины ещё не выданы.
