@@ -231,7 +231,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   const box = (el: Element | null | undefined): Place | null => { if (!el?.isConnected || !(el as HTMLElement).offsetParent) return null; const r = rectOf(el); return r.w ? r : null }
   /** Приборы, которые обучение выводит на экран по одному. */
   const parts: Partial<Record<Anchor, HTMLElement>> = {
-    chime: round.bell, early: round.early, spring: spring.el, refresh: tools.refresh, demolish: tools.hammer, undo: tools.undo, speed: key.pace, book: key.book,
+    chime: round.bell, early: round.early, spring: spring.el, refresh: tools.refresh, demolish: tools.hammer, undo: tools.undo, speed: key.pace, book: key.book, shaft: shaft.el,
   }
   let veiled: ReadonlySet<Anchor> = new Set()
   function veil(next: ReadonlySet<Anchor>) {
@@ -277,11 +277,19 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     glowing = name
     dark = () => { glowing = null; dark = () => {}; el?.classList.remove('lit'); el?.removeEventListener('pointerdown', off); cancelAnimationFrame(frame); halo.remove() }
   }
+  /** Место, куда летит предмет. Спрятанный прибор въезжает ему навстречу: меряем до въезда, иначе предмет промахнётся. */
+  function meet(name: Anchor): Place | null {
+    if (!veiled.has(name)) return home(name)
+    parts[name]?.classList.remove('veiled')
+    const at = home(name)
+    veil(new Set([...veiled].filter((x) => x !== name)))
+    return at
+  }
   async function present(n: Novelty) {
     // Посреди экрана одно дело за раз: сначала новый раунд садится в лоток.
     await Promise.resolve()
     while (round.opening) await round.landed()
-    await openNovelty(screens, n, () => (n.to ? home(n.to) : null))
+    await openNovelty(screens, n, () => (n.to ? meet(n.to) : null))
     if (n.to) light(n.to)
   }
 
