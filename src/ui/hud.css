@@ -169,9 +169,10 @@
 @keyframes lures{0%,100%{filter:drop-shadow(0 0 .3rem #ffd873)}50%{filter:drop-shadow(0 0 1.3rem #ffd873) brightness(1.2)}}
 
 /* ── витрина и вал ── */
-.stand{position:absolute;right:1.2rem;top:17rem;width:21.5rem;aspect-ratio:720/540;display:flex;justify-content:center;align-items:center;gap:.4rem;padding:4.1rem 1.7rem 3.6rem;background:url(/ui/stand.webp) center/100% 100%;filter:drop-shadow(0 .5rem .6rem #0008)}
+.stand{position:absolute;right:1.2rem;top:17rem;width:21.5rem;aspect-ratio:720/540;display:flex;justify-content:center;align-items:center;gap:.4rem;padding:4.1rem 1.7rem 3.6rem;background:url(/ui/stand.webp) center/100% 100%;filter:drop-shadow(0 .5rem .6rem #0008);transition:translate .6s cubic-bezier(.3,1.15,.5,1),visibility .6s}
+.stand.away{translate:25rem 0;visibility:hidden;transition-timing-function:ease-in}
 .ware{--g:5rem;position:relative;display:grid;justify-items:center;gap:.25rem;flex:1;transition:transform .14s,filter .14s}
-[data-n="4"]>.ware{--g:4rem}
+[data-n="2"]>.ware{--g:6.4rem}
 .ware .rim{animation:turn 14s linear infinite;animation-play-state:paused}
 .ware:hover .rim{animation-play-state:running}
 .ware:hover:not([aria-disabled=true]){transform:translateY(-.3rem);filter:brightness(1.14)}

@@ -76,14 +76,14 @@ export function createTools(game: Game, spend: Spend) {
     el: h('div', { class: 'tools' }, refresh.el, hammer.el, master.el, undo.el), refresh: refresh.el, hammer: hammer.el, master: master.el, undo: undo.el,
     sync(v: View) {
       const run = v.run!, r = v.rules!, busy = v.playing || run.phase !== 'build', price = run.refreshes < r.freeRefreshes ? 0 : r.refreshCost + run.refreshes - r.freeRefreshes
-      refresh.set(price, busy ? 'Дождись конца оборота.' : run.built >= r.builds ? 'В этот ход ты уже построил, новые часы придут сами.' : price > run.coils ? `Нужно ${coilsText(price)}, а в запасе ${run.coils}.` : '')
-      hammer.set(r.demolishCost, busy ? 'Дождись конца оборота.' : r.demolishCost > run.coils ? `Нужно ${coilsText(r.demolishCost)}, а в запасе ${run.coils}.` : '')
+      refresh.set(price, busy ? 'Дождись конца хода.' : run.built >= r.builds ? 'В этот ход ты уже построил, новые часы придут сами.' : price > run.coils ? `Нужно ${coilsText(price)}, а в запасе ${run.coils}.` : '')
+      hammer.set(r.demolishCost, busy ? 'Дождись конца хода.' : r.demolishCost > run.coils ? `Нужно ${coilsText(r.demolishCost)}, а в запасе ${run.coils}.` : '')
       hammer.el.classList.toggle('held', v.tool?.type === 'demolish')
       // Мастер приходит в середине забега: до этого часа кнопки нет.
       const fee = r.masterCost, came = fee > 0 && master.el.classList.contains('none')
       master.el.classList.toggle('none', !fee)
       if (came) kick(master.el, 'arrives')
-      master.set(fee, busy ? 'Дождись конца оборота.' : fee > run.coils ? `Нужно ${coilsText(fee)}, а в запасе ${run.coils}.` : '')
+      master.set(fee, busy ? 'Дождись конца хода.' : fee > run.coils ? `Нужно ${coilsText(fee)}, а в запасе ${run.coils}.` : '')
       master.el.classList.toggle('held', v.tool?.type === 'master' && !v.choice)
       undo.set(null, v.canUndo ? '' : 'Пока нечего отменять. Обновление часов и запуск стрелки отменить нельзя.')
     },
@@ -179,17 +179,18 @@ export function createTray(game: Game) {
 // ── справа: витрина с шестернями ─────────────────────────────────────────────────────────────────────────
 
 export function createStand(game: Game, spend: Spend) {
-  const el = h('div', { class: 'stand' })
+  const el = h('div', { class: 'stand away' })
   let key = ''
-  const block = (item: StandItem) => { const v = game.view, r = v.run!; return v.playing || r.phase !== 'build' ? 'Дождись конца оборота.' : r.shaft.length >= v.rules!.gearSlots ? 'На валу нет места. Сними одну шестерню.' : item.price > r.coils ? `Нужно ${coilsText(item.price)}, а в запасе ${r.coils}.` : '' }
+  const block = (item: StandItem) => { const v = game.view, r = v.run!; return v.playing || r.phase !== 'build' ? 'Дождись конца хода.' : r.shaft.length >= v.rules!.gearSlots ? 'На валу нет места. Сними одну шестерню.' : item.price > r.coils ? `Нужно ${coilsText(item.price)}, а в запасе ${r.coils}.` : '' }
   return {
     el,
     item: (id: string) => el.querySelector<HTMLElement>(`[data-id="${id}"] .gear`),
     sync(v: View) {
-      const run = v.run!, open = run.setup.open.systems.includes('gears')
-      el.classList.toggle('none', !open)
-      const now = JSON.stringify([run.stand, run.coils, run.shaft.length, v.playing, run.phase, open])
-      if (!open || now === key) return
+      // Витрина приезжает раз в два раунда. Пустую увозят вместе с тем, что на ней стояло: на экране она не опустеет.
+      const run = v.run!, full = run.setup.open.systems.includes('gears') && run.stand.some((x) => !x.sold)
+      el.classList.toggle('away', !full)
+      const now = JSON.stringify([run.stand, run.coils, run.shaft.length, v.playing, run.phase])
+      if (!full || now === key) return
       key = now
       el.dataset.n = String(run.stand.length)
       el.replaceChildren(...run.stand.map((item, i) => {

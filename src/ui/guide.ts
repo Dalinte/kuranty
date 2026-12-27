@@ -126,7 +126,7 @@ export class Guide {
     let x: number, y: number, ax = cx, ay: number, turn = 0
     if (!w) {
       // Точка на циферблате: записка лежит на поле сбоку и не закрывает город, к указателю от неё идёт линия.
-      const full = !!document.querySelector('.stand:not(.none)'), right = p.x > W / 2 && !full
+      const full = !!document.querySelector('.stand:not(.away)'), right = p.x > W / 2 && !full
       ay = p.y - a * 0.62
       x = right ? W - bw - 12 : 12; y = Math.max(H * (full ? 0.5 : 0.31), Math.min(H * (right ? 0.66 : 0.72) - bh, ay - bh / 2))
       const fx = right ? x : x + bw, fy = y + bh / 2, dx = ax - fx, dy = ay - fy
