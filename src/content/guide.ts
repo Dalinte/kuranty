@@ -22,7 +22,7 @@ export const school: readonly SchoolRound[] = [
       { offers: ['mill'], cells: at(0, 2, 3), notes: [
         { id: 'mill', at: 'offer1', until: 'picked', text: 'Мельница смелет зерно в муку.' },
         { id: 'between', at: 'cell', until: 'placed', text: 'Поставь её между полем и рынком.' },
-        { id: 'forecast', at: 'forecast', arrives: true, text: 'Столько монет принесёт оборот.' },
+        { id: 'forecast', at: 'turns', text: 'Столько монет принесёт этот ход.' },
       ] },
       // Первое решение игрока: места есть и до мельницы, и после рынка.
       { offers: ['bakery'], cells: at(0, 0, 2, 3, 4, 6), notes: [
@@ -49,7 +49,7 @@ export const school: readonly SchoolRound[] = [
     again: 'Звон помогает только тем, кто стоит после часовни.',
     turns: [
       { offers: ['chapel'], cells: [...at(0, 0, 6, 7), ...at(1, 0, 6, 7)], notes: [
-        { id: 'chime', at: 'chime', arrives: true, text: 'Звон умножает монеты, которые придут позже.' },
+        { id: 'chime', at: 'chime', arrives: true, text: 'Звон это множитель: монеты после него дороже.' },
         { id: 'early-bell', at: 'cell', until: 'placed', text: 'Поставь часовню в начало круга.' },
       ] },
       { offers: ['chapel', 'house'], notes: [] },
@@ -90,7 +90,7 @@ export const openings: readonly OpeningDef[] = [
 
 /** Подсказки по делу: приходят только тому, кому нужны, и не больше одной за ход. */
 export const hints = {
-  early: 'Плата собрана. Рычаг обменяет оставшиеся обороты на витки.',
+  early: 'Плата собрана. Рычаг обменяет лишние ходы на витки.',
   master: 'Лишние витки отдай мастеру: он улучшит здание.',
   crank: 'Монет не хватит. Подкрути пружину за витки.',
   demolish: 'Места мало. Молоток снесёт лишнее здание.',
