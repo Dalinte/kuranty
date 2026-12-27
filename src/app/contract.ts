@@ -152,8 +152,8 @@ export interface Performer {
 
 /** src/scene/dial.ts: export function createDial(stage: Stage, game: Game): Promise<Dial>. Ловит мышь на холсте. */
 export interface Dial extends Performer {
-  /** Где предмет сцены на экране, в пикселях окна. null, если его не видно. Дёшево: зовётся каждый кадр. */
-  place(what: { cell: Cell } | { building: number } | { ring: number } | { sector: number } | { hand: true } | { tower: true }): Place | null
+  /** Где предмет сцены на экране, в пикселях окна. null, если его не видно. Дёшево: зовётся каждый кадр. number: место для нового числа, выше тех, что уже висят над этим домом. */
+  place(what: { cell: Cell } | { building: number; number?: true } | { ring: number } | { sector: number } | { hand: true } | { tower: true }): Place | null
   /** Показать или убрать циферблат: в меню и в сердце башни его нет. */
   visible(on: boolean): void
   /** Механизм повернулся: угол в радианах с начала игры. Приборы крутятся с ним, поэтому в покое, между тактами, страница стоит. */

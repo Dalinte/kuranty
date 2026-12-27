@@ -13,8 +13,10 @@ import { highOf, marksOf, tag, widthOf, type Mark } from './tag.ts'
 // Что каждый дом даст в этот ход: одна табличка на дом. Она же служит примерке и пути по Tab, второго числа на доме не бывает.
 // Ничего не считает, берёт готовое из прогноза.
 
-/** Больше стольких зданий сразу не прочитать: дальше подписаны самые полезные, здание под мышью и те, чьё число изменилось. */
+/** В городе, где работает больше стольких зданий, крупно подписаны самые полезные, здание под мышью и те, чьё число изменилось. Остальным достаётся мелкая табличка. */
 const CROWD = 12, BEST = 10
+/** Мелкой табличке, которой такое место уже не по карману, лучше не появляться: она легла бы на соседей. */
+const TIGHT = 1.2
 const UP = '#8dffa6', DOWN = '#ff8fa3', SHORT = '#ffab4d'
 const NOON = new THREE.Vector3(0, 0.2, -RAIL)
 
@@ -47,7 +49,7 @@ function deedsOf(f: Forecast): Map<number, Mark> {
   return out
 }
 
-interface Label { uid: number; at: Cell; marks: Mark[]; tone: number; idle: boolean; short: Mark[]; size: number; w: number; h: number }
+interface Label { uid: number; at: Cell; marks: Mark[]; tone: number; idle: boolean; short: Mark[]; size: number; w: number; h: number; /** Мелкая: стоит, только если ей хватило места. */ minor?: boolean }
 /** Табличка на экране: сдвиг от крыши и насколько проявилась. */
 interface Live extends Label { x: number; y: number; toX: number; toY: number; alpha: number; on: boolean; place: number }
 
@@ -65,7 +67,7 @@ export class Labels {
   /** До дома доедет больше, чем он обработает. */
   short(uid: number) { return this.slack.has(uid) }
 
-  /** Зданий много: подписан не каждый. */
+  /** Зданий много: таблички разного размера. */
   get late() { return this.crowded }
   has(uid: number) { return !!this.live.get(uid)?.on }
   /** Левый край таблички: сюда встаёт номер пути. */
@@ -82,7 +84,7 @@ export class Labels {
     if (run && now && all.length && (chain || !quiet)) {
       list = this.pick(all, now, this.city.at(hover)?.uid ?? (trying ? p.uid : null) ?? -1, trying)
       if (!chain && !settings.labels) list = list.filter((x) => x.tone)
-      this.seat(list, [...(trying && p.uid !== null ? [p.uid] : []), ...calls], chain ? Object.keys(now.wasted).length : 0, Object.keys(run.kept).length)
+      list = this.seat(list, [...(trying && p.uid !== null ? [p.uid] : []), ...calls], chain ? Object.keys(now.wasted).length : 0, Object.keys(run.kept).length)
     }
     const keep = new Set(list.map((x) => x.uid))
     for (const [uid, v] of this.live) if (!keep.has(uid)) v.on = false
@@ -115,21 +117,22 @@ export class Labels {
     return out
   }
 
-  /** Порядок по пользе: первым достаются лучшие места, а в большом городе остаются только они. */
+  /** Порядок по пользе: первым достаются лучшие места, а в большом городе и крупные цифры. */
   private pick(list: Label[], f: Forecast, aim: number, trying: boolean): Label[] {
     const share = new Map(list.map((x) => { const y = f.byBuilding[x.uid]; return [x.uid, Math.round(((y?.coins ?? 0) / Math.max(1, f.coins) + (y?.chime ?? 0) / Math.max(1, f.chime)) * 1000) / 1000] }))
     const order = [...list].sort((a, b) => share.get(b.uid)! - share.get(a.uid)!)
-    let out = order
+    const out = order
     if (this.crowded) {
-      // Одинаковых подписываем всех или никого: иначе непонятно, чем сосед хуже.
+      // Одинаковых подписываем одинаково: иначе непонятно, чем сосед хуже.
       const best = new Set<number>()
       for (const n of [...new Set(share.values())].sort((a, b) => b - a)) { const same = order.filter((x) => share.get(x.uid) === n); if (n >= 0.02 && best.size + same.length <= BEST) for (const x of same) best.add(x.uid) }
       const moved = trying ? order.filter((x) => x.tone).slice(0, CROWD) : []
-      out = order.filter((x) => best.has(x.uid) || x.uid === aim || moved.includes(x))
+      for (const x of order) x.minor = !best.has(x.uid) && x.uid !== aim && !moved.includes(x)
+      out.sort((a, b) => Number(!!a.minor) - Number(!!b.minor))
     }
     const { fx, l } = this
     out.forEach((x, i) => {
-      x.size = this.crowded ? (i < 3 ? 23 : 18) : l.sectors > 12 ? 19 : l.sectors > 8 ? 22 : 25
+      x.size = x.minor ? 15 : this.crowded ? (i < 3 ? 23 : 18) : l.sectors > 12 ? 19 : l.sectors > 8 ? 22 : 25
       // Число изменилось: стрелка рядом говорит то же, что цвет.
       if (x.tone) x.marks = [{ icon: 'arrow', spin: x.tone > 0 ? Math.PI / 2 : -Math.PI / 2, color: x.tone > 0 ? UP : DOWN, small: true }, ...x.marks.map((m) => ({ ...m, dull: undefined, color: x.tone > 0 ? UP : DOWN }))]
       x.w = Math.max(widthOf(fx, x.marks, x.size), x.short.length ? widthOf(fx, x.short, x.size * 0.78) : 0)
@@ -139,7 +142,7 @@ export class Labels {
   }
 
   /** Каждой табличке место рядом со своим домом: обычно над крышей, а если там чужая, то сбоку или снизу. */
-  private seat(list: Label[], roofed: readonly number[], lost: number, kept: number) {
+  private seat(list: Label[], roofed: readonly number[], lost: number, kept: number): Label[] {
     // У двенадцати стоит корзина. Справа от неё спрятанный товар, слева по Tab тот, что пропадёт.
     const { fx, l, city } = this, noon = fx.at(NOON), { wide } = fx, right = 42 + (kept && 60 + kept * 75), left = 42 + (lost && 30 + lost * 52), busy: Box[] = [{ x: noon.x + (right - left) / 2, y: noon.y + 22, w: left + right, h: 84 }]
     // Дом в руке тоже дом: чужое число на его стене читалось бы как его собственное.
@@ -157,15 +160,22 @@ export class Labels {
       })
       return { x, old, tries, pick: 0 }
     })
+    /** Садится на лучшее из своих мест и говорит, чего оно стоило. */
+    const sit = (one: (typeof all)[number], others: readonly (typeof all)[number][]) => {
+      const near = [...busy, ...others.map((o) => o.tries[o.pick]!.box)], sums = one.tries.map((t) => near.reduce((n, b) => n + cover(t.box, b) / 15, t.price)), cost = Math.min(...sums)
+      one.pick = sums.indexOf(cost)
+      return cost
+    }
+    const seated = all.filter((o) => !o.x.minor)
     // Второй проход правит первый: тот, кто сел раньше, не знал о соседях.
-    for (const first of [true, false]) all.forEach((one, i) => {
-      const near = [...busy, ...all.flatMap((o, k) => (k !== i && (k < i || !first) ? [o.tries[o.pick]!.box] : []))], sums = one.tries.map((t) => near.reduce((n, b) => n + cover(t.box, b) / 15, t.price))
-      one.pick = sums.indexOf(Math.min(...sums))
-    })
-    for (const { x, old, tries, pick } of all) {
+    for (const first of [true, false]) seated.forEach((one, i) => sit(one, seated.filter((_, k) => k !== i && (k < i || !first))))
+    // Мелкие садятся последними и никого не теснят.
+    for (const one of all) if (one.x.minor && sit(one, seated) < TIGHT) seated.push(one)
+    for (const { x, old, tries, pick } of seated) {
       const { dx, dy } = tries[pick]!
       this.live.set(x.uid, { ...x, toX: dx, toY: dy, x: old?.on ? old.x : dx, y: old?.on ? old.y : dy, alpha: old?.alpha ?? 0, on: true, place: pick })
     }
+    return seated.map((o) => o.x)
   }
 
   /** Город ещё поднимается: таблички подождут домов. */

@@ -15,7 +15,7 @@ import { Fx } from './fx.ts'
 import { buildGround, lampSpots } from './ground.ts'
 import { Hand } from './hand.ts'
 import { Mouse } from './input.ts'
-import { angleOf, layoutOf, polar, RAIL } from './layout.ts'
+import { angleOf, LANE, layoutOf, polar, RAIL } from './layout.ts'
 import { createLight } from './light.ts'
 import { discard, Models, type Part } from './models.ts'
 import { night } from './night.ts'
@@ -193,18 +193,22 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
     place(what): Place | null {
       if (!cast) return null
       const p = new THREE.Vector3(), { city, l, hand, tower } = cast
+      let lift = 0
       if ('cell' in what) {
         // С постройкой в руке метка указывает в стену, а не в крышу: крыша накрывает участок позади.
         const h = city.at(what.cell), type = game.view.tool?.type
         if (h) city.over(h, type === 'build' || type === 'blueprint' ? 0.5 : 0.9, p); else city.point(what.cell, 0.3, p)
       }
-      else if ('building' in what) { const h = city.houses.get(what.building); if (h) city.over(h, 0.95, p); else if (!probe!.roof(what.building, p)) return null }
+      else if ('building' in what) { const h = city.houses.get(what.building); if (h) city.over(h, 0.95, p); else if (!probe!.roof(what.building, p)) return null; if (what.number) lift = play!.lift(what.building) }
       else if ('sector' in what) { const q = polar(RAIL, angleOf(l, what.sector)); p.set(q.x, 0.1, q.z) }
       else if ('ring' in what) { const q = polar(l.inner + (what.ring + 0.5) * l.depth, Math.PI * 0.75); p.set(q.x, 0.1, q.z) }
       else if ('hand' in what) hand.basket(p)
       else p.set(0, tower.height, 0)
       const s = stage.project(p)
-      return s.visible ? { x: s.x, y: s.y } : null
+      if (!s.visible) return null
+      // Под полосой раундов этажей нет: там следующее число встаёт сбоку.
+      const k = stage.canvas.clientHeight / 1080, x = s.x - stage.canvas.clientWidth / 2, roofed = lift > 0 && Math.abs(x) < LANE.half * k && s.y - (lift + 50) * k < LANE.low * k
+      return roofed ? { x: s.x + (x < 0 ? -2 : 2) * lift * k, y: s.y } : { x: s.x, y: s.y - lift * k }
     },
     visible(on) { world.visible = on && !!game.view.run; stage.invalidate() },
   }

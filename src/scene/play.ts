@@ -49,13 +49,20 @@ export class Play {
     if (!this.slow || !hero || hero.span < SHORT) return 0
     return h?.uid === hero.uid && this.now - hero.since < hero.span * 0.6 ? hero.span : this.beat * 2
   }
-  /** Что уже висит над каждой крышей: до какого мига. Число интерфейса и вторая табличка не ложатся друг на друга. */
-  private readonly hung = new Map<number, [from: number, to: number][]>()
+  /** Что уже висит над каждой крышей: до какого мига и на каком этаже. Число интерфейса и вторая табличка не ложатся друг на друга. */
+  private readonly hung = new Map<number, { from: number; to: number; row: number }[]>()
   private hang(uid: number, from: number, to: number): number {
-    const all = (this.hung.get(uid) ?? []).filter((x) => x[1] > this.now), above = all.filter((x) => x[0] < this.now + to - 0.02 && x[1] > this.now + from + 0.02).length
-    this.hung.set(uid, [...all, [this.now + from, this.now + to]])
-    return above
+    const all = (this.hung.get(uid) ?? []).filter((x) => x.to > this.now), taken = new Set(all.filter((x) => x.from < this.now + to - 0.02 && x.to > this.now + from + 0.02).map((x) => x.row))
+    let row = 0
+    while (taken.has(row)) row++
+    this.hung.set(uid, [...all, { from: this.now + from, to: this.now + to, row }])
+    return row
   }
+  /** Этаж последнего числа интерфейса над домом. */
+  private readonly rows = new Map<number, number>()
+  private count(h: House | undefined) { if (h) this.rows.set(h.uid, this.hang(h.uid, 0, POP)) }
+  /** На сколько пикселей макета поднять число интерфейса, чтобы оно не легло на таблички дома. */
+  lift(uid: number) { return (this.rows.get(uid) ?? 0) * 60 }
   /** Табличка над крышей: вырастает, держится и гаснет. Под полосу раундов не заходит. */
   private say(h: House, marks: Mark[], from: number, to: number) {
     const { fx, city } = this.c, life = to - from, high = highOf(SAY), up = this.hang(h.uid, from, to) * high
@@ -164,7 +171,7 @@ export class Play {
     const { city, hand, load, fx, l } = this.c, soft = settings.calm
     switch (e.type) {
       case 'start':
-        this.slow = settings.speed === 1; this.hero = null; this.rush = 0; this.hung.clear()
+        this.slow = settings.speed === 1; this.hero = null; this.rush = 0; this.hung.clear(); this.rows.clear()
         load.set(e.basket); load.open = true; hand.tint(GOLD); this.lamps(e.chime)
         fx.play(0.6, (t) => fx.ring(new THREE.Vector3(), l.inner * (0.8 + ease.out(t) * 0.5), { power: 1.4, alpha: (1 - t) * 0.8, band: 0.1 }))
         break
@@ -256,23 +263,25 @@ export class Play {
       case 'coins': {
         // Сами монеты и число рисует интерфейс, здесь только блеск у здания.
         const h = this.house(e.source)
-        if (h) this.hang(h.uid, 0, POP)
+        this.count(h)
         if (h && this.room(h) && kindOf(h.id) === 'shop') { city.jump(h, 0.36, 0.32); city.color(h, '#ffc83d'); city.light(h, 1, 1.2); this.halo(h, '#ffc83d') }
         if (h) this.burst(city.over(h, 1), '#ffc83d', Math.min(12, 4 + Math.round(Math.log2(e.amount + 1))), 40, 20)
         break
       }
       case 'chime': {
         const gain = e.after - e.before, h = this.house(e.source)
-        if (h) this.hang(h.uid, 0, POP)
+        this.count(h)
         const at = h ? city.point(h, 0.12) : 'sign' in e.source ? this.medal(e.source.sign) : new THREE.Vector3(0, 0.12, 0)
         this.lamps(e.after)
         this.ringOut(at, (h && kindOf(h.id) === 'bell' ? 1 : 0.7) * Math.min(1.5, 0.6 + gain * 0.5))
         break
       }
+      case 'coils': this.count(this.house(e.source)); break
       case 'grow': {
         const h = city.houses.get(e.uid)
         if (!h) break
         h.growth = e.growth
+        this.count(h)
         city.color(h, GREEN); city.light(h, 0.7, 0)
         if (!soft) city.jump(h, 0.12, 0.2)
         this.burst(city.over(h, 0.6), GREEN, 5, 40, 20)

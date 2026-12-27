@@ -3,6 +3,8 @@ import type { Game } from '../app/contract.ts'
 import { paceName, set, settings, type Settings } from '../app/settings.ts'
 import { advice } from '../content/advice.ts'
 import { openings } from '../content/guide.ts'
+import { wheels } from '../content/heart.ts'
+import { canBuy } from '../core/profile.ts'
 import type { RunState, System } from '../core/types.ts'
 import { h, num, plural } from './dom.ts'
 import { brass, buildingDef, chimeText, hourDef, icon, pace, thumb, towerDef } from './kit.ts'
@@ -48,6 +50,9 @@ export function openResult(game: Game, screens: Screens, run: RunState, o: { rub
   const { rubies, fresh } = o, won = run.phase === 'won', f = game.view.forecast, s = run.stats, best = s.bestBuilding, rule = run.plan.rules[0], lack = Math.max(0, run.plan.payment - run.coins)
   /** Уровень, который открыла эта победа. */
   const next = won && game.view.next !== run.setup.tower && game.view.profile.wins[game.view.next] === undefined ? game.view.next : null
+  const { profile } = game.view, heart = profile.systems.includes('heart'), opening = (id: System) => openings.find((x) => x.system === id)!
+  /** На столе ждёт новое: первая покупка за рубины или только что открытое место. Тогда победа ведёт к столу, иначе игрок уйдёт в новый забег с полным кошельком. */
+  const table = fresh.some((id) => opening(id).when === 'menu') || (heart && profile.wheels.length < 2 && wheels.some((w) => canBuy(profile, w.id) === 'yes'))
   const fact = (pic: Node, label: string, value: string) => h('div', { class: 'fact' }, pic, h('span', null, label), h('b', null, value))
   // Выход из забега сам открывает стол часовщика.
   const leave = (then?: () => void) => () => { screens.close(node); game.leave(); then?.() }
@@ -58,12 +63,12 @@ export function openResult(game: Game, screens: Screens, run: RunState, o: { rub
       !won && !o.gaveUp && f && h('p', { class: 'result-tip' }, icon('lantern'), h('span', null, advice(run, f))),
       h('div', { class: 'result-row' },
         // Рубины появляются вместе с сердцем башни: до него их некуда нести.
-        run.setup.open.systems.includes('heart') && h('div', { class: 'fact rubies-won' }, icon('ruby'), h('span', null, 'Рубины'), h('b', null, `+${rubies}`)),
+        heart && h('div', { class: 'fact rubies-won' }, icon('ruby'), h('span', null, 'Рубины'), h('b', null, `+${rubies}`)),
         fact(icon('coin'), 'Лучший ход', num(s.bestRevolution)), fact(icon('chime'), 'Самый громкий звон', chimeText(s.bestChime)),
         best && fact(thumb(best.id), 'Лучшее здание', `${buildingDef(best.id).name}, ${num(best.coins)}`),
         fact(icon('passed'), 'Пройдено раундов', `${s.hoursPaid} из ${run.road.length}`)),
-      (fresh.length > 0 || next) && h('div', { class: 'result-new' }, 'Открылось: ', next && h('span', null, thumb(`tower-${next}`), towerDef(next).name), fresh.map((id) => { const x = openings.find((o) => o.system === id)!; return h('span', null, icon(x.icon), x.title) })),
-      h('div', { class: 'result-foot' }, h('button', { class: 'link', 'data-sound': 'close', onclick: leave() }, 'К столу'), brass(next ? 'Дальше' : won ? 'Сыграть ещё' : 'Новый забег', leave(onward), 'big', 'key')),
+      (fresh.length > 0 || next) && h('div', { class: 'result-new' }, 'Открылось: ', next && h('span', null, thumb(`tower-${next}`), towerDef(next).name), fresh.map((id) => h('span', null, icon(opening(id).icon), opening(id).title))),
+      h('div', { class: 'result-foot' }, ...(table ? [brass('Дальше', leave(), 'big', 'key')] : [h('button', { class: 'link', 'data-sound': 'close', onclick: leave() }, 'К столу'), brass(next ? 'Дальше' : won ? 'Сыграть ещё' : 'Новый забег', leave(onward), 'big', 'key')])),
       h('small', { class: 'seed' }, `Зерно забега: ${run.setup.seed}`)))
   screens.show(node, { closable: false })
   return node

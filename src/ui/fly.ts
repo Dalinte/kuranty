@@ -29,7 +29,8 @@ export function pop(text: string, at: Place | null, kind: string, sign?: string,
   const el = h('div', { class: `fly ${kind} ${big ? 'big' : ''}` }, text, sign && icon(sign))
   over.append(el)
   // Размер числа спрашивать дорого: браузер пересчитал бы страницу. Поэтому сдвиг в долях самого числа.
-  const time = 950 / Math.sqrt(tempo()), rise = calm() ? 0 : innerHeight * 0.045
+  // Поднимается чуть-чуть: этажом выше может висеть другое число того же дома.
+  const time = 950 / Math.sqrt(tempo()), rise = calm() ? 0 : innerHeight * 0.018
   const where = (up: number, size: number) => `translate(${p.x}px,${p.y - up}px) translate(-50%,${-100 - row * 85}%) scale(${size})`
   const go = el.animate([
     { transform: where(-12, calm() ? 1 : 0.4), opacity: 0 },

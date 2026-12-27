@@ -51,7 +51,7 @@ export const common: readonly BuildingDef[] = [
   // Будит ранний колокол поздно или поздний рынок рано. Пара в одном кольце не расстаётся при повороте.
   { id: 'post', name: 'Почта', guild: null, kind: 'house', rarity: 'copper', note: 6,
     text: '{0.times:twice} [[запуск|запускает]] здание напротив.',
-    where: { text: 'Ставь напротив самого сильного здания.', by: 'across', row: ['self', 'market'] },
+    where: { text: 'Ставь напротив часовни, но раньше рынка.', by: 'across', row: ['self', 'chapel'] },
     master: 'Запускает и остальные здания сектора напротив.',
     effects: [
       { when: 'activate', to: { area: 'opposite' }, do: { type: 'launch', times: [1, 2, 2] } },

@@ -29,7 +29,7 @@ export function createSpring() {
     svg('linearGradient', { id: `coil-${id}`, gradientUnits: 'userSpaceOnUse', x1: -50, y1: -50, x2: 50, y2: 50 }, svg('stop', { offset: '.1', 'stop-color': a }), svg('stop', { offset: '.5', 'stop-color': b }), svg('stop', { offset: '.95', 'stop-color': c })))))
   const badge = h('div', { class: 'plate coil-num' }, number, of), el = h('div', { class: 'spring' }, face, badge)
   let turns: SVGElement[] = [], have = 0, max = 10, plan = 0, gears = false
-  tip(el, () => ({ title: 'Пружина', text: `В запасе ${coilsText(have)} из ${max}. За витки ты обновляешь часы${gears ? ', сносишь здания и покупаешь шестерни' : ' и сносишь здания'}. Каждый ход прибавляются новые.` }))
+  tip(el, () => ({ title: 'Пружина', text: `В запасе ${coilsText(have)}${have > max ? `. Лишние не пропадут, а новые придут, когда останется меньше ${max}` : ` из ${max}`}. За витки ты обновляешь часы${gears ? ', сносишь здания и покупаешь шестерни' : ' и сносишь здания'}. Каждый ход прибавляются новые.` }))
 
   /** Один виток запаса это один оборот спирали, поэтому запас можно сосчитать глазами. */
   function wind(n: number) {
@@ -49,7 +49,8 @@ export function createSpring() {
     const after = have - plan
     turns.forEach((t, i) => t.setAttribute('class', i < Math.min(have, after) ? 'on' : i < have ? 'spend' : i < after ? 'gain' : 'off'))
     number.textContent = String(plan ? Math.max(0, after) : have)
-    of.textContent = `из ${max}`
+    // Награда за досрочный конец раунда кладёт витки сверх запаса: «14 из 10» выглядело бы ошибкой.
+    of.textContent = have > max ? '' : `из ${max}`
     el.classList.toggle('planning', plan > 0); el.classList.toggle('short', after < 0); el.classList.toggle('winding', plan < 0)
   }
   return {

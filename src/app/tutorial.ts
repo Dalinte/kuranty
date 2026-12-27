@@ -14,6 +14,12 @@ import { onSettings, set } from './settings.ts'
 
 /** Предметы, которые появляются вместе со своей системой. Пока её нет, их нет и на экране. */
 const PARTS: Partial<Record<System, readonly Anchor[]>> = { coils: ['spring', 'refresh', 'demolish', 'early'], spin: ['ring'], gears: ['shaft', 'stand'] }
+/** Эти предметы въезжают вместе со своей карточкой: до неё игрок гадал бы, что это такое. */
+const CARDED: readonly System[] = ['coils', 'gears']
+/** Столько ходов подряд записка просит попробовать новинку. Кто не захотел, того больше не держим. */
+const PATIENCE = 3
+/** Одни часы на подносе: записка смотрит на то здание, о котором говорит. */
+const WATCH: readonly Anchor[] = ['offer1', 'offer2', 'offer3', 'offer4']
 /** Города осталось мало: пора рассказать про молоток. До этого он лишний на экране. */
 const crowded = (run: RunState) => { const all = run.rings.flat(); return all.filter((b) => !b).length * 4 <= all.length }
 /** Когда новинку пора показать и куда улетает её предмет. null: ещё не время. */
@@ -46,7 +52,7 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
     // На показе прогноза уже нет: место хода считает настоящие монеты.
     if (showing || (name === 'forecast' && playing)) return null
     // Часы уже выбраны: совет, какие взять, теперь только закрывает город.
-    if (name === 'offers' && game.view.tool) return null
+    if (name.startsWith('offer') && game.view.tool) return null
     if (name !== 'hand' && name !== 'cell' && name !== 'ring' && name !== 'sign') return ui.anchor(name)
     // Записка о городе ждёт, если город закрыт экраном или показ ещё не дошёл до стройки. Записка о стрелке, наоборот, живёт во время показа.
     if (!run || !ui.anchor('coins') || (name === 'hand' ? !playing : playing || run.phase !== 'build')) return null
@@ -77,7 +83,7 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
     if (run) {
       for (const [system, parts] of Object.entries(PARTS)) if (!run.setup.open.systems.includes(system as System)) for (const p of parts) hidden.add(p)
       if (guide.enabled && !guide.has('demolish') && !crowded(run) && !run.setup.guilds.includes('ghosts')) hidden.add('demolish')
-      if (guide.enabled && !guide.has('new-gears')) for (const p of PARTS.gears!) hidden.add(p)
+      if (guide.enabled) for (const s of CARDED) if (!guide.has('new-' + s)) for (const p of PARTS[s]!) hidden.add(p)
       if (guide.enabled && !guide.has('speed') && (run.setup.script || (game.view.profile.runs < 2 && run.hour < paceFrom))) hidden.add('speed')
       if (run.setup.script) {
         hidden.add('book')
@@ -108,7 +114,7 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
     const i = run?.phase === 'build' && !run.setup.script ? run.offers.findIndex((o) => o && fresh.has(o.id)) : -1
     if (i < 0) return null
     const { id, name, where } = buildingDef(run!.offers[i]!.id)
-    return { id: 'building-' + id, title: name, text: where?.text ?? '', from: 'Новое здание', about: id, picture: { building: id }, to: i ? 'offers' : 'offer1' }
+    return { id: 'building-' + id, title: name, text: where?.text ?? '', from: 'Новое здание', about: id, picture: { building: id }, to: WATCH[i]! }
   }
   /** Система открыта для этого места: в забеге его собственный список, в меню список профиля. */
   const open = ({ run, profile }: View, system: System) => (run ? run.setup.open.systems : profile.systems).includes(system)
@@ -135,12 +141,12 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
   }
 
   /** Товар пропадает, а на подносе лежит тот, кто пустит его в дело. */
-  function wasted({ run, forecast }: View): string | null {
+  function wasted({ run, forecast }: View): { text: string; at: Anchor } | null {
     const [good] = Object.entries(forecast?.wasted ?? {}).filter(([, n]) => n! > 2).sort((a, b) => b[1]! - a[1]!)[0] ?? []
     if (!run || !good || forecast?.hidden) return null
     const i = goods.findIndex((g) => g.id === good)
-    const helper = run.offers.find((o) => o && buildingDef(o.id).effects.some(({ do: e, when }) => when === 'activate' && (e.type === 'convert' || e.type === 'sell') && goodSet(e.goods)[i]))
-    return helper ? hints.wasted(ofGood[good as GoodId], buildingDef(helper.id).name.toLowerCase()) : null
+    const slot = run.offers.findIndex((o) => o && buildingDef(o.id).effects.some(({ do: e, when }) => when === 'activate' && (e.type === 'convert' || e.type === 'sell') && goodSet(e.goods)[i]))
+    return slot < 0 ? null : { text: hints.wasted(ofGood[good as GoodId], buildingDef(run.offers[slot]!.id).name.toLowerCase()), at: WATCH[slot]! }
   }
 
   /** На подносе нет ничего, что заметно прибавит монет, а виток на новые часы есть. */
@@ -151,6 +157,8 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
   }
 
   let turn = 0
+  /** Ходы, на которых записка уже просила попробовать новинку. */
+  const begged = new Map<string, Set<number>>()
   function look(view: View) {
     const { run } = view
     if (view.playing) return
@@ -179,13 +187,17 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
       let untried = false
       for (const [system, { text, at: where, until }] of Object.entries(firsts)) {
         const id = 'first-' + system, ready = open(view, system as System) && guide.has('new-' + system) && (system === 'coils' ? !run.built && run.coils >= (view.rules?.refreshCost ?? 0) : run.stand.some((x) => !x.sold && x.price <= run.coils))
-        if (ready) guide.add({ id, text, at: () => at(where), until })
-        else guide.forget((x) => x === id)
-        untried ||= ready && !guide.has(id)
+        if (ready && !guide.has(id)) {
+          const turns = (begged.get(id) ?? new Set<number>()).add(run.revolution)
+          begged.set(id, turns)
+          if (turns.size > PATIENCE) { guide.know(id); guide.forget((x) => x === id) }
+          // В руке здание: теперь важнее, куда его ставить.
+          else { guide.add({ id, text, at: () => (game.view.tool ? null : at(where)), until, button: true }); untried = true }
+        } else guide.forget((x) => x === id)
       }
       const fee = view.rules?.masterCost ?? 0, helped = run.setup.script ? null : wasted(view)
       if (untried) guide.forget((x) => x === 'speed' || x.startsWith('wasted-'))
-      else if (helped) tell('wasted-' + helped, helped, 'offers')
+      else if (helped) tell('wasted-' + helped.text, helped.text, helped.at)
       else if (view.canPayEarly) tell('early', hints.early, 'early')
       else if (ui.anchor('crank') && !view.forecast?.hidden) tell('crank', hints.crank, 'crank')
       else if (!guide.has('speed') && !veiled.has('speed') && !run.setup.script) tell('speed', hints.speed, 'speed')
@@ -205,7 +217,7 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
   game.on((view, change) => {
     // Путь начали заново: всё, что рассказано, снова не рассказано. Кто выключал подсказки, на уроке без них не поймёт ничего.
     if (change === 'profile' && !view.profile.runs && !view.profile.hints.length) {
-      guide.forget(); guide.reset()
+      guide.forget(); guide.reset(); begged.clear()
       last = ''; round = fails = turn = 0
       set({ hints: true, speed: 1 })
     }

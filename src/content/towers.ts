@@ -24,7 +24,8 @@ export const towers: readonly TowerDef[] = [
     rubies: { hour: 1, special: 1, win: 8 } },
   { id: 'station', name: 'Вокзал', sectors: 24, rings: 2, needsWin: 'townhall',
     text: 'Большие часы под стеклянной крышей. Двенадцать раундов, около получаса.',
-    payments: [20, 85, 270, 650, 1450, 2700, 4400, 6800, 10000, 15000, 20000, 24000], special: [4, 8, 12], signs: 8,
+    // Незнакомое серебро приходит туда, где от него больше всего толку, поэтому первый раз город здесь богаче обычного.
+    payments: [20, 85, 270, 650, 1450, 2700, 4400, 6800, 10000, 15000, 20000, 24000], first: [20, 85, 270, 700, 1550, 2900, 4700, 7600, 11200, 16800, 22000, 26800], special: [4, 8, 12], signs: 8,
     start: [{ ring: 0, sector: 2 }, { ring: 1, sector: 4 }, { ring: 0, sector: 15 }],
     rubies: { hour: 1, special: 1, win: 12 },
     mods: { gearSlots: { set: 6 }, freeRotations: { add: 2 } } },

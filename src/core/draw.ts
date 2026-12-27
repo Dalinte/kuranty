@@ -40,10 +40,13 @@ function pool(d: Draft): BuildingDef[] {
     comes(b, open.systems) && !(b.rarity === 'gold' && grown.has(b.id)))
 }
 
+/** Новое здание этого раунда: оно приходит первым же ходом, пока часы не обновляли. */
+export const guest = (d: Draft): BuildingId | null => (d.setup.script || d.turn !== 1 || d.refreshes ? null : strangers(d.setup).coming[d.hour - 1] ?? null)
+
 export function drawOffers(d: Draft, rules: Rules): Offer[] {
   const r = d.rng.offers, all = pool(d), out: string[] = []
   const script = d.setup.script?.turns[d.revolution - 1]?.offers
-  const news = !script && d.turn === 1 && !d.refreshes && strangers(d.setup).coming[d.hour - 1]
+  const news = guest(d)
   if (news) out.push(news)
   if (script) out.push(...script)
   else while (out.length < rules.offers && out.length < all.length) {

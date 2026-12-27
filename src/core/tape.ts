@@ -14,10 +14,9 @@ export class Tape {
   /** Обычный или неспешный показ: сколько долей достаётся каждому срабатыванию. */
   readonly touch: number
   readonly launch: number
-  readonly target: number
   private readonly slow: boolean
   private readonly react: number
-  constructor(slow = false) { ({ touch: this.touch, launch: this.launch, target: this.target } = slow ? pace.slow : pace); this.slow = slow; this.react = eighths((slow ? pace.slow : pace).react); this.room = together * this.react }
+  constructor(slow = false) { ({ touch: this.touch, launch: this.launch } = slow ? pace.slow : pace); this.slow = slow; this.react = eighths((slow ? pace.slow : pace).react); this.room = together * this.react }
   /** Сдвиг откликов от причины и сколько места до следующего срабатывания. */
   private late = 0
   private room: number
@@ -43,6 +42,9 @@ export class Tape {
   /** Дать прозвучать откликам, если они были, и вернуться на ровную половину доли. */
   settle() { if (this.late) this.wait(eighths(0.5)) }
 
+  /** Сколько раз на неспешном показе сработали здания. */
+  get told() { return this.slow ? this.events.filter((e) => e.type === 'activate').length : undefined }
+
   finish(beat: number, silent = false): Log {
     const unit = beat / 8
     this.settle()
@@ -54,7 +56,10 @@ export class Tape {
   }
 }
 
-/** Длина доли, при которой оборот из стольких восьмых укладывается в нужное время. У неспешного показа свой предел спешки. */
-export const beatFor = (length: number, target = pace.target) => Math.min(pace.beat.slowest, Math.max(target === pace.slow.target ? pace.slow.fastest : pace.beat.fastest, target / (length / 8)))
+/** Длина доли, при которой оборот из стольких восьмых укладывается в нужное время. told: неспешный показ и сколько раз в нём сработали здания, на каждое нужно своё время. */
+export function beatFor(length: number, told?: number) {
+  const { slow, beat } = pace, [target, fastest] = told === undefined ? [pace.target, beat.fastest] : [Math.min(slow.most, Math.max(slow.target, told * slow.each)), slow.fastest]
+  return Math.min(beat.slowest, Math.max(fastest, target / (length / 8)))
+}
 /** У стройки ритма нет, события просто идут друг за другом. */
 export const calm = 0.24

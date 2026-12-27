@@ -42,7 +42,7 @@ export const bakers: readonly BuildingDef[] = [
   // Рынок пекарей: с хлебом заменяет три рынка, без хлеба торгует как обычный.
   { id: 'bakeshop', name: 'Булочная', guild: 'bakers', kind: 'shop', rarity: 'copper', note: 6,
     text: 'Продаёт весь хлеб и все пироги на {0.extra:coin} дороже, потом остальной товар.',
-    where: { text: 'Ставь после пекарни, где стоял бы рынок.', by: 'way', row: ['mill', 'bakery', 'self'] },
+    where: { text: 'Ставь прямо перед рынком.', by: 'way', row: ['bakery', 'self', 'market'] },
     master: 'Добавляет {2.amount.per:chime} за каждую проданную штуку.',
     effects: [
       { when: 'activate', do: { type: 'sell', goods: ['bread', 'pie'], extra: [1, 2, 3] } },
@@ -52,7 +52,7 @@ export const bakers: readonly BuildingDef[] = [
   // Место на круге ей не важно: берёт монеты с каждой ступени, даже если стрелка до неё ещё не дошла.
   { id: 'weighhouse', name: 'Весовая', guild: 'bakers', kind: 'house', rarity: 'copper', note: 3,
     text: 'Приносит {0.amount.per:coin} за каждый товар, который делает любой цех города.',
-    where: { text: 'Ставь куда угодно: цеха помогают ей издалека.', by: 'any', row: ['mill', 'self', 'bakery'] },
+    where: { text: 'Ставь куда угодно: мельница и пекарня помогают издалека.', by: 'any', row: ['mill', 'self', 'bakery'] },
     master: 'И ещё {1.amount.per:coin} за каждый товар, который продаёт любая лавка.',
     effects: [
       { when: 'convert', from: { area: 'all' }, do: { type: 'coins', amount: { per: [1, 2, 3], count: { of: 'event' } } } },

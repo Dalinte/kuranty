@@ -7,7 +7,7 @@ import { finishRun, firstRun, fresh, nextTower, remember, unlocked } from '../..
 import type { Profile, RunState } from '../../src/core/types.ts'
 
 /** Профиль перед нужным уровнем: прошлые уровни выиграны, всё, что они открывают, уже показано. */
-function before(level: number): Profile {
+export function before(level: number): Profile {
   const won = (s: RunState, hours: number): RunState => ({ ...s, phase: 'won', revolution: hours * 3 + 1, stats: { ...s.stats, hoursPaid: hours, bestRevolution: 205, bestChime: 2.5 } })
   const lesson = core.start(firstRun('урок')).state
   let p = finishRun(remember(fresh(), lesson), won(lesson, 4)).profile

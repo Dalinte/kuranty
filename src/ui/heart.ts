@@ -171,7 +171,7 @@ export function openHeart(game: Game, screens: Screens) {
     rubies.textContent = num(game.view.profile.rubies)
     for (const s of list) place(s)
     const ready = list.some((s) => state(s.def.id) === 'ready')
-    told.textContent = ready ? 'Рубинов хватает на новое. Выбери светящееся колесо.' : 'Рубин приходит за каждый пройденный раунд.'
+    told.textContent = ready ? 'Рубинов хватает на новое. Выбери светящееся колесо.' : 'Рубины приходят за пройденные раунды и за победу.'
     told.classList.toggle('calls', ready)
     // Механизм вырос: он отъезжает, а не прыгает.
     const now = wall.offsetWidth / (b.x1 - b.x0)

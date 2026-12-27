@@ -113,7 +113,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   // ── журнал ──
   dial.turned = (angle) => { shaft.turned(angle); key.turned(angle) }
   const placeOf = (s: Source): Place | null => {
-    if ('building' in s) return dial.place({ building: s.building })
+    if ('building' in s) return dial.place({ building: s.building, number: true })
     if ('sign' in s) return dial.place({ sector: s.sign })
     if ('gear' in s) { const el = shaft.gear(s.gear); return el && seatOf(el) }
     if ('hand' in s) return dial.place({ hand: true })
@@ -149,7 +149,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
         else { const at = placeOf(e.source), n = e.total; pop('+' + e.amount, at, 'coil', 'coil'); send('coil', at, seatOf(spring.el), 1, () => spring.coils(n)) }
         break
       // В уроке о росте ещё не рассказано.
-      case 'grow': if (!quiet && !game.view.run?.setup.script) { wink(e.source); pop('+' + e.amount, dial.place({ building: e.uid }), 'growth', 'growth') } break
+      case 'grow': if (!quiet && !game.view.run?.setup.script) { wink(e.source); pop('+' + e.amount, dial.place({ building: e.uid, number: true }), 'growth', 'growth') } break
       case 'react': if (!quiet) wink(e.source); break
       // Только что поставленное здание не рассказывает о себе, пока мышь не ушла с участка.
       case 'built': case 'leveled': muted = game.view.hover; break
@@ -157,7 +157,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
       case 'gearAdded': { const el = shaft.gear(e.gear.uid); if (el) kick(el, 'fresh'); break }
       case 'noon': round.noon(e.coins); break
       case 'paid': if (!quiet) { const goal = seatOf(round.goal); send('coin', goal, dial.place({ tower: true }) ?? goal, 7, () => {}) } break
-      case 'won': case 'lost': gain = e.rubies; known = [...game.view.profile.systems]; break
+      case 'won': case 'lost': purse = game.view.profile.rubies; known = [...game.view.profile.systems]; break
       case 'hour': round.open(game.view, e.hour === 1); break
       case 'short':
         short = true
@@ -169,12 +169,12 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   /** Где сейчас светится место новинки и как его погасить. */
   let glowing: Anchor | null = null, dark = () => {}
   /** Забег решён, профиль уже получил рубины: показываем итог. */
-  let gain = 0, known: readonly System[] = [], short = false
+  let purse = 0, known: readonly System[] = [], short = false
   function finish(view: View) {
     const run = view.run
     if (!run || (run.phase !== 'won' && run.phase !== 'lost')) return
     const fresh = view.profile.systems.filter((s) => !known.includes(s))
-    window.setTimeout(() => { screens.clear(); openResult(game, screens, run, { rubies: gain, fresh, gaveUp: run.phase === 'lost' && !short }, menu.fresh) }, settings.calm ? 0 : 500)
+    window.setTimeout(() => { screens.clear(); openResult(game, screens, run, { rubies: view.profile.rubies - purse, fresh, gaveUp: run.phase === 'lost' && !short }, menu.fresh) }, settings.calm ? 0 : 500)
   }
   /** Был ли забег: из него выходят на стол часовщика. */
   let playing = false
@@ -251,7 +251,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   /** Рычаг, который сейчас не нужен, спрятан, но место на экране занимает. */
   const lit = (el: Element) => (el.classList.contains('on') ? el : null)
   const anchors: Partial<Record<Anchor, () => Element | null | undefined>> = {
-    offers: () => tray.row, offer1: () => tray.row.children[0], forecast: () => round.live(), key: () => key.key, turns: () => round.turns, goal: () => (quest.el.classList.contains('on') ? quest.el : null), spring: () => spring.el, refresh: () => tools.refresh, demolish: () => tools.hammer, master: () => tools.master, undo: () => tools.undo, speed: () => key.pace, book: () => key.book,
+    offers: () => tray.row, offer1: () => tray.row.children[0], offer2: () => tray.row.children[1], offer3: () => tray.row.children[2], offer4: () => tray.row.children[3], forecast: () => round.live(), key: () => key.key, turns: () => round.turns, goal: () => (quest.el.classList.contains('on') ? quest.el : null), spring: () => spring.el, refresh: () => tools.refresh, demolish: () => tools.hammer, master: () => tools.master, undo: () => tools.undo, speed: () => key.pace, book: () => key.book,
     coins: () => round.goal, early: () => lit(round.early), crank: () => lit(round.crank), chime: () => round.bell, stand: () => (stand.el.classList.contains('away') ? null : stand.el), shaft: () => shaft.el, silver: () => tray.silver(), road: () => round.ahead,
     doors: choice.doors, heart: menu.heart, steps: menu.steps,
   }

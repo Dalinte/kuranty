@@ -337,7 +337,7 @@ export interface TowerDef {
   rings: number
   /** Плата за каждый час. Длина списка это длина забега. */
   payments: readonly number[]
-  /** Плата первого знакомства: действует, пока системы ещё приходят посреди забега (open.later). Город новичка слабее. */
+  /** Плата первого знакомства: действует, пока системы ещё приходят посреди забега (open.later). Город новичка другой: новинок меньше, зато незнакомое серебро приходит в лучший сектор. */
   first?: readonly number[]
   /** Номера часов, которые всегда особые. */
   special: readonly number[]
@@ -445,7 +445,7 @@ export interface SchoolRound {
 /** cell, hand, ring и sign показывает сцена, остальное интерфейс. turns: три ключа раунда. silver: часы с серебряным зданием. heart и steps лежат в меню и на сборе забега. */
 export type Anchor =
   | 'cell' | 'hand' | 'ring' | 'sign'
-  | 'offers' | 'offer1' | 'silver' | 'forecast' | 'key' | 'turns' | 'goal' | 'road' | 'spring' | 'refresh' | 'demolish' | 'master' | 'undo' | 'speed' | 'book' | 'coins' | 'early' | 'crank' | 'chime' | 'stand' | 'shaft' | 'doors' | 'heart' | 'steps'
+  | 'offers' | 'offer1' | 'offer2' | 'offer3' | 'offer4' | 'silver' | 'forecast' | 'key' | 'turns' | 'goal' | 'road' | 'spring' | 'refresh' | 'demolish' | 'master' | 'undo' | 'speed' | 'book' | 'coins' | 'early' | 'crank' | 'chime' | 'stand' | 'shaft' | 'doors' | 'heart' | 'steps'
 export type LessonAction = 'picked' | 'placed' | 'launched' | 'noon' | 'rotated' | 'refreshed' | 'bought' | 'leveled' | 'paid'
 
 // ── 4. Состояние забега ──────────────────────────────────────────────────────────────────────────────────

@@ -4,6 +4,7 @@ import type { Basket, GoodId } from '../core/types.ts'
 import { num } from '../ui/dom.ts'
 import type { Fx } from './fx.ts'
 import type { Hand } from './hand.ts'
+import { TRAY } from './layout.ts'
 import { tag, widthOf, type Mark } from './tag.ts'
 
 const ORDER = goods.map((g) => g.id)
@@ -60,7 +61,9 @@ export class Load {
     const warn = this.left > 0 && Math.sin(this.left * 19) > -0.3, marks = list.map((icon): Mark => ({ icon, text: num(this.count(icon)), color: warn ? '#ffab4d' : (this.pop[icon] ?? 0) > 0.2 ? '#ffe49a' : undefined }))
     if (!list.length) marks.push({ text: '0', dull: true })
     const cols = marks.length > 4 ? Math.ceil(marks.length / 2) : marks.length, rows = [[{ icon: 'basket', power: 1.5 }, ...marks.slice(0, cols)], ...(marks.length > cols ? [marks.slice(cols)] : [])], hot = Math.max(0, ...list.map((id) => this.pop[id] ?? 0)), size = SIZE * (1 + hot * 0.14)
-    const w = Math.max(...rows.map((r) => widthOf(fx, r, SIZE))), x = this.side * (w / 2 + 40), y = -24 + this.rise * 14 + (1 - Math.abs(this.side)) * 60, alpha = Math.min(1, this.alpha * 1.4)
+    const w = Math.max(...rows.map((r) => widthOf(fx, r, SIZE))), x = this.side * (w / 2 + 40), here = fx.at(this.at), alpha = Math.min(1, this.alpha * 1.4)
+    // Внизу круга табличка поднимается над часами на подносе: они закрыли бы числа.
+    const y = Math.max(-24 + this.rise * 14 + (1 - Math.abs(this.side)) * 60, Math.abs(here.x + x - fx.wide / 2) - w / 2 < TRAY.half ? rows.length * SIZE + 6 - TRAY.top - here.y : -Infinity)
     if (hot > 0.02) fx.icon('glow', this.at, { x, y, size: 110, wide: w * 1.7, top: true, light: 1, color: '#ffd27a', alpha: hot * 0.7 })
     rows.forEach((r, i) => tag(fx, this.at, r, { x, y: y + ((rows.length - 1) / 2 - i) * SIZE * 2, size, alpha }))
   }

@@ -22,6 +22,7 @@ export const school: readonly SchoolRound[] = [
         { id: 'ride', at: 'hand', until: 'noon', text: 'Зерно едет в корзине стрелки на рынок.' },
       ] },
       { offers: ['mill'], cells: at(0, 2, 3), notes: [
+        { id: 'target', at: 'coins', text: 'Собери столько монет, иначе раунд начнётся заново.' },
         { id: 'mill', at: 'offer1', until: 'picked', text: 'Мельница смелет зерно в муку.' },
         { id: 'between', at: 'cell', until: 'placed', text: 'Поставь её между полем и рынком.' },
         { id: 'forecast', at: 'forecast', text: 'Столько монет принесёт этот ход.' },
@@ -123,7 +124,7 @@ export const arrivals: Readonly<Record<Exclude<TowerId, 'kitchen'>, string>> = {
 
 /**
  * Первое использование. Карточку новинки пролистывают и забывают: витки игрок так и не заметил.
- * Поэтому записка стоит у предмета и возвращается каждый ход, пока им не воспользуются.
+ * Поэтому записка стоит у предмета несколько ходов подряд, пока им не воспользуются. Кому предмет не нужен, тот её закроет.
  */
 export const firsts: Partial<Record<System, { text: string; at: Anchor; until: LessonAction }>> = {
   coils: { text: 'Нажми: за виток все часы сменятся.', at: 'refresh', until: 'refreshed' },

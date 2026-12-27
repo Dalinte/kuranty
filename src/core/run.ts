@@ -2,11 +2,11 @@
 import { gearPrice, rubiesPerStep, springCoils, startCoils } from '../content/index.ts'
 import { City } from './city.ts'
 import { cents, buildingDef, type Draft, draft, gearDef, guildDef, has, inside, isGarden, towerDef, wound } from './defs.ts'
-import { drawFork, drawOffers, drawReward, drawRoad, drawStand, firstGear, layout, redrawRoad } from './draw.ts'
+import { drawFork, drawOffers, drawReward, drawRoad, drawStand, firstGear, guest, layout, redrawRoad } from './draw.ts'
 import { makeRng } from './rng.ts'
 import { rules } from './rules.ts'
 import { beatFor, calm, eighths, Tape } from './tape.ts'
-import type { Building, BuildingId, Cell, Command, GearId, Log, Refusal, Result, RunSetup, RunState, Source, System } from './types.ts'
+import type { Building, BuildingId, Cell, Command, GearId, Log, Offer, Refusal, Result, RunSetup, RunState, Source, System } from './types.ts'
 
 const player: Source = { player: true }
 const pause = eighths(1)
@@ -65,12 +65,25 @@ function addGear(d: Draft, id: GearId, tape: Tape | null): Refusal | null {
 
 // ── ход и час ──
 
+/** Незнакомое серебро приходит в тот сектор, где принесёт больше всего: со случайным сектором совет «куда ставить» чаще всего не выполнить. */
+function aim(d: Draft, { id, sector }: Offer): number | null {
+  let best = sector, top = -1
+  d.rings.forEach((r, ring) => r.forEach((old, at) => {
+    if (old && !buildingDef(old.id).token) return
+    const b: Building = { uid: d.nextUid, id, level: 1, growth: isGarden(buildingDef(id)) ? 1 : 0 }
+    const { coins } = new City({ ...d, rings: d.rings.map((x, i) => (i === ring ? x.map((y, k) => (k === at ? b : y)) : x)) }, null).revolve()
+    // Где прибавка одинаковая, решает случай, как и раньше.
+    if (coins > top || (coins === top && at === sector)) { top = coins; best = at }
+  }))
+  return best
+}
 function beginTurn(d: Draft, tape: Tape | null, first = false) {
   d.built = d.rotations = d.refreshes = 0
   tape?.push({ type: 'turn', hour: d.hour, turn: d.turn, revolution: d.revolution })
   const r = rules(d)
   if (!first) coils(d, r.coilsPerTurn, tape)
-  d.offers = drawOffers(d, r)
+  const offers = drawOffers(d, r), news = offers[0]
+  d.offers = news && news.sector !== null && news.id === guest(d) ? [{ ...news, sector: aim(d, news) }, ...offers.slice(1)] : offers
   tape?.push({ type: 'offers', offers: [...d.offers], refreshed: false })
 }
 function newStand(d: Draft, tape: Tape | null) {
@@ -351,7 +364,7 @@ export function apply(s: RunState, c: Command): Result {
     const done = perform(d, c, tape)
     if (typeof done === 'string') return { ok: false, why: done }
   }
-  return { ok: true, state: d, log: length ? tape.finish(beatFor(length, tape.target)) : tape.finish(calm, true) }
+  return { ok: true, state: d, log: length ? tape.finish(beatFor(length, tape.told)) : tape.finish(calm, true) }
 }
 
 export function start(wish: RunSetup): { state: RunState; log: Log } {
