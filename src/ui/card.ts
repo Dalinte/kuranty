@@ -3,7 +3,7 @@
 import type { View } from '../app/contract.ts'
 import { glyphs } from '../content/glyphs.ts'
 import { buildings, goods } from '../content/index.ts'
-import type { Building, BuildingId, Forecast, Glyph, GlyphRow, GoodId, Level, SignId, System } from '../core/types.ts'
+import type { Building, BuildingId, Forecast, Glyph, GlyphRow, GoodId, Level, RunState, SignId, System } from '../core/types.ts'
 import { h, num } from './dom.ts'
 import { aura, face, half, PICTURE, SIGNS } from './glyph.ts'
 import { buildingText, growthText, masterText, signText } from './info.ts'
@@ -186,6 +186,17 @@ function today(b: Building, f: Forecast) {
 // ── карточка целиком ──
 const sheet = (id: BuildingId, k: Known, mark: Node | false, ...parts: (Node | null | undefined | false)[]) =>
   h('div', { class: 'tip card' }, h('div', { class: 'card-head' }, h('div', { class: 'tip-title' }, buildingDef(id).name, mark), traits(id, k)), parts)
+
+/** Уровень такого же здания, которое уже стоит в городе и ещё растёт: новое встанет поверх него. */
+export function standing(run: RunState, id: BuildingId): Level | null {
+  const levels = run.rings.flat().filter((b) => b?.id === id && b.level < 3).map((b) => b!.level)
+  return levels.length ? (Math.max(...levels) as Level) : null
+}
+/** Карточка целиком, как её дарит башня: всё видно без наведения, поэтому два подарка сравнивают глазами. */
+export function giftCard(id: BuildingId, v: View) {
+  const k = knownTo(v), have = v.run && standing(v.run, id)
+  return sheet(id, k, false, deeds(id, 1, k, v.run?.prices), phrase(id, 1, k), whereTo(id), !!have && upgrade(id, have, k))
+}
 
 /** Здание на подносе, в награде или в кармане. have: уровень такого же здания, которое уже стоит в городе. */
 export function offerTip(id: BuildingId, v: View, o: { have?: Level | null; sector?: number | null; pocket?: boolean; foot?: string; side?: Tip['side'] } = {}): Tip {

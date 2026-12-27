@@ -5,7 +5,7 @@ import { advice } from '../content/advice.ts'
 import { openings } from '../content/guide.ts'
 import type { RunState, System } from '../core/types.ts'
 import { h, num, plural } from './dom.ts'
-import { brass, buildingDef, chimeText, hourDef, icon, thumb, towerDef } from './kit.ts'
+import { brass, buildingDef, chimeText, hourDef, icon, pace, thumb, towerDef } from './kit.ts'
 import type { Screens } from './screens.ts'
 
 /** Ползунок на латунной рейке. */
@@ -16,7 +16,7 @@ function slider(name: 'music' | 'sfx', label: string, pic: string) {
   return h('label', { class: 'rail' }, icon(pic), h('span', null, label), input)
 }
 /** Латунный тумблер. */
-function toggle(name: 'calm' | 'hints', label: string, note: string) {
+function toggle(name: 'calm' | 'hints' | 'labels', label: string, note: string) {
   const b = h('button', { class: 'switch', role: 'switch', 'aria-checked': String(settings[name]), 'data-sound': 'page', onclick: () => { set({ [name]: !settings[name] } as Partial<Settings>); b.setAttribute('aria-checked', String(settings[name])) } }, h('i'), h('span', null, h('b', null, label), h('small', null, note)))
   return b
 }
@@ -25,11 +25,11 @@ export function openPause(game: Game, screens: Screens, o: { book(): void; fresh
   const run = game.view.run, going = run && run.phase !== 'won' && run.phase !== 'lost', { profile } = game.view
   /** Посреди показа ход сначала доигрывается разом: иначе его события придут уже на пустой стол. */
   const quit = (then: () => void) => { screens.close(node); if (game.view.playing) game.launch(); window.setTimeout(then) }
-  const speed = h('div', { class: 'speeds' }, ([1, 2] as const).map((n) => h('button', { class: `speed ${settings.speed === n ? 'on' : ''}`, 'data-sound': 'page', onclick: (e: Event) => { set({ speed: n }); for (const b of speed.children) b.classList.toggle('on', b === e.currentTarget) } }, paceName[n])))
+  const speed = h('div', { class: 'speeds' }, ([1, 2] as const).map((n) => h('button', { class: `speed ${settings.speed === n ? 'on' : ''}`, 'data-sound': 'page', onclick: (e: Event) => { set({ speed: n }); for (const b of speed.children) b.classList.toggle('on', b === e.currentTarget) } }, pace(n), paceName[n])))
   const node: HTMLElement = h('div', { class: 'pause' }, h('h2', { class: 'logo-plate' }, run ? 'Пауза' : 'Настройки'), h('div', { class: 'velvet pause-box' },
     slider('music', 'Музыка', 'chime'), slider('sfx', 'Звуки', 'kind-bell'),
     h('div', { class: 'rail' }, icon('tool-speed'), h('span', null, 'Скорость показа'), speed),
-    toggle('calm', 'Меньше движения', 'Предметы появляются на месте и не летают.'), toggle('hints', 'Подсказки новичку', 'Часовщик объясняет новое, когда оно появляется.'),
+    toggle('labels', 'Числа над зданиями', 'Над каждым домом видно, что он даст в этот ход.'), toggle('calm', 'Меньше движения', 'Предметы появляются на месте и не летают.'), toggle('hints', 'Подсказки новичку', 'Часовщик объясняет новое, когда оно появляется.'),
     h('div', { class: 'pause-row' },
       // Урок не проигрывают, из него просто выходят. Справочник в нём ещё пуст.
       run && !run.setup.script && brass('Справочник', o.book, '', 'open'),

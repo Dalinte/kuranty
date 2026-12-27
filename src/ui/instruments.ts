@@ -7,9 +7,9 @@ import { svg } from './cog.ts'
 import { h } from './dom.ts'
 import { rectOf } from './fly.ts'
 import { glyphRow } from './glyph.ts'
-import { knownTo, offerTip, type Known } from './card.ts'
+import { knownTo, offerTip, standing, type Known } from './card.ts'
 import { gearTip } from './info.ts'
-import { buildingDef, coilsText, cost, gearDef, gearEl, guildDef, icon, kick, picture, thumb } from './kit.ts'
+import { buildingDef, coilsText, cost, gearDef, gearEl, guildDef, icon, kick, pace, picture, thumb } from './kit.ts'
 import { hideTip, tip, type Place } from './tip.ts'
 
 /** Показать на пружине, сколько витков потратит действие под мышью. */
@@ -148,9 +148,7 @@ export function createTray(game: Game) {
   const run = () => game.view.run!, have = (id: string): Level | null => {
     // Пока урок не дошёл до уровней, щит на часах и слова про второй уровень только путают.
     if (run().setup.script && run().hour < LEVELS) return null
-    // Золотое улучшают поверх единственного, для прочих важен самый высокий из тех, что ещё растут.
-    const levels = run().rings.flat().filter((b) => b?.id === id && b.level < 3).map((b) => b!.level)
-    return levels.length ? (Math.max(...levels) as Level) : null
+    return standing(run(), id)
   }
   const full = () => run().built >= game.view.rules!.builds
   const holder = (id: string) => list[run().offers.findIndex((o) => o?.id === id)]?.el ?? null
@@ -301,15 +299,15 @@ export function createKey(game: Game, open: { pause(): void; book(): void; wind(
   const key = h('button', { class: 'key', 'aria-label': 'Завести ключ', onclick: open.wind }, h('img', { class: 'key-plate', src: picture('key-plate'), alt: '', draggable: 'false' }), wings, word)
   // Встряхнули один раз: оставшийся класс встряхнул бы ключ снова, когда погаснет ready.
   key.addEventListener('animationend', () => key.classList.remove('shake'))
-  const speeds = ([1, 2] as const).map((n) => { const b = h('button', { class: 'speed', onclick: () => set({ speed: n }) }, paceName[n]); tip(b, () => ({ title: 'Скорость показа', text: n === 1 ? 'Стрелка идёт не спеша: видно, кто что приносит.' : 'Стрелка идёт втрое быстрее.', foot: 'Клавиша F' })); return b })
+  const speeds = ([1, 2] as const).map((n) => { const b = h('button', { class: 'speed', 'aria-label': paceName[n], onclick: () => set({ speed: n }) }, pace(n)); tip(b, () => ({ title: paceName[n], text: n === 1 ? 'Стрелка идёт не спеша: видно, кто что приносит.' : 'Стрелка идёт втрое быстрее.', foot: 'Клавиша F' })); return b })
   onSettings((s) => speeds.forEach((b, i) => b.classList.toggle('on', s.speed === i + 1)))
-  const pace = h('div', { class: 'speeds' }, speeds)
+  const gait = h('div', { class: 'speeds' }, speeds)
   const book = h('button', { class: 'tool', 'data-sound': 'open', onclick: open.book }, icon('tool-book')), pause = h('button', { class: 'tool', 'data-sound': 'open', onclick: open.pause }, icon('tool-pause'))
   tip(book, () => ({ title: 'Справочник', text: 'Здесь всё, что есть в игре. Что ты уже видел, открыто целиком.', foot: 'Клавиша H' }))
   tip(pause, () => ({ title: 'Пауза и настройки', foot: 'Клавиша Esc' }))
   tip(key, () => (game.view.playing ? { title: 'Пропустить показ', foot: 'Пробел' } : { title: 'Завести ключ', text: ['Стрелка пойдёт по кругу и запустит здания.', !game.view.run!.built && 'В этот ход ты ещё ничего не поставил.', !game.view.run!.built && game.view.rules!.idleCoils > 0 && `За пропуск стройки дают ${coilsText(game.view.rules!.idleCoils)}.`].filter(Boolean).join(' '), foot: 'Пробел' }))
   return {
-    el: h('div', { class: 'corner br' }, h('div', { class: 'levers' }, pace, h('div', { class: 'pair' }, book, pause)), key), key, pace, book, pause,
+    el: h('div', { class: 'corner br' }, h('div', { class: 'levers' }, gait, h('div', { class: 'pair' }, book, pause)), key), key, pace: gait, book, pause,
     turning(on: boolean) {
       word.textContent = on ? 'Пропустить' : 'Завести'
       if (on === key.classList.contains('turning')) return

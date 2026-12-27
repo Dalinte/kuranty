@@ -239,7 +239,8 @@
 .key.turning .key-wings{rotate:var(--turn,0rad);will-change:rotate}
 .levers{display:grid;gap:.7rem;justify-items:end;margin-bottom:.4rem}
 .speeds{display:flex;padding:.22rem;border-radius:1.2rem;background:linear-gradient(#24160c,#4a2f16);box-shadow:0 0 0 .14rem var(--brass),0 0 0 .22rem #4a3010,inset 0 .15rem .4rem #000c}
-.speed{width:2.9rem;height:2.1rem;border-radius:1rem;font:400 var(--l)/1 var(--title);color:#cdb684;transition:color .12s}
+.speed{display:flex;align-items:center;justify-content:center;gap:.5rem;min-width:4.4rem;height:2.3rem;border-radius:1rem;font:400 var(--l)/1 var(--title);color:#cdb684;transition:color .12s}
+.pace{height:1.35rem;fill:currentColor;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
 .speed:hover{color:#fff}
 .speed.on{color:#33200a;background:linear-gradient(#f6dc97,#c6973f 60%,#94692a);box-shadow:inset 0 .08rem 0 #fff9,0 .15rem .25rem #0009}
 .pair{display:flex;gap:.4rem}.pair .tool{width:4.4rem}.pair .ic{width:4.1rem;height:4.1rem}

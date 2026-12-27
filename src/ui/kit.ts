@@ -18,6 +18,8 @@ export const picture = (path: string) => `${import.meta.env.BASE_URL}ui/${path}.
 export const image = (name: string, cls: string) => h('img', { class: cls, src: picture(name), alt: '', draggable: 'false' })
 /** «Поэтому»: слева то, что было, справа то, что вышло. */
 export const toward = () => svg('svg', { viewBox: '0 0 24 28', class: 'toward', 'aria-hidden': 'true' }, svg('path', { d: 'M3 3L21 14L3 25L7 14Z' }))
+/** Скорость показа: одна стрелка обычная, две быстрая. */
+export const pace = (n: 1 | 2) => svg('svg', { viewBox: n === 1 ? '0 0 20 24' : '0 0 34 24', class: 'pace', 'aria-hidden': 'true' }, ...Array.from({ length: n }, (_, i) => svg('path', { d: `M${3 + i * 14} 3L${17 + i * 14} 12L${3 + i * 14} 21Z` })))
 export const icon = (name: string, cls = '') => h('img', { class: `ic ${cls}`, src: picture(`icons/${name}`), alt: '', draggable: 'false' })
 /** Снимок модели. Пока его нет, вместо здания лежит значок вида, вместо башни и стрелки пустой медальон. */
 export function thumb(id: string, cls = '') {
