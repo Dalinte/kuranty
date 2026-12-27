@@ -12,7 +12,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const name = process.env.NAME ?? 'school', upto = Number(process.env.UPTO ?? 12), wait = (ms: number) => page.waitForTimeout(ms)
   const spot = async (ring: number, sector: number) => (await page.evaluate(`window.game.dial.place({ cell: { ring: ${ring}, sector: ${sector} } })`)) as { x: number; y: number }
   await page.waitForSelector('.thing.at-clock', { timeout: 30000 })
-  await page.evaluate(`localStorage.clear(); localStorage.setItem('kuranty.settings', '{"speed":${Number(process.env.SPEED ?? 2)}}')`); await page.reload(); await page.waitForSelector('.thing.at-clock', { timeout: 30000 }); await wait(700)
+  await page.evaluate(`localStorage.clear(); localStorage.setItem('kuranty.settings', '{"speed":${Number(process.env.SPEED ?? 2)},"labels":true}')`); await page.reload(); await page.waitForSelector('.thing.at-clock', { timeout: 30000 }); await wait(700)
   await page.click('.thing.at-clock'); await wait(1500)
   const seen: string[] = []
   const read = async () => { const t = await note(); if (t && seen.at(-1) !== t) { seen.push(t); console.log(`    «${t.replace(/Понятно$/, '')}»`) } }
