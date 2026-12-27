@@ -184,7 +184,7 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 
 /* ── сердце башни ── */
 .heart{background:#120c14 url(/ui/heart.webp) center/100% 100%;overflow:hidden}
-.works{--u:min(6rem,calc(62rem/var(--h)),calc(75rem/var(--w)));position:absolute;left:58.5%;top:47.5%;width:calc(var(--w)*var(--u));height:calc(var(--h)*var(--u));translate:-50% -50%}
+.works{--u:min(5.6rem,calc(60rem/var(--h)),calc(70rem/var(--w)));position:absolute;left:58.5%;top:47.5%;width:calc(var(--w)*var(--u));height:calc(var(--h)*var(--u));translate:-50% -50%}
 .wheel{position:absolute;z-index:1;left:calc(var(--x)*var(--u));top:calc(var(--y)*var(--u));width:calc(var(--d)*var(--u));aspect-ratio:1;translate:-50% -50%;border-radius:50%}
 .wheel-lift{position:absolute;inset:0;display:grid;place-items:center}
 .wheel-lift>*{grid-area:1/1}
@@ -192,9 +192,11 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .wheel-hub{position:relative;width:46%;height:46%;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 38% 30%,#35408f,#141b4d 62%,#0b0f2b);box-shadow:inset 0 .15rem .4rem #000b,0 0 0 .18rem #c6973f,0 0 0 .28rem #3b2510}
 .wheel-hub .ic,.wheel-hub .thumb{width:92%;height:92%;object-fit:contain}
 .wheel-hub .thumb{scale:1.25}
-/* Ещё не купленное колесо висит чуть меньше: его зубья не задевают механизм. */
+/* Ещё не купленное колесо висит чуть меньше: его зубья не задевают механизм. Доступное горит, остальное в тени. */
 .wheel.near .wheel-lift,.wheel.ready .wheel-lift{scale:.86}
-.wheel.near .wheel-lift{filter:brightness(.62) saturate(.7)}
+.wheel.near .wheel-lift{filter:brightness(.4) saturate(.45)}
+.wheel.ready .wheel-lift{scale:.92;filter:brightness(1.14)}
+.wheel.ready::before{content:"";position:absolute;inset:-32%;border-radius:50%;background:radial-gradient(closest-side,#ffe08add 40%,#ffc7664d 68%,#ffc76600);pointer-events:none}
 .axle{position:absolute;left:calc(var(--x)*var(--u));top:calc(var(--y)*var(--u));translate:-50% -50%;opacity:.55;filter:brightness(.6)}.axle .ic{width:2.6rem;height:2.6rem}
 .wheel.ready{animation:waits 1.8s ease-in-out 6;border-radius:50%}
 @keyframes waits{50%{filter:drop-shadow(0 0 1.1rem #ffc766)}}
@@ -204,7 +206,7 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .wheel-price{position:absolute;display:grid;justify-items:center;padding:.1em .6em .14em;font:400 clamp(15px,calc(var(--u)*.33),2.2rem)/1.1 var(--title);color:#a01238;z-index:1}
 .wheel-price span{display:flex;align-items:center;gap:.1rem}.wheel-price b{width:min-content;min-width:100%;font-weight:400;line-height:1;color:var(--ink);text-align:center}
 .at-below{left:50%;top:86%;translate:-50% 0}.at-above{left:50%;bottom:86%;translate:-50% 0}.at-right{left:88%;top:50%;translate:0 -50%}.at-left{right:88%;top:50%;translate:0 -50%}
-.wheel-price.near{filter:brightness(.8)}
+.wheel-price.near{filter:brightness(.55) saturate(.6)}.wheel-price.ready{box-shadow:0 0 1.2rem #ffd873cc,inset 0 0 0 .08rem #7a552088}
 .wheel-price .ic{width:.95em;height:.95em}
 /* Выбранное колесо называет табличка рядом. */
 .wheel.chosen .wheel-price{visibility:hidden}
@@ -222,6 +224,7 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .heart-side{position:absolute;left:12.5%;top:33%;width:17.4rem;display:grid;gap:.5rem;text-shadow:0 .15rem .4rem #000}
 .heart-side h2{color:#ffe7ae;font-size:max(24px,2.9rem)}
 .heart-rubies{display:flex;align-items:center;gap:.4rem;font:400 max(26px,3.2rem)/1 var(--title);color:#ff9db4}.heart-rubies .ic{width:3.4rem;height:3.4rem}
+.heart-side p{text-wrap:balance}.heart-side .calls{font-size:max(16px,1.5rem);font-weight:500;color:#ffe7ae}
 .heart-back{position:absolute;left:12.5%;bottom:13%}
 .found{position:absolute;left:12%;top:58%;max-width:27rem;padding:1.1rem 1.7rem 1.3rem;color:var(--ink);opacity:0;visibility:hidden;translate:0 1rem;transition:opacity .25s,translate .25s,visibility .25s}
 .found.on{opacity:1;visibility:visible;translate:0}

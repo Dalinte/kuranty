@@ -33,13 +33,13 @@ const WIDE = 236, LOW = 80, RING = 70
 /** Сундуки стоят на одной линии: у открытого крышка поднята, поэтому его середина выше. */
 const CHEST = 54, FLOOR = 40, shut = FLOOR - CHEST * 0.44, ajar = FLOOR - CHEST * 0.55
 /** Колесо сердца башни: на его ступице лежит то, что оно открывает. */
-function wheel() { const rim = h('span', { class: 'rim' }); rim.append(cog({ teeth: 18, metal: 'brass', spokes: 5 })); return h('span', { class: 'gear' }, rim, h('span', { class: 'hub' }, thumb('tower-townhall'))) }
+function wheel() { const rim = h('span', { class: 'rim' }); rim.append(cog({ teeth: 18, metal: 'brass', spokes: 5 })); return h('span', { class: 'gear' }, rim, h('span', { class: 'hub' }, icon('guild-gardeners'))) }
 const stand = (x: number, y: number): Frame => [0, x, y]
 
 const scenes: Record<string, () => Actor[]> = {
   // Раунд пройден, и чертёж становится домом.
   gifts: () => [[icon('passed'), 50, ...pop(0.04, -62, 0)], [toward(), 20, ...pop(0.2, -14, 0)], [icon('reward-blueprint'), 62, ...pop(0.28, 46, 0), ...gone(0.54, 46, 0)], [thumb('tavern'), 74, ...pop(0.56, 46, 0)]],
-  // Рубин открывает замок, под ним колесо с новой башней.
+  // Рубин открывает замок, под ним колесо с новой гильдией.
   heart: () => [[icon('lock'), 56, stand(48, 0), ...gone(0.46, 48, 0)], [icon('ruby'), 44, ...pop(0.04, -58, 0), [0.26, -58, 0], [0.44, 44, 4, 0.5], [0.47, 46, 4, 0.2, 0]], [wheel(), 84, [0.46, 48, 0, 0.3, 0], [0.58, 48, 0, 1.12], [0.64, 48, 0]], [icon('ruby'), 44, ...pop(0.7, -58, 0)], [toward(), 20, ...pop(0.76, -10, 0)]],
   // Виток летит в часы, и в них уже другое здание.
   coils: () => [[image('card-watch-copper', ''), 66, stand(48, 0)], [thumb('field'), 42, stand(48, 18), [0.42, 48, 18], [0.5, 48, 18, 0.2, 0]], [icon('coil'), 46, ...pop(0.04, -58, 0), [0.24, -58, 0], [0.42, 36, 6, 0.6], [0.46, 46, 14, 0.2, 0]], [thumb('house'), 44, [0.46, 48, 14, 0.2, 0], [0.56, 48, 10, 1.2], [0.62, 48, 14]], [icon('coil'), 46, ...pop(0.7, -58, 0)], [toward(), 20, ...pop(0.76, -10, 0)]],

@@ -58,11 +58,12 @@ function beside(at: Place, w: number, hgt: number, others: readonly Place[]) {
 }
 
 export function openHeart(game: Game, screens: Screens) {
-  const seen = (id: string) => canBuy(game.view.profile, id) !== 'system', spots = layout(seen), box = [...spots.values()].filter((s) => seen(s.def.id)), wheels = new Map<string, HTMLElement>()
-  const { x0, x1, y0, y1 } = span(box)
-  const rubies = h('b', null), wall = h('div', { class: 'works', style: { '--w': x1 - x0, '--h': y1 - y0 } }), found = h('div', { class: 'framed found' }), card = h('div', { class: 'framed wheel-card' })
+  const seen = (id: string) => canBuy(game.view.profile, id) !== 'system', spots = layout(seen), wheels = new Map<string, HTMLElement>()
+  /** Левый верхний угол механизма: он растёт с каждым колесом. */
+  let x0 = 0, y0 = 0
+  const rubies = h('b', null), told = h('p', null), wall = h('div', { class: 'works' }), found = h('div', { class: 'framed found' }), card = h('div', { class: 'framed wheel-card' })
   const node = h('div', { class: 'heart' }, wall,
-    h('div', { class: 'heart-side' }, h('h2', null, 'Сердце башни'), h('div', { class: 'heart-rubies' }, icon('ruby'), rubies), h('p', null, 'Рубин приходит за каждый пройденный раунд.')),
+    h('div', { class: 'heart-side' }, h('h2', null, 'Сердце башни'), h('div', { class: 'heart-rubies' }, icon('ruby'), rubies), told),
     found, card, brass('Вернуться к столу', () => screens.close(node), 'heart-back', 'close'))
 
   function state(id: string) {
@@ -162,7 +163,20 @@ export function openHeart(game: Game, screens: Screens) {
       s.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d}px,${Math.sin(a) * d + 30}px) scale(.2)`, opacity: 0 }], { duration: 500 + Math.random() * 300, easing: 'ease-out' }).onfinish = () => s.remove()
     }
   }
-  function draw() { rubies.textContent = num(game.view.profile.rubies); for (const s of box) place(s) }
+  function draw() {
+    // Дальние пустые оси не рисуем: на стене купленное, доступное и по одной оси за ними, поэтому колёса крупные.
+    const list = [...spots.values()].filter((s) => seen(s.def.id) && (state(s.def.id) !== 'far' || state(s.def.parent!) !== 'far')), b = span(list), was = wall.offsetWidth / Number(wall.style.getPropertyValue('--w') || 1)
+    x0 = b.x0; y0 = b.y0
+    wall.style.setProperty('--w', String(b.x1 - b.x0)); wall.style.setProperty('--h', String(b.y1 - b.y0))
+    rubies.textContent = num(game.view.profile.rubies)
+    for (const s of list) place(s)
+    const ready = list.some((s) => state(s.def.id) === 'ready')
+    told.textContent = ready ? 'Рубинов хватает на новое. Выбери светящееся колесо.' : 'Рубин приходит за каждый пройденный раунд.'
+    told.classList.toggle('calls', ready)
+    // Механизм вырос: он отъезжает, а не прыгает.
+    const now = wall.offsetWidth / (b.x1 - b.x0)
+    if (was && now && !settings.calm && Math.abs(was - now) > 1) wall.animate([{ scale: was / now }, { scale: 1 }], { duration: 600, easing: 'cubic-bezier(.3,0,.3,1)' })
+  }
 
   draw()
   dispatchEvent(new CustomEvent('mood', { detail: 'heart' }))
