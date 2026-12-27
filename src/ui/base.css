@@ -29,7 +29,8 @@ p{margin:0}
 .tip-side{display:grid;gap:.4rem}.tip-term{max-width:17rem;font-size:max(13px,1rem);opacity:.96}
 .term{color:var(--term,#ffd27a);font-weight:700}
 .hint{position:fixed;left:0;top:0;z-index:80;max-width:25rem;padding:1rem 1.3rem;background:var(--hint-bg,#fff4d9);color:var(--hint-ink,#3a2a18);border-radius:.8rem;box-shadow:0 .5rem 1.8rem #0009;opacity:0;pointer-events:none;transition:opacity .2s}
-.hint.on{opacity:1;pointer-events:auto}
+/* Записка не ловит мышь: под ней могут лежать участки. Щёлкается только кнопка. */
+.hint.on{opacity:1}.hint.on .hint-ok,.hint.on .term{pointer-events:auto}
 .hint .term{color:var(--hint-term,#a5561a)}
 .hint::after{content:"";position:absolute;left:var(--tail,50%);width:1.2rem;height:1.2rem;margin-left:-.6rem;background:inherit;rotate:45deg}
 .hint[data-side=top]::after{bottom:-.5rem}.hint[data-side=bottom]::after{top:-.5rem}

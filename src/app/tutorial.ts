@@ -45,6 +45,8 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
     const { run, playing } = game.view
     // На показе прогноза уже нет: место хода считает настоящие монеты.
     if (showing || (name === 'forecast' && playing)) return null
+    // Часы уже выбраны: совет, какие взять, теперь только закрывает город.
+    if (name === 'offers' && game.view.tool) return null
     if (name !== 'hand' && name !== 'cell' && name !== 'ring' && name !== 'sign') return ui.anchor(name)
     // Записка о городе ждёт, если город закрыт экраном или показ ещё не дошёл до стройки. Записка о стрелке, наоборот, живёт во время показа.
     if (!run || !ui.anchor('coins') || (name === 'hand' ? !playing : playing || run.phase !== 'build')) return null
@@ -173,13 +175,17 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
       const holds = (id: BuildingId) => { const { tool } = game.view; return tool?.type === 'build' && tool.id === id }
       // Незнакомое здание взяли в руку: записка показывает лучший участок и говорит, почему он лучший.
       if (!run.setup.script) for (const id of view.fresh) { const { where } = buildingDef(id); if (where) guide.add({ id: 'where-' + id, text: where.text, at: () => (holds(id) ? at('cell') : null), until: 'placed' }) }
+      /** Новинку ещё не пробовали: советы подождут, иначе они лягут поверх её записки. */
+      let untried = false
       for (const [system, { text, at: where, until }] of Object.entries(firsts)) {
         const id = 'first-' + system, ready = open(view, system as System) && guide.has('new-' + system) && (system === 'coils' ? !run.built && run.coils >= (view.rules?.refreshCost ?? 0) : run.stand.some((x) => !x.sold && x.price <= run.coils))
         if (ready) guide.add({ id, text, at: () => at(where), until })
         else guide.forget((x) => x === id)
+        untried ||= ready && !guide.has(id)
       }
       const fee = view.rules?.masterCost ?? 0, helped = run.setup.script ? null : wasted(view)
-      if (helped) tell('wasted-' + helped, helped, 'offers')
+      if (untried) guide.forget((x) => x === 'speed' || x.startsWith('wasted-'))
+      else if (helped) tell('wasted-' + helped, helped, 'offers')
       else if (view.canPayEarly) tell('early', hints.early, 'early')
       else if (ui.anchor('crank') && !view.forecast?.hidden) tell('crank', hints.crank, 'crank')
       else if (!guide.has('speed') && !veiled.has('speed') && !run.setup.script) tell('speed', hints.speed, 'speed')
