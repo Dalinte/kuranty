@@ -49,7 +49,7 @@ export const hourRules: readonly HourRuleDef[] = [
     mods: { runsMax: { set: 2 }, payFactor: { times: 0.8 } } },
   // Копи монеты заранее.
   { id: 'short', name: 'Короткий час',
-    text: 'До платы остаётся на один ход меньше.',
+    text: 'В раунде на один ход меньше.',
     mods: { turnsPerHour: { add: -1 }, payFactor: { times: 0.8 } } },
   ...second,
 ]

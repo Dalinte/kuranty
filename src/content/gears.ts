@@ -31,7 +31,7 @@ const second: readonly GearDef[] = [
     effects: [{ when: 'activate', from: { area: 'all', maxLevel: 1 }, do: { type: 'coins', amount: 1 } }] },
   // Для тех, кто платит досрочно.
   { id: 'ledger', name: 'Расписка', rarity: 'copper',
-    text: 'Досрочная плата приносит ещё 4 [[виток|витка]] за каждый ход.',
+    text: 'Когда раунд закончен раньше срока, каждый лишний ход приносит ещё 4 [[виток|витка]].',
     mods: { earlyCoils: { add: 4 } } },
   // Собирать товар выгодно на правой половине, до шести часов.
   { id: 'sunbeam', name: 'Солнечный зайчик', rarity: 'silver',
@@ -177,7 +177,7 @@ export const gears: readonly GearDef[] = [
     text: 'Каждый ход самый дорогой из проданных товаров дорожает на {0.amount:coin}.',
     effects: [{ when: 'noon', do: { type: 'price', good: 'dearestSold', amount: 1 } }] },
   { id: 'fuse', name: 'Запасная пружина', rarity: 'gold',
-    text: 'Если на плату не хватило монет, даёт ещё один ход и ломается.',
+    text: 'Если на цель не хватило монет, даёт ещё один ход и ломается.',
     effects: [{ when: 'short', once: true, do: { type: 'delay' } }] },
   { id: 'chisel', name: 'Резец', rarity: 'gold',
     text: 'В начале каждого раунда поднимает уровень первого здания на пути стрелки.',
