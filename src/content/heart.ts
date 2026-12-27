@@ -1,4 +1,4 @@
-import type { Opens, WheelDef } from '../core/types.ts'
+import type { Opens, WheelDef, WheelId } from '../core/types.ts'
 
 const third: readonly WheelDef[] = [
   { id: 'alchemists', name: 'Алхимики', cost: 16, parent: 'smugglers', angle: 170, teeth: 24, needs: 'guilds', opens: { guilds: ['alchemists'] },
@@ -40,6 +40,9 @@ export const startOpen: Opens = {
   gears: ['butterfly', 'fork', 'loupe', 'scales', 'oil', 'ladle', 'rattle', 'trowel', 'rooster', 'clapper', 'can', 'moneybox', 'knocker', 'gong'],
   signs: ['double', 'golden', 'booming', 'lavish', 'blooming', 'desert'],
 }
+
+/** Колёса, которых больше нет, и сколько рубинов за них вернуть: башни теперь открываются победой. */
+export const retired: Readonly<Record<WheelId, number>> = { townhall: 5, station: 15, astro: 20 }
 
 export const wheels: readonly WheelDef[] = [
   // На первые пять рубинов есть выбор: садовники, минутная стрелка или два новых здания. Все три играют уже в следующем забеге,

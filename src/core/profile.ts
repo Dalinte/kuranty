@@ -1,5 +1,5 @@
 // Прокачка между забегами: колёса, рубины, победы и постепенное открытие систем.
-import { acquaintance, buildings, firstRubies, hourRules, openings, school, schoolStart, startOpen, steps, towers as levels, wheels } from '../content/index.ts'
+import { acquaintance, buildings, firstRubies, hourRules, openings, retired, school, schoolStart, startOpen, steps, towers as levels, wheels } from '../content/index.ts'
 import { buildingDef, comes } from './defs.ts'
 import { rubies } from './run.ts'
 import type { BuildingId, GearId, GuildId, HandId, HourRuleId, Opens, Profile, RunSetup, RunState, SignId, System, TowerId, WheelDef, WheelId } from './types.ts'
@@ -11,6 +11,12 @@ export const fresh = (): Profile => ({
   rubies: 0, wheels: root, runs: 0, wins: {}, seen: { buildings: [], gears: [], signs: [], hourRules: [] }, hints: [], systems: [],
   records: { bestRevolution: 0, bestChime: 1, fastestWin: {} },
 })
+
+/** Профиль прошлой версии: колёс, которых больше нет, не остаётся, а рубины за них возвращаются. */
+export function adopt(p: Profile): Profile {
+  const gone = p.wheels.filter((id) => !wheels.some((w) => w.id === id))
+  return gone.length ? { ...p, wheels: p.wheels.filter((id) => !gone.includes(id)), rubies: p.rubies + gone.reduce((sum, id) => sum + (retired[id] ?? 0), 0) } : p
+}
 
 /** Кого игрок знает после урока. */
 const taught = [...schoolStart.map((x) => x.id), ...school.flatMap((r) => r.turns.flatMap((t) => t.offers))]
