@@ -19,12 +19,13 @@ import { buildings, gears, goods, guilds, hourRules, openings, signs, towers, wh
 import type { Building, BuildingId, Cell, Command, GuildId, HandId, Profile, RunSetup, RunState, System, TowerId } from '../src/core/types.ts'
 
 type Bot = 'random' | 'novice' | 'pupil' | 'smart' | 'master'
-interface Job { tower: TowerId; bot: Bot; hand: HandId; step: number; pair: [GuildId, GuildId]; seed: string; immortal: boolean; love: string[]; once: string; gift: boolean; first?: boolean; keep?: RunState[]; without: System[]; journey: number }
+export interface Job { tower: TowerId; bot: Bot; hand: HandId; step: number; pair: [GuildId, GuildId]; seed: string; immortal: boolean; love: string[]; once: string; gift: boolean; first?: boolean; keep?: RunState[]; without: System[]; journey: number }
 /** Один забег пути новичка. news: новых зданий, most: больше всего новых за раунд, gears: сколько шестерён пришлось прочесть, fresh: сколько из них впервые. */
-export interface Step { tower: TowerId; win: boolean; hour: number; news: number; most: number; gears: number; fresh: number; opened: System[]; bought: string[] }
+export interface Step { tower: TowerId; win: boolean; hour: number; news: number; most: number; gears: number; fresh: number; opened: System[]; bought: string[]; sums: number[]; pays: number[] }
 export interface Result { pair: string; win: boolean; hour: number; sums: number[]; pays: number[]; offered: Record<string, number>; taken: Record<string, number>; gears: Record<string, number>; rotations: number; chime: number; coins: Record<string, number>; shown: number; left: number; idle: number; turns: number; path: Step[] }
 
 const kindOf = new Map(buildings.map((b) => [b.id, b.kind])), goldBuilding = new Set(buildings.filter((b) => b.rarity === 'gold').map((b) => b.id))
+const tokens = new Set(buildings.filter((b) => b.token).map((b) => b.id))
 /** Шестерни, пользы которых не видно в ближайшем обороте: ценим на глаз, долей дохода. */
 const HIDDEN_WORTH: Record<string, number> = { butterfly: 0.12, loupe: 0.05, oil: 0.05, trowel: 0.05, compass: 0.05, chisel: 0.14, fuse: 0.07, can: 0.05, flywheel: 0.1, cookbook: 0.06, bottom: 0.03 }
 
@@ -302,17 +303,18 @@ function journey(j: Job): Result {
   for (let i = 0; i < j.journey; i++) {
     const have = unlocked(p), tower = order.filter((t, k) => k <= last && have.towers.includes(t)).at(-1)!, pair = shuffle(rng, have.guilds)
     const seed = `${j.seed}-${i}`, setup = trim(i ? { seed, tower, hand: 'hour', guilds: [pair[0]!, pair[1] ?? pair[0]!], step: 0, open: have.open } : firstRun(seed), j.without)
-    const step: Step = { tower: setup.tower, win: false, hour: 0, news: 0, most: 0, gears: 0, fresh: 0, opened: [], bought: [] }, byHour = new Map<number, number>(), read = new Set<string>()
+    const step: Step = { tower: setup.tower, win: false, hour: 0, news: 0, most: 0, gears: 0, fresh: 0, opened: [], bought: [], sums: [], pays: [] }, byHour = new Map<number, number>(), read = new Set<string>()
     let round = start(setup).state, end = round
     const see = (s: RunState) => {
-      const before = p.seen.buildings.length
+      const before = p.seen.buildings
       p = remember(p, s)
-      // Рынок и поле стоят на первой же картинке урока, дальше новое считаем по раундам.
-      byHour.set(s.hour, (byHour.get(s.hour) ?? 0) + p.seen.buildings.length - before)
+      // Побег и привидение не выпадают: их приводит здание, о котором игрок только что прочёл.
+      byHour.set(s.hour, (byHour.get(s.hour) ?? 0) + p.seen.buildings.filter((id) => !before.includes(id) && !tokens.has(id)).length)
       const c = s.choices[0]
       for (const id of [...s.stand.map((g) => g.id), ...(c?.type === 'gear' ? c.options : [])]) { read.add(id); if (!known.has(id)) { known.add(id); step.fresh++ } }
       if (s.phase === 'build' && s.turn === 1 && s.built === 0) round = s
     }
+    res.sums = step.sums; res.pays = step.pays
     for (let guard = 0; guard < 200; guard++) { end = play(round, j, rng, res, see); if (!setup.script || end.phase === 'won') break }
     const done = finishRun(p, end)
     p = done.profile
