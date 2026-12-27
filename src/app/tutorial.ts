@@ -106,6 +106,7 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
     last = now
     showing = true
     guide.know('new-' + next.id)
+    sound('reward')
     void ui.present(next).then(() => { showing = false; veil(); look(game.view) })
     return true
   }

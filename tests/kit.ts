@@ -3,7 +3,8 @@ import { buildings, gears, hourRules, openings, signs } from '../src/content/ind
 import { core } from '../src/core/index.ts'
 import type { Building, Level, RunSetup, RunState, System } from '../src/core/types.ts'
 
-export const systems: System[] = openings.map((o) => o.system)
+/** Поворот стоит здесь сам: игроку его пока не открывают, а ядро умеет. */
+export const systems: System[] = [...new Set<System>([...openings.map((o) => o.system), 'spin'])]
 export const everything: RunSetup['open'] = {
   buildings: buildings.filter((b) => !b.token).map((b) => b.id), gears: gears.map((g) => g.id), signs: signs.map((s) => s.id), hourRules: hourRules.map((h) => h.id), systems, features: [],
 }

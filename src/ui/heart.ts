@@ -57,11 +57,11 @@ export function openHeart(game: Game, screens: Screens) {
 
   function state(id: string) {
     const c = canBuy(game.view.profile, id)
-    return c === 'yes' ? 'ready' : c === 'owned' ? 'owned' : c === 'parent' ? 'far' : 'near'
+    return c === 'yes' ? 'ready' : c === 'owned' ? 'owned' : c === 'parent' || c === 'win' ? 'far' : 'near'
   }
   const reason = (w: WheelDef) => {
     const c = canBuy(game.view.profile, w.id)
-    return c === 'win' ? `Сначала выиграй забег на башне «${towerDef(w.needsWin!).name}».` : c === 'rubies' ? `Не хватает рубинов: нужно ${w.cost}, а есть ${game.view.profile.rubies}.` : c === 'yes' ? `Щёлкни, чтобы поставить колесо за ${w.cost}.` : ''
+    return c === 'rubies' ? `Не хватает рубинов: нужно ${w.cost}, а есть ${game.view.profile.rubies}.` : c === 'yes' ? `Щёлкни, чтобы поставить колесо за ${w.cost}.` : ''
   }
 
   /** Пустая ось: место есть, а что на нём будет, игрок узнает, когда дойдёт. */
@@ -78,7 +78,7 @@ export function openHeart(game: Game, screens: Screens) {
     rim.append(cog({ teeth: s.def.teeth, metal, spokes: s.def.teeth > 26 ? 6 : 5 }))
     const el = h('button', { class: `wheel ${st}`, 'data-id': s.def.id, 'aria-label': s.def.name, 'aria-disabled': String(st !== 'ready'), style: { '--x': s.x - x0, '--y': s.y - y0, '--d': 2 * s.r * cogOver(s.def.teeth), '--r': s.r }, onclick: () => buy(s) },
       h('span', { class: 'wheel-lift' }, rim, h('span', { class: 'wheel-hub' }, face(s.def))),
-      st === 'owned' ? null : h('span', { class: `plate wheel-price ${st}` }, canBuy(game.view.profile, s.def.id) === 'win' ? icon('lock') : [String(s.def.cost), icon('ruby')]))
+      st === 'owned' ? null : h('span', { class: `plate wheel-price ${st}` }, String(s.def.cost), icon('ruby')))
     if (st === 'owned') spin(rim, s)
     else rim.style.rotate = `${s.turn}deg`
     el.addEventListener('pointerenter', () => { if (just !== s.def.id) just = '' })

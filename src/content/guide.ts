@@ -80,7 +80,7 @@ export const openings: readonly OpeningDef[] = [
   { system: 'gifts', title: 'Подарок башни', text: 'За каждый раунд башня дарит здание.', icon: 'reward-blueprint' },
   { system: 'heart', title: 'Сердце башни', text: 'Рубины открывают новое.', icon: 'ruby' },
   { system: 'coils', title: 'Пружина', text: 'За виток часы покажут другие здания.', icon: 'coil' },
-  { system: 'spin', title: 'Кручение', text: 'Кольца города можно повернуть.', icon: 'seat' },
+  // Кручение вернётся сюда, когда игрок выберет, каким ему быть: docs/ideas/spin.md. До тех пор поворот колец спрятан.
   { system: 'guilds', title: 'Вторая гильдия', text: 'В забег идут сразу две гильдии.', icon: 'guild-ringers' },
   { system: 'gears', title: 'Шестерни', text: 'Шестерня помогает до конца забега.', icon: 'reward-gear' },
   { system: 'silver', title: 'Серебряные часы', text: 'Стрелка на них показывает сектор здания.', icon: 'watch' },
