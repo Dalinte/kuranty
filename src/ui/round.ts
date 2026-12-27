@@ -1,17 +1,18 @@
-// Полоса раундов: бархатный лоток сверху посередине. Пройденный раунд лежит в нём монетой, нынешний раскрыт, следующие ждут закрытыми сундуками.
-// Собранное, плата, прогноз и ходы живут только здесь: число, которое стоит в двух местах, путает.
+// Полоса раундов: бархатный лоток сверху посередине. Пройденный раунд лежит в нём монетой с галочкой, нынешний раскрыт, от следующих видны номера.
+// Собранное, цель, прогноз и ходы живут только здесь: число, которое стоит в двух местах, путает. У каждого числа рядом монета, иначе игрок не знает, что считают.
 import type { Game, View } from '../app/contract.ts'
 import { settings } from '../app/settings.ts'
 import type { Forecast, HourRuleId } from '../core/types.ts'
 import { h, num, plural } from './dom.ts'
 import { rectOf } from './fly.ts'
 import { hourText } from './info.ts'
-import { chimeText, goodsRow, hourDef, icon, image, kick, picture, toward } from './kit.ts'
+import { chimeText, goodsRow, hourDef, icon, image, kick } from './kit.ts'
 import { rich, tip } from './tip.ts'
 
 /** Сколько новый раунд стоит крупно посреди экрана. С правилом дольше: его надо прочесть. */
 const HOLD = 1500, READ = 3600
 const coinsText = (n: number) => `${num(n)} ${plural(n, 'монету', 'монеты', 'монет')}`
+const turnsText = (n: number) => `${['', 'один', 'два', 'три', 'четыре', 'пять'][n] ?? n} ${plural(n, 'ход', 'хода', 'ходов')}`
 /** Длинное число мельче, чтобы место не росло. */
 const write = (el: Element, text: string) => { if (el.textContent !== text) el.textContent = text; el.classList.toggle('long', text.length > 5) }
 /** Место хода: число и ключ лежат в нём оба, видно одно. */
@@ -19,27 +20,27 @@ const digits = (s: HTMLElement, n: number | string) => write(s.firstElementChild
 
 export function createRound(game: Game) {
   const past = h('div', { class: 'past' }), ahead = h('div', { class: 'ahead' }), turns = h('div', { class: 'turns' })
-  const name = h('b', { class: 'plate now-name' }), rules = h('span', { class: 'rules' }), chest = image('icons/chest', 'chest'), top = icon('crown', 'crown'), pay = h('b')
-  const fill = h('i', { class: 'fill' }), ghost = h('i', { class: 'ghost' }), goal = h('div', { class: 'goal-chest' }, h('span', { class: 'chest-box' }, chest, top), pay)
-  const now = h('div', { class: 'framed now' }, h('div', { class: 'now-top' }, name, rules), h('div', { class: 'now-row' }, turns, toward(), goal), h('div', { class: 'tube' }, ghost, fill))
+  const name = h('b', { class: 'plate now-name' }), rules = h('span', { class: 'rules' }), pay = h('b'), sum = h('b', { class: 'sum' }), verdict = h('div', { class: 'verdict' })
+  const fill = h('i', { class: 'fill' }), ghost = h('i', { class: 'ghost' }), goal = h('div', { class: 'goal' }, h('small', null, 'Цель'), pay, icon('coin'))
+  const now = h('div', { class: 'framed now' }, h('div', { class: 'now-top' }, name, rules), h('div', { class: 'now-row' }, turns, goal), h('div', { class: 'tube' }, ghost, fill, sum), verdict)
   const value = h('b'), bell = h('div', { class: 'bell' }, icon('chime'), value)
-  const gain = h('span', { class: 'gain' }), early = h('button', { class: 'early', onclick: () => game.payEarly() }, icon('tool-pay'), h('span', { class: 'early-text' }, h('b', null, 'Заплатить сразу'), gain))
+  const gain = h('span', { class: 'gain' }), early = h('button', { class: 'early', onclick: () => game.payEarly() }, icon('tool-pay'), h('span', { class: 'early-text' }, h('b', null, 'Закончить раунд сразу'), gain))
   // Тот же рычаг наоборот: монет не хватит, и витки уходят в звон последнего хода.
   const push = h('span', { class: 'gain' }), crank = h('button', { class: 'early crank', onclick: () => game.crank() }, icon('reward-spring'), h('span', { class: 'early-text' }, h('b', null, 'Подкрутить пружину'), push))
   const lane = h('div', { class: 'velvet lane' }, past, now, ahead), el = h('div', { class: 'rounds' }, lane, bell, early, crank)
 
   /** Что стоит на полосе. earned: сколько уже упало в место нынешнего хода. */
-  let slots: HTMLElement[] = [], key = '', at = 0, coins = 0, payment = 1, earned = 0, last = false, plan: Forecast | null = null, left = 0, foggy = false
+  let slots: HTMLElement[] = [], key = '', at = 0, coins = 0, payment = 1, earned = 0, last = false, plan: Forecast | null = null, left = 0, length = 3, foggy = false
   const live = (): HTMLElement | undefined => slots[at]
 
   tip(bell, () => ({ title: 'Звон', text: 'Это множитель: монеты, которые придут после него, дороже. Каждый ход начинается с ×1.' }))
-  tip(goal, () => ({ title: 'Плата', text: `Когда ходы кончатся, башня заберёт ${coinsText(payment)}. Лишние монеты в следующий раунд не переходят.` }))
-  tip(early, () => ({ title: 'Заплатить сразу', text: `Плата уже собрана. Отдай её сейчас, и вместо ${left} ${plural(left, 'хода', 'ходов', 'ходов')} получишь витки.` }))
+  tip(goal, () => ({ title: 'Цель раунда', text: `Собери ${coinsText(payment)} за ${turnsText(length)}. Не соберёшь: раунд придётся переиграть.` }))
+  tip(early, () => ({ title: 'Закончить раунд сразу', text: `Цель уже собрана. Закончи раунд сейчас, и вместо ${left} ${plural(left, 'хода', 'ходов', 'ходов')} получишь витки.` }))
   tip(crank, () => ({ title: 'Подкрутить пружину', text: `${foggy ? 'Туман скрывает прогноз. Боишься, что монет не хватит?' : 'Это последний ход, а монет не хватит.'} Каждый виток поднимет звон, с которого начнётся ход.` }))
 
   /** Место хода. Сыгранный показывает, сколько принёс, нынешний считает, в будущем ждёт ключ. */
   function slot(i: number, taken: readonly number[]) {
-    const done = i < taken.length, s = h('span', { class: `turn ${done ? 'done' : i === at ? 'live' : 'wait'}` }, h('b'), !done && image('key', 'turn-key'))
+    const done = i < taken.length, s = h('span', { class: `turn ${done ? 'done' : i === at ? 'live' : 'wait'}` }, h('b'), icon('coin', 'turn-coin'), !done && image('key', 'turn-key'))
     if (done) digits(s, taken[i]!)
     tip(s, () => i === at && !done
       ? { title: 'Этот ход', text: plan?.hidden ? 'Туман скрывает прогноз.' : `${plan ? 'Принесёт' : 'Уже принёс'} ${coinsText(plan?.coins ?? earned)}.`, body: () => { const { wasted = {} } = plan ?? {}; return h('div', { class: 'facts' }, !plan?.hidden && Object.values(wasted).some(Boolean) ? ['Пропадёт', goodsRow(wasted)] : []) }, foot: 'Зажми Tab, и увидишь порядок зданий и путь товара' }
@@ -50,9 +51,15 @@ export function createRound(game: Game) {
     const have = coins + earned, hope = have + (plan && !plan.hidden ? plan.coins : 0), full = have >= payment
     fill.style.setProperty('--w', String(Math.min(1, have / payment)))
     ghost.style.setProperty('--w', String(Math.min(1, hope / payment)))
-    const src = picture(full ? 'icons/chest-open' : 'icons/chest')
-    if (chest.getAttribute('src') !== src) { chest.src = src; if (full) kick(goal, 'opens') }
-    now.classList.toggle('hope', !full && hope >= payment); now.classList.toggle('full', full); now.classList.toggle('lack', last && !!plan && !plan.hidden && hope < payment)
+    // Монеты не видно, если подпись сама не говорит, что считают: «15 из 45» и монета.
+    const text = `${num(have)} из ${num(payment)}`
+    if (sum.dataset.text !== text) { sum.dataset.text = text; sum.replaceChildren(text, icon('coin')) }
+    if (full && !now.classList.contains('full')) kick(goal, 'reached')
+    now.classList.toggle('full', full)
+    // Последний ход: до запуска видно, хватит ли монет, и примерка меняет ответ.
+    const judged = last && !!plan && !plan.hidden && !game.view.playing, enough = hope >= payment, lack = payment - hope
+    verdict.classList.toggle('on', judged); verdict.classList.toggle('good', enough); now.classList.toggle('lack', judged && !enough)
+    if (judged) verdict.replaceChildren(...(enough ? [icon('done'), 'Хватит!'] : [`Не хватит ${num(lack)}`, icon('coin')]))
   }
   const chime = (n: number) => { value.textContent = chimeText(n); bell.classList.toggle('loud', n > 1.001) }
   function ruleTag(id: HourRuleId) {
@@ -66,22 +73,21 @@ export function createRound(game: Game) {
     const run = v.run!, n = run.road.length, near = run.road[run.hour]?.rules ?? []
     past.replaceChildren(...run.road.slice(0, run.hour - 1).map((_, i) => { const c = icon('passed'); tip(c, () => ({ title: `Раунд ${i + 1} пройден` })); return c }))
     ahead.replaceChildren(...Array.from({ length: n - run.hour }, (_, i) => {
-      const rule = i ? undefined : near[0], final = run.hour + i + 1 === n, c = h('span', { class: `later ${rule ? 'special' : ''}` }, image('icons/chest', 'chest'), final && icon('crown', 'crown'), rule && icon(`hour-${rule}`, 'later-rule'))
-      tip(c, () => ({ title: final ? 'Последний раунд' : i ? 'Ещё раунд' : 'Следующий раунд', text: [rule && `${hourDef(rule).name}: ${hourText(rule)}`, final ? 'Собери его плату, и забег выигран.' : 'Плата с каждым раундом растёт.'].filter(Boolean).join('\n') }))
+      const rule = i ? undefined : near[0], final = run.hour + i + 1 === n, c = h('span', { class: `later ${rule ? 'special' : ''}` }, h('b', null, String(run.hour + i + 1)), final && icon('crown', 'crown'), rule && icon(`hour-${rule}`, 'later-rule'))
+      tip(c, () => ({ title: `Раунд ${run.hour + i + 1}`, text: [rule && `${hourDef(rule).name}: ${hourText(rule)}`, final ? 'Это последний раунд: собери его цель, и башня покорена.' : 'Цель с каждым раундом растёт.'].filter(Boolean).join('\n') }))
       return c
     }))
     el.classList.toggle('many', n > 8)
-    name.textContent = `Раунд ${run.hour}`
-    top.classList.toggle('none', run.hour < n)
+    name.replaceChildren(`Раунд ${run.hour}`, ...(run.hour < n ? [] : [icon('crown', 'crown')]))
     rules.replaceChildren(...run.plan.rules.map(ruleTag))
   }
 
   function sync(v: View) {
     const run = v.run!, r = v.rules!, rest = run.phase === 'build' ? Math.max(1, r.turnsPerHour - run.turn + 1) : Math.max(0, r.turnsPerHour - run.taken.length)
-    // Награда выбирается уже после платы: сундук полон, хотя в башне снова ноль.
+    // Награда выбирается, когда раунд уже собран: шкала полна, хотя в башне снова ноль.
     const paid = run.phase === 'choice' && run.stats.hoursPaid >= run.hour
-    payment = run.plan.payment; coins = paid ? payment : run.coins; earned = 0; last = rest <= 1; left = rest
-    // После платы и после провала нынешнего хода нет.
+    payment = run.plan.payment; coins = paid ? payment : run.coins; earned = 0; last = run.phase === 'build' && rest <= 1; left = rest; length = r.turnsPerHour
+    // После собранного раунда и после провала нынешнего хода нет.
     at = run.phase === 'build' ? run.taken.length : -1
     const k = JSON.stringify([run.hour, run.phase, run.taken, rest, run.plan, run.road])
     if (k !== key) {
@@ -121,7 +127,7 @@ export function createRound(game: Game) {
     const old = rectOf(now), copy = first ? null : (now.cloneNode(true) as HTMLElement)
     flight?.cancel()
     sync(v)
-    // Крупно видно только устройство раунда: три пустых места и плата. Прогноз ляжет, когда плашка сядет.
+    // Крупно видно только устройство раунда: три пустых места и цель. Прогноз ляжет, когда плашка сядет.
     now.classList.add('blank')
     const { rules: list } = v.run!.plan
     words.replaceChildren(...list.map((r) => h('p', null, icon(`hour-${r}`), h('span', null, h('b', null, `${hourDef(r).name}. `), rich(hourText(r))))))

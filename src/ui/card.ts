@@ -118,8 +118,19 @@ export function deeds(id: BuildingId, level: Level, k: Known, prices: Prices = {
   const rows = rowsOf(id, level, k.growth), tags: Tags = { prices, told: new Set() }
   return rows.length ? h('div', { class: 'deeds' }, rows.map((r) => h('div', { class: 'deed' }, h('div', { class: 'deed-rows' }, split(r.row).map((x) => rowEl(x, tags, undefined, r.spelled))), r.max && most(r.max)))) : null
 }
-/** Та же мысль одной фразой. Без found слова рядом не лежат, и термин объясняет себя сам. */
-export const phrase = (id: BuildingId, level: Level, k: Known, found?: Set<string>) => h('p', { class: 'card-text' }, rich([buildingText(id, level), k.growth && growthText(id, level)].filter(Boolean).join(' '), found, !found))
+/** Слова, которые ничего не добавляют к картинке и числу. */
+const FILLER = /^(принос|добавля|даёт$|ещё$|и$|за$|в$|на$|по$|город|люб|монет|звон|вит)/, stem = (w: string) => (/^(сосед|рядом)/.test(w) ? 'рядом' : w.slice(0, 4))
+const wordsOf = (s: string) => plain(s).toLowerCase().split(/[^а-яё]+/).filter((w) => w && !FILLER.test(w)).map(stem)
+/** Ряды уже сказали всё: «+2 монеты за каждый дом рядом» второй раз словами не читают. Имя товара, условие и само превращение рядами не сказаны, с ними фраза остаётся. */
+function repeats(text: string, rows: readonly Row[]) {
+  const said = new Set(rows.flatMap((r) => split(r.row).flatMap((p) => wordsOf(`${told(parse(p))} ${r.spelled ?? ''}`))))
+  return rows.length > 0 && !rows.some((r) => r.row.some((g) => 'sign' in g && g.sign === 'into')) && wordsOf(text).every((w) => said.has(w))
+}
+/** Та же мысль одной фразой. found собирает термины, а без него термин объясняет себя сам. null: фраза повторила бы ряды. */
+export function phrase(id: BuildingId, level: Level, k: Known, found?: Set<string>) {
+  const text = [buildingText(id, level), k.growth && growthText(id, level)].filter(Boolean).join(' '), nodes = rich(text, found, !found)
+  return repeats(text, rowsOf(id, level, k.growth)) ? null : h('p', { class: 'card-text' }, nodes)
+}
 
 // ── куда ставить ──
 const JOINT = { way: toward, near: () => icon('link'), across: () => face(-90, 90), day: () => null, night: () => null, any: () => null } as const

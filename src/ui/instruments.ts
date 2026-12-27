@@ -108,7 +108,7 @@ export function timeDial(sector: number, sectors: number) {
 interface Shown { id: string; sector: number | null; have: Level | null; /** Игрок видит это здание впервые. */ fresh?: boolean; knows: Known }
 /** look: мышь смотрит на часы, здание которых улучшит стоящее в городе, или ушла с них. */
 function watch(take: () => void, describe: () => ReturnType<typeof offerTip> | null, look: (id: string | null) => void) {
-  const cover = h('img', { class: 'case', alt: '', draggable: 'false' }), inside = h('span', { class: 'inside' }), lid = h('span', { class: 'lid' }), name = h('span', { class: 'plate watch-name' }), up = h('span', { class: 'watch-up' }), tape = h('span', { class: 'tape' }, 'Новое')
+  const cover = h('img', { class: 'case', src: picture('card-watch-copper'), alt: '', draggable: 'false' }), inside = h('span', { class: 'inside' }), lid = h('span', { class: 'lid' }), name = h('span', { class: 'plate watch-name' }, 'Пусто'), up = h('span', { class: 'watch-up none' }), tape = h('span', { class: 'tape' }, 'Новое')
   const el = h('button', { class: 'watch', onclick: take }, cover, lid, inside, up, name, tape)
   let key = '', better: string | null = null, over = false
   tip(el, describe)
@@ -124,7 +124,8 @@ function watch(take: () => void, describe: () => ReturnType<typeof offerTip> | n
       // Часы под мышью сменились, а сама она не двигалась.
       if (over) look(better)
       el.classList.toggle('empty', !s); el.classList.toggle('fresh', !!s?.fresh); tape.classList.toggle('none', !s?.fresh)
-      if (!s) { inside.replaceChildren(); lid.replaceChildren(); name.replaceChildren('Пусто'); up.replaceChildren(); return }
+      up.classList.toggle('none', !better)
+      if (!s) { inside.replaceChildren(); lid.replaceChildren(); name.replaceChildren('Пусто'); return }
       const def = buildingDef(s.id)
       cover.src = picture(def.rarity === 'gold' ? 'card-watch' : `card-watch-${def.rarity}`)
       el.dataset.metal = def.rarity
@@ -134,7 +135,6 @@ function watch(take: () => void, describe: () => ReturnType<typeof offerTip> | n
       const does = glyphRow(s.id, 1, s.knows.growth, true)
       name.replaceChildren(h('span', { class: 'watch-title' }, s.knows.kinds && icon(`kind-${def.kind}`), def.name), ...(does ? [does] : []))
       up.replaceChildren(...(better ? [svg('svg', { viewBox: '0 0 16 18', 'aria-hidden': 'true' }, svg('path', { d: 'M8 1L15 9H11V17H5V9H1Z' })), 'Улучшение'] : []))
-      up.classList.toggle('none', !better)
     },
   }
 }
