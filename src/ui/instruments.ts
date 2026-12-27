@@ -348,6 +348,8 @@ export function createShaft(game: Game, spend: Spend) {
     el,
     gear: (uid: number) => row.querySelector<HTMLElement>(`[data-uid="${uid}"]`),
     seat: (i: number) => row.children[i] as HTMLElement | undefined,
+    /** Колёса идут вместе с механизмом под стеклом: полный круг за шестнадцать секунд показа, в покое шаг на каждый такт. */
+    turned(angle: number) { row.style.setProperty('--turn', `${(angle * 0.714).toFixed(3)}rad`) },
     sync(v: View) {
       const run = v.run!, n = v.rules!.gearSlots, open = run.setup.open.systems.includes('gears')
       el.classList.toggle('none', !open)
@@ -401,7 +403,15 @@ export function createKey(game: Game, open: { pause(): void; book(): void; wind(
     show,
     /** Во время показа табличка считает то, что уже собрано. */
     earned(total: number, chimeNow: number) { title.textContent = 'Собрано за оборот'; coins.textContent = num(total); chime.textContent = chimeText(chimeNow); diff.textContent = chimeDiff.textContent = ''; lost.replaceChildren() },
-    turning(on: boolean) { key.classList.toggle('turning', on); word.textContent = on ? 'Пропустить' : 'Завести' },
+    turning(on: boolean) {
+      word.textContent = on ? 'Пропустить' : 'Завести'
+      if (on === key.classList.contains('turning')) return
+      key.classList.toggle('turning', on)
+      // На показе крылья ведёт механизм. После показа они сразу встают на место, без раскрутки назад.
+      wings.style.transition = 'none'
+      if (!on) requestAnimationFrame(() => requestAnimationFrame(() => { if (!key.classList.contains('turning')) wings.style.transition = '' }))
+    },
+    turned(angle: number) { if (key.classList.contains('turning')) wings.style.setProperty('--turn', `${((angle * 4.76) % (Math.PI * 2)).toFixed(3)}rad`) },
     /** Строить больше нечего: ключ зовёт к себе. */
     sync(v: View) { key.classList.toggle('ready', !v.playing && v.run!.phase === 'build' && v.run!.built >= v.rules!.builds); this.turning(v.playing); if (!v.playing) show(v.forecast, null) },
   }

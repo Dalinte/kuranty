@@ -108,6 +108,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   }
 
   // ── журнал ──
+  dial.turned = (angle) => { shaft.turned(angle); key.turned(angle) }
   const placeOf = (s: Source): Place | null => {
     if ('building' in s) return dial.place({ building: s.building })
     if ('sign' in s) return dial.place({ sector: s.sign })

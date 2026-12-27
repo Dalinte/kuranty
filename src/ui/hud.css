@@ -111,7 +111,7 @@
 .watch-name{position:absolute;left:50%;bottom:-.75rem;translate:-50% 0;display:flex;align-items:center;gap:.3rem;padding:.12rem .8rem .2rem .45rem;white-space:nowrap;font:400 var(--l)/1.1 var(--title);border-color:var(--gc,#3f5fa8);box-shadow:0 0 0 .13rem var(--brass),0 0 0 .2rem #4a3010,0 .25rem .4rem #0009}
 .watch-name .ic{width:1.9rem;height:1.9rem;margin:-.2rem 0}
 .watch-up{position:absolute;right:1%;top:44%}
-.watch-up .ic{width:2.9rem;height:2.9rem;filter:drop-shadow(0 .15rem .2rem #0009);animation:bob 1.6s ease-in-out infinite}
+.watch-up .ic{width:2.9rem;height:2.9rem;filter:drop-shadow(0 .15rem .2rem #0009);animation:bob 1.6s ease-in-out 4}
 @keyframes bob{50%{translate:0 -.3rem}}
 .watch:hover:not([aria-disabled=true]){transform:translateY(-.7rem) scale(1.04);filter:brightness(1.1)}
 .watch:active:not([aria-disabled=true]){transform:translateY(-.3rem) scale(1)}
@@ -149,8 +149,9 @@
 .seat>.ic{width:74%;height:74%;opacity:.95;filter:drop-shadow(0 .15rem .2rem #0008)}
 /* Колёса касаются по начальной окружности, поэтому картинка чуть шире места и зубья входят друг в друга. */
 .seat>.gear{--g:calc(var(--seat)*1.117);cursor:grab;transition:filter .14s,scale .14s}
-.seat .rim{animation:turn 16s linear infinite}
-.seat .odd .rim{animation-direction:reverse;rotate:12.86deg}
+/* Колёса и ключ ведёт сцена. Бесконечная анимация заставляла бы браузер собирать весь экран без остановки, даже когда игра стоит. */
+.seat .rim{rotate:var(--turn,0rad);will-change:rotate}
+.seat .odd .rim{rotate:calc(12.86deg - var(--turn,0rad))}
 .seat>.gear:hover{filter:brightness(1.15);scale:1.05;z-index:2}
 .seat>.gear.dragged{z-index:5;cursor:grabbing;transition:none;filter:drop-shadow(0 .6rem .5rem #0009) brightness(1.1)}
 .seat.target{box-shadow:0 0 0 .2rem #ffd873;border-radius:50%}
@@ -179,9 +180,9 @@
 .key:hover{filter:drop-shadow(0 .5rem .6rem #0009) brightness(1.1)}
 .key:hover .key-wings{rotate:18deg}
 .key:active .key-wings{rotate:70deg;transition-duration:.12s}
-.key.ready{animation:ready 1.5s ease-in-out infinite}
+.key.ready{animation:ready 1.5s ease-in-out 6}
 @keyframes ready{50%{filter:drop-shadow(0 0 1.3rem #ffc766) brightness(1.12)}}
-.key.turning .key-wings{animation:turn 2.4s linear infinite}
+.key.turning .key-wings{rotate:var(--turn,0rad);will-change:rotate}
 .levers{display:grid;gap:.7rem;justify-items:end;margin-bottom:.4rem}
 .speeds{display:flex;padding:.22rem;border-radius:1.2rem;background:linear-gradient(#24160c,#4a2f16);box-shadow:0 0 0 .14rem var(--brass),0 0 0 .22rem #4a3010,inset 0 .15rem .4rem #000c}
 .speed{width:2.9rem;height:2.1rem;border-radius:1rem;font:400 var(--l)/1 var(--title);color:#cdb684;transition:color .12s}

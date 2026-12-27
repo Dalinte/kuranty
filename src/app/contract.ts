@@ -124,6 +124,8 @@ export interface Dial extends Performer {
   place(what: { cell: Cell } | { building: number } | { ring: number } | { sector: number } | { hand: true } | { tower: true }): Place | null
   /** Показать или убрать циферблат: в меню и в сердце башни его нет. */
   visible(on: boolean): void
+  /** Механизм повернулся: угол в радианах с начала игры. Приборы крутятся с ним, поэтому в покое, между тактами, страница стоит. */
+  turned?(angle: number): void
 }
 
 /** src/ui/hud.ts: export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui. Циферблатные приборы и все экраны. */

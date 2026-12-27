@@ -44,7 +44,7 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
   let cast: Cast | null = null, play: Play | null = null, probe: Probe | null = null, key = '', seed = '', gardens = false
 
   // ── кадр: идёт, пока что-нибудь движется ──
-  let awake = false, time = 0, mood = 0, tick = 0
+  let awake = false, time = 0, mood = 0, tick = 0, spun = 0
   /** Дома поменялись без движения: тень надо пересчитать один раз. */
   let moved = true
   /** Сколько секунд ещё нужны все кадры. Потом, пока игрок ничего не делает, хватает каждого второго. */
@@ -63,7 +63,7 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
     tick = Math.max(0, tick - dt * 2.4); city.breath = tick
     const moving = [city.update(dt, time), hand.update(dt)].some(Boolean) || fx.busy || playing
     const turn = playing ? dt * 0.55 : dt * tick * tick * 1.5
-    if (turn) { clock.works.turn(turn); city.idle(turn); for (const n of tower.node.children) if (n.userData.part) n.rotation[(n.userData.part as Part).axis] += turn * (n.userData.part as Part).amount }
+    if (turn) { if (!settings.calm) dial.turned?.((spun += turn)); clock.works.turn(turn); city.idle(turn); for (const n of tower.node.children) if (n.userData.part) n.rotation[(n.userData.part as Part).axis] += turn * (n.userData.part as Part).amount }
     // Когда лучшие здания названы, город вокруг них темнеет ещё немного.
     const want = playing ? (podium.shown ? 1.25 : 1) : run?.phase === 'lost' ? 1.3 : probe!.mood
     mood += (want - mood) * (1 - Math.exp(-dt * 6))
