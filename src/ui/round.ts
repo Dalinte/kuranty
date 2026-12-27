@@ -34,7 +34,7 @@ export function createRound(game: Game) {
   const live = (): HTMLElement | undefined => slots[at]
 
   tip(bell, () => ({ title: 'Звон', text: 'Это множитель: монеты, которые придут после него, дороже. Каждый ход начинается с ×1.' }))
-  tip(goal, () => ({ title: 'Цель раунда', text: `Собери ${coinsText(payment)} за ${turnsText(length)}. Не соберёшь: раунд придётся переиграть.` }))
+  tip(goal, () => ({ title: 'Цель раунда', text: `Собери ${coinsText(payment)} за ${turnsText(length)}. Не соберёшь: раунд придётся переиграть.` }), undefined, now)
   tip(early, () => ({ title: 'Закончить раунд сразу', text: `Цель уже собрана. Закончи раунд сейчас, и вместо ${left} ${plural(left, 'хода', 'ходов', 'ходов')} получишь витки.` }))
   tip(crank, () => ({ title: 'Подкрутить пружину', text: `${foggy ? 'Туман скрывает прогноз. Боишься, что монет не хватит?' : 'Это последний ход, а монет не хватит.'} Каждый виток поднимет звон, с которого начнётся ход.` }))
 
@@ -44,7 +44,7 @@ export function createRound(game: Game) {
     if (done) digits(s, taken[i]!)
     tip(s, () => i === at && !done
       ? { title: 'Этот ход', text: plan?.hidden ? 'Туман скрывает прогноз.' : `${plan ? 'Принесёт' : 'Уже принёс'} ${coinsText(plan?.coins ?? earned)}.`, body: () => { const { wasted = {} } = plan ?? {}; return h('div', { class: 'facts' }, !plan?.hidden && Object.values(wasted).some(Boolean) ? ['Пропадёт', goodsRow(wasted)] : []) }, foot: 'Зажми Tab, и увидишь порядок зданий и путь товара' }
-      : done ? { title: `Ход ${i + 1}`, text: `Принёс ${coinsText(taken[i]!)}.` } : { title: `Ход ${i + 1}`, text: 'Ты поставишь ещё одно здание и заведёшь ключ.' })
+      : done ? { title: `Ход ${i + 1}`, text: `Принёс ${coinsText(taken[i]!)}.` } : { title: `Ход ${i + 1}`, text: 'Ты поставишь ещё одно здание и заведёшь ключ.' }, undefined, now)
     return s
   }
   function paint() {

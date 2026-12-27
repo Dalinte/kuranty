@@ -46,8 +46,9 @@ function put(place: Place, side?: Tip['side']) {
   const gap = 14, w = layer.offsetWidth, hgt = layer.offsetHeight, bw = place.w ?? 0, bh = place.h ?? 0
   if (side === 'field') {
     // Место между целью раунда и пружиной. Что не поместилось, уходит с конца: сама карточка важнее слов рядом с ней.
-    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize), roof = 11 * rem, floor = innerHeight - 16.4 * rem
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize), bell = document.querySelector('.bell')?.getBoundingClientRect(), roof = bell?.width && bell.left < 12 + w ? bell.bottom + 6 : 11 * rem, floor = innerHeight - 15.9 * rem
     while (layer.offsetHeight > floor - roof && layer.querySelector('.tip-term')) layer.querySelector('.tip-side')!.lastElementChild!.remove()
+    if (!layer.querySelector('.tip-term')) layer.querySelector('.tip-side')?.remove()
     const tall = layer.offsetHeight, top = Math.max(8, Math.min(floor - tall, Math.max(roof, place.y - tall / 2)))
     // Слева уже говорит часовщик: карточка ложится справа.
     const said = document.querySelector('.hint.on')?.getBoundingClientRect(), taken = said && said.left < 12 + w && said.top < top + tall && said.bottom > top
@@ -89,13 +90,13 @@ export function hideTip(by: unknown = null) {
   owner = null
 }
 
-/** Подсказка для элемента интерфейса: по наведению и по фокусу с клавиатуры. */
-export function tip(el: HTMLElement, make: () => Tip | null, delay = 140) {
+/** Подсказка для элемента интерфейса: по наведению и по фокусу с клавиатуры. around: прибор, частью которого он стоит, его подсказка тоже не закрывает. */
+export function tip(el: HTMLElement, make: () => Tip | null, delay = 140, around: HTMLElement = el) {
   const open = (wait: number) => {
     clearTimeout(timer)
     timer = window.setTimeout(() => {
-      const t = el.isConnected ? make() : null, r = el.getBoundingClientRect()
-      if (t) showTip(t, { x: r.x, y: r.y, w: r.width, h: r.height }, el)
+      const t = el.isConnected ? make() : null, r = el.getBoundingClientRect(), all = around.getBoundingClientRect()
+      if (t) showTip(t, { x: r.x, y: all.y, w: r.width, h: all.height }, el)
     }, wait)
   }
   el.addEventListener('pointerenter', () => open(delay))
