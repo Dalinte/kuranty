@@ -124,6 +124,10 @@
 .dial img{width:100%;height:100%}.dial .thumb{position:absolute;left:25%;top:12%;width:50%;height:56%;object-fit:contain;filter:drop-shadow(0 .25rem .25rem #000a)}
 .tower .plate{margin-top:.5rem}.tower b{white-space:normal;text-align:center;text-wrap:balance}
 .tower:hover:not(.on) .dial{rotate:3deg}
+/* Печать на пройденной башне: видно издалека, что здесь ты уже был. */
+.stamp{position:absolute;left:50%;top:62%;translate:-50% -50%;rotate:-12deg;padding:.15rem .8rem .3rem;font:400 max(16px,1.7rem)/1.1 var(--title);color:#fff1d6;border-radius:.5rem;background:linear-gradient(#c21f4b,#8d1233);box-shadow:0 0 0 .16rem #ffd9a0,0 .3rem .5rem #000a;white-space:nowrap}
+.tower.on .stamp{opacity:0}
+.order-note{color:#6b5530}
 .tower.on .dial{box-shadow:none}.tower.on .dial>*{filter:brightness(0);opacity:.28}.tower.on .dial .thumb{opacity:0}
 
 /* Печати стоят на полке. Поставленная оставляет пустое место, она уже на листе. */
@@ -246,13 +250,15 @@
 .book-seals{display:flex;gap:.3rem;margin:.3rem 0 0 1.6rem}.book-seals button{padding:.15rem;border-radius:50%;transition:scale .12s}.book-seals button:hover{scale:1.18}.book-seals .ic{width:2.6rem;height:2.6rem}
 .book-list h4{margin:.5rem 0 .1rem;font:400 max(16px,1.45rem)/1.1 var(--title);color:#7a4a12;border-bottom:.08rem solid #b9925077}
 .book-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:.2rem}
-.leaf{--g:4rem;display:grid;place-items:center;aspect-ratio:1;border-radius:.6rem;transition:background .12s,scale .12s}
+.leaf{--g:4rem;position:relative;display:grid;place-items:center;aspect-ratio:1;border-radius:.6rem;transition:background .12s,scale .12s}
 .leaf .ic,.leaf .thumb{width:100%;height:100%;object-fit:contain}.leaf .hub .ic{width:86%;height:86%}
 .leaf .gear{width:100%}
 .leaf:hover{background:#c6973f33;scale:1.08}
 .leaf.on{background:#c6973f55;box-shadow:inset 0 0 0 .12rem #a87b2c}
 /* Закрытое лежит размытым силуэтом: видно, что оно есть, но не видно, что это. */
-.leaf.unknown>*{filter:brightness(0) opacity(.34) blur(.13rem)}.book-pic.unknown>*{filter:brightness(0) opacity(.3) blur(.42rem)!important}
+.leaf.unknown>*{filter:brightness(0) opacity(.34) blur(.13rem)}.book-pic.unknown>:not(.book-lock){filter:brightness(0) opacity(.3) blur(.42rem)!important}
+.leaf.unknown::after{content:"";position:absolute;right:4%;bottom:2%;width:38%;height:38%;background:url(/ui/icons/lock.webp) center/contain no-repeat;opacity:.8}
+.book-pic.unknown{position:relative}.book-pic.unknown .book-lock{position:absolute;left:50%;top:50%;width:5rem;height:5rem;translate:-50% -50%;filter:drop-shadow(0 .2rem .3rem #0008)}
 .book-pic{--g:13rem;display:grid;place-items:center;height:15rem;flex:none}.book-pic>.ic,.book-pic>.thumb{width:14rem;height:14rem;object-fit:contain;filter:drop-shadow(0 .5rem .5rem #0005)}
 .book-pic .rim{animation:turn 18s linear infinite}
 .book-right p{font-size:max(15px,1.4rem)}
@@ -335,7 +341,6 @@
 .novelty-pic{display:grid;place-items:center;width:5.4rem;height:5.4rem}
 .novelty-pic>*{width:100%;height:100%;object-fit:contain}.novelty-pic .gear{--g:5.4rem}
 .novelty-card p{font-size:max(18px,1.85rem);line-height:1.2;font-weight:500;text-wrap:balance}
-.brass kbd{display:inline-block;margin-left:.35em;padding:.1em .55em .16em;font:500 .55em/1.2 'Alegreya Sans',sans-serif;vertical-align:.22em;color:#4a2f16;border-radius:.35em;background:#fff3cd66;box-shadow:inset 0 0 0 .09em #7a552099}
 .novelty-card>small{font-size:var(--s);color:#8a6a3a}
 .novelty-stage{width:100%;padding:1rem 1.2rem;filter:none}
 .stage{position:relative;height:15rem;overflow:hidden;container-type:size;border-radius:.3rem}
@@ -362,9 +367,24 @@
 .stranger h2{font-size:max(30px,3.5rem);line-height:1}
 .stranger .card-text{font-size:max(17px,1.75rem);font-weight:400;line-height:1.22;text-wrap:pretty}
 .stranger .deed{padding:.85rem 1.1rem .75rem}.stranger .deed-words{font-size:max(16px,1.6rem)}.stranger .bit small{font-size:max(15px,1.4rem)}
-.stranger .where{grid-column:1/-1;gap:2rem;padding:1rem 1.8rem;border-radius:1rem}
-.stranger .where-row>.thumb,.stranger .where-row>.ic{width:6rem;height:6rem}.stranger .where-row>.toward{width:1.8rem;height:2.1rem;margin:0 .5rem}.stranger .where-row .glyph-face{width:3.8rem;height:3.8rem;margin:0 .5rem}
-.stranger .by-near .where-row>.ic[src*="/link"]{width:3.2rem;height:3.2rem;margin:0 -.3rem}
-.stranger .self .thumb{width:7.4rem;height:7.4rem;filter:drop-shadow(0 0 .8rem #ffd873)}.stranger .aura{width:12rem;height:12rem}.stranger .by-any .self{width:11rem;height:8.4rem}
-.stranger .where p{font-size:max(19px,2.05rem);line-height:1.15;font-weight:500}.stranger .where p b{display:block;margin-bottom:.2rem;font:400 max(17px,1.7rem)/1.1 var(--title);color:var(--brass-l)}
+.stranger .where{grid-column:1/-1;justify-content:center;gap:2rem;padding:1rem 1.8rem;border-radius:1rem}
+.stranger .where-row>.thumb,.stranger .where-row>.ic{width:4.6rem;height:4.6rem}.stranger .where-row>.toward{width:1.5rem;height:1.8rem;margin:0 .3rem}.stranger .where-row .glyph-face{width:3.4rem;height:3.4rem;margin:0 .5rem}
+.stranger .by-near>.ic[src*="/link"]{width:2.6rem;height:2.6rem;margin:0 -.2rem}
+.stranger .self .thumb{width:5.6rem;height:5.6rem;filter:drop-shadow(0 0 .7rem #ffd873)}.stranger .aura{width:10rem;height:10rem}.stranger .by-any .self{width:9.4rem;height:7rem}
+.stranger .where p{font-size:max(19px,2.05rem);line-height:1.15;font-weight:500}
+/* Плохое место и хорошее: ответ виден раньше, чем прочтёшь подпись. */
+.stranger .versus{display:grid;grid-template-columns:1fr 1fr;gap:.9rem 1.2rem;padding:1.1rem 1.3rem 1.2rem}
+.versus p{grid-column:1/-1;text-align:center}
+.versus>div{position:relative;display:grid;justify-items:center;align-content:space-between;gap:.35rem;min-height:9.4rem;padding:.7rem 1rem .7rem 3.6rem;border-radius:.9rem}
+.versus>div>svg:first-child{position:absolute;left:.7rem;top:.7rem}
+.versus .where-row{min-height:5.6rem}
+.versus b{font:500 max(16px,1.65rem)/1.1 'Alegreya Sans',sans-serif}
+.versus .bad{background:#0a0f2b99;box-shadow:inset 0 0 0 .13rem #c21f4b99;color:#ffb9c6}.versus .bad .where-row{filter:saturate(.45) brightness(.8)}.versus .bad .self .thumb{filter:none}
+.versus .good{background:#ffffff14;box-shadow:inset 0 0 0 .2rem #7dc247;color:#d8f3b4}.versus .good .where-row>.thumb,.versus .good .where-row>.ic{filter:none}
 .stranger>.brass{grid-column:1/-1;justify-self:center}
+
+/* ── клавиши ── */
+.keys{width:46rem}
+.keys dl{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:.65rem 1.4rem;margin:.6rem 0 .8rem;text-align:left;font-size:max(16px,1.45rem)}
+.keys dt{display:flex;justify-content:flex-end;gap:.35rem}.keys dd{margin:0}
+.keys kbd{display:inline-block;min-width:2.6rem;padding:.2rem .8rem .3rem;text-align:center;font:400 max(16px,1.5rem)/1.2 var(--title);color:#33210f;border-radius:.5rem;background:linear-gradient(#fffaf0,#ead7ab);box-shadow:0 .2rem 0 #a87b2c,0 0 0 .1rem #a87b2c}

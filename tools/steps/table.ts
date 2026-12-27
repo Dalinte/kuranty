@@ -52,7 +52,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     await page.waitForTimeout(3000)
   }
   if (CALM) {
-    await page.evaluate('window.game.settings.calm = true')
+    await page.emulateMedia({ reducedMotion: 'reduce' })
     await walk(); await page.waitForTimeout(6000); await shot('table-calm')
     await count('«Меньше движения»:', 3000)
   }

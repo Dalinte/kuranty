@@ -70,7 +70,7 @@ export function createGame(d: Deps): GameHost {
   let given = false
 
   const view: View = {
-    run: null, rules: null, forecast: null, tool: null, hover: null, hoverRing: null, allowed: [], preview: null,
+    run: null, rules: null, forecast: null, tool: null, hover: null, hoverRing: null, allowed: [], good: [], preview: null,
     eyed: null, playing: false, chain: false, canUndo: false, canPayEarly: false, choice: null, lesson: null, failed: null, fresh: new Set(), next: 'kitchen', profile: profiles.adopt(slots.profile.load() ?? profiles.fresh()),
   }
   view.next = profiles.nextTower(view.profile)
@@ -122,7 +122,7 @@ export function createGame(d: Deps): GameHost {
   function retry() {
     tries = new Map()
     const run = view.run, tool = view.tool
-    view.allowed = []
+    view.allowed = view.good = []
     if (run && tool && tool.type !== 'ring') {
       const ok: Cell[] = []
       for (const at of cells(run)) {
@@ -131,8 +131,14 @@ export function createGame(d: Deps): GameHost {
         if (p.ok) ok.push(at)
       }
       view.allowed = ok
+      if (tool.type === 'build' && view.fresh.has(tool.id) && !run.setup.script) view.good = places(ok)
     }
     look()
+  }
+  /** Где незнакомому зданию лучше всего. Почти везде одинаково: светить нечего. В уроке место ищет сам игрок. */
+  function places(ok: readonly Cell[]): Cell[] {
+    const worth = ok.map((at) => { const p = tries.get(key(at)); return p?.ok ? p.diff : 0 }), top = Math.max(...worth, 0), good = ok.filter((_, i) => worth[i]! > 0 && worth[i]! >= top * 0.8)
+    return good.length * 3 <= ok.length ? good : []
   }
   function look() {
     if (view.tool?.type === 'ring') return

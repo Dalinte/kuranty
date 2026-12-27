@@ -116,7 +116,7 @@ function fly(thing: Element, from: Place, to: Place, time: number): Promise<unkn
   return el.animate([{ transform: 'none' }, { transform: `scale(${end < 0.5 ? 1.06 : 1.35})`, offset: 0.22 }, { transform: `translate(${dx * 0.5}px,${dy * 0.5 - innerHeight * 0.08}px) scale(${end < 0.5 ? 0.7 : 1.2})`, offset: 0.6 }, { transform: `translate(${dx}px,${dy}px) scale(${end})`, opacity: 1, offset: 0.96 }, { transform: `translate(${dx}px,${dy}px) scale(${end * 0.9})`, opacity: 0 }], { duration: time, easing: 'cubic-bezier(.4,0,.5,1)' })
     .finished.catch(() => {}).finally(() => el.remove())
 }
-const understood = (close: () => void) => h('button', { class: 'brass big', 'data-sound': 'reward', onclick: close }, h('span', null, 'Понятно ', h('kbd', null, 'Пробел')))
+const understood = (close: () => void) => h('button', { class: 'brass big', 'data-sound': 'reward', onclick: close }, h('span', null, 'Понятно'))
 /** Щелчок, которым игрок торопил прошлый экран, не должен закрыть этот непрочитанным. */
 const HEED = 450
 

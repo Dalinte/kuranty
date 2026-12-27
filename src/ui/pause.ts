@@ -4,7 +4,7 @@ import { paceName, set, settings, type Settings } from '../app/settings.ts'
 import { advice } from '../content/advice.ts'
 import { openings } from '../content/guide.ts'
 import { wheels } from '../content/heart.ts'
-import { canBuy } from '../core/profile.ts'
+import { canBuy, unlocked } from '../core/profile.ts'
 import type { RunState, System } from '../core/types.ts'
 import { h, num, plural } from './dom.ts'
 import { brass, buildingDef, chimeText, hourDef, icon, pace, thumb, towerDef } from './kit.ts'
@@ -18,9 +18,22 @@ function slider(name: 'music' | 'sfx', label: string, pic: string) {
   return h('label', { class: 'rail' }, icon(pic), h('span', null, label), input)
 }
 /** Латунный тумблер. */
-function toggle(name: 'calm' | 'hints' | 'labels', label: string, note: string) {
+function toggle(name: 'hints' | 'labels', label: string, note: string) {
   const b = h('button', { class: 'switch', role: 'switch', 'aria-checked': String(settings[name]), 'data-sound': 'page', onclick: () => { set({ [name]: !settings[name] } as Partial<Settings>); b.setAttribute('aria-checked', String(settings[name])) } }, h('i'), h('span', null, h('b', null, label), h('small', null, note)))
   return b
+}
+
+/** Клавиши живут только здесь: на кнопках их подписи мешали. Какого прибора в игре ещё нет, о том список молчит. */
+function openKeys({ view: { profile, run } }: Game, screens: Screens) {
+  const has = (s: System) => profile.systems.includes(s) || !!run?.setup.open.systems.includes(s), pocket = unlocked(profile).open.features.includes('pocket')
+  const list: (false | [readonly string[], string])[] = [
+    [['Пробел'], 'Завести ключ, а на показе пропустить его'], [['1', '2', '3'], 'Взять часы с подноса'], pocket && [['0'], 'Взять часы из кармана'],
+    has('coils') && [['R'], 'Обновить часы'], has('coils') && [['X'], 'Снести здание'], has('coils') && [['V'], 'Позвать мастера'], [['Z'], 'Отменить действие'],
+    [['F'], 'Сменить скорость показа'], [['Tab'], 'Показать порядок зданий и путь товара'], [['H'], 'Открыть справочник'], [['Esc'], 'Положить часы обратно или открыть паузу'],
+  ]
+  const node: HTMLElement = h('div', { class: 'ask' }, h('div', { class: 'framed ask-box keys' }, h('h2', null, 'Клавиши'),
+    h('dl', null, list.map((x) => x && [h('dt', null, x[0].map((k) => h('kbd', null, k))), h('dd', null, x[1])])), brass('Понятно', () => screens.close(node), '', 'close')))
+  screens.show(node)
 }
 
 export function openPause(game: Game, screens: Screens, o: { book(): void; fresh(): void; confirm(title: string, text: string, yes: () => void): void }) {
@@ -31,10 +44,11 @@ export function openPause(game: Game, screens: Screens, o: { book(): void; fresh
   const node: HTMLElement = h('div', { class: 'pause' }, h('h2', { class: 'logo-plate' }, run ? 'Пауза' : 'Настройки'), h('div', { class: 'velvet pause-box' },
     slider('music', 'Музыка', 'chime'), slider('sfx', 'Звуки', 'kind-bell'),
     h('div', { class: 'rail' }, icon('tool-speed'), h('span', null, 'Скорость показа'), speed),
-    toggle('labels', 'Числа над зданиями', 'Над каждым домом видно, что он даст в этот ход.'), toggle('calm', 'Меньше движения', 'Предметы появляются на месте и не летают.'), toggle('hints', 'Подсказки новичку', 'Часовщик объясняет новое, когда оно появляется.'),
+    toggle('labels', 'Числа над зданиями', 'Над каждым зданием видно, что оно даст в этот ход.'), toggle('hints', 'Подсказки новичку', 'Часовщик объясняет новое, когда оно появляется.'),
     h('div', { class: 'pause-row' },
       // Урок не проигрывают, из него просто выходят. Справочник в нём ещё пуст.
       run && !run.setup.script && brass('Справочник', o.book, '', 'open'),
+      brass('Клавиши', () => openKeys(game, screens), '', 'open'),
       // Решённый забег отсюда не бросить: рубины за него приходят в конце показа.
       going && brass('Выйти в меню', () => quit(game.leave), '', 'close'),
       going && !run.setup.script && brass('Закончить забег', () => o.confirm('Закончить забег?', `Начатый раунд пропадёт.${run.setup.open.systems.includes('heart') ? ' Рубины за пройденные раунды останутся у тебя.' : ''}`, () => quit(game.surrender))),
@@ -51,8 +65,8 @@ export function openResult(game: Game, screens: Screens, run: RunState, o: { rub
   /** Уровень, который открыла эта победа. */
   const next = won && game.view.next !== run.setup.tower && game.view.profile.wins[game.view.next] === undefined ? game.view.next : null
   const { profile } = game.view, heart = profile.systems.includes('heart'), opening = (id: System) => openings.find((x) => x.system === id)!
-  /** На столе ждёт новое: первая покупка за рубины или только что открытое место. Тогда победа ведёт к столу, иначе игрок уйдёт в новый забег с полным кошельком. */
-  const table = fresh.some((id) => opening(id).when === 'menu') || (heart && profile.wheels.length < 2 && wheels.some((w) => canBuy(profile, w.id) === 'yes'))
+  /** На столе есть что делать: открылось новое место или рубинов хватает на колесо. Тогда забег ведёт к столу, а не сразу в следующий. */
+  const table = fresh.some((id) => opening(id).when === 'menu') || (heart && wheels.some((w) => canBuy(profile, w.id) === 'yes'))
   const fact = (pic: Node, label: string, value: string) => h('div', { class: 'fact' }, pic, h('span', null, label), h('b', null, value))
   // Выход из забега сам открывает стол часовщика.
   const leave = (then?: () => void) => () => { screens.close(node); game.leave(); then?.() }

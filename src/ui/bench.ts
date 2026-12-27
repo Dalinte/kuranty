@@ -94,9 +94,9 @@ export function openBench(game: Game, screens: Screens, start: (setup: Parameter
 
     // На верстаке лежит только то, что уже открыто: о закрытом рано говорить.
     rail.replaceChildren(...content.towers.filter((x) => have.towers.includes(x.id)).map((x) => {
-      const on = pick.tower === x.id, dial = h('span', { class: 'dial' }, shot(`dial-${x.id}`), thumb(`tower-${x.id}`))
+      const on = pick.tower === x.id, dial = h('span', { class: 'dial' }, shot(`dial-${x.id}`), thumb(`tower-${x.id}`), p.wins[x.id] !== undefined && h('span', { class: 'stamp' }, 'Пройдено'))
       const b = h('button', { class: `pick tower ${on ? 'on' : ''}`, 'data-id': x.id, 'data-sound': on ? null : 'place', onclick: () => { if (!on) choose(x.id, () => { pick.tower = x.id; pick.layout = 0 }, dial, () => clock) } }, shot('hook', 'hook'), dial,
-        h('span', { class: 'plate' }, h('b', null, x.name), h('small', null, p.wins[x.id] !== undefined ? 'Пройдено' : `${x.payments.length} ${plural(x.payments.length, 'раунд', 'раунда', 'раундов')}`)))
+        h('span', { class: 'plate' }, h('b', null, x.name), h('small', null, `${x.payments.length} ${plural(x.payments.length, 'раунд', 'раунда', 'раундов')}`)))
       about(b, () => (on ? null : { title: x.name, text: x.text, foot: `${x.sectors} ${plural(x.sectors, 'сектор', 'сектора', 'секторов')}, ${x.rings} кольца` }))
       return b
     }))
@@ -140,6 +140,8 @@ export function openBench(game: Game, screens: Screens, start: (setup: Parameter
       // Пока стрелка одна, рассказывать о ней незачем.
       ...(have.hands.length > 1 ? [line(`${handDef(pick.hand).name} стрелка.`, handDef(pick.hand).text)] : []),
       ...pick.guilds.map((id) => h('div', { class: 'sealed' }, h('span', { class: 'wax', 'data-seal': id }, icon(`guild-${id}`)), line(`${guildDef(id).name}.`, guildDef(id).text))),
+      // Гильдий ровно две: полки с печатями нет, и игрок искал бы, где их поменять.
+      ...(have.guilds.length > 2 ? [] : [h('p', { class: 'order-note' }, 'Других гильдий у тебя пока нет.')]),
       ...(full ? [] : [h('div', { class: 'sealed' }, h('span', { class: 'wax blank' }), h('p', null, pick.guilds.length ? 'Поставь вторую печать.' : 'Поставь две печати.'))]),
       ...(pick.step ? [line(`Ступень ${pick.step}.`, `${content.steps[pick.step - 1]!.text}${pick.step > 1 ? ' Прошлые правила тоже действуют.' : ''}`)] : top ? [h('p', null, 'Зажги рубин на часах: забег станет сложнее, а победа принесёт больше рубинов.')] : []),
       h('div', { class: 'order-foot' }, h('button', { class: 'link', 'data-sound': 'close', onclick: () => screens.close(node) }, 'Вернуться к столу'), go))

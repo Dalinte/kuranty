@@ -280,6 +280,10 @@ export interface Where {
   by: 'way' | 'near' | 'across' | 'day' | 'night' | 'any'
   /** Та же мысль картинками, слева направо, до четырёх: ['field', 'self', 'bakery']. self это само здание, вид рисуется своим значком, empty это пустой участок. */
   row: readonly (BuildingId | Kind | 'self' | 'empty')[]
+  /** Плохое и хорошее место двумя противоположными подписями, до трёх слов: «До пекарни» и «После пекарни». Нет у тех, кому место не важно. */
+  vs?: readonly [bad: string, good: string]
+  /** Плохое место картинками, если его не получить перестановкой хорошего: её делает src/ui/card.ts. */
+  bad?: readonly (BuildingId | Kind | 'self' | 'empty')[]
 }
 
 /**

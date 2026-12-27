@@ -57,7 +57,7 @@ export function demoGame(kind: string, choice: string | null): Game {
   let n = 0
   run.rings[0]!.forEach((_, s) => run.rings.forEach((ring) => { const b = ring[s]; if (b) { n++; (forecast.steps as { uid: number; by: 'hand'; coins: number; chime: number }[]).push({ uid: b.uid, by: 'hand', coins: (n * 7) % 40, chime: 0 }) } }))
   const view: View = {
-    run, rules: { ...base, gearSlots: kind === 'early' ? 3 : 5 }, forecast, tool: null, hover: null, eyed: null, hoverRing: null, allowed: [], preview: null,
+    run, rules: { ...base, gearSlots: kind === 'early' ? 3 : 5 }, forecast, tool: null, hover: null, eyed: null, hoverRing: null, allowed: [], good: [], preview: null,
     playing: false, chain: false, canUndo: true, canPayEarly: kind !== 'early', choice: choice ? demoChoices[choice] ?? null : null, lesson: null, failed: null, fresh: new Set(), next: 'townhall', profile,
   }
   const listeners = new Set<(v: View, c: Change) => void>()

@@ -15,7 +15,7 @@ import { skin, type Models } from './models.ts'
 
 /** Раунд урока, который учит уровням: до него об улучшении молчим. */
 const LEVELS = school.findIndex((r) => r.goal.kind === 'level') + 1
-const GOLD = '#ffcf70', BAD = '#ff4d6d', PALE = '#fff0c4'
+const GOLD = '#ffcf70', BAD = '#ff4d6d', PALE = '#fff0c4', GOOD = '#8dffa6'
 
 export class Probe {
   private readonly l: Layout
@@ -102,7 +102,9 @@ export class Probe {
     if (!tool || tool.type === 'ring') { if (hover && !tool && city.at(hover)) city.mark(hover, PALE, 0.3); loud(); return }
     const color = tool.type === 'demolish' ? BAD : GOLD
     if (tool.type === 'sign') { if (hover) for (let ring = 0; ring < l.rings; ring++) city.mark({ ring, sector: hover.sector }, GOLD, 0.6) }
-    else for (const c of view.allowed) city.mark(c, color, (only !== null ? 0.55 : tool.type === 'demolish' ? 0.22 : 0.3) * (this.calls.length ? 0.7 : 1))
+    // Улучшение в руке: горит только его здание, пустые участки молчат, иначе его примут за новое. Поставить второе такое же по-прежнему можно.
+    else if (!this.calls.length) for (const c of view.allowed) city.mark(c, color, only !== null ? 0.55 : tool.type === 'demolish' ? 0.22 : 0.3)
+    for (const c of view.good) city.mark(c, GOOD, 0.95)
     loud()
     if (!hover || tool.type === 'sign') return
     city.mark(hover, p?.ok ? (tool.type === 'demolish' ? BAD : '#ffe9b0') : BAD, p?.ok ? 0.5 : 0.8)
@@ -137,6 +139,8 @@ export class Probe {
     else if (f) this.chain.draw(f, this.shown, this.time, v.hover)
     this.labels.draw()
     this.drawCalls(v)
+    // Лучшие места для незнакомого здания. Под мышью место уже показывает себя само.
+    for (const c of v.good) if (c.ring !== v.hover?.ring || c.sector !== v.hover.sector) this.fx.ring(this.city.point(c), 0.4 * fitOf(this.l, c.ring), { color: GOOD, alpha: 0.95 * Math.min(1, this.age * 7), band: 0.14, fill: 0.2 })
     if (this.shown && f) this.chain.numbers(f, this.shown)
   }
 

@@ -7,7 +7,7 @@ export const bakers: readonly BuildingDef[] = [
   { id: 'field', name: 'Поле', guild: 'bakers', kind: 'garden', rarity: 'copper', note: 0,
     text: 'Кладёт в [[корзина|корзину]] {0.amount.base:grain}.',
     growth: 'Кладёт ещё {0.amount.per} за каждые {0.amount.step} единицы [[рост|роста]].',
-    where: { text: 'Ставь в начале круга, раньше мельницы.', by: 'way', row: ['self', 'mill', 'market'] },
+    where: { text: 'Ставь в начале круга, раньше мельницы.', by: 'way', row: ['self', 'mill', 'market'], vs: ['После мельницы', 'До мельницы'] },
     master: 'Когда срабатывает [[сосед|соседний]] сад, кладёт ещё {1.amount:grain}.',
     effects: [
       { when: 'activate', do: { type: 'put', good: 'grain', amount: { base: [3, 6, 9], per: 1, step: 3, count: { of: 'growth', in: { area: 'self' } } } } },
@@ -15,7 +15,7 @@ export const bakers: readonly BuildingDef[] = [
     ] },
   { id: 'mill', name: 'Мельница', guild: 'bakers', kind: 'workshop', rarity: 'copper', note: 2,
     text: 'Мелет зерно в муку.',
-    where: { text: 'Ставь после полей и перед пекарней.', by: 'way', row: ['field', 'self', 'bakery'] },
+    where: { text: 'Ставь после полей и перед пекарней.', by: 'way', row: ['field', 'self', 'bakery'], vs: ['До поля', 'После поля'] },
     master: '[[запуск|Запускает]] следующий цех.',
     effects: [
       { when: 'activate', do: { type: 'convert', goods: 'grain', into: 'flour', amount: [6, 12, 18] } },
@@ -23,7 +23,7 @@ export const bakers: readonly BuildingDef[] = [
     ] },
   { id: 'bakery', name: 'Пекарня', guild: 'bakers', kind: 'workshop', rarity: 'copper', note: 4,
     text: 'Печёт из муки хлеб и сама приносит {0.amount:coin}.',
-    where: { text: 'Ставь после мельницы и перед рынком.', by: 'way', row: ['mill', 'self', 'market'] },
+    where: { text: 'Ставь после мельницы и перед рынком.', by: 'way', row: ['mill', 'self', 'market'], vs: ['До мельницы', 'После мельницы'] },
     master: 'Добавляет {2.amount.per:chime} за каждый испечённый хлеб.',
     effects: [
       { when: 'activate', do: { type: 'coins', amount: [2, 4, 6] } },
@@ -33,7 +33,7 @@ export const bakers: readonly BuildingDef[] = [
   // Между полями и мельницей: чем больше полей уже сработало, тем больше он добавит.
   { id: 'barn', name: 'Амбар', guild: 'bakers', kind: 'house', rarity: 'copper', note: 1,
     text: 'Кладёт {0.amount.base:grain} и ещё столько, сколько зерна уже едет в [[корзина|корзине]].',
-    where: { text: 'Ставь после полей и перед мельницей.', by: 'way', row: ['field', 'self', 'mill'] },
+    where: { text: 'Ставь после полей и перед мельницей.', by: 'way', row: ['field', 'self', 'mill'], vs: ['До поля', 'После поля'] },
     master: 'Сохраняет непроданное зерно на следующий ход.',
     effects: [
       { when: 'activate', do: { type: 'put', good: 'grain', amount: { base: [2, 4, 6], per: 1, count: { of: 'goods', goods: 'grain' }, max: [6, 12, 18] } } },
@@ -42,7 +42,7 @@ export const bakers: readonly BuildingDef[] = [
   // Рынок пекарей: с хлебом заменяет три рынка, без хлеба торгует как обычный.
   { id: 'bakeshop', name: 'Булочная', guild: 'bakers', kind: 'shop', rarity: 'copper', note: 6,
     text: 'Продаёт весь хлеб и все пироги на {0.extra:coin} дороже, потом остальной товар.',
-    where: { text: 'Ставь после рынка: продаст хлеб, который остался.', by: 'way', row: ['bakery', 'market', 'self'] },
+    where: { text: 'Ставь после рынка: продаст хлеб, который остался.', by: 'way', row: ['bakery', 'market', 'self'], vs: ['До рынка', 'После рынка'], bad: ['bakery', 'self', 'market'] },
     master: 'Добавляет {2.amount.per:chime} за каждую проданную штуку.',
     effects: [
       { when: 'activate', do: { type: 'sell', goods: ['bread', 'pie'], extra: [1, 2, 3] } },
@@ -60,7 +60,7 @@ export const bakers: readonly BuildingDef[] = [
     ] },
   { id: 'confectionery', name: 'Кондитерская', guild: 'bakers', kind: 'workshop', rarity: 'silver', note: 7,
     text: 'Печёт из хлеба пироги и сама приносит {0.amount:coin}.',
-    where: { text: 'Ставь после пекарни и перед рынком.', by: 'way', row: ['bakery', 'self', 'market'] },
+    where: { text: 'Ставь после пекарни и перед рынком.', by: 'way', row: ['bakery', 'self', 'market'], vs: ['До пекарни', 'После пекарни'] },
     master: 'Печёт пироги и из яблок, до {2.amount} за раз.',
     effects: [
       { when: 'activate', do: { type: 'coins', amount: [3, 6, 9] } },
@@ -70,7 +70,7 @@ export const bakers: readonly BuildingDef[] = [
   // Свой звон пекарей: два съеденных хлеба удваивают всё, что продадут дальше.
   { id: 'canteen', name: 'Столовая', guild: 'bakers', kind: 'house', rarity: 'silver', note: 5,
     text: 'Добавляет {0.amount:chime} и съедает хлеб. Каждый съеденный добавляет ещё {1.amount.per}.',
-    where: { text: 'Ставь после пекарни и перед рынком.', by: 'way', row: ['bakery', 'self', 'market'] },
+    where: { text: 'Ставь после пекарни и перед рынком.', by: 'way', row: ['bakery', 'self', 'market'], vs: ['До пекарни', 'После пекарни'] },
     master: '[[запуск|Запускает]] [[сосед|соседние]] дома.',
     effects: [
       { when: 'activate', do: { type: 'chime', amount: [0.3, 0.6, 0.9] } },
@@ -80,7 +80,7 @@ export const bakers: readonly BuildingDef[] = [
   // Стоит между мельницей и пекарней после полей: обе работают вдвое больше.
   { id: 'apprentice', name: 'Подмастерье', guild: 'bakers', kind: 'house', rarity: 'silver', note: 8,
     text: 'Приносит {0.amount:coin} и [[запуск|запускает]] [[сосед|соседние]] цеха.',
-    where: { text: 'Ставь между мельницей и пекарней.', by: 'near', row: ['mill', 'self', 'bakery'] },
+    where: { text: 'Ставь между мельницей и пекарней.', by: 'near', row: ['mill', 'self', 'bakery'], vs: ['Вдали от цехов', 'Рядом с цехами'] },
     master: 'Запускает и соседние лавки.',
     effects: [
       { when: 'activate', do: { type: 'coins', amount: [2, 4, 6] } },
@@ -90,7 +90,7 @@ export const bakers: readonly BuildingDef[] = [
   // Вся цепочка в одном здании. С возвратами стрелки зерно доходит до пирога за три прохода.
   { id: 'oven', name: 'Большая печь', guild: 'bakers', kind: 'workshop', rarity: 'gold', note: 4,
     text: 'Делает товар на ступень дороже: зерно в муку, муку в хлеб, хлеб в пирог.',
-    where: { text: 'Ставь после полей и перед рынком.', by: 'way', row: ['field', 'self', 'market'] },
+    where: { text: 'Ставь после полей и перед рынком.', by: 'way', row: ['field', 'self', 'market'], vs: ['До поля', 'После поля'] },
     master: 'Раз за ход [[запуск|запускает]] сама себя.',
     effects: [
       { when: 'activate', do: { type: 'convert', goods: ['grain', 'flour', 'bread'], into: 'next', amount: [6, 12, 18] } },

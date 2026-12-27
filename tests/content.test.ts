@@ -130,6 +130,10 @@ test('куда ставить: коротко, с глаголом, и карт�
     assert.match(where.text, /^Ставь /, id)
     assert.ok(where.text.split(' ').length <= 8, `${id}: ${where.text}`)
     assert.ok(where.row.length <= 4 && where.row.filter((x) => x === 'self').length === 1, id)
-    for (const x of where.row) assert.ok(x === 'self' || x === 'empty' || kinds.has(x) || known.buildings.includes(x), `${id}: ${x}`)
+    for (const x of [...where.row, ...(where.bad ?? [])]) assert.ok(x === 'self' || x === 'empty' || kinds.has(x) || known.buildings.includes(x), `${id}: ${x}`)
+    // Плохое и хорошее место сравнивают все, кому место важно. Подписи короткие и разные.
+    assert.equal(!where.vs, where.by === 'any', id)
+    if (where.vs) assert.ok(where.vs[0] !== where.vs[1] && where.vs.every((x) => x.split(' ').length <= 3), `${id}: ${where.vs.join(' / ')}`)
+    if (where.bad) assert.ok(where.bad.filter((x) => x === 'self').length === 1 && where.bad.join() !== where.row.join(), id)
   }
 })

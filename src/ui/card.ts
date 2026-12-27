@@ -3,11 +3,11 @@
 import type { View } from '../app/contract.ts'
 import { glyphs } from '../content/glyphs.ts'
 import { buildings, goods } from '../content/index.ts'
-import type { Building, BuildingId, Forecast, Glyph, GlyphRow, GoodId, Level, RunState, SignId, System } from '../core/types.ts'
+import type { Building, BuildingId, Forecast, Glyph, GlyphRow, GoodId, Level, RunState, SignId, System, Where } from '../core/types.ts'
 import { h, num } from './dom.ts'
 import { aura, face, half, PICTURE, SIGNS } from './glyph.ts'
 import { buildingText, growthText, masterText, signText } from './info.ts'
-import { buildingDef, goodDef, guildDef, icon, kindName, metalName, signDef, thumb, toward } from './kit.ts'
+import { buildingDef, goodDef, guildDef, icon, kindName, metalName, signDef, thumb, toward, verdict } from './kit.ts'
 import { plain, rich, type Tip } from './tip.ts'
 
 type Prices = Partial<Record<GoodId, number>>
@@ -134,12 +134,26 @@ export function phrase(id: BuildingId, level: Level, k: Known, found?: Set<strin
 
 // ── куда ставить ──
 const JOINT = { way: toward, near: () => icon('link'), across: () => face(-90, 90), day: () => null, night: () => null, any: () => null } as const
-/** Место в городе: само здание светится, рядом те, с кем ему стоять. Кто помогает всему городу, от того расходятся круги. named: строка с заголовком. */
-export function whereTo(id: BuildingId, named = false) {
+/** Плохое место: тот же ряд, но здание стоит не там. gap: до соседа далеко. */
+function wrong({ by, row, bad }: Where): readonly string[] {
+  const others = row.filter((x) => x !== 'self')
+  if (bad) return bad
+  if (by === 'near') return row.includes('empty') ? ['house', 'self', 'house'] : [others[0]!, 'gap', 'self']
+  return by !== 'way' ? row : row[0] === 'self' ? [...others, 'self'] : ['self', ...others]
+}
+/**
+ * Место в городе: само здание светится, рядом те, с кем ему стоять. Кто помогает всему городу, от того расходятся круги.
+ * versus: два места рядом, плохое с крестом и хорошее с галочкой. Так место показывает карточка нового здания.
+ */
+export function whereTo(id: BuildingId, versus = false) {
   const w = buildingDef(id).where
   if (!w) return null
-  const one = (x: string) => x === 'self' ? h('span', { class: 'self' }, w.by === 'any' && aura(), thumb(id)) : x === 'empty' ? icon('empty') : buildings.some((b) => b.id === x) ? thumb(x) : icon(`kind-${x}`)
-  return h('div', { class: `where by-${w.by}` }, h('span', { class: 'where-row' }, (w.by === 'day' || w.by === 'night') && half(w.by), w.row.flatMap((x, i) => [i > 0 && JOINT[w.by](), one(x)])), h('p', null, named && h('b', null, 'Куда ставить'), w.text))
+  const one = (x: string) => x === 'self' ? h('span', { class: 'self' }, w.by === 'any' && aura(), thumb(id)) : x === 'gap' ? h('i', { class: 'gap' }) : x === 'empty' ? icon('empty') : buildings.some((b) => b.id === x) ? thumb(x) : icon(`kind-${x}`)
+  const line = (row: readonly string[], by: Where['by']) => h('span', { class: `where-row by-${by}` }, (by === 'day' || by === 'night') && half(by), row.flatMap((x, i) => [i > 0 && x !== 'gap' && row[i - 1] !== 'gap' && JOINT[by](), one(x)]))
+  if (!versus || !w.vs) return h('div', { class: 'where' }, line(w.row, w.by), h('p', null, w.text))
+  // Напротив и половина циферблата: плохое место это соседний участок и другая половина.
+  const other = w.by === 'day' ? 'night' : w.by === 'night' ? 'day' : w.by === 'across' && !w.bad ? 'near' : w.by
+  return h('div', { class: 'where versus' }, h('p', null, w.text), [false, true].map((ok) => h('div', { class: ok ? 'good' : 'bad' }, verdict(ok), line(ok ? w.row : wrong(w), ok ? w.by : other), h('b', null, w.vs![Number(ok)]))))
 }
 
 // ── улучшение ──

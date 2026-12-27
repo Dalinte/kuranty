@@ -1,6 +1,6 @@
 // Показ на обычной скорости по кадрам: первый ход урока, ход с мельницей, пекарня.
 //   WHO=scene TURNS=1,2 npm run shot -- --size 1366x768 --query "?play" --steps tools/steps/story.ts
-// EVERY=0.4 шаг между кадрами в секундах игрока, SPEED=2 быстрая скорость, CALM=1 «Меньше движения», REST=1 подождать, пока уйдут медали, STILL=1 только стройка, без показа.
+// EVERY=0.4 шаг между кадрами в секундах игрока, SPEED=2 быстрая скорость, CALM=1 как у игрока, чья система просит меньше движения, REST=1 подождать, пока уйдут медали, STILL=1 только стройка, без показа.
 import type { Page } from 'playwright-core'
 
 type Put = [offer: number, ring: number, sector: number]
@@ -24,8 +24,9 @@ export async function film(page: Page, shot: (name: string) => Promise<void>, na
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const errors: string[] = [], run = <T>(code: string) => page.evaluate(code) as Promise<T>, wait = (ms: number) => page.waitForTimeout(ms)
   page.on('pageerror', (e) => errors.push(e.message))
+  if (CALM) await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.waitForFunction('window.game', undefined, { timeout: 30000 })
-  await run(`(() => { localStorage.clear(); localStorage.setItem('kuranty.settings', JSON.stringify({ speed: ${SPEED}, calm: ${!!CALM} })) })()`); await page.reload()
+  await run(`(() => { localStorage.clear(); localStorage.setItem('kuranty.settings', JSON.stringify({ speed: ${SPEED}, labels: true })) })()`); await page.reload()
   await page.waitForFunction('window.game && window.game.game.view.run', undefined, { timeout: 30000 }); await wait(1500)
   for (const [i, [offer, ring, sector]] of TURNS.slice(0, Math.max(...want)).entries()) {
     const n = i + 1, name = `story${TAG}-${String(n).padStart(2, '0')}`, seen = want.includes(n)

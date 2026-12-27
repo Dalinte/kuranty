@@ -15,17 +15,27 @@ export const kindName = { garden: 'Сад', workshop: 'Цех', shop: 'Лавк�
 export const metalName: Record<Rarity, string> = { copper: 'Медь', silver: 'Серебро', gold: 'Золото' }
 
 export const picture = (path: string) => `${import.meta.env.BASE_URL}ui/${path}.webp`
+/** Пустоты вместо картинки не бывает: пока она едет, на её месте стоит силуэт. */
+function soon<T extends HTMLImageElement>(el: T, cls = 'late'): T {
+  if (el.complete) return el
+  el.classList.add(cls)
+  const here = () => el.classList.remove(cls)
+  el.addEventListener('load', here, { once: true }); el.addEventListener('error', here, { once: true })
+  return el
+}
 export const image = (name: string, cls: string) => h('img', { class: cls, src: picture(name), alt: '', draggable: 'false' })
 /** «Поэтому»: слева то, что было, справа то, что вышло. */
 export const toward = () => svg('svg', { viewBox: '0 0 24 28', class: 'toward', 'aria-hidden': 'true' }, svg('path', { d: 'M3 3L21 14L3 25L7 14Z' }))
+/** Крест и галочка: плохо и хорошо. Во всех сравнениях одни и те же. */
+export const verdict = (ok: boolean) => svg('svg', { viewBox: '0 0 32 32', class: `verdict-${ok ? 'good' : 'bad'}`, 'aria-hidden': 'true' }, svg('circle', { cx: 16, cy: 16, r: 14.5 }), svg('path', { d: ok ? 'M9 16.8L14 21.8L23.5 10.8' : 'M11 11L21 21M21 11L11 21' }))
 /** Скорость показа: одна стрелка обычная, две быстрая. */
 export const pace = (n: 1 | 2) => svg('svg', { viewBox: n === 1 ? '0 0 20 24' : '0 0 34 24', class: 'pace', 'aria-hidden': 'true' }, ...Array.from({ length: n }, (_, i) => svg('path', { d: `M${3 + i * 14} 3L${17 + i * 14} 12L${3 + i * 14} 21Z` })))
-export const icon = (name: string, cls = '') => h('img', { class: `ic ${cls}`, src: picture(`icons/${name}`), alt: '', draggable: 'false' })
+export const icon = (name: string, cls = '') => soon(h('img', { class: `ic ${cls}`, src: picture(`icons/${name}`), alt: '', draggable: 'false' }))
 /** Снимок модели. Пока его нет, вместо здания лежит значок вида, вместо башни и стрелки пустой медальон. */
 export function thumb(id: string, cls = '') {
   const el = h('img', { class: `thumb ${cls}`, src: picture(`thumbs/${id}`), alt: '', draggable: 'false' })
   el.addEventListener('error', () => { const def = content.buildings.find((b) => b.id === id); el.src = picture(`icons/${def ? 'kind-' + def.kind : 'medallion'}`); el.classList.add('stub') }, { once: true })
-  return el
+  return soon(el, 'late-home')
 }
 
 export const chimeText = (n: number) => '×' + n.toLocaleString('ru-RU', { maximumFractionDigits: n < 100 ? 2 : 0 })

@@ -38,3 +38,7 @@ p{margin:0}
 .spot{position:fixed;z-index:70;border-radius:.9rem;pointer-events:none;opacity:0;transition:opacity .2s;box-shadow:0 0 0 .2rem var(--spot,#ffd76a),0 0 1.6rem var(--spot,#ffd76a)}
 .spot.on{opacity:1}
 .screen{position:fixed;inset:0;z-index:50;opacity:0;transition:opacity .24s}.screen.on{opacity:1}
+
+/* Картинка ещё едет: вместо пустоты силуэт. У здания это дом, у значка кружок. */
+.late{background:radial-gradient(closest-side,#8a93c455 78%,#8a93c400 82%)}
+.late-home{background:#8a93c466;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2L22 11H19V22H5V11H2Z'/%3E%3C/svg%3E") center/76% no-repeat}

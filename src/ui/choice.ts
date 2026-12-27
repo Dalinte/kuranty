@@ -8,7 +8,8 @@ import { brass, gearDef, gearEl, hourDef, icon, metalName, rewardDef, signDef, t
 import type { Screens } from './screens.ts'
 import { rich, tip } from './tip.ts'
 
-const TITLE = { gear: 'Башня дарит шестерню', blueprint: 'Башня дарит здание', sign: 'Башня дарит знак', master: 'Башня прислала мастера', fork: 'Каким будет следующий раунд?' } as const
+/** Сколько можно взять, сказано прямо в названии. */
+const TITLE = { gear: 'Подарок: выбери одну шестерню', blueprint: 'Подарок: выбери одно здание', sign: 'Подарок: выбери один знак', master: 'Башня прислала мастера', fork: 'Каким будет следующий раунд?' } as const
 const HELD = { blueprint: 'Щёлкни участок, на котором встанет здание', sign: 'Щёлкни сектор, на который ляжет знак', master: 'Щёлкни здание, которому мастер поднимет уровень' } as const
 
 export function createChoice(game: Game, screens: Screens, hud: HTMLElement) {

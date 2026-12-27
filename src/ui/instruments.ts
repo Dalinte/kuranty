@@ -62,20 +62,20 @@ export function createSpring() {
   }
 }
 
-interface Tool { name: string; icon: string; title: string; text: string; key: string; act(): void }
+interface Tool { name: string; icon: string; title: string; text: string; act(): void }
 export function createTools(game: Game, spend: Spend) {
   function tool(t: Tool) {
     const price = h('span', { class: 'tool-cost' }), el = h('button', { class: `tool ${t.name}`, onclick: () => t.act() }, icon(t.icon), price)
     let coils = 0, why = ''
-    tip(el, () => ({ title: t.title, text: why || t.text, foot: `Клавиша ${t.key}` }))
+    tip(el, () => ({ title: t.title, text: why || t.text }))
     costs(el, spend, () => (el.getAttribute('aria-disabled') === 'true' ? 0 : coils))
     return { el, set(n: number | null, reason = '') { coils = n ?? 0; why = reason; lock(el, !!reason); price.replaceChildren(...(n === null ? [] : [cost(n)])) } }
   }
-  const refresh = tool({ name: 'refresh', icon: 'tool-refresh', title: 'Обновить часы', text: 'Все часы на подносе покажут другие здания. Каждое следующее обновление за ход дороже на 1 виток.', key: 'R', act: () => game.refresh() })
-  const hammer = tool({ name: 'hammer', icon: 'tool-hammer', title: 'Снести здание', text: 'Возьми молоток и щёлкни здание. Участок сразу освободится.', key: 'X', act: () => game.demolishMode() })
-  const master = tool({ name: 'hire', icon: 'reward-master', title: 'Позвать мастера', text: 'Щёлкни здание, и мастер поднимет его уровень. Каждый следующий мастер дороже на 1 виток, максимум 10.', key: 'V', act: () => game.hireMode() })
+  const refresh = tool({ name: 'refresh', icon: 'tool-refresh', title: 'Обновить часы', text: 'Все часы на подносе покажут другие здания. Каждое следующее обновление за ход дороже на 1 виток.', act: () => game.refresh() })
+  const hammer = tool({ name: 'hammer', icon: 'tool-hammer', title: 'Снести здание', text: 'Возьми молоток и щёлкни здание. Участок сразу освободится.', act: () => game.demolishMode() })
+  const master = tool({ name: 'hire', icon: 'reward-master', title: 'Позвать мастера', text: 'Щёлкни здание, и мастер поднимет его уровень. Каждый следующий мастер дороже на 1 виток, максимум 10.', act: () => game.hireMode() })
   master.el.classList.add('none')
-  const undo = tool({ name: 'undo', icon: 'tool-undo', title: 'Отменить действие', text: 'Возвращает последнее действие этого хода.', key: 'Z', act: () => game.undo() })
+  const undo = tool({ name: 'undo', icon: 'tool-undo', title: 'Отменить действие', text: 'Возвращает последнее действие этого хода.', act: () => game.undo() })
   return {
     el: h('div', { class: 'tools' }, refresh.el, hammer.el, master.el, undo.el), refresh: refresh.el, hammer: hammer.el, master: master.el, undo: undo.el,
     sync(v: View) {
@@ -158,7 +158,7 @@ export function createTray(game: Game) {
     // Здание в руке кладётся в пустой карман, полный карман отдаёт своё.
     if (tool?.type === 'build' && tool.offer !== 'pocket' && !run().pocket) game.stash(tool.offer)
     else game.pick('pocket')
-  }, () => (run().pocket ? offerTip(run().pocket!, game.view, { have: have(run().pocket!), pocket: true, foot: 'Клавиша 0', side: 'field' }) : { title: 'Карман', text: 'Возьми часы и щёлкни сюда, чтобы отложить здание. Из кармана оно встанет в любой сектор.' }), game.eye)
+  }, () => (run().pocket ? offerTip(run().pocket!, game.view, { have: have(run().pocket!), pocket: true, side: 'field' }) : { title: 'Карман', text: 'Возьми часы и щёлкни сюда, чтобы отложить здание. Из кармана оно встанет в любой сектор.' }), game.eye)
   pocketWatch.el.classList.add('pocket')
   el.append(pocketWatch.el, row)
   return {
@@ -173,7 +173,7 @@ export function createTray(game: Game) {
       if (list.length !== s.offers.length) {
         list = s.offers.map((_, i) => watch(() => game.pick(i), () => {
           const o = run().offers[i]
-          return o ? offerTip(o.id, game.view, { have: have(o.id), sector: o.sector, side: 'field', foot: full() ? 'В этот ход строить больше нельзя.' : `Клавиша ${i + 1}` }) : null
+          return o ? offerTip(o.id, game.view, { have: have(o.id), sector: o.sector, side: 'field', foot: full() ? 'В этот ход строить больше нельзя.' : undefined }) : null
         }, game.eye))
         row.replaceChildren(...list.map((w) => w.el))
         row.dataset.n = String(list.length)
@@ -300,13 +300,13 @@ export function createKey(game: Game, open: { pause(): void; book(): void; wind(
   const key = h('button', { class: 'key', 'aria-label': 'Завести ключ', onclick: open.wind }, h('img', { class: 'key-plate', src: picture('key-plate'), alt: '', draggable: 'false' }), wings, word)
   // Встряхнули один раз: оставшийся класс встряхнул бы ключ снова, когда погаснет ready.
   key.addEventListener('animationend', () => key.classList.remove('shake'))
-  const speeds = ([1, 2] as const).map((n) => { const b = h('button', { class: 'speed', 'aria-label': paceName[n], onclick: () => set({ speed: n }) }, pace(n)); tip(b, () => ({ title: paceName[n], text: n === 1 ? 'Стрелка идёт не спеша: видно, кто что приносит.' : 'Стрелка идёт втрое быстрее.', foot: 'Клавиша F' })); return b })
+  const speeds = ([1, 2] as const).map((n) => { const b = h('button', { class: 'speed', 'aria-label': paceName[n], onclick: () => set({ speed: n }) }, pace(n)); tip(b, () => ({ title: paceName[n], text: n === 1 ? 'Стрелка идёт не спеша: видно, кто что приносит.' : 'Стрелка идёт втрое быстрее.' })); return b })
   onSettings((s) => speeds.forEach((b, i) => b.classList.toggle('on', s.speed === i + 1)))
   const gait = h('div', { class: 'speeds' }, speeds)
   const book = h('button', { class: 'tool', 'data-sound': 'open', onclick: open.book }, icon('tool-book')), pause = h('button', { class: 'tool', 'data-sound': 'open', onclick: open.pause }, icon('tool-pause'))
-  tip(book, () => ({ title: 'Справочник', text: 'Здесь всё, что есть в игре. Что ты уже видел, открыто целиком.', foot: 'Клавиша H' }))
-  tip(pause, () => ({ title: 'Пауза и настройки', foot: 'Клавиша Esc' }))
-  tip(key, () => (game.view.playing ? { title: 'Пропустить показ', foot: 'Пробел' } : { title: 'Завести ключ', text: ['Стрелка пойдёт по кругу и запустит здания.', !game.view.run!.built && 'В этот ход ты ещё ничего не поставил.', !game.view.run!.built && game.view.rules!.idleCoils > 0 && `За пропуск стройки дают ${coilsText(game.view.rules!.idleCoils)}.`].filter(Boolean).join(' '), foot: 'Пробел' }))
+  tip(book, () => ({ title: 'Справочник', text: 'Здесь всё, что есть в игре. Что ты уже видел, открыто целиком.' }))
+  tip(pause, () => ({ title: 'Пауза и настройки' }))
+  tip(key, () => (game.view.playing ? { title: 'Пропустить показ' } : { title: 'Завести ключ', text: ['Стрелка пойдёт по кругу и запустит здания.', !game.view.run!.built && 'В этот ход ты ещё ничего не поставил.', !game.view.run!.built && game.view.rules!.idleCoils > 0 && `За пропуск стройки дают ${coilsText(game.view.rules!.idleCoils)}.`].filter(Boolean).join(' ') }))
   return {
     el: h('div', { class: 'corner br' }, h('div', { class: 'levers' }, gait, h('div', { class: 'pair' }, book, pause)), key), key, pace: gait, book, pause,
     turning(on: boolean) {

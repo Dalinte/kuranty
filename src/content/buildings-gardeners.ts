@@ -16,7 +16,7 @@ export const gardeners: readonly BuildingDef[] = [
   { id: 'appletree', name: 'Яблоня', guild: 'gardeners', kind: 'garden', rarity: 'copper', note: 3,
     text: 'Кладёт в [[корзина|корзину]] {0.amount.base:apple}.',
     growth: 'Кладёт ещё {0.amount.per} за каждые {0.amount.step} единицы [[рост|роста]].',
-    where: { text: 'Ставь раньше рынка и пораньше в забеге.', by: 'way', row: ['self', 'market'] },
+    where: { text: 'Ставь раньше рынка и пораньше в забеге.', by: 'way', row: ['self', 'market'], vs: ['После рынка', 'До рынка'] },
     master: 'Когда срабатывает [[сосед|соседний]] дом, кладёт ещё {1.amount:apple}.',
     effects: [
       { when: 'activate', do: { type: 'put', good: 'apple', amount: { base: [1, 2, 3], per: [1, 2, 3], step: 3, count: { of: 'growth', in: { area: 'self' } } } } },
@@ -25,7 +25,7 @@ export const gardeners: readonly BuildingDef[] = [
   // Сразу сильна среди садов: четыре соседа дают 16 монет без ожидания. Поля тоже считаются.
   { id: 'apiary', name: 'Пасека', guild: 'gardeners', kind: 'house', rarity: 'copper', note: 5,
     text: 'Кладёт в [[корзина|корзину]] {0.amount.per:honey} за каждый [[сосед|соседний]] сад.',
-    where: { text: 'Ставь вплотную к садам и полям.', by: 'near', row: ['garden', 'self', 'garden'] },
+    where: { text: 'Ставь вплотную к садам и полям.', by: 'near', row: ['garden', 'self', 'garden'], vs: ['Вдали от садов', 'Рядом с садами'] },
     master: 'В конце хода соседние сады [[рост|растут]] ещё на {1.amount}.',
     effects: [
       { when: 'activate', do: { type: 'put', good: 'honey', amount: { per: [1, 2, 3], count: { of: 'buildings', in: { area: 'near', kind: 'garden' } } } } },
@@ -34,7 +34,7 @@ export const gardeners: readonly BuildingDef[] = [
   // Чем раньше поставлена, тем больше успеет налить. С повторами стрелки поливает по два раза.
   { id: 'watertower', name: 'Водокачка', guild: 'gardeners', kind: 'house', rarity: 'copper', note: 4,
     text: 'Раз за ход поливает [[сосед|соседние]] сады: они [[рост|растут]] на {0.amount}.',
-    where: { text: 'Ставь вплотную к садам и полям.', by: 'near', row: ['garden', 'self', 'garden'] },
+    where: { text: 'Ставь вплотную к садам и полям.', by: 'near', row: ['garden', 'self', 'garden'], vs: ['Вдали от садов', 'Рядом с садами'] },
     master: 'Поливает и остальные сады своего кольца.',
     effects: [
       { when: 'activate', limit: 1, to: { area: 'near', kind: 'garden' }, do: { type: 'grow', amount: [1, 2, 3] } },
@@ -43,7 +43,7 @@ export const gardeners: readonly BuildingDef[] = [
   // Город, который кладёт больше, чем продаёт: лишнее не пропадает.
   { id: 'compost', name: 'Компост', guild: 'gardeners', kind: 'house', rarity: 'copper', note: 2,
     text: 'В конце хода съедает непроданное. За каждые {1.amount.step} товара [[сосед|соседние]] сады [[рост|растут]] на {1.amount.per}.',
-    where: { text: 'Ставь вплотную к садам и полям.', by: 'near', row: ['garden', 'self', 'garden'] },
+    where: { text: 'Ставь вплотную к садам и полям.', by: 'near', row: ['garden', 'self', 'garden'], vs: ['Вдали от садов', 'Рядом с садами'] },
     master: 'Сначала приносит {0.amount.per:coin} за каждый непроданный товар.',
     effects: [
       { master: true, when: 'noon', do: { type: 'coins', amount: { per: 1, count: { of: 'goods' } } } },
@@ -52,7 +52,7 @@ export const gardeners: readonly BuildingDef[] = [
   // Угол, где ничего не успели построить: побеги бесплатны и считаются садами.
   { id: 'ivy', name: 'Плющ', guild: 'gardeners', kind: 'garden', rarity: 'copper', note: 0,
     text: 'Приносит {0.amount.per:coin} за каждый [[сосед|соседний]] сад. Раз в {1.if.0.multiple:revolution} пускает побег на пустой участок рядом.',
-    where: { text: 'Ставь между садами, рядом с пустым участком.', by: 'near', row: ['garden', 'self', 'empty'] },
+    where: { text: 'Ставь между садами, рядом с пустым участком.', by: 'near', row: ['garden', 'self', 'empty'], vs: ['Вдали от садов', 'Рядом с садом'] },
     master: 'Каждый побег приносит ещё {2.amount:coin}.',
     effects: [
       { when: 'activate', do: { type: 'coins', amount: { per: [1, 2, 3], count: { of: 'buildings', in: { area: 'near', kind: 'garden' } } } } },
@@ -62,7 +62,7 @@ export const gardeners: readonly BuildingDef[] = [
   // Четыре взрослых сада вокруг: город получает второй урожай.
   { id: 'greenhouse', name: 'Теплица', guild: 'gardeners', kind: 'house', rarity: 'silver', note: 8,
     text: 'Приносит {0.amount:coin} и [[запуск|запускает]] [[сосед|соседние]] сады.',
-    where: { text: 'Ставь вплотную к самым старым садам.', by: 'near', row: ['garden', 'self', 'garden'] },
+    where: { text: 'Ставь вплотную к самым старым садам.', by: 'near', row: ['garden', 'self', 'garden'], vs: ['Вдали от садов', 'Рядом с садами'] },
     master: 'Запущенные ею сады [[рост|растут]] на {2.amount}.',
     effects: [
       { when: 'activate', do: { type: 'coins', amount: [2, 4, 6] } },
@@ -72,7 +72,7 @@ export const gardeners: readonly BuildingDef[] = [
   // Свой звон садовников: через десять оборотов стоит двух часовен.
   { id: 'oak', name: 'Старый дуб', guild: 'gardeners', kind: 'garden', rarity: 'silver', note: 6,
     text: 'Добавляет {0.amount.per:chime} за каждую единицу [[рост|роста]].',
-    where: { text: 'Ставь в начале круга и пораньше в забеге.', by: 'way', row: ['self', 'market'] },
+    where: { text: 'Ставь в начале круга и пораньше в забеге.', by: 'way', row: ['self', 'market'], vs: ['В конце круга', 'В начале круга'] },
     master: 'Когда срабатывает [[сосед|соседний]] дом, приносит {1.amount:coin}.',
     effects: [
       { when: 'activate', do: { type: 'chime', amount: { per: [0.1, 0.2, 0.3], count: { of: 'growth', in: { area: 'self' } }, max: [1.2, 2, 3] } } },

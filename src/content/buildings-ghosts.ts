@@ -23,7 +23,7 @@ export const ghosts: readonly BuildingDef[] = [
     ] },
   { id: 'knell', name: 'Погребальный колокол', guild: 'ghosts', kind: 'bell', rarity: 'copper', note: 10,
     text: 'Добавляет {0.amount.base:chime} и ещё {0.amount.per} за каждое снесённое здание.',
-    where: { text: 'Ставь в начале круга, раньше лавок.', by: 'way', row: ['self', 'shop'] },
+    where: { text: 'Ставь в начале круга, раньше лавок.', by: 'way', row: ['self', 'shop'], vs: ['После лавок', 'До лавок'] },
     master: '[[запуск|Запускает]] одно [[привидение]].',
     effects: [
       { when: 'activate', do: { type: 'chime', amount: { base: [0.2, 0.4, 0.6], per: 0.1, count: { of: 'demolished' }, max: [1, 1.6, 2.2] } } },
@@ -43,7 +43,7 @@ export const ghosts: readonly BuildingDef[] = [
   // Снос перестаёт стоить витков и начинает их приносить.
   { id: 'ragman', name: 'Старьёвщик', guild: 'ghosts', kind: 'shop', rarity: 'copper', note: 6,
     text: 'Продаёт товар из [[корзина|корзины]]. Каждый снос даёт {1.amount:coil}.',
-    where: { text: 'Ставь в конце круга, вместо рынка.', by: 'way', row: ['field', 'self'] },
+    where: { text: 'Ставь в конце круга, вместо рынка.', by: 'way', row: ['field', 'self'], vs: ['В начале круга', 'В конце круга'] },
     master: 'Продаёт каждый товар на {2.amount.per:coin} дороже.',
     effects: [
       { when: 'activate', do: { type: 'sell', amount: [4, 8, 12] } },
@@ -70,7 +70,7 @@ export const ghosts: readonly BuildingDef[] = [
   // Привидения без сноса: сами приходят на пустые участки рядом.
   { id: 'mistgarden', name: 'Туманный сад', guild: 'ghosts', kind: 'garden', rarity: 'silver', note: 2,
     text: 'Раз в {0.if.0.multiple:revolution} зовёт [[привидение]] на пустой участок рядом.',
-    where: { text: 'Ставь рядом с пустыми участками.', by: 'near', row: ['empty', 'self', 'empty'] },
+    where: { text: 'Ставь рядом с пустыми участками.', by: 'near', row: ['empty', 'self', 'empty'], vs: ['Рядом со зданиями', 'Вдали от зданий'] },
     master: '[[сосед|Соседние]] привидения добавляют {1.amount:chime}.',
     effects: [
       { when: 'noon', if: [{ count: { of: 'revolution' }, multiple: [3, 2, 1] }], do: { type: 'sprout', building: 'ghost' } },

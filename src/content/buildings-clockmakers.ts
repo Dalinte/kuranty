@@ -5,7 +5,7 @@ export const clockmakers: readonly BuildingDef[] = [
   // Сектор, через который стрелка проходит снова и снова: 3, 6, 9, 12 монет.
   { id: 'metronome', name: 'Метроном', guild: 'clockmakers', kind: 'device', rarity: 'copper', note: 7,
     text: 'Приносит {0.amount.per:coin}, а с каждым следующим срабатыванием за ход на {0.amount.per} больше.',
-    where: { text: 'Ставь туда, где стрелка проходит несколько раз.', by: 'near', row: ['device', 'self'] },
+    where: { text: 'Ставь туда, где стрелка проходит несколько раз.', by: 'near', row: ['device', 'self'], vs: ['Вдали от механизмов', 'Рядом с механизмом'] },
     master: 'Раз за ход [[запуск|запускает]] сам себя.',
     effects: [
       { when: 'activate', do: { type: 'coins', amount: { per: [3, 6, 9], count: { of: 'runs' } } } },
@@ -14,7 +14,7 @@ export const clockmakers: readonly BuildingDef[] = [
   // Дешёвый повтор одного сектора: два сильных соседа по сектору работают вдвое.
   { id: 'anchor', name: 'Анкер', guild: 'clockmakers', kind: 'device', rarity: 'copper', note: 3,
     text: '{0.limit:once} за ход задерживает стрелку: его сектор срабатывает снова.',
-    where: { text: 'Ставь в один сектор с сильными зданиями.', by: 'near', row: ['self', 'market'] },
+    where: { text: 'Ставь в один сектор с сильными зданиями.', by: 'near', row: ['self', 'market'], vs: ['В другом секторе', 'В одном секторе'] },
     master: 'Каждая задержка добавляет {1.amount:chime}.',
     effects: [
       { when: 'activate', limit: [1, 2, 2], do: { type: 'hand', move: 'stay' } },
@@ -23,7 +23,7 @@ export const clockmakers: readonly BuildingDef[] = [
   // Перед пустыми секторами или перед садами и певчими, которым стрелка не нужна.
   { id: 'springboard', name: 'Трамплин', guild: 'clockmakers', kind: 'device', rarity: 'copper', note: 9,
     text: 'Перебрасывает стрелку через {0.sectors:sector}. Каждый пропущенный участок добавляет {1.amount.per:chime}.',
-    where: { text: 'Ставь перед пустыми секторами.', by: 'way', row: ['self', 'empty', 'empty', 'market'] },
+    where: { text: 'Ставь перед пустыми секторами.', by: 'way', row: ['self', 'empty', 'empty', 'market'], vs: ['Перед зданиями', 'Перед пустым местом'], bad: ['self', 'house', 'house', 'market'] },
     master: 'Раз за ход даёт {2.amount:coil}.',
     effects: [
       { when: 'activate', do: { type: 'hand', move: 'jump', sectors: 2 } },
@@ -33,7 +33,7 @@ export const clockmakers: readonly BuildingDef[] = [
   // Дорогой товар без цепочки: каждый повтор сектора кладёт ещё один брегет.
   { id: 'atelier', name: 'Мастерская', guild: 'clockmakers', kind: 'workshop', rarity: 'copper', note: 5,
     text: 'Кладёт в [[корзина|корзину]] {0.amount:watch}.',
-    where: { text: 'Ставь раньше рынка.', by: 'way', row: ['self', 'market'] },
+    where: { text: 'Ставь раньше рынка.', by: 'way', row: ['self', 'market'], vs: ['После рынка', 'До рынка'] },
     master: 'Каждый ход брегеты дорожают на {1.amount:coin}.',
     effects: [
       { when: 'activate', do: { type: 'put', good: 'watch', amount: [1, 2, 3] } },
@@ -51,7 +51,7 @@ export const clockmakers: readonly BuildingDef[] = [
   // Два соседних сектора, набитых сильными зданиями.
   { id: 'lever', name: 'Рычаг', guild: 'clockmakers', kind: 'device', rarity: 'silver', note: 2,
     text: '{0.limit:once} за ход отводит стрелку на сектор назад.',
-    where: { text: 'Ставь сразу после сильного сектора.', by: 'way', row: ['market', 'self'] },
+    where: { text: 'Ставь сразу после сильного сектора.', by: 'way', row: ['market', 'self'], vs: ['Перед сильным', 'После сильного'] },
     master: 'Отводит сразу на {0.sectors:sector}.',
     effects: [
       { when: 'activate', limit: [1, 2, 2], do: { type: 'hand', move: 'back', sectors: [1, 1, 2] } },
@@ -87,7 +87,7 @@ export const clockmakers: readonly BuildingDef[] = [
   // Конец самой плотной четверти круга.
   { id: 'pendulum', name: 'Маятник', guild: 'clockmakers', kind: 'device', rarity: 'gold', note: 0,
     text: 'Раз за ход отводит стрелку на {0.sectors:sector} назад.',
-    where: { text: 'Ставь в конце самой плотной части круга.', by: 'way', row: ['house', 'market', 'self'] },
+    where: { text: 'Ставь в конце самой плотной части круга.', by: 'way', row: ['house', 'market', 'self'], vs: ['До зданий', 'После зданий'] },
     master: 'Качается дважды за ход.',
     effects: [
       { when: 'activate', limit: [1, 1, 2], do: { type: 'hand', move: 'back', sectors: [3, 4, 4] } },

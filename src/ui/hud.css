@@ -251,6 +251,7 @@
 .try.on{opacity:1}
 .try .up{color:#3f6d16}.try .down{color:#b01a42}.try .zero{color:#6b5530}
 .try .ic{width:1.9rem;height:1.9rem}
+.try small{font:500 max(14px,1.25rem)/1 'Alegreya Sans',sans-serif;color:#6b5530}
 .try .try-cost{display:inline-flex;align-items:center;font-size:1.4rem;color:#a5461a;padding-left:.5rem;border-left:.08rem solid #b99250}
 .try .try-cost .ic{width:1.35rem;height:1.35rem}
 .try.no.on{transition-delay:.22s}.try.denied{transition:none;animation:shake .4s}

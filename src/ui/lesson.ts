@@ -46,7 +46,7 @@ export function openFailed(game: Game, screens: Screens, view: View): HTMLElemen
     h('h2', null, 'Не хватило ', h('b', null, num(payment - coins)), icon('coin')),
     h('div', { class: 'tube', style: { '--w': coins / payment } }, h('i', { class: 'gap' }), h('i', { class: 'fill' }), h('b', { class: 'sum' }, `${num(coins)} из ${num(payment)}`, icon('coin'))),
     view.lesson && h('div', { class: 'velvet novelty-stage' }, chain(view.lesson.goal)), h('p', { class: 'why' }, icon('lantern'), h('span', null, view.failed!.again)),
-    h('button', { class: 'brass big', 'data-sound': 'key', onclick: again }, h('span', null, 'Переиграть раунд ', h('kbd', null, 'Пробел'))),
+    h('button', { class: 'brass big', 'data-sound': 'key', onclick: again }, h('span', null, 'Переиграть раунд')),
     // Урок не бросают на полпути: из него выходят через паузу.
     !view.lesson && h('button', { class: 'link', 'data-sound': 'close', onclick: stop }, 'Закончить забег')))
   return screens.show(node, { closable: false, enter: again })

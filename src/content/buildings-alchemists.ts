@@ -6,7 +6,7 @@ export const alchemists: readonly BuildingDef[] = [
   { id: 'herbalist', name: 'Травник', guild: 'alchemists', kind: 'garden', rarity: 'copper', note: 1,
     text: 'Кладёт в [[корзина|корзину]] {0.amount.base:herb}.',
     growth: 'Кладёт ещё {0.amount.per} за каждые {0.amount.step} единицы [[рост|роста]].',
-    where: { text: 'Ставь в начале круга, раньше цехов.', by: 'way', row: ['self', 'workshop', 'market'] },
+    where: { text: 'Ставь в начале круга, раньше цехов.', by: 'way', row: ['self', 'workshop', 'market'], vs: ['После цехов', 'До цехов'] },
     master: 'Когда срабатывает [[сосед|соседний]] цех, кладёт ещё {1.amount:herb}.',
     effects: [
       { when: 'activate', do: { type: 'put', good: 'herb', amount: { base: [3, 6, 9], per: [1, 2, 3], step: 4, count: { of: 'growth', in: { area: 'self' } } } } },
@@ -15,7 +15,7 @@ export const alchemists: readonly BuildingDef[] = [
   // Любое сырьё: трава, рыба, яблоки, зерно. Пара к садам и причалам.
   { id: 'still', name: 'Перегонный куб', guild: 'alchemists', kind: 'workshop', rarity: 'copper', note: 3,
     text: 'Перегоняет любое сырьё в эликсир.',
-    where: { text: 'Ставь после садов и перед лавками.', by: 'way', row: ['garden', 'self', 'shop'] },
+    where: { text: 'Ставь после садов и перед лавками.', by: 'way', row: ['garden', 'self', 'shop'], vs: ['До садов', 'После садов'] },
     master: '[[запуск|Запускает]] следующий цех.',
     effects: [
       { when: 'activate', do: { type: 'convert', goods: 'raw', into: 'elixir', amount: [3, 6, 9] } },
@@ -24,7 +24,7 @@ export const alchemists: readonly BuildingDef[] = [
   // После всех, кто кладёт мелочь: три зерна становятся слитком.
   { id: 'crucible', name: 'Тигель', guild: 'alchemists', kind: 'workshop', rarity: 'copper', note: 5,
     text: 'Сплавляет каждые {0.pay.by} самых дешёвых товара в слиток золота.',
-    where: { text: 'Ставь после всех, кто кладёт дешёвый товар.', by: 'way', row: ['field', 'pier', 'self', 'market'] },
+    where: { text: 'Ставь после всех, кто кладёт дешёвый товар.', by: 'way', row: ['field', 'pier', 'self', 'market'], vs: ['До поля', 'После поля'] },
     master: 'Каждый слиток добавляет {1.amount.per:chime}.',
     effects: [
       { when: 'activate', pay: { goods: 'any', amount: [3, 6, 9], by: 3 }, do: { type: 'put', good: 'gold', amount: { per: 1, step: 3, count: { of: 'paid' } } } },
@@ -32,7 +32,7 @@ export const alchemists: readonly BuildingDef[] = [
     ] },
   { id: 'pharmacy', name: 'Аптека', guild: 'alchemists', kind: 'shop', rarity: 'copper', note: 7,
     text: 'Продаёт эликсиры. Каждый добавляет {1.amount.per:chime}.',
-    where: { text: 'Ставь после цехов, но раньше других лавок.', by: 'way', row: ['workshop', 'self', 'market'] },
+    where: { text: 'Ставь после цехов, но раньше других лавок.', by: 'way', row: ['workshop', 'self', 'market'], vs: ['До цехов', 'После цехов'] },
     master: 'Приносит ещё {2.amount.per:coin} за каждый эликсир.',
     effects: [
       { when: 'activate', do: { type: 'sell', goods: 'elixir', amount: [4, 8, 12] } },
@@ -42,7 +42,7 @@ export const alchemists: readonly BuildingDef[] = [
   // Корзина, в которой побывало всё понемногу.
   { id: 'laboratory', name: 'Лаборатория', guild: 'alchemists', kind: 'house', rarity: 'copper', note: 4,
     text: 'Приносит {0.amount.per:coin} за каждый вид товара в [[корзина|корзине]].',
-    where: { text: 'Ставь после зданий с разным товаром.', by: 'way', row: ['field', 'pier', 'self'] },
+    where: { text: 'Ставь после зданий с разным товаром.', by: 'way', row: ['field', 'pier', 'self'], vs: ['Один товар', 'Разный товар'], bad: ['field', 'field', 'self'] },
     master: 'Кладёт {1.amount:elixir}, если в корзине не меньше {1.if.0.min} видов товара.',
     effects: [
       { when: 'activate', do: { type: 'coins', amount: { per: [3, 6, 9], count: { of: 'goodKinds' } } } },
@@ -51,7 +51,7 @@ export const alchemists: readonly BuildingDef[] = [
   // Единственное здание, которому важна сторона: сильный сосед должен стоять раньше по кольцу.
   { id: 'mirrorer', name: 'Зеркальщик', guild: 'alchemists', kind: 'house', rarity: 'copper', note: 9,
     text: 'Приносит {0.amount:coin} и [[запуск|запускает]] здание, стоящее перед ним на кольце.',
-    where: { text: 'Ставь сразу за сильным зданием своего кольца.', by: 'near', row: ['market', 'self'] },
+    where: { text: 'Ставь сразу за сильным зданием своего кольца.', by: 'near', row: ['market', 'self'], vs: ['Перед сильным', 'За сильным'], bad: ['self', 'market'] },
     master: 'Запускает и здание за собой.',
     effects: [
       { when: 'activate', do: { type: 'coins', amount: [2, 4, 6] } },
@@ -70,7 +70,7 @@ export const alchemists: readonly BuildingDef[] = [
   // Рядом с тем, что хочется довести до третьего уровня без копий.
   { id: 'opus', name: 'Великое делание', guild: 'alchemists', kind: 'workshop', rarity: 'silver', note: 6,
     text: 'Раз в {0.if.0.multiple:revolution} поднимает уровень одного [[сосед|соседа]].',
-    where: { text: 'Ставь вплотную к самым сильным зданиям.', by: 'near', row: ['house', 'self', 'market'] },
+    where: { text: 'Ставь вплотную к самым сильным зданиям.', by: 'near', row: ['house', 'self', 'market'], vs: ['Вдали от сильных', 'Рядом с сильными'] },
     master: 'Каждый [[сосед]] третьего уровня приносит {1.amount.per:coin}.',
     effects: [
       { when: 'noon', if: [{ count: { of: 'revolution' }, multiple: [4, 3, 2] }], to: { area: 'near', maxLevel: 2, take: 1 }, do: { type: 'level' } },
@@ -79,7 +79,7 @@ export const alchemists: readonly BuildingDef[] = [
   // Среди соседей третьего уровня: четыре таких дают 24 монеты уже на первом уровне гомункула.
   { id: 'homunculus', name: 'Гомункул', guild: 'alchemists', kind: 'house', rarity: 'silver', note: 11,
     text: 'Приносит {0.amount.per:coin} за каждый уровень [[сосед|соседей]].',
-    where: { text: 'Ставь среди соседей высокого уровня.', by: 'near', row: ['house', 'self', 'market'] },
+    where: { text: 'Ставь среди соседей высокого уровня.', by: 'near', row: ['house', 'self', 'market'], vs: ['Вдали от сильных', 'Рядом с сильными'] },
     master: 'Добавляет {1.amount.per:chime} за каждый уровень соседей.',
     effects: [
       { when: 'activate', do: { type: 'coins', amount: { per: [2, 4, 6], count: { of: 'levels', in: { area: 'near' } } } } },
@@ -87,7 +87,7 @@ export const alchemists: readonly BuildingDef[] = [
     ] },
   { id: 'philosopher', name: 'Философский камень', guild: 'alchemists', kind: 'workshop', rarity: 'gold', note: 2,
     text: 'Превращает самые дорогие товары в слитки золота.',
-    where: { text: 'Ставь прямо перед лавкой.', by: 'way', row: ['field', 'self', 'shop'] },
+    where: { text: 'Ставь прямо перед лавкой.', by: 'way', row: ['field', 'self', 'shop'], vs: ['После лавки', 'Перед лавкой'], bad: ['field', 'shop', 'self'] },
     master: 'Каждый ход слитки золота дорожают на {1.amount:coin}.',
     effects: [
       { when: 'activate', do: { type: 'convert', goods: ['grain', 'flour', 'bread', 'pie', 'fish', 'apple', 'honey', 'watch', 'dream', 'herb', 'elixir'], into: 'gold', amount: [4, 7, 10] } },
