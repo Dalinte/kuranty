@@ -24,9 +24,14 @@ const SIGNS: Record<Sign, () => Element> = {
   all: () => face(...[0, 60, 120, 180, 240, 300].map((a) => dot(a))),
 }
 
-/** null: картинками честно не сказать, остаётся текст подсказки. */
-export function glyphRow(id: BuildingId, level: Level = 1): HTMLElement | null {
-  const row = glyphs(buildingDef(id), level)
+/** О росте в уроке речи ещё нет: прибавка от него остаётся в подсказке. */
+function withoutGrowth(row: readonly Glyph[]) {
+  const i = row.findIndex((g) => 'icon' in g && g.icon === 'growth'), cut = i < 0 ? -1 : row.slice(0, i).findLastIndex((g) => 'sign' in g && g.sign === 'plus')
+  return cut < 0 ? row : row.slice(0, cut)
+}
+/** null: картинками честно не сказать, остаётся текст подсказки. school: идёт урок. */
+export function glyphRow(id: BuildingId, level: Level = 1, school = false): HTMLElement | null {
+  const all = glyphs(buildingDef(id), level), row = all && school ? withoutGrowth(all) : all
   return row && h('span', { class: 'glyphs' }, row.map((g) => {
     if (!('icon' in g)) return SIGNS[g.sign]()
     const n = g.n && h('b', null, g.n), pic = icon(PICTURE[g.icon] ?? g.icon)

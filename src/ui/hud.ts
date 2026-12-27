@@ -32,6 +32,8 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   const REST = 600
   let rest = 0
   const wind = () => {
+    // Тот же щелчок сажает на место крупную плашку раунда. Хода он не стоит.
+    if (round.opening) return
     const t = performance.now()
     if (!game.view.playing && t < rest) rest = t + REST
     else game.launch()

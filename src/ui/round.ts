@@ -77,23 +77,23 @@ export function createRound(game: Game) {
   }
 
   function sync(v: View) {
-    const run = v.run!, r = v.rules!, open = run.phase === 'build' ? Math.max(1, r.turnsPerHour - run.turn + 1) : Math.max(0, r.turnsPerHour - run.taken.length)
+    const run = v.run!, r = v.rules!, rest = run.phase === 'build' ? Math.max(1, r.turnsPerHour - run.turn + 1) : Math.max(0, r.turnsPerHour - run.taken.length)
     // Награда выбирается уже после платы: сундук полон, хотя в башне снова ноль.
     const paid = run.phase === 'choice' && run.stats.hoursPaid >= run.hour
-    payment = run.plan.payment; coins = paid ? payment : run.coins; earned = 0; last = open <= 1; left = open
+    payment = run.plan.payment; coins = paid ? payment : run.coins; earned = 0; last = rest <= 1; left = rest
     // После платы и после провала нынешнего хода нет.
     at = run.phase === 'build' ? run.taken.length : -1
-    const k = JSON.stringify([run.hour, run.phase, run.taken, open, run.plan, run.road])
+    const k = JSON.stringify([run.hour, run.phase, run.taken, rest, run.plan, run.road])
     if (k !== key) {
       key = k
-      slots = Array.from({ length: run.taken.length + open }, (_, i) => slot(i, run.taken))
+      slots = Array.from({ length: run.taken.length + rest }, (_, i) => slot(i, run.taken))
       turns.replaceChildren(...slots.flatMap((s, i) => (i ? [h('i', { class: 'plus' }, '+'), s] : [s])))
       write(pay, num(payment))
       row(v)
     }
     live()?.classList.remove('counting')
     early.classList.toggle('on', v.canPayEarly && r.earlyCoils > 0)
-    gain.replaceChildren(`+${r.earlyCoils * open}`, icon('coil'))
+    gain.replaceChildren(`+${r.earlyCoils * rest}`, icon('coil'))
     // Рычаг появляется, только когда стройка этого хода уже не спасла. В тумане прогноза нет, поэтому рычаг виден всегда: спрятать его значило бы выдать прогноз.
     const f = v.forecast, short = run.coins + (f && !f.hidden ? f.coins : 0) < payment
     crank.classList.toggle('on', short && !v.playing && run.phase === 'build' && r.crank > 0 && run.coils > 0 && (run.built >= r.builds || run.offers.every((o) => !o)))
