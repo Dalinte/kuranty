@@ -7,7 +7,7 @@ import type { Cell, Forecast, Glyph, Yield } from '../core/types.ts'
 import { num } from '../ui/dom.ts'
 import type { City } from './city.ts'
 import type { Fx } from './fx.ts'
-import { cover, fitOf, LANE, RAIL, type Box, type Layout } from './layout.ts'
+import { cover, fitOf, outside, RAIL, type Box, type Layout } from './layout.ts'
 import { highOf, marksOf, tag, widthOf, type Mark } from './tag.ts'
 
 // Что каждый дом даст в этот ход: одна табличка на дом. Она же служит примерке и пути по Tab, второго числа на доме не бывает.
@@ -142,16 +142,18 @@ export class Labels {
   private seat(list: Label[], roofed: readonly number[], lost: number, kept: number) {
     // У двенадцати стоит корзина. Справа от неё спрятанный товар, слева по Tab тот, что пропадёт.
     const { fx, l, city } = this, noon = fx.at(NOON), { wide } = fx, right = 42 + (kept && 60 + kept * 75), left = 42 + (lost && 30 + lost * 52), busy: Box[] = [{ x: noon.x + (right - left) / 2, y: noon.y + 22, w: left + right, h: 84 }]
-    const homes = [...city.houses.values()].map((h) => { const top = fx.at(city.over(h, 1)), low = fx.at(city.point(h)), half = 26 * fitOf(l, h.ring); return { uid: h.uid, x: top.x, y: (top.y + low.y) / 2, w: half * 2, h: top.y - low.y + half * 0.6 } })
+    // Дом в руке тоже дом: чужое число на его стене читалось бы как его собственное.
+    const homes = [...[...city.houses.values()].map((h) => ({ uid: h.uid, at: h as Cell })), ...list.filter((x) => !city.houses.has(x.uid))].map(({ uid, at }) => { const top = fx.at(this.point(uid, at, 1)), low = fx.at(this.point(uid, at, 0)), half = 26 * fitOf(l, at.ring); return { uid, x: top.x, y: (top.y + low.y) / 2, w: half * 2, h: top.y - low.y + half * 0.6 } })
     const all = list.map((x) => {
       const roof = fx.at(this.point(x.uid, x.at, 1)), foot = fx.at(this.point(x.uid, x.at, 0)), half = 30 * fitOf(l, x.at.ring), side = half + x.w / 2 + 4, mid = (foot.y - roof.y) / 2, low = foot.y - roof.y - half * 0.5 - x.h / 2, up = 7 + x.h / 2
       // Над примеряемым домом метка интерфейса, над улучшаемым щит: крыша занята.
       if (roofed.includes(x.uid)) busy.push({ x: roof.x, y: roof.y + 40, w: 130, h: 62 })
       const old = this.live.get(x.uid), tries = ([[0, up, 0], [side * 0.3, up, 0.08], [-side * 0.3, up, 0.08], [0, low, 0.2], [side, up - x.h * 0.6, 0.22], [-side, up - x.h * 0.6, 0.22], [side, mid, 0.28], [-side, mid, 0.28], [side * 0.6, up + 4, 0.3], [-side * 0.6, up + 4, 0.3], [side, low + x.h * 0.5, 0.34], [-side, low + x.h * 0.5, 0.34], [0, up + x.h, 0.4]] as const).map(([dx, dy, price], i) => {
-        const box: Box = { x: roof.x + dx, y: roof.y + dy, w: x.w + 4, h: x.h + 2 }, top = box.y + box.h / 2
-        const off = Math.max(0, top + (Math.abs(box.x - wide / 2) < LANE.half + box.w / 2 ? LANE.low : 6)) + Math.max(0, box.w / 2 + 6 - box.x, box.x + box.w / 2 + 6 - wide)
+        const box: Box = { x: roof.x + dx, y: roof.y + dy, w: x.w + 4, h: x.h + 2 }
+        // Ближе к чужому дому, чем к своему: число прочтут не у того.
+        const own = Math.hypot(dx, dy - mid), stray = homes.some((h) => h.uid !== x.uid && Math.hypot(box.x - h.x, box.y - h.y) < own) ? 0.35 : 0
         // Место с прошлого раза чуть дешевле: таблички не прыгают от каждого движения мыши.
-        return { dx, dy, box, price: price - (old?.on && old.place === i ? 0.15 : 0) + off * 0.2 + homes.reduce((n, h) => n + (h.uid === x.uid ? 0 : cover(box, h) / 4000), 0) }
+        return { dx, dy, box, price: price + stray - (old?.on && old.place === i ? 0.15 : 0) + outside(box, wide) * 0.6 + homes.reduce((n, h) => n + (h.uid === x.uid ? 0 : cover(box, h) / 4000), 0) }
       })
       return { x, old, tries, pick: 0 }
     })

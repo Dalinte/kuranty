@@ -2,7 +2,7 @@ import { settings } from '../app/settings.ts'
 import type { GameEvent } from '../core/types.ts'
 import type { City } from './city.ts'
 import type { Fx } from './fx.ts'
-import { cover, type Box } from './layout.ts'
+import { cover, outside, type Box } from './layout.ts'
 import { ease } from './motion.ts'
 import { num } from '../ui/dom.ts'
 
@@ -13,8 +13,6 @@ const PLACES = [
   { metal: 'bronze', glow: '#f2a56c', high: 50, digits: 25, delay: 0 },
 ] as const
 const POP = 0.3, CROWN = 60
-/** Поднос с часами снизу, в пикселях макета от середины экрана и сверху. */
-const TRAY = { half: 500, top: 812 }
 
 
 /**
@@ -67,10 +65,7 @@ export class Podium {
       const house: Box = { x: roof.x, y: (roof.y + tall + low) / 2, w: half * 2, h: roof.y + tall - low }, mid = (roof.y + low) / 2
       const up = roof.y + tall + 12 + high / 2, down = low - 6 - high / 2, side = half + 8 + w / 2
       const tries = ([[0, up, 0], [0, down, 0.12], [-side, mid, 0.2], [side, mid, 0.2], [-side, up - high, 0.3], [side, up - high, 0.3], [-side, down + high * 0.6, 0.35], [side, down + high * 0.6, 0.35]] as const).map(([dx, y, price]) => ({ x: roof.x + dx, y, w, h: high, price: price as number }))
-      for (const t of tries) {
-        const out = Math.max(0, t.y + t.h / 2 + 8) + Math.max(0, 8 - (t.x - t.w / 2)) + Math.max(0, t.x + t.w / 2 + 8 - wide), tray = Math.abs(t.x - wide / 2) < TRAY.half ? Math.max(0, -TRAY.top - (t.y - t.h / 2)) : 0
-        t.price += (out + tray) * 0.2
-      }
+      for (const t of tries) t.price += outside(t, wide) * 0.2
       return { roof, house, tries }
     })
     // Три таблички по восемь мест: перебрать всё дешевле, чем раздвигать.

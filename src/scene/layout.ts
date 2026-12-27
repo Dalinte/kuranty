@@ -49,9 +49,14 @@ export function spotOf(l: Layout, x: number, z: number): { ring: number; angle: 
 /** offset: насколько кольцо сейчас повёрнуто относительно своих участков. */
 export const sectorAt = (l: Layout, angle: number, offset = 0) => Math.floor((((angle - offset) % TAU) + TAU) % TAU / l.step) % l.sectors
 
-/** Полоса раундов сверху посередине, в пикселях макета: половина ширины и нижний край. Под неё ничего не ставим. */
-export const LANE = { half: 440, low: 142 }
+/** Приборы посередине экрана, в пикселях макета от его верха: полоса раундов кончается, часы на подносе начинаются. half: половина их ширины. */
+export const LANE = { half: 440, low: 142 }, TRAY = { half: 500, top: 812 }
 /** Прямоугольник на экране в пикселях макета высотой 1080: середина и размер, y растёт вверх. */
 export interface Box { x: number; y: number; w: number; h: number }
 /** Площадь, на которой два прямоугольника закрывают друг друга. */
 export const cover = (a: Box, b: Box) => Math.max(0, (a.w + b.w) / 2 - Math.abs(a.x - b.x)) * Math.max(0, (a.h + b.h) / 2 - Math.abs(a.y - b.y))
+/** Насколько табличка вылезла за окно или под приборы. wide: ширина окна. */
+export function outside(b: Box, wide: number): number {
+  const top = b.y + b.h / 2, low = b.y - b.h / 2, side = Math.abs(b.x - wide / 2) - b.w / 2
+  return Math.max(0, top + (side < LANE.half ? LANE.low : 8)) + (side < TRAY.half ? Math.max(0, -TRAY.top - low) : 0) + Math.max(0, 8 - (b.x - b.w / 2), b.x + b.w / 2 + 8 - wide)
+}
