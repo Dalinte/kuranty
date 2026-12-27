@@ -24,7 +24,7 @@ function before(level: number): Profile {
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const level = Number(process.env.LEVEL ?? 2), turns = Number(process.env.TURNS ?? 6), name = process.env.NAME ?? `path-${level}`, wait = (ms: number) => page.waitForTimeout(ms), errors: string[] = []
   await page.waitForSelector('.thing.at-clock', { timeout: 30000 })
-  await page.evaluate(([p, speed]) => { localStorage.clear(); localStorage.setItem('kuranty.settings', `{"speed":${speed}}`); localStorage.setItem('kuranty.2.profile', JSON.stringify({ v: 1, data: p })) }, [before(level), process.env.SPEED ?? '2'] as const)
+  await page.evaluate(([p, speed]) => { localStorage.clear(); localStorage.setItem('kuranty.settings', `{"speed":${speed},"labels":true}`); localStorage.setItem('kuranty.2.profile', JSON.stringify({ v: 1, data: p })) }, [before(level), process.env.SPEED ?? '2'] as const)
   await page.reload(); await page.waitForSelector('.thing.at-clock', { timeout: 30000 }); await wait(1200)
   const get = <T>(code: string) => page.evaluate(`(() => { const g = window.game.game, v = g.view; return ${code} })()`) as Promise<T>
   let cards = 0

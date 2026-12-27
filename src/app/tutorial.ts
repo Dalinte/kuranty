@@ -10,10 +10,10 @@ import type { Place } from '../ui/tip.ts'
 import type { Dial, Novelty, Ui, UiSound, View } from './contract.ts'
 import type { GameHost } from './game.ts'
 import { notesOf } from './lesson.ts'
-import { set, settings } from './settings.ts'
+import { onSettings, set } from './settings.ts'
 
 /** Предметы, которые появляются вместе со своей системой. Пока её нет, их нет и на экране. */
-const PARTS: Partial<Record<System, readonly Anchor[]>> = { coils: ['spring', 'refresh', 'demolish', 'early'], spin: ['ring'], gears: ['shaft'] }
+const PARTS: Partial<Record<System, readonly Anchor[]>> = { coils: ['spring', 'refresh', 'demolish', 'early'], spin: ['ring'], gears: ['shaft', 'stand'] }
 /** Города осталось мало: пора рассказать про молоток. До этого он лишний на экране. */
 const crowded = (run: RunState) => { const all = run.rings.flat(); return all.filter((b) => !b).length * 4 <= all.length }
 /** Когда новинку пора показать и куда улетает её предмет. null: ещё не время. */
@@ -77,7 +77,7 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
     if (run) {
       for (const [system, parts] of Object.entries(PARTS)) if (!run.setup.open.systems.includes(system as System)) for (const p of parts) hidden.add(p)
       if (guide.enabled && !guide.has('demolish') && !crowded(run) && !run.setup.guilds.includes('ghosts')) hidden.add('demolish')
-      if (guide.enabled && !guide.has('new-gears')) hidden.add('shaft')
+      if (guide.enabled && !guide.has('new-gears')) for (const p of PARTS.gears!) hidden.add(p)
       if (guide.enabled && !guide.has('speed') && (run.setup.script || (game.view.profile.runs < 2 && run.hour < paceFrom))) hidden.add('speed')
       if (run.setup.script) {
         hidden.add('book')
@@ -199,13 +199,15 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
 
   /** Сколько колёс было куплено: первая покупка закрывает записку о рубинах. */
   let owned = game.view.profile.wheels.length
+  // Кто сам включил быстрый показ, о нём уже знает.
+  onSettings((s) => { if (s.speed === 2 && !guide.has('speed')) { guide.know('speed'); guide.forget((id) => id === 'speed') } })
   guide.onChange = () => veil()
   game.on((view, change) => {
     // Путь начали заново: всё, что рассказано, снова не рассказано. Кто выключал подсказки, на уроке без них не поймёт ничего.
     if (change === 'profile' && !view.profile.runs && !view.profile.hints.length) {
       guide.forget(); guide.reset()
       last = ''; round = fails = turn = 0
-      if (!settings.hints) set({ hints: true })
+      set({ hints: true, speed: 1 })
     }
     if (view.profile.wheels.length > owned) guide.did('wheel')
     owned = view.profile.wheels.length

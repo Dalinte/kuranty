@@ -8,7 +8,8 @@ const defaults: Settings = { music: 0.5, sfx: 0.8, speed: 1, calm: matchMedia('(
 const listeners = new Set<(s: Settings) => void>()
 
 function read(): Settings {
-  try { const old = JSON.parse(localStorage.getItem(KEY) ?? '{}'); return { ...defaults, ...old, speed: old.speed > 1 ? 2 : 1 } } catch { return { ...defaults } }
+  // До чисел над домами скорости были другими: прежняя ×1 это нынешняя быстрая. После обновления все начинают с обычной.
+  try { const old = JSON.parse(localStorage.getItem(KEY) ?? '{}'); return { ...defaults, ...old, speed: old.labels !== undefined && old.speed === 2 ? 2 : 1 } } catch { return { ...defaults } }
 }
 export const settings: Settings = read()
 export const paceName = { 1: 'Обычно', 2: 'Быстро' } as const
