@@ -28,6 +28,12 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .drawing{display:grid;place-items:center;width:12rem;height:9.6rem;border:.2rem solid #dfe8ff;outline:.3rem solid #2f57a8;rotate:-1.5deg;background:repeating-linear-gradient(#ffffff1c 0 .06rem,#0000 .06rem 1.2rem),repeating-linear-gradient(90deg,#ffffff1c 0 .06rem,#0000 .06rem 1.2rem),#2f57a8}
 .drawing .thumb{height:9rem;width:9rem;object-fit:contain;scale:1.22}
 .choice-foot{position:relative;z-index:1;display:flex;gap:2.4rem;margin-top:.5rem}.fork .choice-foot{margin-top:1.8rem}
+/* Из двух выбирают чаще всего: предметы крупные, на каждый хватает взгляда. */
+[data-n="2"]>.gift{justify-content:center;gap:.7rem;padding-top:0}
+[data-n="2"]>.gift .gift-thing{height:13.6rem}[data-n="2"]>.gift .gift-thing .ic{width:12.6rem;height:12.6rem}[data-n="2"]>.gift .gear{--g:13.4rem}
+[data-n="2"]>.gift .hub .ic{width:86%;height:86%}
+[data-n="2"]>.gift .drawing{width:16.5rem;height:13.4rem}[data-n="2"]>.gift .drawing .thumb{width:12.6rem;height:12.6rem}
+[data-n="2"]>.gift>b{font-size:2.7rem}[data-n="2"]>.gift .gift-text{font-size:max(17px,1.75rem)}[data-n="2"]>.gift .glyphs{font-size:max(26px,3.3rem)}
 /* Взяли награду в руку или смотрят город: экран уходит, под ним живой циферблат. */
 .choice-note{max-width:44rem;margin-top:.6rem;text-align:center;color:#ffd9a0;font-size:max(16px,1.35rem)}.choice-note[hidden]{display:none}
 .choice.held{visibility:hidden;opacity:0;pointer-events:none}
@@ -71,13 +77,12 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .thing-name small{font-size:.62em;color:#7b5a2a;font-family:'Alegreya Sans',sans-serif}
 .rubies{display:inline-flex;align-items:center;gap:.15rem;color:#a01238}
 .thing:hover .thing-cut,.thing:focus-visible .thing-cut{opacity:1}
-.thing:hover:not([aria-disabled=true]){z-index:2;filter:brightness(1.16)}
-.thing:hover:not([aria-disabled=true])::before,.thing:focus-visible::before{opacity:1}
-.thing:hover:not([aria-disabled=true]) .thing-cut{transform:scale(1.025);transform-origin:var(--ox) var(--oy);transition:opacity .15s,transform .2s cubic-bezier(.3,1.5,.5,1)}
-.thing:hover:not([aria-disabled=true]) .thing-name{scale:1.07}
-.thing:active:not([aria-disabled=true]) .thing-name{scale:.98}
+.thing:hover{z-index:2;filter:brightness(1.16)}
+.thing:hover::before,.thing:focus-visible::before{opacity:1}
+.thing:hover .thing-cut{transform:scale(1.025);transform-origin:var(--ox) var(--oy);transition:opacity .15s,transform .2s cubic-bezier(.3,1.5,.5,1)}
+.thing:hover .thing-name{scale:1.07}
+.thing:active .thing-name{scale:.98}
 .thing:focus-visible{outline:none}
-.thing[aria-disabled=true] .thing-name{filter:brightness(.72) saturate(.6)}
 .at-clock .thing-name,.calls .thing-name{animation:calls 2.6s ease-in-out 5}
 @keyframes calls{50%{box-shadow:0 0 1.8rem #ffc766cc,0 .15rem .4rem #0009}}
 
@@ -101,43 +106,39 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .pick b{font:400 max(15px,1.32rem)/1.05 var(--title);white-space:nowrap}
 .pick .plate{display:grid;justify-items:center;padding:.18rem .75rem .3rem;box-shadow:inset 0 0 0 .08rem #7a552088,inset 0 .1rem .5rem #fff8,0 .2rem .4rem #000a;transition:background .15s}
 .pick small{color:#6b5530;font-size:var(--s);line-height:1}
-.pick:hover:not(.more,.on,[aria-disabled=true]){filter:brightness(1.13)}
+.pick:hover:not(.on){filter:brightness(1.13)}
 .tower.on,.hand.on,.layout.on{cursor:default}
 .pick.on .plate{background:linear-gradient(#fff3c4,#ffc95e);box-shadow:inset 0 0 0 .08rem #7a552088,0 0 1.1rem #ffc766aa}
-.pick.more{cursor:default}
 .carried{position:fixed;z-index:3;margin:0;pointer-events:none}
 
 /* Циферблаты висят на крючках. Выбранный снят, на крючке остаётся его тень. */
 .rail-row{left:27.5rem;right:2.5rem;top:1.4rem;display:flex;justify-content:space-evenly}
 .with-sheets .rail-row{right:27.5rem}
-.tower,.rail-row .more{width:15.4rem;transform-origin:50% 0}
+.tower{width:15.4rem;transform-origin:50% 0}
 .hook{width:2.9rem;height:6.6rem;object-fit:contain}
 .dial{position:relative;display:block;width:12.4rem;height:12.4rem;margin-top:-1.3rem;border-radius:50%;box-shadow:0 .7rem 1.1rem #000a;transition:rotate .3s cubic-bezier(.3,1.8,.5,1);transform-origin:50% 0}
 .dial img{width:100%;height:100%}.dial .thumb{position:absolute;left:25%;top:12%;width:50%;height:56%;object-fit:contain;filter:drop-shadow(0 .25rem .25rem #000a)}
-.tower .plate,.rail-row .more .plate{margin-top:.5rem}.tower b{white-space:normal;text-align:center;text-wrap:balance}
+.tower .plate{margin-top:.5rem}.tower b{white-space:normal;text-align:center;text-wrap:balance}
 .tower:hover:not(.on) .dial{rotate:3deg}
 .tower.on .dial{box-shadow:none}.tower.on .dial>*{filter:brightness(0);opacity:.28}.tower.on .dial .thumb{opacity:0}
-.rail-row .lockbox{width:9.2rem;margin:-.9rem 0 2.8rem}
 
 /* Печати стоят на полке. Поставленная оставляет пустое место, она уже на листе. */
 .shelf{left:26.4rem;right:17.6rem;top:25rem;display:flex;justify-content:space-evenly}
-.guild,.shelf .more{width:8.6rem}
+.guild{width:8.6rem}
 .guild .ic{width:6.7rem;height:6.7rem;filter:drop-shadow(0 .3rem .25rem #000b);transition:translate .15s cubic-bezier(.3,1.6,.5,1)}
-.guild .plate,.shelf .more .plate{margin-top:.35rem;padding-inline:.5rem}.guild b,.shelf .more b{font-size:max(14px,1.17rem)}
+.guild .plate{margin-top:.35rem;padding-inline:.5rem}.guild b{font-size:max(14px,1.17rem)}
 .guild:hover .ic{translate:0 -.5rem}
 .guild.on .ic{filter:brightness(0);opacity:.3;translate:0}
-.shelf .lockbox{width:6rem;margin:.7rem 0 0}
 
 /* Футляр со стрелками: место взятой стрелки остаётся вдавленным в бархат. */
 .hand-box{left:10.2rem;top:36rem;width:32.4rem;height:30rem;padding:3.2rem 3.7rem 5rem 3.6rem;display:grid;align-content:space-evenly;background:url(/ui/bench/case.webp) center/100% 100%}
 /* Тень лежит под картинкой и выходит только снизу и с боков: края у футляра и листа неровные. */
 .hand-box::before,.order::before{content:"";position:absolute;inset:2.4rem 1.3rem 3.2rem;z-index:-1;border-radius:1.5rem;background:#000b;box-shadow:0 1.7rem 2rem 1.7rem #000a}
-.hand,.hand-box .more{grid-template-columns:16.6rem 1fr;align-items:center;gap:.7rem;color:#e9dfc6}
+.hand{grid-template-columns:16.6rem 1fr;align-items:center;gap:.7rem;color:#e9dfc6}
 .hand>img{width:100%;filter:drop-shadow(0 .25rem .2rem #000c);transition:translate .15s cubic-bezier(.3,1.5,.5,1)}
 .hand b{justify-self:start}
 .hand:hover:not(.on)>img{translate:.5rem -.15rem}
 .hand.on>img{filter:brightness(0) drop-shadow(0 .07rem 0 #6d7cd0);opacity:.55}.hand.on b{color:#ffd873}
-.hand-box .lockbox{width:5.4rem;justify-self:center}.hand-box .more .plate{justify-self:start}
 
 /* Часы посередине: их снимает art/images/clocks.ts, всё остальное ложится на них по той же камере. */
 .clock{left:43.9rem;top:34.6rem;width:36rem;aspect-ratio:1094/981}
@@ -152,7 +153,6 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .step::before{content:"";position:absolute;inset:-55%;border-radius:50%;background:radial-gradient(#ff3b5c99,#ff3b5c00 65%);opacity:0;transition:opacity .25s calc(var(--i)*.05s);pointer-events:none}
 .step.on::before{opacity:1}
 .step:hover:not([aria-disabled=true]){transform:scale(1.18)}
-.step .ic.locked{position:absolute;left:50%;top:50%;translate:-50% -50%;width:1.7rem;height:1.7rem}
 
 /* Лист заказа: сюда ложится всё словами, печати вдавлены в сургуч. */
 .order{left:80.2rem;top:34.3rem;width:38.6rem;height:32.9rem;padding:2.2rem 3.3rem 1.5rem 3.2rem;display:flex;flex-direction:column;gap:.55rem;color:#33260f;background:url(/ui/bench/paper.webp) center/100% 100%;font-size:max(14px,1.24rem);line-height:1.2}
@@ -182,7 +182,7 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 
 /* ── сердце башни ── */
 .heart{background:#120c14 url(/ui/heart.webp) center/100% 100%;overflow:hidden}
-.works{--u:min(4.2rem,calc(62rem/var(--h)),calc(75rem/var(--w)));position:absolute;left:58.5%;top:47.5%;width:calc(var(--w)*var(--u));height:calc(var(--h)*var(--u));translate:-50% -50%}
+.works{--u:min(6rem,calc(62rem/var(--h)),calc(75rem/var(--w)));position:absolute;left:58.5%;top:47.5%;width:calc(var(--w)*var(--u));height:calc(var(--h)*var(--u));translate:-50% -50%}
 .wheel{position:absolute;left:calc(var(--x)*var(--u));top:calc(var(--y)*var(--u));width:calc(var(--d)*var(--u));aspect-ratio:1;translate:-50% -50%;border-radius:50%}
 .wheel-lift{position:absolute;inset:0;display:grid;place-items:center}
 .wheel-lift>*{grid-area:1/1}
@@ -193,10 +193,7 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 /* Ещё не купленное колесо висит чуть меньше: его зубья не задевают механизм. */
 .wheel.near .wheel-lift,.wheel.ready .wheel-lift{scale:.86}
 .wheel.near .wheel-lift{filter:brightness(.62) saturate(.7)}
-.wheel.far .wheel-lift{scale:.86;opacity:.5}
-.wheel.far .wheel-hub>*{filter:brightness(0) invert(.4);opacity:.55}
-.wheel.far .wheel-hub{background:#1b2040;box-shadow:none}
-.wheel.path .wheel-lift{opacity:1;filter:brightness(1.3) drop-shadow(0 0 1rem #ffd873)}
+.axle{position:absolute;left:calc(var(--x)*var(--u));top:calc(var(--y)*var(--u));translate:-50% -50%;opacity:.55;filter:brightness(.6)}.axle .ic{width:2.6rem;height:2.6rem}
 .wheel.ready{animation:waits 1.8s ease-in-out 6;border-radius:50%}
 @keyframes waits{50%{filter:drop-shadow(0 0 1.1rem #ffc766)}}
 .wheel.owned{cursor:default}
@@ -236,7 +233,6 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .leaf .gear{width:100%}
 .leaf:hover{background:#c6973f33;scale:1.08}
 .leaf.on{background:#c6973f55;box-shadow:inset 0 0 0 .12rem #a87b2c}
-.unknown>*{filter:brightness(0) opacity(.28)}
 .book-pic{--g:13rem;display:grid;place-items:center;height:15rem;flex:none}.book-pic>.ic,.book-pic>.thumb{width:14rem;height:14rem;object-fit:contain;filter:drop-shadow(0 .5rem .5rem #0005)}
 .book-pic .rim{animation:turn 18s linear infinite}
 .book-right p{font-size:max(15px,1.4rem)}
@@ -280,9 +276,8 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .fact{display:grid;justify-items:center;align-content:end;gap:.1rem;font-size:var(--s);color:#c9cfee;animation:gift .5s .25s backwards}
 .fact .ic,.fact .thumb{width:4rem;height:4rem;object-fit:contain}.fact b{font:400 max(18px,1.8rem)/1.1 var(--title);color:#fff}
 .rubies-won .ic{width:4.8rem;height:4.8rem}.rubies-won b{font-size:max(26px,2.9rem);line-height:.8;color:#ff9db4}
-.result-new{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:.8rem;max-width:104rem;font:400 max(17px,1.6rem)/1.1 var(--title);animation:gift .5s .5s backwards}
-.result-new .plate{display:grid;grid-template-columns:auto auto;align-items:center;column-gap:.5rem;padding:.3rem 1rem .4rem .5rem;text-shadow:none;max-width:27rem}.result-new .plate .ic{grid-row:span 2;width:3.2rem;height:3.2rem}
-.result-new b{font-weight:400}.result-new small{font:400 var(--s)/1.15 'Alegreya Sans',sans-serif;color:#6b5530}
+.result-new{display:flex;align-items:center;gap:.6rem;font:400 max(20px,2.2rem)/1.1 var(--title);color:#ffe7ae;animation:gift .5s .5s backwards}
+.result-new span{display:inline-flex;align-items:center;gap:.4rem}.result-new .ic{width:3.4rem;height:3.4rem}
 .result-foot{display:flex;gap:1.6rem;margin-top:.4rem}
 
 /* ── спасённая плата: табличка съезжает из-под полосы и сама уходит ── */

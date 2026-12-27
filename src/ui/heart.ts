@@ -1,4 +1,5 @@
 // Сердце башни: прокачка это настоящий механизм. Купленное колесо встаёт на ось, цепляется за соседнее и крутится вместе с ним.
+// О том, что будет потом, механизм молчит: дальше ближайшего колеса видны одни пустые оси, а колёс ещё закрытой системы нет совсем.
 import type { Game } from '../app/contract.ts'
 import { settings } from '../app/settings.ts'
 import * as content from '../content/index.ts'
@@ -19,8 +20,8 @@ interface Spot { def: WheelDef; x: number; y: number; r: number; /** Угол в
 
 const span = (list: Iterable<Spot>) => { const b = [...list]; return { x0: Math.min(...b.map((s) => s.x - s.r)), x1: Math.max(...b.map((s) => s.x + s.r)), y0: Math.min(...b.map((s) => s.y - s.r)), y1: Math.max(...b.map((s) => s.y + s.r)) } }
 
-/** Место и угол каждого колеса. Угол подобран так, чтобы зуб ребёнка попадал во впадину родителя. tilt поворачивает весь механизм. */
-function layout(tilt = 0): Map<string, Spot> {
+/** Место и угол каждого колеса. Угол подобран так, чтобы зуб ребёнка попадал во впадину родителя. tilt поворачивает весь механизм. seen: чьи места нужны на экране. */
+function layout(seen: (id: string) => boolean, tilt = 0): Map<string, Spot> {
   const out = new Map<string, Spot>()
   for (const def of content.wheels) {
     const r = (def.teeth * content.toothModule) / 2, p = def.parent ? out.get(def.parent) : undefined
@@ -30,8 +31,8 @@ function layout(tilt = 0): Map<string, Spot> {
     out.set(def.id, { def, x: p.x + Math.cos(rad) * (p.r + r), y: p.y + Math.sin(rad) * (p.r + r), r, turn: a + 180 + (a - p.turn) * k - 180 / def.teeth, speed: -p.speed * k })
   }
   // Экран шире, чем выше: высокий механизм кладём набок, и колёса остаются крупными.
-  const { x0, x1, y0, y1 } = span(out.values())
-  return tilt || y1 - y0 < (x1 - x0) * 1.1 ? out : layout(-90)
+  const { x0, x1, y0, y1 } = span([...out.values()].filter((s) => seen(s.def.id)))
+  return tilt || y1 - y0 < (x1 - x0) * 1.1 ? out : layout(seen, -90)
 }
 
 /** Что открыло колесо: значки и имена для таблички. */
@@ -47,11 +48,11 @@ function opened(o: Opens): [Node, string][] {
 const face = (w: WheelDef) => opened(w.opens)[0]?.[0] ?? icon(w.opens.feature ? FEATURE[w.opens.feature] : 'coil')
 
 export function openHeart(game: Game, screens: Screens) {
-  const spots = layout(), box = [...spots.values()], wheels = new Map<string, HTMLElement>()
+  const seen = (id: string) => canBuy(game.view.profile, id) !== 'system', spots = layout(seen), box = [...spots.values()].filter((s) => seen(s.def.id)), wheels = new Map<string, HTMLElement>()
   const { x0, x1, y0, y1 } = span(box)
   const rubies = h('b', null), wall = h('div', { class: 'works', style: { '--w': x1 - x0, '--h': y1 - y0 } }), found = h('div', { class: 'framed found' })
   const node = h('div', { class: 'heart' }, wall,
-    h('div', { class: 'heart-side' }, h('h2', null, 'Сердце башни'), h('div', { class: 'heart-rubies' }, icon('ruby'), rubies), h('p', null, 'Рубины приходят за каждый оплаченный час. Купи колесо, и в игре откроется новое.')),
+    h('div', { class: 'heart-side' }, h('h2', null, 'Сердце башни'), h('div', { class: 'heart-rubies' }, icon('ruby'), rubies), h('p', null, 'Рубин приходит за каждый пройденный раунд.')),
     found, brass('Вернуться к столу', () => screens.close(node), 'heart-back', 'close'))
 
   function state(id: string) {
@@ -60,32 +61,34 @@ export function openHeart(game: Game, screens: Screens) {
   }
   const reason = (w: WheelDef) => {
     const c = canBuy(game.view.profile, w.id)
-    return c === 'parent' ? `Сначала купи колесо «${spots.get(w.parent!)!.def.name}».` : c === 'win' ? `Сначала выиграй забег на башне «${towerDef(w.needsWin!).name}».` : c === 'rubies' ? `Не хватает рубинов: нужно ${w.cost}, а есть ${game.view.profile.rubies}.` : c === 'yes' ? `Щёлкни, чтобы поставить колесо за ${w.cost}.` : ''
+    return c === 'win' ? `Сначала выиграй забег на башне «${towerDef(w.needsWin!).name}».` : c === 'rubies' ? `Не хватает рубинов: нужно ${w.cost}, а есть ${game.view.profile.rubies}.` : c === 'yes' ? `Щёлкни, чтобы поставить колесо за ${w.cost}.` : ''
   }
 
+  /** Пустая ось: место есть, а что на нём будет, игрок узнает, когда дойдёт. */
+  function axle(s: Spot) {
+    const el = h('span', { class: 'axle', style: { '--x': s.x - x0, '--y': s.y - y0 } }, icon('seat'))
+    wheels.get(s.def.id)?.replaceWith(el)
+    if (!el.isConnected) wall.append(el)
+    wheels.set(s.def.id, el)
+  }
   function place(s: Spot) {
-    const st = state(s.def.id), metal: Metal = st === 'owned' ? (s.def.id === 'mainspring' ? 'gold' : 'brass') : st === 'far' ? 'iron' : 'copper'
+    const st = state(s.def.id), metal: Metal = st === 'owned' ? (s.def.id === 'mainspring' ? 'gold' : 'brass') : 'copper'
+    if (st === 'far') return axle(s)
     const rim = h('span', { class: 'wheel-rim' })
     rim.append(cog({ teeth: s.def.teeth, metal, spokes: s.def.teeth > 26 ? 6 : 5 }))
     const el = h('button', { class: `wheel ${st}`, 'data-id': s.def.id, 'aria-label': s.def.name, 'aria-disabled': String(st !== 'ready'), style: { '--x': s.x - x0, '--y': s.y - y0, '--d': 2 * s.r * cogOver(s.def.teeth), '--r': s.r }, onclick: () => buy(s) },
       h('span', { class: 'wheel-lift' }, rim, h('span', { class: 'wheel-hub' }, face(s.def))),
-      st === 'owned' ? null : st === 'far' ? null : h('span', { class: `plate wheel-price ${st}` }, canBuy(game.view.profile, s.def.id) === 'win' ? icon('lock') : [String(s.def.cost), icon('ruby')]))
+      st === 'owned' ? null : h('span', { class: `plate wheel-price ${st}` }, canBuy(game.view.profile, s.def.id) === 'win' ? icon('lock') : [String(s.def.cost), icon('ruby')]))
     if (st === 'owned') spin(rim, s)
     else rim.style.rotate = `${s.turn}deg`
-    el.addEventListener('pointerenter', () => { if (just !== s.def.id) just = ''; path(s.def, true) })
-    el.addEventListener('pointerleave', () => path(s.def, false))
+    el.addEventListener('pointerenter', () => { if (just !== s.def.id) just = '' })
     // Только что купленное колесо рассказывает о себе табличкой, вторая подсказка закрыла бы механизм.
-    // Она встаёт с внешней стороны и не закрывает колёса, которые надо купить раньше.
+    // Она встаёт с внешней стороны и не закрывает родителя.
     const up = s.def.parent ? spots.get(s.def.parent)! : null
     tip(el, () => (just === s.def.id ? null : { title: s.def.name, text: [s.def.text, reason(s.def)].filter(Boolean).join('\n'), side: up && up.y < s.y ? 'below' : 'above' }))
     wheels.get(s.def.id)?.replaceWith(el)
     if (!el.isConnected) wall.append(el)
     wheels.set(s.def.id, el)
-    return { el, rim }
-  }
-  /** Колёса, которые надо купить раньше этого, светятся: подсказка называет имя, а глаз видит место. */
-  function path(def: WheelDef, on: boolean) {
-    for (let id = def.parent; id && state(id) !== 'owned'; id = spots.get(id)!.def.parent) wheels.get(id)!.classList.toggle('path', on)
   }
   /** Все колёса отсчитывают время от одного момента, поэтому зубья не расходятся. */
   function spin(rim: HTMLElement, s: Spot) {

@@ -37,7 +37,8 @@ export function openBench(game: Game, screens: Screens, start: (setup: Parameter
     tower: last && have.towers.includes(last.tower) ? last.tower : have.towers.at(-1)!, hand: last && have.hands.includes(last.hand) ? last.hand : 'hour',
     guilds: last && last.guilds.every((g) => have.guilds.includes(g)) && last.guilds[0] !== last.guilds[1] ? [...last.guilds] : have.guilds.slice(0, 2), step: last?.step ?? 0, layout: 0,
   }
-  const setup = (): RunChoice => ({ tower: pick.tower, hand: pick.hand, guilds: [pick.guilds[0] ?? 'bakers', pick.guilds[1] ?? 'ringers'], step: pick.step })
+  /** Пока вторая гильдия не пришла, в забег идёт одна, названная дважды. */
+  const want = Math.min(2, have.guilds.length), setup = (): RunChoice => ({ tower: pick.tower, hand: pick.hand, guilds: [pick.guilds[0] ?? 'bakers', pick.guilds[1] ?? pick.guilds[0] ?? 'bakers'], step: pick.step })
   /** Раскладки знаков бросаются один раз на башню: щелчки по верстаку их не меняют. */
   const drawn = new Map<TowerId, ReturnType<Game['signLayouts']>>()
   const layouts = () => { if (!drawn.has(pick.tower)) drawn.set(pick.tower, signs ? game.signLayouts(setup()) : null); return drawn.get(pick.tower)! }
@@ -85,27 +86,21 @@ export function openBench(game: Game, screens: Screens, start: (setup: Parameter
     if (copy && from && to && !settings.calm) carry(copy, from, to, turn)
   }
 
-  /** Открытое лежит на своих местах, закрытое собрано в одну коробочку под замком. */
-  function choices<T extends { id: string }>(all: readonly T[], open: readonly string[], tile: (x: T) => HTMLElement, ...before: Node[]): HTMLElement[] {
-    const rest = all.length - open.length, more = h('span', { class: 'pick more' }, before, shot('lid', 'lockbox'), h('span', { class: 'plate' }, h('b', null, `Ещё ${rest}`)))
-    tip(more, () => ({ title: `Ещё ${rest}`, text: 'Их открывают колёса в сердце башни.' }))
-    return [...all.filter((x) => open.includes(x.id)).map(tile), ...(rest ? [more] : [])]
-  }
-
   function draw() {
-    const top = have.topStep[pick.tower] ?? 0, t = towerDef(pick.tower), l = layoutOf(pick.tower), full = pick.guilds.length === 2, set = layouts()
+    const top = have.topStep[pick.tower] ?? 0, t = towerDef(pick.tower), l = layoutOf(pick.tower), full = pick.guilds.length === want, set = layouts()
     pick.step = Math.min(pick.step, top)
 
-    rail.replaceChildren(...choices(content.towers, have.towers, (x) => {
+    // На верстаке лежит только то, что уже открыто: о закрытом рано говорить.
+    rail.replaceChildren(...content.towers.filter((x) => have.towers.includes(x.id)).map((x) => {
       const on = pick.tower === x.id, dial = h('span', { class: 'dial' }, shot(`dial-${x.id}`), thumb(`tower-${x.id}`))
       const b = h('button', { class: `pick tower ${on ? 'on' : ''}`, 'data-id': x.id, 'data-sound': on ? null : 'place', onclick: () => { if (!on) choose(x.id, () => { pick.tower = x.id; pick.layout = 0 }, dial, () => clock) } }, shot('hook', 'hook'), dial,
-        h('span', { class: 'plate' }, h('b', null, x.name), h('small', null, p.wins[x.id] !== undefined ? 'Пройдено' : `${x.payments.length} ${plural(x.payments.length, 'плата', 'платы', 'плат')}`)))
+        h('span', { class: 'plate' }, h('b', null, x.name), h('small', null, p.wins[x.id] !== undefined ? 'Пройдено' : `${x.payments.length} ${plural(x.payments.length, 'раунд', 'раунда', 'раундов')}`)))
       about(b, () => (on ? null : { title: x.name, text: x.text, foot: `${x.sectors} ${plural(x.sectors, 'сектор', 'сектора', 'секторов')}, ${x.rings} кольца` }))
       return b
-    }, shot('hook', 'hook')))
+    }))
 
     // Полка и футляр появляются, когда в них есть из чего выбирать.
-    shelf.replaceChildren(...(have.guilds.length > 2 ? choices(content.guilds, have.guilds, (x) => {
+    shelf.replaceChildren(...content.guilds.filter((x) => have.guilds.length > 2 && have.guilds.includes(x.id)).map((x) => {
       const on = pick.guilds.includes(x.id), seal = icon(`guild-${x.id}`)
       const b = h('button', { class: `pick guild ${on ? 'on' : ''}`, 'data-id': x.id, 'data-sound': 'drop', onclick: () => {
         // Третья печать вытесняет ту, что выбрана раньше.
@@ -114,10 +109,10 @@ export function openBench(game: Game, screens: Screens, start: (setup: Parameter
       } }, seal, h('span', { class: 'plate' }, h('b', null, x.name)))
       about(b, () => (on ? null : { title: x.name, text: x.text, side: 'above' }))
       return b
-    }) : []))
+    }))
 
     box.classList.toggle('none', have.hands.length < 2)
-    box.replaceChildren(...choices(content.hands, have.hands, (x) => {
+    box.replaceChildren(...content.hands.filter((x) => have.hands.includes(x.id)).map((x) => {
       const on = pick.hand === x.id, slot = shot(`arrow-${x.id}`)
       const b = h('button', { class: `pick hand ${on ? 'on' : ''}`, 'data-id': x.id, 'data-sound': on ? null : 'gear', onclick: () => { if (!on) choose(x.id, () => { pick.hand = x.id }, slot, () => arm, -150) } }, slot, h('b', null, x.name))
       about(b, () => (on ? null : { title: `${x.name} стрелка`, text: x.text }))
@@ -134,12 +129,14 @@ export function openBench(game: Game, screens: Screens, start: (setup: Parameter
         el.style.width = pct((HOME.wide / FRAME.wide) * (fitOf(l, c.ring) / HOME.fit) * (s.k / HOME.k))
         return el
       }))
-    stones.classList.toggle('none', !p.systems.includes('steps'))
-    gems(top)
+    stones.classList.toggle('none', !top)
+    if (top) gems(top)
 
     // ── лист заказа ──
     const line = (name: string, text: string) => { const el = h('p', null, h('b', null, name), ' ', rich(text)); tip(el, () => ({ terms: text })); return el }
-    order.replaceChildren(h('h2', null, 'Собери часы'), line(`${t.name}.`, t.text), line(`${handDef(pick.hand).name} стрелка.`, handDef(pick.hand).text),
+    order.replaceChildren(h('h2', null, 'Собери часы'), line(`${t.name}.`, t.text),
+      // Пока стрелка одна, рассказывать о ней незачем.
+      ...(have.hands.length > 1 ? [line(`${handDef(pick.hand).name} стрелка.`, handDef(pick.hand).text)] : []),
       ...pick.guilds.map((id) => h('div', { class: 'sealed' }, h('span', { class: 'wax', 'data-seal': id }, icon(`guild-${id}`)), line(`${guildDef(id).name}.`, guildDef(id).text))),
       ...(full ? [] : [h('div', { class: 'sealed' }, h('span', { class: 'wax blank' }), h('p', null, pick.guilds.length ? 'Поставь вторую печать.' : 'Поставь две печати.'))]),
       ...(pick.step ? [line(`Ступень ${pick.step}.`, `${content.steps[pick.step - 1]!.text}${pick.step > 1 ? ' Прошлые правила тоже действуют.' : ''}`)] : top ? [h('p', null, 'Зажги рубин на часах: забег станет сложнее, а победа принесёт больше рубинов.')] : []),
@@ -155,16 +152,16 @@ export function openBench(game: Game, screens: Screens, start: (setup: Parameter
     }))
   }
 
-  /** Рубины на корпусе: горят все до выбранного. Следующий закрытый тёмный и говорит, что нужно сделать. Дальше не показываем. */
+  /** Рубины на корпусе: горят все до выбранного. Ступеней, до которых игрок не дошёл, на часах нет. */
   function gems(top: number) {
-    const n = Math.min(top + 1, content.steps.length), at = Array.from({ length: n }, (_, i) => spot(BELT.r, Math.PI + ((n - 1) / 2 - i) * BELT.gap, BELT.y))
+    const n = top, at = Array.from({ length: n }, (_, i) => spot(BELT.r, Math.PI + ((n - 1) / 2 - i) * BELT.gap, BELT.y))
     // Ряд камней занимает свою рамку: на неё показывает записка обучения.
     const x0 = Math.min(...at.map((s) => s.x)) - 0.04, x1 = Math.max(...at.map((s) => s.x)) + 0.04, y0 = Math.min(...at.map((s) => s.y)) - 0.045, y1 = Math.max(...at.map((s) => s.y)) + 0.045
     Object.assign(stones.style, { left: pct(x0), top: pct(y0), width: pct(x1 - x0), height: pct(y1 - y0) })
     stones.replaceChildren(...at.map((s, i) => {
-      const step = i + 1, ok = step <= top, lit = step <= pick.step
-      const b = lay(h('button', { class: `pick step ${lit ? 'on' : ''}`, 'data-id': `step${step}`, 'aria-disabled': String(!ok), 'aria-label': `Ступень ${step}`, 'data-sound': ok ? 'ringClick' : 'refuse', style: { '--i': i }, onclick: () => { if (ok) choose(`step${step}`, () => { pick.step = pick.step === step ? step - 1 : step }) } }, shot(lit ? 'ruby' : 'garnet'), !ok && icon('lock', 'locked')), (s.x - x0) / (x1 - x0), (s.y - y0) / (y1 - y0))
-      about(b, () => ({ title: `Ступень ${step}`, text: [...content.steps.slice(0, step).map((r) => r.text), `За победу ещё ${step * content.rubiesPerStep} ${plural(step * content.rubiesPerStep, 'рубин', 'рубина', 'рубинов')}.`].join('\n'), foot: ok ? (pick.step === step ? 'Щёлкни ещё раз, чтобы погасить.' : undefined) : step === 1 ? 'Откроется после победы на этой башне.' : `Откроется после победы на ступени ${step - 1}.`, side: 'above' }))
+      const step = i + 1, lit = step <= pick.step
+      const b = lay(h('button', { class: `pick step ${lit ? 'on' : ''}`, 'data-id': `step${step}`, 'aria-label': `Ступень ${step}`, 'data-sound': 'ringClick', style: { '--i': i }, onclick: () => { choose(`step${step}`, () => { pick.step = pick.step === step ? step - 1 : step }) } }, shot(lit ? 'ruby' : 'garnet')), (s.x - x0) / (x1 - x0), (s.y - y0) / (y1 - y0))
+      about(b, () => ({ title: `Ступень ${step}`, text: [...content.steps.slice(0, step).map((r) => r.text), `За победу ещё ${step * content.rubiesPerStep} ${plural(step * content.rubiesPerStep, 'рубин', 'рубина', 'рубинов')}.`].join('\n'), foot: pick.step === step ? 'Щёлкни ещё раз, чтобы погасить.' : undefined, side: 'above' }))
       return b
     }))
   }

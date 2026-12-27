@@ -40,7 +40,7 @@ export function openPause(game: Game, screens: Screens, o: { book(): void; confi
   screens.show(node)
 }
 
-/** Итог: праздник или снег, рубины, рекорды и то, что открылось. */
+/** Итог: праздник или снег, рекорды и одна строка о том, что открылось сейчас. */
 export function openResult(game: Game, screens: Screens, run: RunState, o: { rubies: number; fresh: readonly System[]; gaveUp: boolean }, again: () => void) {
   const { rubies, fresh } = o, won = run.phase === 'won', f = game.view.forecast, s = run.stats, best = s.bestBuilding, rule = run.plan.rules[0], lack = Math.max(0, run.plan.payment - run.coins)
   const fact = (pic: Node, label: string, value: string) => h('div', { class: 'fact' }, pic, h('span', null, label), h('b', null, value))
@@ -49,14 +49,15 @@ export function openResult(game: Game, screens: Screens, run: RunState, o: { rub
   const node: HTMLElement = h('div', { class: `result ${won ? 'won' : 'lost'}` },
     h('div', { class: 'result-box' },
       h('h2', null, won ? 'Башня покорена' : 'Часы остановились'),
-      h('p', { class: 'result-sub' }, won ? `${towerDef(run.setup.tower).name}: стрелка идёт точно, город празднует.` : o.gaveUp ? `Ты остановил их сам, шёл час ${run.hour} из ${run.road.length}.` : `Час ${run.hour} из ${run.road.length}${rule ? `, ${hourDef(rule).name.toLowerCase()}` : ''}: не хватило ${num(lack)} ${plural(lack, 'монеты', 'монет', 'монет')}.`),
+      h('p', { class: 'result-sub' }, won ? `${towerDef(run.setup.tower).name}: стрелка идёт точно, город празднует.` : o.gaveUp ? `Ты остановил их сам в раунде ${run.hour} из ${run.road.length}.` : `Раунд ${run.hour} из ${run.road.length}${rule ? `, ${hourDef(rule).name.toLowerCase()}` : ''}: не хватило ${num(lack)} ${plural(lack, 'монеты', 'монет', 'монет')}.`),
       !won && !o.gaveUp && f && h('p', { class: 'result-tip' }, icon('lantern'), h('span', null, advice(run, f))),
       h('div', { class: 'result-row' },
-        h('div', { class: 'fact rubies-won' }, icon('ruby'), h('span', null, 'Рубины'), h('b', null, `+${rubies}`)),
-        fact(icon('coin'), 'Лучший оборот', num(s.bestRevolution)), fact(icon('chime'), 'Самый громкий звон', chimeText(s.bestChime)),
+        // Рубины появляются вместе с сердцем башни: до него их некуда нести.
+        run.setup.open.systems.includes('heart') && h('div', { class: 'fact rubies-won' }, icon('ruby'), h('span', null, 'Рубины'), h('b', null, `+${rubies}`)),
+        fact(icon('coin'), 'Лучший ход', num(s.bestRevolution)), fact(icon('chime'), 'Самый громкий звон', chimeText(s.bestChime)),
         best && fact(thumb(best.id), 'Лучшее здание', `${buildingDef(best.id).name}, ${num(best.coins)}`),
-        fact(icon('done'), 'Оплачено часов', `${s.hoursPaid} из ${run.road.length}`)),
-      fresh.length > 0 && h('div', { class: 'result-new' }, h('span', null, 'Открылось:'), fresh.map((id) => { const { icon: pic, title: name, text } = openings.find((o) => o.system === id)!; return h('span', { class: 'plate' }, icon(pic), h('b', null, name), h('small', null, text)) })),
+        fact(icon('passed'), 'Пройдено раундов', `${s.hoursPaid} из ${run.road.length}`)),
+      fresh.length > 0 && h('div', { class: 'result-new' }, 'Дальше: ', fresh.map((id) => { const next = openings.find((o) => o.system === id)!; return h('span', null, icon(next.icon), next.title) })),
       h('div', { class: 'result-foot' }, brass('К столу часовщика', leave(), 'big', 'close'), brass('Ещё забег', leave(again), 'big', 'key')),
       h('small', { class: 'seed' }, `Зерно забега: ${run.setup.seed}`)))
   screens.show(node, { closable: false })

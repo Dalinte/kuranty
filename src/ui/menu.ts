@@ -6,7 +6,6 @@ import { openBench } from './bench.ts'
 import { h, num } from './dom.ts'
 import { brass, icon, picture, towerDef } from './kit.ts'
 import type { Screens } from './screens.ts'
-import { tip } from './tip.ts'
 
 /** Контуры предметов на картинке стола, в её точках (1672×941). По ним предмет подсвечивается и ловит мышь. */
 const W = 1672, H = 941
@@ -32,13 +31,12 @@ export function createMenu(game: Game, screens: Screens, open: MenuParts) {
   function close() { if (el) { const e = el; el = null; screens.close(e) } }
 
   /** Предмет на столе. at: где висит табличка, в долях картинки. */
-  function thing(name: Thing, label: string, at: [number, number], act: () => void, o: { note?: Node | false; about?: string; sound?: string; locked?: string; /** Табличка светится: здесь ждёт что-то новое. */ calls?: boolean } = {}) {
+  function thing(name: Thing, label: string, at: [number, number], act: () => void, o: { note?: Node | false; sound?: string; /** Табличка светится: здесь ждёт что-то новое. */ calls?: boolean } = {}) {
     const points = OUTLINES[name].split(' ').map((p) => p.split(',').map(Number) as [number, number])
     const cut = h('span', { class: 'thing-cut', style: { 'clip-path': `polygon(${points.map(([x, y]) => `${((x / W) * 100).toFixed(2)}% ${((y / H) * 100).toFixed(2)}%`).join(',')})` } })
     const cx = points.reduce((s, p) => s + p[0], 0) / points.length, cy = points.reduce((s, p) => s + p[1], 0) / points.length
-    const b = h('button', { class: `thing at-${name} ${o.calls ? 'calls' : ''}`, 'aria-disabled': String(!!o.locked), 'data-sound': o.sound ?? 'open', style: { '--ox': `${(cx / W) * 100}%`, '--oy': `${(cy / H) * 100}%`, '--x': `${at[0] * 100}%`, '--y': `${at[1] * 100}%` }, onclick: () => { if (!o.locked) act() } },
-      cut, h('span', { class: 'plate thing-name' }, o.locked && icon('lock'), h('span', null, label), o.note))
-    if (o.locked || o.about) tip(b.querySelector<HTMLElement>('.thing-name')!, () => ({ title: label, text: o.locked ?? o.about! }))
+    const b = h('button', { class: `thing at-${name} ${o.calls ? 'calls' : ''}`, 'data-sound': o.sound ?? 'open', style: { '--ox': `${(cx / W) * 100}%`, '--oy': `${(cy / H) * 100}%`, '--x': `${at[0] * 100}%`, '--y': `${at[1] * 100}%` }, onclick: act },
+      cut, h('span', { class: 'plate thing-name' }, h('span', null, label), o.note))
     return b
   }
 
@@ -46,7 +44,7 @@ export function createMenu(game: Game, screens: Screens, open: MenuParts) {
   function fresh() {
     const p = game.view.profile, have = unlocked(p)
     if (p.runs > 0 && (have.towers.length > 1 || have.hands.length > 1 || have.guilds.length > 2 || p.systems.includes('steps'))) openBench(game, screens, start)
-    else start({ tower: 'kitchen', hand: 'hour', guilds: ['bakers', 'ringers'], step: 0 })
+    else start({ tower: 'kitchen', hand: 'hour', guilds: [have.guilds[0] ?? 'bakers', have.guilds[1] ?? have.guilds[0] ?? 'bakers'], step: 0 })
   }
 
   function menu() {
@@ -56,11 +54,11 @@ export function createMenu(game: Game, screens: Screens, open: MenuParts) {
       h('img', { class: 'menu-table', src: picture('table'), alt: '', draggable: 'false' }),
       h('h1', { class: 'logo-plate' }, 'Куранты'),
       saved
-        ? thing('clock', 'Продолжить забег', [0.478, 0.735], () => { close(); game.resume() }, { note: h('small', null, `${towerDef(saved.setup.tower).name}, час ${saved.hour}`) })
+        ? thing('clock', 'Продолжить забег', [0.478, 0.735], () => { close(); game.resume() }, { note: h('small', null, `${towerDef(saved.setup.tower).name}, раунд ${saved.hour}`) })
         : thing('clock', first ? 'Начать игру' : 'Новый забег', [0.478, 0.735], fresh),
       saved && thing('key', 'Новый забег', [0.605, 0.945], fresh),
-      // До первого забега в шкатулке и в книге ещё нечего смотреть.
-      met && thing('box', 'Сердце башни', [0.775, 0.735], open.heart, { note: heart && h('span', { class: 'rubies' }, icon('ruby'), num(p.rubies)), locked: heart ? undefined : 'Оплати в забеге два часа, и сердце башни заведётся.', calls: heart && wheels.some((w) => canBuy(p, w.id) === 'yes') }),
+      // Шкатулка и книга оживают, когда в них есть что смотреть. До этого они просто лежат на столе.
+      heart && thing('box', 'Сердце башни', [0.775, 0.735], open.heart, { note: h('span', { class: 'rubies' }, icon('ruby'), num(p.rubies)), calls: wheels.some((w) => canBuy(p, w.id) === 'yes') }),
       met && thing('book', 'Справочник', [0.155, 0.915], open.book),
       thing('metronome', 'Настройки', [0.925, 0.875], open.settings)))
     return node

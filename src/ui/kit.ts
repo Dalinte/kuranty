@@ -46,7 +46,7 @@ export function preloadBench() {
   benchAsked = true
   const { towers, hands, guilds } = content
   // Сначала пусть загрузится сам стол.
-  window.setTimeout(() => ahead(['bench', ...['case', 'paper', 'wax', 'ruby', 'garnet', 'hook', 'lid', 'tack', ...towers.flatMap((t) => [`clock-${t.id}`, `dial-${t.id}`]), ...hands.flatMap((x) => [`arm-${x.id}`, `arrow-${x.id}`]), ...guilds.map((g) => `home-${g.starter}`), 'home-market'].map((x) => `bench/${x}`)]), 700)
+  window.setTimeout(() => ahead(['bench', ...['case', 'paper', 'wax', 'ruby', 'garnet', 'hook', 'tack', ...towers.flatMap((t) => [`clock-${t.id}`, `dial-${t.id}`]), ...hands.flatMap((x) => [`arm-${x.id}`, `arrow-${x.id}`]), ...guilds.map((g) => `home-${g.starter}`), 'home-market'].map((x) => `bench/${x}`)]), 700)
 }
 
 /** Цена на ценнике: число и виток. Бесплатное так и подписано. */
