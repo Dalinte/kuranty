@@ -11,6 +11,8 @@ export interface Tip {
   foot?: string
   /** Текст уже виден на самом предмете: показать только карточки его терминов. */
   terms?: string
+  /** Готовая карточка вместо заголовка и текста. found собирает термины, о которых она говорит. */
+  card?: (found: Set<string>) => HTMLElement
   /** С какой стороны от предмета встать, если место позволяет. field: на сукне слева от циферблата, чтобы не закрывать город. */
   side?: 'above' | 'below' | 'field'
 }
@@ -20,6 +22,8 @@ const terms = new Map<string, { title: string; text: string }>()
 /** Словарь терминов: ключ это слово в скобках [[...]]. Форма слова задаётся так: [[звон|звона]]. */
 export function defineTerms(list: Record<string, { title: string; text: string }>) { for (const [k, v] of Object.entries(list)) terms.set(k, v) }
 
+/** Текст без скобок терминов. */
+export const plain = (text: string) => text.replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a: string, b: string) => b || a)
 /** Текст с терминами в узлы. found собирает встреченные термины. */
 export function rich(text: string, found?: Set<string>): Node[] {
   return text.split(/(\[\[[^\]]+\]\])/).filter(Boolean).map((part) => {
@@ -63,8 +67,8 @@ export function showTip(tip: Tip, place: Place, by: unknown = null) {
   const found = new Set<string>()
   const text = tip.text ? tip.text.split('\n').map((line) => h('p', null, rich(line, found))) : null
   if (tip.terms) rich(tip.terms, found)
-  const main = tip.terms ? null : h('div', { class: 'tip' }, tip.title && h('div', { class: 'tip-title' }, tip.title), tip.body?.(), text, tip.foot && h('div', { class: 'tip-foot' }, tip.foot))
-  const side = [...found].slice(0, tip.side === 'field' ? 2 : 3).map((k) => { const t = terms.get(k)!; return h('div', { class: 'tip tip-term' }, h('div', { class: 'tip-title' }, t.title), h('p', null, t.text.replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a, b) => b || a))) })
+  const main = tip.terms ? null : tip.card?.(found) ?? h('div', { class: 'tip' }, tip.title && h('div', { class: 'tip-title' }, tip.title), tip.body?.(), text, tip.foot && h('div', { class: 'tip-foot' }, tip.foot))
+  const side = [...found].slice(0, tip.side === 'field' ? 2 : 3).map((k) => { const t = terms.get(k)!; return h('div', { class: 'tip tip-term' }, h('div', { class: 'tip-title' }, t.title), h('p', null, plain(t.text))) })
   if (!main && !side.length) return
   layer.replaceChildren(...(main ? [main] : []), ...(side.length ? [h('div', { class: 'tip-side' }, side)] : []))
   layer.classList.add('on')

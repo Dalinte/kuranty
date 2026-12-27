@@ -65,6 +65,7 @@ h1,h2,h3{margin:0;font:400 var(--xl)/1.1 var(--title)}
 .glyph-max{display:inline-flex;align-items:baseline;gap:.2em;margin-left:.2em;padding:.06em .4em .1em;border-radius:.4em;color:#fff1d6;background:#8a3a1c}.glyph-max small{color:inherit!important}.glyph-max b{font-weight:400}
 .glyph-face{width:var(--pic,1.35em);height:var(--pic,1.35em);flex:none}
 .glyph-face .rimmed{fill:#fbf3df;stroke:#a87b2c;stroke-width:3}.glyph-face .on{fill:#e0962a;stroke:#5b3c12;stroke-width:1}
+.glyph-face .day{fill:#ffc83d}.glyph-face .night{fill:#1b2563}
 .glyph-face .way{fill:none;stroke:#1f2a55;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
 
 /* Подсказка: эмалевая пластина. Термины лежат рядом на бархатных карточках. */

@@ -10,7 +10,8 @@ import { openHeart } from './heart.ts'
 import { createMenu } from './menu.ts'
 import { openPause, openResult } from './pause.ts'
 import { hush, over, pin, pop, rectOf, refusal, seatOf, send } from './fly.ts'
-import { buildingTip, signTip } from './info.ts'
+import { buildingTip } from './card.ts'
+import { signTip } from './info.ts'
 import { createQuest, openFailed } from './lesson.ts'
 import { createKey, createShaft, createSpring, createStand, createTools, createTray } from './instruments.ts'
 import { chimeText, icon, kick, preloadBench, signed } from './kit.ts'
@@ -19,6 +20,7 @@ import { createRound } from './round.ts'
 import { Screens } from './screens.ts'
 import { defineTerms, hideTip, showTip, type Place } from './tip.ts'
 import './look.css'
+import './card.css'
 import './hud.css'
 import './screens.css'
 
@@ -96,7 +98,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     if (!c || !run || view.tool || view.playing || view.chain || muted || (screens.open && !screens.top!.classList.contains('aside'))) return
     const b = run.rings[c.ring]?.[c.sector], sign = run.signs[c.sector] ?? null
     if (!b && !sign) return
-    wait = window.setTimeout(() => { const at = dial.place({ cell: c }); if (at) showTip(b ? buildingTip(b, view.forecast, sign, run.prices) : signTip(sign!), at, dial) }, 220)
+    wait = window.setTimeout(() => { const at = dial.place({ cell: c }); if (at) showTip(b ? buildingTip(b, view, sign) : signTip(sign!), at, dial) }, 220)
   }
 
   /** Спасённая плата: табличка под полосой, которая уходит сама. */

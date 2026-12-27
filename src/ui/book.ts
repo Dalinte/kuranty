@@ -4,7 +4,8 @@ import { settings } from '../app/settings.ts'
 import * as content from '../content/index.ts'
 import type { GuildId, Level } from '../core/types.ts'
 import { h, plural } from './dom.ts'
-import { buildingText, gearText, hourText, masterText, signText, traits } from './info.ts'
+import { knownTo, traits } from './card.ts'
+import { buildingText, gearText, hourText, masterText, signText } from './info.ts'
 import { gearEl, goodsRow, icon, metalName, thumb } from './kit.ts'
 import type { Screens } from './screens.ts'
 import { rich, tip } from './tip.ts'
@@ -21,7 +22,7 @@ export function openBook(game: Game, screens: Screens) {
   const all: Chapter[] = [
     { name: 'Здания', pic: 'kind-house', list: groups.flatMap(([guild, group]) => known.filter((b) => b.guild === guild).map((b): Entry => ({
       id: b.id, name: b.name, group, pic: () => thumb(b.id),
-      page: () => [traits(b.id), ...([1, 2, 3] as Level[]).map((n) => h('div', { class: 'level-line' }, icon(`level-${n}`), para(n === 3 ? `${buildingText(b.id, 3)} ${masterText(b.id)}` : buildingText(b.id, n))))],
+      page: () => [traits(b.id, knownTo(game.view)), ...([1, 2, 3] as Level[]).map((n) => h('div', { class: 'level-line' }, icon(`level-${n}`), para(n === 3 ? `${buildingText(b.id, 3)} ${masterText(b.id)}` : buildingText(b.id, n))))],
     }))) },
     { name: 'Шестерни', pic: 'reward-gear', list: (['copper', 'silver', 'gold'] as const).flatMap((metal) => content.gears.filter((g) => g.rarity === metal && seen.gears.includes(g.id)).map((g): Entry => ({
       id: g.id, name: g.name, group: metalName[metal], pic: () => gearEl(g.id), page: () => [h('div', { class: 'traits' }, h('span', { class: `metal ${metal}` }, metalName[metal])), para(gearText(g.id))],

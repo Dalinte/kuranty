@@ -3,7 +3,8 @@ import type { Game, View } from '../app/contract.ts'
 import type { Choice, HourPlan, Rarity } from '../core/types.ts'
 import { h, num } from './dom.ts'
 import { glyphRow } from './glyph.ts'
-import { buildingText, gearText, hourText, offerTip, signText } from './info.ts'
+import { offerTip } from './card.ts'
+import { buildingText, gearText, hourText, signText } from './info.ts'
 import { brass, buildingDef, gearDef, gearEl, hourDef, icon, metalName, rewardDef, signDef, thumb } from './kit.ts'
 import type { Screens } from './screens.ts'
 import { rich, tip, type Tip } from './tip.ts'
@@ -26,7 +27,7 @@ export function createChoice(game: Game, screens: Screens, hud: HTMLElement) {
   function gifts(c: Exclude<Choice, { type: 'fork' }>) {
     switch (c.type) {
       case 'gear': return c.options.map((id, i) => item(i, gearEl(id), gearDef(id).name, metal(gearDef(id).rarity), gearText(id)))
-      case 'blueprint': return c.options.map((id, i) => item(i, h('span', { class: 'drawing' }, thumb(id), !game.view.profile.seen.buildings.includes(id) && h('span', { class: 'tape' }, 'Новое')), h('span', { class: 'gift-name' }, icon(`kind-${buildingDef(id).kind}`), buildingDef(id).name), null, buildingText(id, 1), glyphRow(id), offerTip(id)))
+      case 'blueprint': return c.options.map((id, i) => item(i, h('span', { class: 'drawing' }, thumb(id), !game.view.profile.seen.buildings.includes(id) && h('span', { class: 'tape' }, 'Новое')), h('span', { class: 'gift-name' }, icon(`kind-${buildingDef(id).kind}`), buildingDef(id).name), null, buildingText(id, 1), glyphRow(id), offerTip(id, game.view)))
       case 'sign': return c.options.map((id, i) => item(i, icon(`sign-${id}`), signDef(id).name, null, signText(id)))
       case 'master': return [h('div', { class: 'gift master' }, h('span', { class: 'gift-thing' }, icon('reward-master')), h('span', { class: 'gift-text' }, 'Мастер поднимет уровень любого здания в городе. Выбери его на циферблате.'), brass('Выбрать здание', () => game.choose(0)))]
     }

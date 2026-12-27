@@ -6,7 +6,8 @@ import type { Level, StandItem } from '../core/types.ts'
 import { svg } from './cog.ts'
 import { h } from './dom.ts'
 import { glyphRow } from './glyph.ts'
-import { gearTip, offerTip } from './info.ts'
+import { offerTip } from './card.ts'
+import { gearTip } from './info.ts'
 import { buildingDef, coilsText, cost, gearDef, gearEl, guildDef, icon, kick, picture, thumb } from './kit.ts'
 import { hideTip, tip } from './tip.ts'
 
@@ -149,7 +150,7 @@ export function createTray(game: Game) {
     // Здание в руке кладётся в пустой карман, полный карман отдаёт своё.
     if (tool?.type === 'build' && tool.offer !== 'pocket' && !run().pocket) game.stash(tool.offer)
     else game.pick('pocket')
-  }, () => (run().pocket ? offerTip(run().pocket!, { have: have(run().pocket!), pocket: true, prices: run().prices, foot: 'Клавиша 0' }) : { title: 'Карман', text: 'Возьми часы и щёлкни сюда, чтобы отложить здание. Из кармана оно встанет в любой сектор.' }))
+  }, () => (run().pocket ? offerTip(run().pocket!, game.view, { have: have(run().pocket!), pocket: true, foot: 'Клавиша 0' }) : { title: 'Карман', text: 'Возьми часы и щёлкни сюда, чтобы отложить здание. Из кармана оно встанет в любой сектор.' }))
   pocketWatch.el.classList.add('pocket')
   el.append(pocketWatch.el, row)
   return {
@@ -161,7 +162,7 @@ export function createTray(game: Game) {
       if (list.length !== s.offers.length) {
         list = s.offers.map((_, i) => watch(() => game.pick(i), () => {
           const o = run().offers[i]
-          return o ? offerTip(o.id, { have: have(o.id), sector: o.sector, prices: run().prices, foot: full() ? 'В этот ход строить больше нельзя.' : `Клавиша ${i + 1}` }) : null
+          return o ? offerTip(o.id, game.view, { have: have(o.id), sector: o.sector, foot: full() ? 'В этот ход строить больше нельзя.' : `Клавиша ${i + 1}` }) : null
         }))
         row.replaceChildren(...list.map((w) => w.el))
         row.dataset.n = String(list.length)

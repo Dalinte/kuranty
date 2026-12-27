@@ -8,21 +8,27 @@ import { buildingDef, icon, toward } from './kit.ts'
 
 type Sign = Extract<Glyph, { sign: string }>['sign']
 /** «Любой товар» это полная корзина: та же картинка, что в справочнике. */
-const PICTURE: Record<string, string> = { good: 'basket-full' }
+export const PICTURE: Record<string, string> = { good: 'basket-full' }
 /** Маленький циферблат: по нему видно, о каких участках речь. */
-const face = (...marks: SVGElement[]) => svg('svg', { viewBox: '-16 -16 32 32', class: 'glyph-face', 'aria-hidden': 'true' }, svg('circle', { r: 13.6, class: 'rimmed' }), ...marks)
+const disc = (...marks: SVGElement[]) => svg('svg', { viewBox: '-16 -16 32 32', class: 'glyph-face', 'aria-hidden': 'true' }, svg('circle', { r: 13.6, class: 'rimmed' }), ...marks)
 const dot = (deg: number) => { const a = (deg * Math.PI) / 180; return svg('circle', { cx: (Math.sin(a) * 8).toFixed(2), cy: (-Math.cos(a) * 8).toFixed(2), r: 3.4, class: 'on' }) }
 const hand = (turn: 1 | -1) => svg('path', { class: 'way', d: turn > 0 ? 'M-6 -4A8 8 0 0 1 5 -6M1.5 -10L6.5 -5.4L0 -3.4' : 'M6 -4A8 8 0 0 0 -5 -6M-1.5 -10L-6.5 -5.4L0 -3.4' })
-const SIGNS: Record<Sign, () => Element> = {
+/** Циферблат, на котором отмечены эти углы. */
+export const face = (...deg: number[]) => disc(...deg.map(dot))
+/** Половина циферблата: день справа, ночь слева. */
+export const half = (time: 'day' | 'night') => disc(svg('path', { class: time, d: time === 'day' ? 'M0 -12.2A12.2 12.2 0 0 1 0 12.2Z' : 'M0 -12.2A12.2 12.2 0 0 0 0 12.2Z' }))
+/** Круги расходятся от здания: оно помогает всему городу, где бы ни стояло. */
+export const aura = () => svg('svg', { viewBox: '-32 -32 64 64', class: 'aura', 'aria-hidden': 'true' }, ...[11, 20, 29].map((r) => svg('circle', { r })))
+export const SIGNS: Record<Sign, () => Element> = {
   into: toward,
   plus: () => h('i', null, '+'),
   each: () => h('small', null, 'за'),
   near: () => icon('link'),
-  next: () => face(hand(1), dot(125)),
-  prev: () => face(hand(-1), dot(-125)),
+  next: () => disc(hand(1), dot(125)),
+  prev: () => disc(hand(-1), dot(-125)),
   // Два дома по краям циферблата: точку с палочкой никто не понял.
   opposite: () => icon('opposite', 'wide'),
-  all: () => face(...[0, 60, 120, 180, 240, 300].map((a) => dot(a))),
+  all: () => face(0, 60, 120, 180, 240, 300),
 }
 
 /** Строка длиннее стольких кусочков на карточке подарка мельчает. */
