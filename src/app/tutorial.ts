@@ -43,7 +43,8 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
 
   function at(name: Anchor): Place | null {
     const { run, playing } = game.view
-    if (showing) return null
+    // На показе прогноза уже нет: место хода считает настоящие монеты.
+    if (showing || (name === 'forecast' && playing)) return null
     if (name !== 'hand' && name !== 'cell' && name !== 'ring' && name !== 'sign') return ui.anchor(name)
     // Записка о городе ждёт, если город закрыт экраном или показ ещё не дошёл до стройки. Записка о стрелке, наоборот, живёт во время показа.
     if (!run || !ui.anchor('coins') || (name === 'hand' ? !playing : playing || run.phase !== 'build')) return null
