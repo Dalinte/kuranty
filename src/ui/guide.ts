@@ -143,7 +143,8 @@ export class Guide {
       const above = cy > H * 0.5, corner = above && cx < W * 0.25 ? document.querySelector('.corner.bl') : null
       ay = above ? p.y - a / 2 + bite : p.y + hgt + a / 2 - bite; turn = above ? 0 : 180
       y = above ? Math.min(ay - a / 2, corner ? corner.getBoundingClientRect().top : H) - bh - 4 : ay + a / 2 + 4
-      x = Math.max(12, Math.min(W - bw - 12, cx - bw / 2))
+      // Предмет наверху слева, например звон: записка отходит к краю экрана, иначе ляжет на дома.
+      x = Math.max(12, Math.min(W - bw - 12, !above && cx < W * 0.36 ? p.x + w - bw : cx - bw / 2))
     }
     // Рука уже над этим местом: прибавка важнее указателя, который её закрыл бы.
     const tag = w ? undefined : document.querySelector('.try.on')?.getBoundingClientRect(), aimed = !!tag && Math.abs(tag.x + tag.width / 2 - p.x) < a * 2 && Math.abs(tag.y - p.y) < a * 2.5
