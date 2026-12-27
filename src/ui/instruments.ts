@@ -1,6 +1,7 @@
 // Приборы вокруг циферблата. sync приводит прибор к состоянию, остальное ему сообщает hud.ts по событиям журнала.
 import type { Game, View } from '../app/contract.ts'
 import { onSettings, set } from '../app/settings.ts'
+import { school } from '../content/guide.ts'
 import type { Level, StandItem } from '../core/types.ts'
 import { svg } from './cog.ts'
 import { h } from './dom.ts'
@@ -129,10 +130,15 @@ function watch(take: () => void, describe: () => ReturnType<typeof offerTip> | n
   }
 }
 
+/** Раунд урока, который учит уровням. */
+const LEVELS = school.findIndex((r) => r.goal.kind === 'level') + 1
+
 export function createTray(game: Game) {
   const row = h('div', { class: 'watches' }), el = h('div', { class: 'tray' })
   let list: ReturnType<typeof watch>[] = []
   const run = () => game.view.run!, have = (id: string): Level | null => {
+    // Пока урок не дошёл до уровней, щит на часах и слова про второй уровень только путают.
+    if (run().setup.script && run().hour < LEVELS) return null
     // Золотое улучшают поверх единственного, для прочих важен самый высокий из тех, что ещё растут.
     const levels = run().rings.flat().filter((b) => b?.id === id && b.level < 3).map((b) => b!.level)
     return levels.length ? (Math.max(...levels) as Level) : null
