@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { acquaintance, buildings, gears, openings, startCoils, towers, wheels } from '../src/content/index.ts'
 import { core, signLayouts } from '../src/core/index.ts'
-import { buyWheel, canBuy, finishRun, firstRun, fresh, nextTower, remember, unlocked } from '../src/core/profile.ts'
+import { adopt, buyWheel, canBuy, finishRun, firstRun, fresh, nextTower, remember, unlocked } from '../src/core/profile.ts'
 import { strangers } from '../src/core/draw.ts'
 import { rubies } from '../src/core/run.ts'
 import { int, makeRng, pick, type RngState } from '../src/core/rng.ts'
@@ -277,6 +277,13 @@ test('вокзал: вторая гильдия сразу, потом разв�
   assert.deepEqual([end.opened, end.profile.systems.length], [['steps'], openings.length])
 })
 
+test('плата первого знакомства держится весь забег, а кто знает всё, платит полную', () => {
+  const town = towers.find((t) => t.id === 'townhall')!, { rounds } = newcomer()
+  assert.deepEqual(rounds.map((s) => s.plan.payment), town.first)
+  assert.deepEqual(rounds[7]!.road.map((h) => h!.payment), town.first)
+  assert.deepEqual(core.start(setup({ open: { ...everything, systems: ['gifts'] } })).state.road.map((h) => h!.payment), town.payments)
+})
+
 test('брошенный забег ничего не теряет: неоткрытое придёт в следующем в свои раунды', () => {
   const p = finishRun(fresh(), { ...core.start(firstRun('x')).state, phase: 'won' }).profile
   const third = newcomer(p).rounds[2]!, quit = finishRun(remember(p, third), run(third, { type: 'surrender' }))
@@ -372,6 +379,13 @@ test('профиль: рубины, покупки, открытия', () => {
   const all: RunSetup['open'] = unlocked({ ...p, wheels: wheels.map((w) => w.id) }).open
   assert.equal(all.gears.length, gears.length)
   assert.equal(all.buildings.length + all.queue!.length, buildings.filter((b) => !b.token).length)
+})
+
+test('старый профиль: рубины за исчезнувшие колёса возвращаются один раз', () => {
+  const old = { ...fresh(), rubies: 3, wheels: ['mainspring', 'townhall', 'gardeners', 'station'], wins: { kitchen: 0, townhall: 0 } }, now = adopt(old)
+  assert.deepEqual([now.wheels, now.rubies, now.wins], [['mainspring', 'gardeners'], 23, old.wins])
+  assert.equal(adopt(now), now)
+  assert.equal(nextTower(now), 'station')
 })
 
 test('башни открываются победой, подряд, и следующий уровень всегда известен', () => {

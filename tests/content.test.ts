@@ -25,6 +25,8 @@ test('все ссылки ведут на существующее', () => {
   for (const t of c.towers) {
     for (const cell of t.start) assert.ok(cell.ring < t.rings && cell.sector < t.sectors, t.id)
     for (const h of t.special) assert.ok(h >= 1 && h <= t.payments.length, t.id)
+    for (const list of [t.payments, t.first ?? t.payments]) assert.ok(list.length === t.payments.length && list.every((x, i) => !i || x > list[i - 1]!), `${t.id}: плата растёт`)
+    if (t.first) assert.ok(t.first.every((x, i) => x <= t.payments[i]!), `${t.id}: первое знакомство не труднее`)
     if (t.needsWin) assert.ok(c.towers.findIndex((x) => x.id === t.needsWin) < c.towers.indexOf(t), `${t.id}: башни идут подряд`)
     assert.equal(new Set(t.start.map((x) => `${x.ring}:${x.sector}`)).size, 3)
   }

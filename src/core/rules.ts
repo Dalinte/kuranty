@@ -52,6 +52,7 @@ export function rules(s: RunState): Rules {
   return out
 }
 
+const goals = ({ tower, open }: RunSetup) => (open.later?.length ? towerDef(tower).first : undefined) ?? towerDef(tower).payments
 /** Плата часа с поправками стрелки, ступени и правил этого часа. */
 export const payment = (setup: RunSetup, hour: number, special: readonly HourRuleId[]) =>
-  setup.script?.payments[hour - 1] ?? Math.round(towerDef(setup.tower).payments[hour - 1]! * sum([...setupMods(setup), ...special.map((id) => ruleDef(id).mods)]).payFactor)
+  setup.script?.payments[hour - 1] ?? Math.round(goals(setup)[hour - 1]! * sum([...setupMods(setup), ...special.map((id) => ruleDef(id).mods)]).payFactor)
