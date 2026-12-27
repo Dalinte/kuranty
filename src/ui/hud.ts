@@ -10,11 +10,12 @@ import { openHeart } from './heart.ts'
 import { createMenu } from './menu.ts'
 import { openPause, openResult } from './pause.ts'
 import { over, pin, pop, rectOf, refusal, seatOf, send } from './fly.ts'
-import { buildingTip, hourText, signTip } from './info.ts'
-import { createCounter, createKey, createMoon, createShaft, createSpring, createStand, createTools, createTray } from './instruments.ts'
-import { chimeText, hourDef, icon, kick, preload, preloadBench, signed } from './kit.ts'
+import { buildingTip, signTip } from './info.ts'
+import { createKey, createShaft, createSpring, createStand, createTools, createTray } from './instruments.ts'
+import { chimeText, icon, kick, preload, preloadBench, signed } from './kit.ts'
+import { createRound } from './round.ts'
 import { Screens } from './screens.ts'
-import { defineTerms, hideTip, rich, showTip, type Place } from './tip.ts'
+import { defineTerms, hideTip, showTip, type Place } from './tip.ts'
 import './look.css'
 import './hud.css'
 import './screens.css'
@@ -23,9 +24,9 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   defineTerms(terms)
   const screens = new Screens(root)
   const spring = createSpring(), spend = spring.spend
-  const counter = createCounter(game), moon = createMoon(), tools = createTools(game, spend), tray = createTray(game), stand = createStand(game, spend), shaft = createShaft(game, spend)
+  const round = createRound(game), tools = createTools(game, spend), tray = createTray(game), stand = createStand(game, spend), shaft = createShaft(game, spend)
   const book = () => openBook(game, screens), pause = () => openPause(game, screens, { book, confirm: (...a) => menu.confirm(...a) })
-  /** Ключ после показа отдыхает: лишний щелчок, которым пропускали показ, не должен заводить следующий оборот. */
+  /** Ключ после показа отдыхает: лишний щелчок, которым пропускали показ, не должен заводить следующий ход. */
   const REST = 600
   let rest = 0
   const wind = () => {
@@ -34,7 +35,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     else game.launch()
   }
   const key = createKey(game, { pause, book, wind })
-  const hud = h('div', { class: 'hud off' }, counter.el, moon.el, shaft.el, stand.el, h('div', { class: 'corner bl' }, spring.el, tools.el), tray.el, key.el)
+  const hud = h('div', { class: 'hud off' }, round.shade, round.el, shaft.el, stand.el, h('div', { class: 'corner bl' }, spring.el, tools.el), tray.el, key.el)
   const choice = createChoice(game, screens, hud)
   const menu = createMenu(game, screens, { heart: () => openHeart(game, screens), book, settings: pause })
   const label = h('div', { class: 'plate try' }), news = h('div', { class: 'framed news' })
@@ -43,8 +44,6 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   root.append(hud, over)
   onSettings((s) => document.documentElement.classList.toggle('calm', s.calm))
 
-  /** То, что сейчас на экране во время показа: state уже новый, а числа догоняют его по событиям. */
-  const now = { coins: 0, earned: 0, chime: 1, coils: 0 }
   let mouse: Place = { x: innerWidth / 2, y: innerHeight / 2 }
   addEventListener('pointermove', (e) => { mouse = { x: e.clientX, y: e.clientY }; if (game.view.tool?.type === 'ring') tryLabel(game.view) }, { passive: true })
 
@@ -53,8 +52,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     const run = view.run
     hud.classList.toggle('off', !run)
     if (!run || !view.rules) { hover(view); return }
-    Object.assign(now, { coins: run.coins, earned: 0, chime: 1, coils: run.coils })
-    for (const part of [counter, moon, spring, tools, tray, stand, shaft, key]) part.sync(view)
+    for (const part of [round, spring, tools, tray, stand, shaft, key]) part.sync(view)
     choice.sync(view)
     hover(view)
   }
@@ -66,9 +64,8 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     tryLabel(view)
     if (view.playing || !view.run) { spend(0); return }
     const trying = p?.ok && view.tool ? p : null, soon = trying?.forecast ?? f
-    key.show(soon, trying && f)
+    round.forecast(soon, trying && f)
     spend(trying?.coils ?? 0)
-    counter.forecast(soon && !soon.hidden ? soon.coins : null)
     cellTip(view)
   }
   function tryLabel(view: View) {
@@ -98,9 +95,9 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     wait = window.setTimeout(() => { const at = dial.place({ cell: c }); if (at) showTip(b ? buildingTip(b, view.forecast, sign, run.prices) : signTip(sign!), at, dial) }, 220)
   }
 
-  /** Новый час или спасённая плата: табличка сверху, которая уходит сама. */
+  /** Спасённая плата: табличка под полосой, которая уходит сама. */
   let gone = 0
-  function announce(pic: string, title: string, ...text: (Node | string)[]) {
+  function announce(pic: string, title: string, text: string) {
     news.replaceChildren(icon(pic), h('div', null, h('b', null, title), h('p', null, text)))
     news.classList.add('on')
     clearTimeout(gone)
@@ -122,28 +119,23 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   function event(e: GameEvent, skipped: boolean) {
     const quiet = skipped || !game.view.run
     switch (e.type) {
-      case 'start': short = false; Object.assign(now, { earned: 0, chime: e.chime }); counter.forecast(null); counter.chime(e.chime); key.earned(0, e.chime); break
+      case 'start': short = false; round.start(e.chime); break
       case 'coins': {
-        now.earned = e.total
-        const shown = now.coins + e.total
-        if (quiet) { counter.coins(shown); break }
+        if (quiet) { round.earned(e.total); break }
         wink(e.source)
-        const at = placeOf(e.source)
+        const at = placeOf(e.source), slot = round.live()
         pop('+' + num(e.amount), at, '', undefined, e.amount >= 100)
-        key.earned(e.total, now.chime)
-        send('coin', at, seatOf(counter.sign.querySelector('.counter-row')!), Math.min(5, 1 + Math.floor(Math.log2(e.amount + 1) / 2)), () => { if (game.view.playing && shown > counter.value) counter.coins(shown) })
+        if (slot) send('coin', at, seatOf(slot), Math.min(5, 1 + Math.floor(Math.log2(e.amount + 1) / 2)), () => { if (game.view.playing) round.earned(e.total) })
         break
       }
       case 'chime': {
-        now.chime = e.after
         if (quiet) break
-        counter.chime(e.after); counter.ring(); wink(e.source); key.earned(now.earned, e.after)
+        round.chime(e.after); round.ring(); wink(e.source)
         const d = e.after - e.before
         if (d) pop((d > 0 ? '+' : '−') + chimeText(Math.abs(Math.round(d * 100) / 100)).slice(1), placeOf(e.source), 'chime', 'chime')
         break
       }
       case 'coils':
-        now.coils = e.total
         if (quiet) { spring.coils(e.total); break }
         wink(e.source)
         if ('player' in e.source) spring.coils(e.total)
@@ -155,22 +147,14 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
       case 'built': case 'leveled': muted = game.view.hover; break
       case 'offers': tray.deal(); break
       case 'gearAdded': { const el = shaft.gear(e.gear.uid); if (el) kick(el, 'fresh'); break }
-      case 'noon':
-        now.coins = e.total
-        counter.coins(e.total); counter.chime(1)
-        if (!quiet) { kick(counter.sign, 'swing'); moon.turns(Math.max(0, left - 1)) }
-        break
-      case 'paid': counter.coins(e.early ? 0 : Math.max(0, now.coins - e.payment)); if (!quiet) { kick(counter.sign, 'swing'); send('coin', seatOf(counter.sign), dial.place({ tower: true }) ?? seatOf(counter.sign), 7, () => {}) } break
+      case 'noon': round.noon(e.coins); break
+      case 'paid': if (!quiet) { const chest = seatOf(round.goal); send('coin', chest, dial.place({ tower: true }) ?? chest, 7, () => {}) } break
       case 'won': case 'lost': gain = e.rubies; known = [...game.view.profile.systems]; break
-      case 'hour': {
-        const rule = e.plan.rules[0], pay = h('span', { class: 'news-pay' }, 'Плата ', icon('coin'), num(e.plan.payment), '.')
-        if (e.hour > 1) announce(rule ? `hour-${rule}` : 'moon-full', rule ? `Час ${e.hour}: ${e.plan.rules.map((r) => hourDef(r).name.toLowerCase()).join(' и ')}` : `Час ${e.hour}`, ...e.plan.rules.flatMap((r) => [...rich(hourText(r)), ' ']), pay)
-        break
-      }
+      case 'hour': round.open(game.view, e.hour === 1); break
       case 'short':
         short = true
-        if (!quiet) kick(counter.sign, 'shake')
-        if (e.delayed) announce('gear-fuse', 'Запасная пружина сработала', 'Башня подождёт ещё один оборот.')
+        if (!quiet) round.shake()
+        if (e.delayed) announce('gear-fuse', 'Запасная пружина сработала', 'Башня подождёт ещё один ход.')
         break
     }
   }
@@ -182,8 +166,6 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     const fresh = view.profile.systems.filter((s) => !known.includes(s))
     window.setTimeout(() => { screens.clear(); openResult(game, screens, run, { rubies: gain, fresh, gaveUp: run.phase === 'lost' && !short }, menu.fresh) }, settings.calm ? 0 : 500)
   }
-  /** Сколько оборотов оставалось перед запуском: во время показа view уже говорит о следующем ходе. */
-  let left = 3
   /** Был ли забег: из него выходят на стол часовщика. */
   let playing = false
 
@@ -199,7 +181,6 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     if (why === 'hover' || why === 'tool' || why === 'chain') { if (why === 'tool' && view.run && !view.playing) { tray.tool(view); tools.sync(view); choice.sync(view) } hover(view); return }
     if (view.playing && view.run) { hideTip(); hover(view); key.turning(true); tools.sync(view); return }
     sync(view)
-    if (view.run && view.rules) left = view.rules.turnsPerHour - view.run.turn + 1
   }
   game.on(change)
   preload()
@@ -239,7 +220,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   const box = (el: Element | null | undefined): Place | null => { if (!el?.isConnected || !(el as HTMLElement).offsetParent) return null; const r = rectOf(el); return r.w ? r : null }
   /** Приборы, которые обучение выводит на экран по одному. */
   const parts: Partial<Record<Anchor, HTMLElement>> = {
-    forecast: key.board, chime: counter.bell, early: counter.early, spring: spring.el, refresh: tools.refresh, demolish: tools.hammer, undo: tools.undo, speed: key.pace, book: key.book,
+    chime: round.bell, early: round.early, spring: spring.el, refresh: tools.refresh, demolish: tools.hammer, undo: tools.undo, speed: key.pace, book: key.book,
   }
   let veiled: ReadonlySet<Anchor> = new Set()
   function veil(next: ReadonlySet<Anchor>) {
@@ -249,22 +230,20 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
       el.classList.toggle('veiled', on)
       if (!on) kick(el, 'arrives')
     }
-    // Пока о звоне не рассказано, его нет и в прогнозе.
-    hud.classList.toggle('no-chime', next.has('chime'))
     veiled = new Set(next)
   }
   /** Рычаг, который сейчас не нужен, спрятан, но место на экране занимает. */
   const lit = (el: Element) => (el.classList.contains('on') ? el : null)
   const anchors: Partial<Record<Anchor, () => Element | null | undefined>> = {
-    offers: () => tray.row, offer1: () => tray.row.children[0], forecast: () => key.board, key: () => key.key, turns: () => moon.disk, goal: () => null, spring: () => spring.el, refresh: () => tools.refresh, demolish: () => tools.hammer, master: () => tools.master, undo: () => tools.undo, speed: () => key.pace, book: () => key.book,
-    coins: () => counter.sign, early: () => lit(counter.early), crank: () => lit(counter.crank), chime: () => counter.bell, stand: () => stand.el, shaft: () => shaft.el, silver: () => tray.silver(), road: () => moon.road.parentElement,
+    offers: () => tray.row, offer1: () => tray.row.children[0], forecast: () => round.live(), key: () => key.key, turns: () => round.turns, goal: () => null, spring: () => spring.el, refresh: () => tools.refresh, demolish: () => tools.hammer, master: () => tools.master, undo: () => tools.undo, speed: () => key.pace, book: () => key.book,
+    coins: () => round.goal, early: () => lit(round.early), crank: () => lit(round.crank), chime: () => round.bell, stand: () => stand.el, shaft: () => shaft.el, silver: () => tray.silver(), road: () => round.ahead,
     doors: choice.doors, heart: menu.heart, steps: menu.steps,
   }
   return {
     sync,
     event,
-    // Под открытым экраном приборы не видны, а предметы самого экрана видны.
-    anchor(name) { const el = anchors[name]?.() ?? null; return screens.top?.contains(el) === false ? null : box(el) },
+    // Под открытым экраном приборы не видны, а предметы самого экрана видны. Пока посреди экрана стоит новый раунд, записки ждут.
+    anchor(name) { const el = round.opening ? null : anchors[name]?.() ?? null; return screens.top?.contains(el) === false ? null : box(el) },
     // Примерка уже назвала причину у руки: вторая такая же надпись не нужна, встряхивается первая.
     refuse(why) { if (label.classList.contains('on') && label.textContent === refusals[why]) kick(label, 'denied'); else refusal(refusals[why], mouse) },
     veil,

@@ -3,6 +3,7 @@
 
   python3 art/images/cut.py            всё новое
   python3 art/images/cut.py sheet-goods tray
+  python3 art/images/cut.py drawn      значки из Blender, их рендерит icons.py
 """
 import sys
 from pathlib import Path
@@ -24,7 +25,7 @@ SHEETS = {
     'sheet-wave3': 'herb elixir gold guild-alchemists guild-ghosts sign-magnet sign-trade sign-busy sign-solid sign-tailwind sign-hungry gear-maul gear-thirdeye gear-seal gear-awning gear-bellows',
 }
 # Одиночные предметы и ширина в игре. Полные сцены (без прозрачности) сохраняем как есть.
-SINGLE = {'card-watch': 512, 'card-watch-copper': 512, 'card-watch-silver': 512, 'counter': 760, 'moon': 560, 'spring': 512, 'key': 512, 'key-plate': 512,
+SINGLE = {'card-watch': 512, 'card-watch-copper': 512, 'card-watch-silver': 512, 'spring': 512, 'key': 512, 'key-plate': 512,
           'tray': 1600, 'stand': 1200, 'tip': 640, 'button': 640, 'door': 720, 'logo': 1100, 'book': 1700}
 # Рама с бархатом для экранов: середина витрины, режется в CSS на девять частей.
 # Кнопка вышла темнее образца, надпись на ней не читалась.
@@ -239,6 +240,28 @@ def bench():
         print('верстак', name, part.size)
 
 
+def drawn():
+    """Значки из Blender (art/images/icons.py). Рисованная латунь теплее и контрастнее, подгоняем под неё."""
+    src, out = HERE.parent.parent / '.shots/icons', OUT / 'icons'
+
+    def tone(f):
+        a = np.asarray(Image.open(f).convert('RGBA')).astype('float32')
+        a[..., :3] = (a[..., :3] / 255 * (1.06, .93, .92)).clip(0, 1) ** 1.12 * 255 * 1.05
+        return Image.fromarray(a.clip(0, 255).astype('uint8'), 'RGBA')
+    ready = {f.stem: tone(f) for f in sorted(src.glob('*.png'))}
+    box = lambda im: im.getchannel('A').point(lambda v: 255 if v > 12 else 0).getbbox()
+    pair = [n for n in ('chest', 'chest-open') if n in ready]
+    if len(pair) == 2:
+        # Общие левый, правый и нижний край: открытый сундук отличается только высотой.
+        (x0, y0, x1, y1), (a0, b0, a1, b1) = (box(ready[n]) for n in pair)
+        for n, top in zip(pair, (y0, b0)):
+            ready.pop(n).crop((min(x0, a0), top, max(x1, a1), max(y1, b1))).save(out / f'{n}.webp', quality=90, method=5)
+    for n, im in ready.items():
+        if n not in pair:
+            fit(im, 128).save(out / f'{n}.webp', quality=90, method=5)
+    print('из Blender:', ', '.join(pair + sorted(ready)))
+
+
 HOME = (756, 734, 876, 874)
 
 
@@ -281,6 +304,8 @@ def main():
     want = sys.argv[1:]
     if want == ['clocks']:
         return clocks()
+    if want == ['drawn']:
+        return drawn()
     if 'sheet-bench' in want or (not want and stale('sheet-bench', OUT / 'bench/tack.webp')):
         bench()
     for name, names in SHEETS.items():

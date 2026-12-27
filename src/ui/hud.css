@@ -1,73 +1,93 @@
 /* Раскладка приборов. Углы держатся за края окна, поднос стоит внизу посередине, середина свободна для циферблата. */
 .hud{position:absolute;inset:0;pointer-events:none!important;transition:opacity .3s}
 .hud.off{opacity:0;visibility:hidden}
-.hud button,.hud .counter,.hud .bell,.hud .moon-mid,.hud .stop,.hud .rule,.hud .spring,.hud .seat,.hud .bin,.hud .forecast{pointer-events:auto}
+.hud button,.hud .spring,.hud .seat,.hud .bin{pointer-events:auto}
 .corner{position:absolute}
 /* Прибор, о котором обучение ещё не рассказало, и его приезд. */
 .hud .veiled,.hud .veiled *{visibility:hidden!important;pointer-events:none!important}
 .arrives{animation:arrives .7s cubic-bezier(.2,1.3,.4,1) backwards}
 @keyframes arrives{0%{opacity:0;translate:var(--from,0 4rem)}60%{opacity:1}}
-.tr{--from:5rem -4rem}.bell,.early{--from:-4rem -2rem}.no-chime .forecast .fc-row.small{display:none}
-.tl{left:1rem;top:-.4rem}.tr{right:1rem;top:.6rem}.br{right:1.2rem;bottom:1rem}.bl{left:1.2rem;bottom:1rem}
+.bell,.early{--from:0 -5rem}
+.br{right:1.2rem;bottom:1rem}.bl{left:1.2rem;bottom:1rem}
 
-/* ── счётчик ── */
-.counter{position:relative;width:23rem;aspect-ratio:760/504;background:url(/ui/counter.webp) center/100% 100%;filter:drop-shadow(0 .5rem .6rem #0008);transform-origin:50% 5%}
-.counter-face{position:absolute;left:10%;right:10%;top:41%;height:39%;display:grid;align-content:center;justify-items:center;gap:.4rem;color:var(--ink)}
-.counter-row{display:flex;align-items:center;gap:.5rem}
-.counter-row .ic{width:3.1rem;height:3.1rem;margin:-.4rem 0}
-.counter .drums{font-size:2.7rem}.counter.long .counter-pay{gap:.4rem;font-size:max(12px,.95rem)}.drums.big{color:var(--ink);font:400 2.7rem/1.25 var(--title);white-space:nowrap}
-.tube{position:relative;width:88%;height:.72rem;border-radius:.4rem;overflow:hidden;background:#2a1c10;box-shadow:inset 0 .1rem .3rem #000c,0 0 0 .12rem var(--brass),0 0 0 .18rem #5b3c12}
-.tube i{position:absolute;inset:0;transform-origin:0 50%;transform:scaleX(var(--w,0));transition:transform .35s;border-radius:inherit}
-.tube .fill{background:linear-gradient(#fff3bd,#ffc83d 40%,#b97a12)}
-.tube .ghost{background:repeating-linear-gradient(115deg,#ffc83d99 0 .35rem,#ffc83d55 .35rem .7rem)}
-.enough .fill{background:linear-gradient(#f3ffd0,#a6d65a 40%,#4e7d23)}
-.counter-pay{display:flex;justify-content:center;gap:.7rem;font-size:var(--m);line-height:1;white-space:nowrap}
-.counter-pay b{font:400 1.25em/1 var(--title)}
-.counter-note{font-weight:700;color:#4c7a1e}.counter-note.bad{color:#b01a42}.counter-note:empty{display:none}
-.counter.swing{animation:swing .9s ease-out}
-.counter.shake{animation:shake .5s}
-@keyframes swing{0%{rotate:0deg}20%{rotate:2.2deg}45%{rotate:-1.5deg}70%{rotate:.8deg}100%{rotate:0deg}}
+/* ── полоса раундов: бархатный лоток, в нём монеты пройденных раундов, эмалевая плашка нынешнего и сундуки следующих ── */
+.rounds{position:absolute;left:50%;top:1.45rem;translate:-50% 0;z-index:2;--coin:3.1rem}
+.lane{position:relative;display:flex;align-items:center;gap:.9rem;height:6.5rem;padding:0 1.7rem;filter:none;box-shadow:0 .5rem 1.1rem #000a}
+/* Латунный прут, на который всё нанизано: раунды идут друг за другом. */
+.lane::before{content:"";position:absolute;left:1.2rem;right:1.2rem;top:calc(50% - .17rem);height:.34rem;border-radius:.2rem;background:linear-gradient(#fff0b8,#c6973f 40%,#6b461a);box-shadow:0 .15rem .3rem #000a}
+.past,.ahead{position:relative;display:flex;align-items:center;gap:.35rem}.past:empty,.ahead:empty{display:none}
+.past .ic{width:var(--coin);height:var(--coin);filter:drop-shadow(0 .2rem .2rem #000b);pointer-events:auto}
+.later{position:relative;display:grid;place-items:end center;width:calc(var(--coin)*1.06);height:calc(var(--coin)*.95);pointer-events:auto}
+.later .chest{width:100%;filter:drop-shadow(0 .2rem .2rem #000b) brightness(.8)}
+.later .crown{position:absolute;left:50%;bottom:74%;width:62%;height:auto;translate:-50% 0;rotate:-6deg}
+.later-rule{position:absolute;right:-22%;top:-34%;width:78%!important;height:auto!important;filter:drop-shadow(0 0 .1rem #ff6d8d) drop-shadow(0 .15rem .15rem #000b)}
+/* На длинной дороге монеты и сундуки ложатся внахлёст. */
+.many{--coin:2.6rem}.many .past .ic+.ic{margin-left:-1.35rem}.many .ahead{gap:.05rem}.many .later{width:var(--coin)}
+/* Своя эмаль под рамкой: крупно видны стыки кусков, из которых рамка собрана. */
+.now{position:relative;display:grid;justify-items:stretch;gap:.5rem;margin:-1rem 0;padding:1.75rem 1.5rem 1.15rem;color:var(--ink);background:linear-gradient(#f3e8cc,#f3e8cc) center/calc(100% - .7rem) calc(100% - .7rem) no-repeat;transform-origin:50% 50%}
+.now-top{position:absolute;left:0;right:0;top:-.7rem;display:flex;justify-content:center;gap:.6rem}
+/* Имя правила бывает длинным: с ним подпись встаёт слева и не задевает сундук. */
+.now-top:has(.rule){left:1.5rem;justify-content:flex-start}
+.now-name{padding:.08rem 1.2rem .18rem;font:400 max(16px,1.5rem)/1.15 var(--title);white-space:nowrap}
+.now-row{display:flex;align-items:center;gap:.75rem}
+.turns{display:flex;align-items:center;gap:.45rem}
+.turn{position:relative;display:grid;place-items:center;width:6.2rem;height:3.3rem;border-radius:.6rem;font:400 2.15rem/1 var(--title);white-space:nowrap;pointer-events:auto}
+.turn>*{grid-area:1/1}.turn b{font-weight:400}.turn .long{font-size:1.65rem}
+/* Сплошное золото собрано, полосатое только обещано: на местах ходов и на шкале одинаково. */
+.turn.done{color:#3a2405;background:linear-gradient(#ffeeb0,#ffc83d 45%,#d6961c);box-shadow:inset 0 .1rem 0 #fffbe6,inset 0 -.14rem .1rem #8a5a1299,0 0 0 .14rem #7a5520,0 .2rem .3rem #0005}
+.turn.live{color:#fff0bd;text-shadow:0 0 .3rem #0b0f2b,0 0 .3rem #0b0f2b,0 .08rem .1rem #000;background:repeating-linear-gradient(115deg,#ffc83d5c 0 .4rem,#ffc83d14 .4rem .8rem),#1a2257;box-shadow:inset 0 .1rem .4rem #000b,0 0 0 .2rem #ffd873,0 0 1rem .1rem #ffc766cc;transition:color .15s}
+.turn.live.up{color:#c8f58a}.turn.live.down{color:#ff9db4}
+.turn.counting{background:linear-gradient(#3b4aa5,#1a2257)}
+.turn.lands{animation:lands .22s}
+@keyframes lands{40%{scale:1.1}}
+.turn.wait{background:linear-gradient(#0d1132,#1d2456);box-shadow:inset 0 .2rem .5rem #000d,0 0 0 .13rem #a87b2c}
+.turn-key{width:3.5rem;opacity:.62;filter:drop-shadow(0 .15rem .1rem #000a)}.live .turn-key,.blank .live b{display:none}.blank .live .turn-key{display:block}
+.blank .turn.live{background:linear-gradient(#0d1132,#1d2456)}.blank .tube i{clip-path:inset(0 100% 0 0);transition:none}
+.plus{font:400 1.9rem/1 var(--title);font-style:normal;color:#7a5520}
+.toward{width:1.7rem;height:2rem;flex:none;fill:#c6973f;stroke:#5b3c12;stroke-width:1.6;stroke-linejoin:round}
+.goal-chest{display:flex;align-items:center;gap:.6rem;pointer-events:auto}
+.chest-box{position:relative;width:4.7rem;height:3.3rem}
+.chest-box .chest{position:absolute;left:0;bottom:-.35rem;width:100%;filter:drop-shadow(0 .2rem .2rem #0007)}
+.chest-box .crown{position:absolute;left:50%;bottom:86%;width:46%;height:auto;translate:-50% 0;rotate:-6deg}.full .chest-box .crown{display:none}
+.goal-chest b{min-width:2.4ch;font:400 2.75rem/1 var(--title);white-space:nowrap}.goal-chest b.long{font-size:2.2rem}
+.goal-chest.opens .chest{animation:opens .45s cubic-bezier(.3,1.6,.5,1)}
+@keyframes opens{0%{scale:.86 1.1}50%{scale:1.14 .94}}
+/* Прогноза хватает: сундук светится. Последний ход и не хватает: цель краснеет, а на шкале видна дыра. */
+.hope .chest-box .chest{filter:drop-shadow(0 0 .7rem #ffb52e) brightness(1.12)}
+.lack .goal-chest b{color:#b01a42}
+.tube{position:relative;height:.85rem;border-radius:.45rem;overflow:hidden;background:#2a1c10;box-shadow:inset 0 .1rem .3rem #000c,0 0 0 .12rem var(--brass),0 0 0 .2rem #5b3c12}
+/* Шкала открывается, а не растягивается: полоски прогноза остаются ровными. */
+.tube i{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--w,0)*100%) 0 0);transition:clip-path .35s}
+.tube .fill{background:linear-gradient(#fff3bd,#ffc83d 40%,#b97a12);transition:clip-path .4s .16s}
+.tube .ghost{background:repeating-linear-gradient(115deg,#ffc83dbb 0 .4rem,#ffc83d40 .4rem .8rem)}
+.now.shake{animation:shake .5s}
 @keyframes shake{20%{translate:-.5rem 0}40%{translate:.45rem 0}60%{translate:-.3rem 0}80%{translate:.15rem 0}}
-.bell{position:absolute;left:23.6rem;top:.9rem;display:grid;justify-items:center;filter:drop-shadow(0 .3rem .3rem #0008)}
-.bell::before{content:"";width:.24rem;height:2.6rem;margin:-1.4rem 0 -.7rem;background:repeating-linear-gradient(#f0cb73 0 .3rem,#7a5520 .3rem .45rem)}
-.bell .ic{width:5.2rem;height:5.2rem;transform-origin:50% 0;transition:filter .3s}
-.bell b{position:relative;margin-top:-.45rem;padding:.02rem .7rem .12rem;border-radius:.6rem;font:400 1.75rem/1.15 var(--title);color:#eaf7ff;background:linear-gradient(#2d3b8c,#141b4d);box-shadow:0 0 0 .14rem var(--brass),0 0 0 .2rem #4a3010}
+.rules{display:flex;gap:.4rem}.rules:empty{display:none}
+.rule{display:flex;align-items:center;gap:.3rem;padding:.08rem .9rem .16rem .35rem;color:#ffe9ef;font-size:max(15px,1.25rem);line-height:1.15;white-space:nowrap;border-radius:.6rem;background:linear-gradient(#8d1f3f,#4d0e23);box-shadow:0 0 0 .14rem var(--brass),0 0 0 .22rem #4a3010,0 .2rem .4rem #0009;pointer-events:auto}
+.rule .ic{width:2.1rem;height:2.1rem;margin:-.4rem 0}
+.rule b{font-weight:500}
+/* Звон висит под левым краем лотка, рычаги под правым: середина остаётся городу. */
+.bell{position:absolute;left:1.4rem;top:calc(100% - .5rem);display:grid;justify-items:center;filter:drop-shadow(0 .3rem .3rem #0008);pointer-events:auto}
+.bell::before{content:"";width:.24rem;height:1.6rem;margin:-.5rem 0 -.6rem;background:repeating-linear-gradient(#f0cb73 0 .3rem,#7a5520 .3rem .45rem)}
+.bell .ic{width:4.5rem;height:4.5rem;transform-origin:50% 0;transition:filter .3s}
+.bell b{position:relative;margin-top:-.5rem;padding:.02rem .7rem .12rem;border-radius:.6rem;font:400 1.75rem/1.15 var(--title);color:#eaf7ff;background:linear-gradient(#2d3b8c,#141b4d);box-shadow:0 0 0 .14rem var(--brass),0 0 0 .2rem #4a3010}
 .bell.loud .ic{filter:drop-shadow(0 0 .6rem #8fd3ffcc)}
 .bell.loud b{color:#bfe6ff}
 .bell.ring .ic{animation:ring .5s ease-out}
 .bell.ring b{animation:pop .3s}
 @keyframes ring{0%{rotate:0deg}18%{rotate:17deg}42%{rotate:-13deg}66%{rotate:7deg}100%{rotate:0deg}}
 @keyframes pop{35%{scale:1.22}}
-.early{position:absolute;left:1.6rem;top:15.4rem;display:flex;align-items:center;gap:.2rem;padding:.15rem 1.1rem .2rem .3rem;color:var(--ink);text-align:left;background:linear-gradient(#f8efd9,#ead9b4);border-radius:.7rem;box-shadow:0 0 0 .17rem var(--brass),0 0 0 .25rem #4a3010,0 .3rem .6rem #0009;font-size:var(--s);line-height:1.15;opacity:0;visibility:hidden;translate:0 -1rem;transition:opacity .25s,translate .25s,filter .12s,visibility .25s}
+.early{position:absolute;left:calc(100% - 8rem);top:calc(100% + .9rem);display:flex;align-items:center;gap:.2rem;padding:.15rem 1.1rem .2rem .3rem;color:var(--ink);text-align:left;white-space:nowrap;background:linear-gradient(#f8efd9,#ead9b4);border-radius:.7rem;box-shadow:0 0 0 .17rem var(--brass),0 0 0 .25rem #4a3010,0 .3rem .6rem #0009;font-size:var(--s);line-height:1.15;opacity:0;visibility:hidden;translate:0 -1rem;transition:opacity .25s,translate .25s,filter .12s,visibility .25s}
 .early.on{opacity:1;visibility:visible;translate:0}
 .early>.ic{width:3.6rem;height:3.6rem;transition:rotate .16s;transform-origin:50% 88%}
 .early:hover{filter:brightness(1.07)}.early:hover>.ic{rotate:14deg}.early:active>.ic{rotate:42deg}
 .early-text{display:grid}.early-text b{font:400 var(--l)/1.1 var(--title)}
 .gain{display:inline-flex;align-items:center;font-weight:700;color:#a5461a}
-
-/* ── луна и дорога часов ── */
-.tr{display:flex;align-items:flex-start;gap:.8rem}
-.moon-box{display:grid;justify-items:center}
-.moon{position:relative;width:18.5rem;aspect-ratio:560/539;background:url(/ui/moon.webp) center/100% 100%;filter:drop-shadow(0 .5rem .6rem #0008)}
-.moon-mid{position:absolute;left:49.4%;top:53.6%;width:46%;aspect-ratio:1;translate:-50% -50%;display:grid;place-items:center;align-content:center;border-radius:50%}
-.moon-phase{width:4.5rem;height:4.5rem;filter:drop-shadow(0 0 .7rem #ffe9b577)}
-.moon-phase.dark{opacity:.25}
-.moon-left{display:flex;align-items:baseline;gap:.35em;font-size:var(--s);line-height:1;color:var(--enamel);margin-top:.15rem}
-.moon-left b{font:400 1.75rem/1 var(--title);color:var(--light)}
-.last .moon-left{color:#ff9db4}.last .moon-left b{color:#ff7d9b}
-.road{position:absolute;left:49.4%;top:53.6%}
-.stop{position:absolute;display:grid;place-items:center;width:2rem;height:2rem;margin:-1rem;transform:translate(calc(var(--x)*5.35rem),calc(var(--y)*5.35rem));border-radius:50%;font:400 1.25rem/1 var(--title);color:#cdb684;background:#0b0f2b;box-shadow:0 0 0 .1rem #8a6a34}
-.stop.past{background:#26307a;box-shadow:0 0 0 .1rem #8a6a34}.stop.past .ic{width:1.35rem;height:1.35rem}
-.stop.special{box-shadow:0 0 0 .13rem #c21f4b}.stop.special .ic{width:1.95rem;height:1.95rem}
-.stop.special.past .ic{opacity:.45}
-.stop.now{width:2.5rem;height:2.5rem;margin:-1.25rem;color:#33200a;font-size:1.55rem;background:radial-gradient(circle at 35% 30%,#fff3bd,#ffc83d 60%,#b97a12);box-shadow:0 0 0 .16rem #fff4c9,0 0 1rem #ffc766}
-.stop.now.special .ic{width:2.4rem;height:2.4rem}
-.hour-plate{margin-top:-1.1rem;padding:.12rem 1.3rem .22rem;font:400 var(--l)/1.15 var(--title);z-index:1}
-.rules{display:grid;gap:.8rem;margin-top:.6rem}
-.rule{position:relative;display:grid;justify-items:center;min-width:7rem;max-width:11rem;padding:.4rem .7rem .5rem;text-align:center;color:var(--enamel);font-size:var(--s);line-height:1.05;border-radius:.7rem;background:linear-gradient(#5d1029,#3a0a1b);box-shadow:0 0 0 .16rem var(--brass),0 0 0 .24rem #4a3010,0 .4rem .7rem #0009}
-.rule::before{content:"";position:absolute;bottom:100%;height:1.8rem;width:.24rem;background:repeating-linear-gradient(#f0cb73 0 .3rem,#7a5520 .3rem .45rem)}
-.rule .ic{width:4.3rem;height:4.3rem}
-.rule b{font-weight:700}
+/* Новый раунд стоит посреди экрана, вокруг него темнеет. */
+.round-shade{position:absolute;inset:0;z-index:1;opacity:0;pointer-events:none;display:grid;justify-items:center;background:radial-gradient(ellipse at 50% 42%,#070a1fd9,#070a1f99 45%,#070a1f33 80%)}
+.round-rule{position:absolute;top:57%;max-width:46rem;padding:1rem 2rem 1.1rem;color:var(--ink);font-size:max(16px,1.5rem)}
+.round-rule p{display:flex;align-items:center;gap:1rem}.round-rule .ic{width:4.4rem;height:4.4rem}
+.folding{position:fixed!important;margin:0!important;z-index:55;pointer-events:none}
 
 /* ── пружина и инструменты ── */
 .bl{display:flex;align-items:flex-end;gap:.7rem}
@@ -129,7 +149,7 @@
 @keyframes lures{0%,100%{filter:drop-shadow(0 0 .3rem #ffd873)}50%{filter:drop-shadow(0 0 1.3rem #ffd873) brightness(1.2)}}
 
 /* ── витрина и вал ── */
-.stand{position:absolute;right:1.2rem;top:23.4rem;width:21.5rem;aspect-ratio:720/540;display:flex;justify-content:center;align-items:center;gap:.4rem;padding:4.1rem 1.7rem 3.6rem;background:url(/ui/stand.webp) center/100% 100%;filter:drop-shadow(0 .5rem .6rem #0008)}
+.stand{position:absolute;right:1.2rem;top:17rem;width:21.5rem;aspect-ratio:720/540;display:flex;justify-content:center;align-items:center;gap:.4rem;padding:4.1rem 1.7rem 3.6rem;background:url(/ui/stand.webp) center/100% 100%;filter:drop-shadow(0 .5rem .6rem #0008)}
 .ware{--g:5rem;position:relative;display:grid;justify-items:center;gap:.25rem;flex:1;transition:transform .14s,filter .14s}
 [data-n="4"]>.ware{--g:4rem}
 .ware .rim{animation:turn 14s linear infinite;animation-play-state:paused}
@@ -141,7 +161,7 @@
 .price .ic{width:1.35rem;height:1.35rem}
 .price.dear{color:#b01a42}
 @keyframes turn{to{rotate:360deg}}
-.shaft{position:absolute;left:1.4rem;top:20.2rem;--seat:min(5.3rem,calc(23rem/var(--n,5)))}
+.shaft{position:absolute;left:1.4rem;top:15.6rem;--seat:min(5.3rem,calc(23rem/var(--n,5)))}
 .rod{position:absolute;left:-1rem;right:3.4rem;top:calc(var(--seat)/2 - .45rem);height:.9rem;border-radius:.45rem;background:linear-gradient(#fff0b8,#c6973f 40%,#6b461a);box-shadow:0 .25rem .4rem #0009}
 .seats{position:relative;display:flex;margin-right:4.4rem;touch-action:none}
 .seat{position:relative;width:var(--seat);height:var(--seat);display:grid;place-items:center}
@@ -163,15 +183,8 @@
 .bin .ic{width:3.8rem;height:3.8rem}
 .dragging .bin{opacity:1;scale:1.12}.bin.over{scale:1.35!important;filter:brightness(1.25)}
 
-/* ── ключ и прогноз ── */
+/* ── ключ и скорость ── */
 .br{display:grid;grid-template-columns:auto auto;align-items:end;justify-items:end;gap:.3rem .8rem}
-.forecast{grid-column:1/-1;min-width:18.5rem;padding:.75rem 1.8rem .85rem;display:grid;justify-items:center;color:var(--ink)}
-.fc-title{font-size:var(--s);line-height:1.15;color:#6b5530}
-.fc-row{display:flex;align-items:center;gap:.4rem;font:400 2.5rem/1 var(--title)}
-.fc-row .ic{width:2.6rem;height:2.6rem;margin:-.3rem 0}
-.fc-row.small{font-size:1.6rem;color:#2d4f86}.fc-row.small .ic{width:1.9rem;height:1.9rem}
-.fc-diff{font-size:max(14px,.72em);color:#4c7a1e}.fc-diff.bad{color:#b01a42}.fc-diff:empty{display:none}
-.fc-lost{display:flex;align-items:center;gap:.4rem;font-size:var(--s);color:#8a5a2a;line-height:1.1}.fc-lost:empty{display:none}
 .key{position:relative;width:13.2rem;aspect-ratio:1;border-radius:50%;filter:drop-shadow(0 .5rem .6rem #0009);transition:filter .15s}
 /* Пластина темнее и меньше ключа: крылья должны читаться первыми. */
 .key-plate{width:88%;margin:6%;display:block;filter:brightness(.5) saturate(.85)}

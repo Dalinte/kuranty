@@ -1,11 +1,11 @@
 // Приборы вокруг циферблата. sync приводит прибор к состоянию, остальное ему сообщает hud.ts по событиям журнала.
 import type { Game, View } from '../app/contract.ts'
 import { onSettings, set } from '../app/settings.ts'
-import type { Forecast, Level, RunState, StandItem } from '../core/types.ts'
+import type { Level, StandItem } from '../core/types.ts'
 import { svg } from './cog.ts'
-import { h, num, plural } from './dom.ts'
-import { gearTip, hourText, hourTip, offerTip } from './info.ts'
-import { buildingDef, chimeText, coilsText, cost, drums, gearDef, gearEl, goodsRow, guildDef, hourDef, icon, kick, picture, signed, thumb } from './kit.ts'
+import { h } from './dom.ts'
+import { gearTip, offerTip } from './info.ts'
+import { buildingDef, coilsText, cost, gearDef, gearEl, guildDef, icon, kick, picture, thumb } from './kit.ts'
 import { hideTip, tip } from './tip.ts'
 
 /** Показать на пружине, сколько витков потратит действие под мышью. */
@@ -16,105 +16,6 @@ const costs = (el: HTMLElement, spend: Spend, price: () => number) => {
 }
 /** Недоступное остаётся на месте и объясняет причину подсказкой, поэтому не disabled. */
 const lock = (el: HTMLElement, on: boolean) => el.setAttribute('aria-disabled', String(on))
-
-// ── слева сверху: счётчик монет и колокольчик звона ──────────────────────────────────────────────────────
-
-export function createCounter(game: Game) {
-  const coins = drums(4), fill = h('i', { class: 'fill' }), ghost = h('i', { class: 'ghost' }), pay = h('b', null), note = h('span', { class: 'counter-note' })
-  const sign = h('div', { class: 'counter' }, h('div', { class: 'counter-face' },
-    h('div', { class: 'counter-row' }, icon('coin'), coins.el),
-    h('div', { class: 'tube' }, ghost, fill),
-    h('div', { class: 'counter-pay' }, h('span', null, 'Плата ', pay), note)))
-  const value = h('b', null), bell = h('div', { class: 'bell' }, icon('chime'), value)
-  const gain = h('span', { class: 'gain' }), price = h('span')
-  const early = h('button', { class: 'early', onclick: () => game.payEarly() }, icon('tool-pay'), h('span', { class: 'early-text' }, h('b', null, 'Заплатить сразу'), h('span', null, gain, price)))
-  // Тот же рычаг наоборот: монет не хватит, и витки уходят в звон последнего оборота.
-  const push = h('span', null), crank = h('button', { class: 'early crank', onclick: () => game.crank() }, icon('reward-spring'), h('span', { class: 'early-text' }, h('b', null, 'Подкрутить пружину'), push))
-  let payment = 1, forecast: number | null = null, last = false, paid = false, foggy = false
-
-  tip(sign, () => ({ title: 'Монеты в башне', text: `Когда обороты кончатся, башня заберёт ${num(payment)}. Лишние монеты в следующий час не переходят.` }))
-  tip(bell, () => ({ title: 'Звон', text: 'Умножает монеты, которые придут после него в этом обороте. В полдень звон падает до ×1.' }))
-  tip(early, () => ({ title: 'Заплатить сразу', text: 'Монет уже хватает. Заплати сейчас, и вместо оставшихся оборотов получишь витки.' }))
-
-  tip(crank, () => ({ title: 'Подкрутить пружину', text: `${foggy ? 'Туман скрывает прогноз. Боишься, что монет не хватит? Подкрути пружину.' : 'Плату башня заберёт после этого оборота, а монет не хватит.'} Каждый виток поднимет звон, с которого оборот начнётся.` }))
-
-  function paint() {
-    const now = coins.value, then = now + (paid ? 0 : forecast ?? 0), lack = payment - then
-    fill.style.setProperty('--w', String(Math.min(1, now / payment)))
-    ghost.style.setProperty('--w', String(Math.min(1, then / payment)))
-    sign.classList.toggle('enough', now >= payment)
-    note.textContent = paid ? 'отдана' : now >= payment ? 'собрана' : forecast === null ? '' : lack <= 0 ? 'хватит' : last ? `не хватит ${num(lack)}` : ''
-    note.classList.toggle('bad', !paid && now < payment && lack > 0)
-  }
-  return {
-    el: h('div', { class: 'corner tl' }, sign, bell, early, crank), sign, bell, early, crank,
-    get value() { return coins.value },
-    coins(n: number) { coins.set(n); paint() },
-    chime(n: number) { value.textContent = chimeText(n); bell.classList.toggle('loud', n > 1.001) },
-    ring: () => kick(bell, 'ring'),
-    /** Прогноз ложится в трубку светлой тенью: видно, хватит ли этого оборота на плату. */
-    forecast(n: number | null) { forecast = n; paint() },
-    sync(v: View) {
-      const run = v.run!, rules = v.rules!, left = rules.turnsPerHour - run.turn + 1
-      // Пока башня вручает награду, на табличке стоит плата прошлого часа: она уже отдана.
-      payment = run.plan.payment; last = left <= 1; paid = run.phase === 'choice'
-      pay.textContent = num(payment); sign.classList.toggle('long', payment >= 1e6)
-      coins.set(run.coins)
-      this.chime(rules.chimeStart + run.carried)
-      early.classList.toggle('on', v.canPayEarly)
-      if (v.canPayEarly) { gain.replaceChildren(`+${rules.earlyCoils * left}`, icon('coil')); price.textContent = ` вместо ${left} ${plural(left, 'оборота', 'оборотов', 'оборотов')}` }
-      // Рычаг появляется, только когда стройка этого хода уже не спасла.
-      // В тумане прогноза нет, поэтому рычаг виден всегда и ничего не обещает: спрятать его значило бы выдать прогноз.
-      const f = v.forecast, short = run.coins + (f && !f.hidden ? f.coins : 0) < payment
-      crank.classList.toggle('on', short && !v.playing && run.phase === 'build' && rules.crank > 0 && run.coils > 0 && (run.built >= rules.builds || run.offers.every((o) => !o)))
-      foggy = !!f?.hidden
-      push.replaceChildren('1', icon('coil'), ` даст +${chimeText(rules.crank).slice(1)}`, icon('chime'))
-      paint()
-    },
-  }
-}
-
-// ── справа сверху: лунный диск и дорога часов ────────────────────────────────────────────────────────────
-
-export function createMoon() {
-  const phase = icon('moon-full', 'moon-phase'), left = h('b', null), word = h('span', null)
-  const middle = h('div', { class: 'moon-mid' }, phase, h('span', { class: 'moon-left' }, left, word))
-  const road = h('div', { class: 'road' }), disk = h('div', { class: 'moon' }, road, middle), plaque = h('div', { class: 'plate hour-plate' }), rules = h('div', { class: 'rules' })
-  tip(middle, () => ({ title: 'Луна', text: `До платы ${left.textContent} ${word.textContent}. За каждый оборот ты ставишь новое здание.` }))
-  let key = ''
-  return {
-    el: h('div', { class: 'corner tr' }, rules, h('div', { class: 'moon-box' }, disk, plaque)), disk: middle, road,
-    turns(n: number) {
-      phase.src = picture(`icons/moon-${n >= 3 ? 'full' : n === 2 ? 'half' : 'new'}`)
-      phase.classList.toggle('dark', n < 1)
-      left.textContent = String(n); word.textContent = plural(n, 'оборот', 'оборота', 'оборотов')
-      middle.classList.toggle('last', n === 1)
-    },
-    sync(v: View) {
-      const run = v.run!
-      this.turns(v.rules!.turnsPerHour - run.turn + 1)
-      this.hours(run)
-    },
-    hours(run: RunState) {
-      const now = JSON.stringify([run.hour, run.plan, run.road])
-      if (now === key) return
-      key = now
-      const n = run.road.length
-      road.replaceChildren(...run.road.map((plan, i) => {
-        const hour = i + 1, state = hour < run.hour ? 'past' : hour === run.hour ? 'now' : 'next', real = state === 'now' ? run.plan : plan, rule = real?.rules[0]
-        const a = (i / n) * Math.PI * 2, el = h('span', { class: `stop ${state} ${rule ? 'special' : ''}`, tabindex: '-1', style: { '--x': Math.sin(a).toFixed(4), '--y': (-Math.cos(a)).toFixed(4) } }, rule ? icon(`hour-${rule}`) : state === 'past' ? icon('done') : String(hour))
-        tip(el, () => hourTip(hour, real, state, hour === n))
-        return el
-      }))
-      plaque.replaceChildren(`Час ${run.hour} из ${n}`)
-      rules.replaceChildren(...run.plan.rules.map((id) => {
-        const el = h('div', { class: 'rule' }, icon(`hour-${id}`), h('b', null, hourDef(id).name))
-        tip(el, () => ({ title: hourDef(id).name, text: hourText(id) }))
-        return el
-      }))
-    },
-  }
-}
 
 // ── слева снизу: пружина и инструменты ───────────────────────────────────────────────────────────────────
 
@@ -371,38 +272,20 @@ export function createShaft(game: Game, spend: Spend) {
   }
 }
 
-// ── справа снизу: заводной ключ, прогноз, скорость ───────────────────────────────────────────────────────
+// ── справа снизу: заводной ключ, скорость ───────────────────────────────────────────────────────
 
 export function createKey(game: Game, open: { pause(): void; book(): void; wind(): void }) {
   const wings = h('img', { class: 'key-wings', src: picture('key'), alt: '', draggable: 'false' }), word = h('span', { class: 'plate key-word' })
   const key = h('button', { class: 'key', 'aria-label': 'Завести ключ', onclick: open.wind }, h('img', { class: 'key-plate', src: picture('key-plate'), alt: '', draggable: 'false' }), wings, word)
-  const title = h('span', { class: 'fc-title' }), coins = h('b', null), diff = h('span', { class: 'fc-diff' }), chime = h('b', null), chimeDiff = h('span', { class: 'fc-diff' }), lost = h('div', { class: 'fc-lost' })
-  const board = h('div', { class: 'framed forecast' }, title, h('div', { class: 'fc-row' }, icon('coin'), coins, diff), h('div', { class: 'fc-row small' }, icon('chime'), chime, chimeDiff), lost)
   const speeds = ([1, 2, 4] as const).map((n) => { const b = h('button', { class: 'speed', onclick: () => set({ speed: n }) }, `×${n}`); tip(b, () => ({ title: 'Скорость показа', text: n === 1 ? 'Стрелка идёт не спеша.' : `Стрелка идёт в ${n} раза быстрее.`, foot: 'Клавиша F' })); return b })
   onSettings((s) => speeds.forEach((b, i) => b.classList.toggle('on', s.speed === [1, 2, 4][i])))
   const pace = h('div', { class: 'speeds' }, speeds)
   const book = h('button', { class: 'tool', 'data-sound': 'open', onclick: open.book }, icon('tool-book')), pause = h('button', { class: 'tool', 'data-sound': 'open', onclick: open.pause }, icon('tool-pause'))
   tip(book, () => ({ title: 'Справочник', text: 'Здесь записано всё, что ты уже видел.', foot: 'Клавиша H' }))
   tip(pause, () => ({ title: 'Пауза и настройки', foot: 'Клавиша Esc' }))
-  tip(key, () => (game.view.playing ? { title: 'Пропустить показ', foot: 'Пробел' } : { title: 'Завести ключ', text: game.view.run!.built ? 'Стрелка пойдёт по кругу и запустит здания.' : `Стрелка пойдёт по кругу. В этот ход ты ещё ничего не поставил: за пропуск стройки дают ${coilsText(game.view.rules!.idleCoils)}.`, foot: 'Пробел' }))
-  tip(board, () => ({ title: 'Прогноз оборота', text: 'Столько монет придёт, если завести ключ сейчас. Ниже звон к полудню и товар, который не успеет продаться.', foot: 'Зажми Tab, и увидишь порядок зданий и путь товара' }))
-
-  function show(f: Forecast | null, was: Forecast | null) {
-    const hidden = !!f?.hidden
-    title.textContent = 'Оборот принесёт'
-    coins.textContent = hidden ? '?' : num(f?.coins ?? 0)
-    chime.textContent = hidden ? '?' : chimeText(f?.chime ?? 1)
-    const d = f && was && !hidden ? f.coins - was.coins : 0, c = f && was && !hidden ? Math.round((f.chime - was.chime) * 100) / 100 : 0
-    diff.textContent = d ? signed(d) : ''; diff.classList.toggle('bad', d < 0)
-    chimeDiff.textContent = c ? (c > 0 ? '+' : '−') + chimeText(Math.abs(c)).slice(1) : ''; chimeDiff.classList.toggle('bad', c < 0)
-    const wasted = f && !hidden && Object.values(f.wasted).some(Boolean)
-    lost.replaceChildren(...(wasted ? ['Пропадёт', goodsRow(f.wasted)] : []))
-  }
+  tip(key, () => (game.view.playing ? { title: 'Пропустить показ', foot: 'Пробел' } : { title: 'Завести ключ', text: ['Стрелка пойдёт по кругу и запустит здания.', !game.view.run!.built && 'В этот ход ты ещё ничего не поставил.', !game.view.run!.built && game.view.rules!.idleCoils > 0 && `За пропуск стройки дают ${coilsText(game.view.rules!.idleCoils)}.`].filter(Boolean).join(' '), foot: 'Пробел' }))
   return {
-    el: h('div', { class: 'corner br' }, board, h('div', { class: 'levers' }, pace, h('div', { class: 'pair' }, book, pause)), key), key, board, pace, book,
-    show,
-    /** Во время показа табличка считает то, что уже собрано. */
-    earned(total: number, chimeNow: number) { title.textContent = 'Собрано за оборот'; coins.textContent = num(total); chime.textContent = chimeText(chimeNow); diff.textContent = chimeDiff.textContent = ''; lost.replaceChildren() },
+    el: h('div', { class: 'corner br' }, h('div', { class: 'levers' }, pace, h('div', { class: 'pair' }, book, pause)), key), key, pace, book, pause,
     turning(on: boolean) {
       word.textContent = on ? 'Пропустить' : 'Завести'
       if (on === key.classList.contains('turning')) return
@@ -413,6 +296,6 @@ export function createKey(game: Game, open: { pause(): void; book(): void; wind(
     },
     turned(angle: number) { if (key.classList.contains('turning')) wings.style.setProperty('--turn', `${((angle * 4.76) % (Math.PI * 2)).toFixed(3)}rad`) },
     /** Строить больше нечего: ключ зовёт к себе. */
-    sync(v: View) { key.classList.toggle('ready', !v.playing && v.run!.phase === 'build' && v.run!.built >= v.rules!.builds); this.turning(v.playing); if (!v.playing) show(v.forecast, null) },
+    sync(v: View) { key.classList.toggle('ready', !v.playing && v.run!.phase === 'build' && v.run!.built >= v.rules!.builds); this.turning(v.playing) },
   }
 }

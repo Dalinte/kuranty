@@ -282,9 +282,9 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .result-new b{font-weight:400}.result-new small{font:400 var(--s)/1.15 'Alegreya Sans',sans-serif;color:#6b5530}
 .result-foot{display:flex;gap:1.6rem;margin-top:.4rem}
 
-/* ── объявление часа: табличка съезжает сверху и сама уходит ── */
-.news{position:absolute;left:50%;top:.8rem;translate:-50% -12rem;display:flex;align-items:center;gap:1.1rem;max-width:46rem;padding:1rem 2.2rem 1.1rem;color:var(--ink);pointer-events:none;transition:translate .4s cubic-bezier(.3,1.25,.5,1)}
+/* ── спасённая плата: табличка съезжает из-под полосы и сама уходит ── */
+.news{position:absolute;left:50%;top:10rem;translate:-50% -22rem;display:flex;align-items:center;gap:1.1rem;max-width:46rem;padding:1rem 2.2rem 1.1rem;color:var(--ink);pointer-events:none;transition:translate .4s cubic-bezier(.3,1.25,.5,1)}
 .news.on{translate:-50% 0}
 .news>.ic{width:4.6rem;height:4.6rem}
 .news div>b{display:block;font:400 max(20px,2.1rem)/1.1 var(--title)}
-.news .news-pay{display:inline-flex;align-items:center;gap:.25rem;font-weight:700}
+

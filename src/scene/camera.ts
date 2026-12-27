@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { settings } from '../app/settings.ts'
 import type { Stage } from './stage.ts'
 
-/** Камера: циферблат в середине, снизу место подносу. Чуть плывёт за мышью и вздрагивает от боя часов. */
+/** Камера: сверху место полосе раундов, снизу подносу, циферблат между ними. Чуть плывёт за мышью и вздрагивает от боя часов. */
 export function createCamera(stage: Stage) {
   const target = new THREE.Vector3(0, 0, 0.75), tilt = THREE.MathUtils.degToRad(50), home = new THREE.Vector3(), look = new THREE.Vector3()
   const want = new THREE.Vector2(), drift = new THREE.Vector2()
@@ -16,7 +16,7 @@ export function createCamera(stage: Stage) {
   stage.onResize((w, h) => {
     const byHeight = 23.2, byWidth = (13.2 / ((w / h) * 0.6)) / (2 * Math.tan(THREE.MathUtils.degToRad(stage.camera.fov / 2))), dist = Math.max(byHeight, byWidth)
     home.set(0, Math.sin(tilt) * dist, Math.cos(tilt) * dist).add(target)
-    stage.camera.setViewOffset(w, h, 0, h * 0.077, w, h)
+    stage.camera.setViewOffset(w, h, 0, h * 0.012, w, h)
     aim()
     stage.invalidate()
   })

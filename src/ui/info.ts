@@ -1,9 +1,9 @@
 // Подсказки: что делает здание, шестерня, знак, особый час. Числа в текст подставляет describe из содержимого.
 import { describe } from '../content/describe.ts'
 import { goods } from '../content/goods.ts'
-import type { Building, BuildingId, Forecast, GearId, GoodId, HourPlan, Level, SignId } from '../core/types.ts'
+import type { Building, BuildingId, Forecast, GearId, GoodId, Level, SignId } from '../core/types.ts'
 import { h, num } from './dom.ts'
-import { buildingDef, chimeText, gearDef, guildDef, hourDef, icon, kindName, metalName, rewardDef, signDef } from './kit.ts'
+import { buildingDef, chimeText, gearDef, guildDef, hourDef, icon, kindName, metalName, signDef } from './kit.ts'
 import type { Tip } from './tip.ts'
 
 export const buildingText = (id: BuildingId, level: Level) => describe(buildingDef(id).text, buildingDef(id).effects, level)
@@ -72,16 +72,3 @@ export function buildingTip(b: Building, forecast: Forecast | null, sign: SignId
 }
 export const signTip = (id: SignId, foot?: string): Tip => ({ title: signDef(id).name, body: () => h('div', { class: 'traits' }, h('span', null, icon(`sign-${id}`), 'Знак сектора')), text: signText(id), foot })
 export const gearTip = (id: GearId, foot?: string): Tip => ({ title: gearDef(id).name, body: () => h('div', { class: 'traits' }, h('span', { class: `metal ${gearDef(id).rarity}` }, metalName[gearDef(id).rarity])), text: gearText(id), foot })
-
-export function hourTip(n: number, plan: HourPlan | null, state: 'past' | 'now' | 'next', last: boolean): Tip {
-  if (!plan) return { title: `Час ${n}`, text: 'Каким он будет, ты выберешь на развилке.' }
-  return {
-    title: `Час ${n}${state === 'past' ? ', оплачен' : ''}`,
-    body: () => h('div', { class: 'facts' }, h('span', null, icon('coin'), `Плата ${num(plan.payment)}`)),
-    text: [
-      ...plan.rules.map((r) => `${hourDef(r).name}: ${lower(hourText(r))}`),
-      state !== 'past' && plan.reward && `Награда: ${lower(rewardDef(plan.reward).name)}.`,
-      last && state !== 'past' && 'Это последний час. Оплати его, и забег выигран.',
-    ].filter(Boolean).join('\n'),
-  }
-}
