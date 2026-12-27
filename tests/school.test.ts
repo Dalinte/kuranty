@@ -108,6 +108,13 @@ test('проваленный раунд проходят ещё раз с тог
   assert.deepEqual([game.view.failed, game.view.run!.revolution, game.view.run!.rings.flat().filter(Boolean).length], [null, 1, 1])
 })
 
+test('урок, начатый в прошлой версии, начинается сначала, а обычный забег остаётся', () => {
+  const memory = <T>(value: T | null = null): Slot<T> & { value: T | null } => ({ value, load() { return this.value }, save(v) { this.value = v }, clear() { this.value = null } })
+  const make = (run: RunState) => createGame({ core: core.core, profiles, signLayouts: core.signLayouts, slots: { run: memory(run), profile: memory<Profile>(), round: memory<RunState>() }, play: () => Promise.resolve(), skip() {}, still() {}, emit() {}, sync() {}, refuse() {}, sound() {}, seed: () => 'x', slow: () => false, later: (f) => setTimeout(f, 0) }).game
+  const now = first(), old = { ...now, setup: { ...now.setup, script: { ...now.setup.script!, payments: [40, 105, 220, 340] } } }
+  assert.deepEqual([make(now).saved?.hour, make(old).saved], [1, null])
+})
+
 test('записки, новинки и подсказки не длиннее восьми слов, у каждой гильдии есть своё представление', () => {
   const short = (where: string, text: string) => assert.ok(text.split(/\s+/).length <= 8, `${where}: ${text}`)
   for (const r of school) { short(r.title, r.again); for (const t of r.turns) for (const n of t.notes) short(n.id, n.text) }

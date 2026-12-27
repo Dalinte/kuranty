@@ -75,6 +75,8 @@ export function createGame(d: Deps): GameHost {
     eyed: null, playing: false, chain: false, canUndo: false, canPayEarly: false, choice: null, lesson: null, failed: null, fresh: new Set(), next: 'kitchen', profile: profiles.adopt(slots.profile.load() ?? profiles.fresh()),
   }
   view.next = profiles.nextTower(view.profile)
+  // Раунды урока переставили: начатый по прежнему порядку урок спорил бы с записками. Он короткий, поэтому начинается сначала.
+  if (saved?.setup.script && String(saved.setup.script.payments) !== String(profiles.firstRun('').script!.payments)) { slots.run.clear(); slots.round.clear(); saved = null }
   // Страницу закрыли во время последнего оборота: забег уже решён, рубины ещё не выданы.
   // Проигранный раунд ждёт переигровки, а без его начала возвращаться некуда.
   if (saved && failed(saved)) saved = slots.round.load() ?? saved
