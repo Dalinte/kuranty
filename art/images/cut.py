@@ -256,6 +256,11 @@ def drawn():
         (x0, y0, x1, y1), (a0, b0, a1, b1) = (box(ready[n]) for n in pair)
         for n, top in zip(pair, (y0, b0)):
             ready.pop(n).crop((min(x0, a0), top, max(x1, a1), max(y1, b1))).save(out / f'{n}.webp', quality=90, method=5)
+    # Этот знак шире обычного: в квадрате оба дома стали бы вдвое мельче.
+    if 'opposite' in ready:
+        im = ready.pop('opposite')
+        im = im.crop(box(im))
+        im.resize((224, round(im.height * 224 / im.width)), Image.LANCZOS).save(out / 'opposite.webp', quality=90, method=5)
     for n, im in ready.items():
         if n not in pair:
             fit(im, 128).save(out / f'{n}.webp', quality=90, method=5)

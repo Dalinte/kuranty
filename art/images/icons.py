@@ -198,6 +198,20 @@ def empty():
     lathe('brass', [(.34, .16), (.36, .2), (.33, .27), (.24, .28), (.22, .24), (.13, .24), (.12, .3), (.001, .31)], 48)
 
 
+def cottage(x, roof, k=1.55):
+    """Маленький толстый дом с большой крышей: его видно и в двадцать точек."""
+    w, d, hh = .6 * k, .5 * k, .42 * k
+    return group([box('wall', (w, d, hh), (0, 0, hh / 2), .03), box('door', (w * .3, .06, hh * .62), (0, -d / 2 - .01, hh * .33), .015),
+                  prism(roof, [(-w * .68, 0), (w * .68, 0), (0, .46 * k)], d * 1.24, (0, 0, hh - .02), .04)], (x, 0, .1))
+
+
+def opposite():
+    """Напротив: два дома по краям циферблата, а стрелка идёт от одного к другому через середину."""
+    lathe('brass', [(1.72, 0), (1.76, .07), (1.7, .14), (1.5, .14), (1.48, .06)], 96); lathe('lawn', [(1.5, .02), (1.5, .1), (.001, .1)], 96)
+    cottage(-1.2, 'navy'); cottage(1.2, 'lit')
+    prism('gold', [(-.5, -.1), (.06, -.1), (.06, -.3), (.56, 0), (.06, .3), (.06, .1), (-.5, .1)], .2, (0, -.1, .52), .04)
+
+
 # ── съёмка ──
 def lamp(kind, at, power, tone, size=1., aim=(0, 0, 0)):
     d = bpy.data.lights.new('lamp', kind); d.energy = power; d.color = rgb(tone)[:3]
@@ -212,7 +226,7 @@ def scene():
     # Металл не зеркальный до конца: у рисованных значков всегда виден свой цвет, даже в тени.
     mat('brass', '#e6b45a', .66, .3, grain=.2, bump=.1, scale=5); mat('gold', '#ffc848', .62, .26, grain=.1, bump=.05, scale=6)
     mat('wood', '#86351f', 0, .36, coat=.5, grain=.34, bump=.14, scale=9); mat('velvet', '#a01638', 0, .95, grain=.16, scale=30)
-    mat('dark', '#1c0f0a', 0, .7); mat('ink', '#6b3503', .3, .5); mat('ruby', '#d0123f', 0, .08, coat=1, glow=.25)
+    mat('dark', '#1c0f0a', 0, .7); mat('wall', '#f0dfba', 0, .7, grain=.08, scale=6); mat('navy', '#2c4694', 0, .5, grain=.18, scale=9); mat('lit', '#d8452c', 0, .5, grain=.18, scale=9); mat('door', '#7a3b1c', 0, .6); mat('ink', '#6b3503', .3, .5); mat('ruby', '#d0123f', 0, .08, coat=1, glow=.25)
     mat('lawn', '#6f9a3f', 0, .95, grain=.35, bump=.6, scale=16); mat('stone', '#c3b79c', 0, .85, grain=.2, bump=.3, scale=8)
     s = bpy.context.scene; s.render.engine = 'CYCLES'; s.cycles.samples = SAMPLES; s.cycles.use_denoising = True; s.cycles.max_bounces = 6
     s.render.resolution_x = s.render.resolution_y = SIDE; s.render.film_transparent = True; s.view_settings.view_transform = 'Standard'; s.render.image_settings.color_mode = 'RGBA'
@@ -237,7 +251,7 @@ ICONS = {
     # Сундуки сняты одной камерой: в игре крышка открывается, а сам сундук стоит на месте.
     'chest': (lambda: chest(False), (-24, 25, 2.6, (0, .1, .72))), 'chest-open': (lambda: chest(True), (-24, 25, 2.6, (0, .1, .72))),
     'passed': (passed, (-14, 8, 2.4, (0, 0, 0))), 'crown': (crown, (-10, 16, 2.4, (0, 0, .6))), 'link': (link, (0, 10, 2.5, (0, 0, 0))),
-    'launch': (launch, (-22, 10, 2.5, (0, 0, 0))), 'empty': (empty, (-28, 42, 2.6, (0, 0, .1))), 'pointer': (pointer, (-12, 8, 2.6, (0, 0, -.04))),
+    'launch': (launch, (-22, 10, 2.5, (0, 0, 0))), 'empty': (empty, (-28, 42, 2.6, (0, 0, .1))), 'pointer': (pointer, (-12, 8, 2.6, (0, 0, -.04))), 'opposite': (opposite, (0, 27, 4.1, (0, 0, .4))),
 }
 os.makedirs(OUT, exist_ok=True)
 for name in sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else ICONS:

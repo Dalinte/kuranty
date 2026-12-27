@@ -11,7 +11,7 @@ type Sign = Extract<Glyph, { sign: string }>['sign']
 const PICTURE: Record<string, string> = { good: 'basket-full' }
 /** Маленький циферблат: по нему видно, о каких участках речь. */
 const face = (...marks: SVGElement[]) => svg('svg', { viewBox: '-16 -16 32 32', class: 'glyph-face', 'aria-hidden': 'true' }, svg('circle', { r: 13.6, class: 'rimmed' }), ...marks)
-const dot = (deg: number, cls = 'on') => { const a = (deg * Math.PI) / 180; return svg('circle', { cx: (Math.sin(a) * 8).toFixed(2), cy: (-Math.cos(a) * 8).toFixed(2), r: 3.4, class: cls }) }
+const dot = (deg: number) => { const a = (deg * Math.PI) / 180; return svg('circle', { cx: (Math.sin(a) * 8).toFixed(2), cy: (-Math.cos(a) * 8).toFixed(2), r: 3.4, class: 'on' }) }
 const hand = (turn: 1 | -1) => svg('path', { class: 'way', d: turn > 0 ? 'M-6 -4A8 8 0 0 1 5 -6M1.5 -10L6.5 -5.4L0 -3.4' : 'M6 -4A8 8 0 0 0 -5 -6M-1.5 -10L-6.5 -5.4L0 -3.4' })
 const SIGNS: Record<Sign, () => Element> = {
   into: toward,
@@ -20,7 +20,8 @@ const SIGNS: Record<Sign, () => Element> = {
   near: () => icon('link'),
   next: () => face(hand(1), dot(125)),
   prev: () => face(hand(-1), dot(-125)),
-  opposite: () => face(svg('path', { class: 'way', d: 'M0 7V-7' }), dot(0), dot(180, 'off')),
+  // Два дома по краям циферблата: точку с палочкой никто не понял.
+  opposite: () => icon('opposite', 'wide'),
   all: () => face(...[0, 60, 120, 180, 240, 300].map((a) => dot(a))),
 }
 
