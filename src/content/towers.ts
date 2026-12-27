@@ -18,7 +18,7 @@ export const towers: readonly TowerDef[] = [
     mods: { gearSlots: { set: 3 } } },
   { id: 'townhall', name: 'Ратуша', sectors: 12, rings: 3, needsWin: 'kitchen',
     text: 'Главные часы города. Восемь раундов, около пятнадцати минут.',
-    payments: [40, 220, 550, 1250, 2500, 4700, 7800, 12000], first: [20, 110, 400, 900, 1800, 3200, 5500, 8500], special: [4, 8], signs: 4,
+    payments: [40, 220, 550, 1250, 2500, 4700, 7800, 12000], first: [20, 110, 380, 900, 1800, 3300, 5600, 8600], special: [4, 8], signs: 4,
     start: [{ ring: 0, sector: 1 }, { ring: 1, sector: 2 }, { ring: 2, sector: 7 }],
     rubies: { hour: 1, special: 1, win: 8 } },
   { id: 'station', name: 'Вокзал', sectors: 24, rings: 2, needsWin: 'townhall',
