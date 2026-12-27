@@ -311,7 +311,7 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 @keyframes card{0%{scale:.7;opacity:0}}
 .novelty-card .tape{position:absolute;top:-1.5rem}
 .novelty-head{display:flex;align-items:center;gap:1.1rem}
-.novelty-head h2{font-size:max(26px,3.3rem);line-height:1}
+.novelty-head h2{font-size:max(26px,3.3rem);line-height:1}.novelty-head .long{font-size:max(22px,2.75rem)}
 .novelty-pic{display:grid;place-items:center;width:5.4rem;height:5.4rem}
 .novelty-pic>*{width:100%;height:100%;object-fit:contain}.novelty-pic .gear{--g:5.4rem}
 .novelty-card p{font-size:max(18px,1.85rem);line-height:1.2;font-weight:500}

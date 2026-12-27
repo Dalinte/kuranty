@@ -1,6 +1,7 @@
 // Новинка: стол темнеет, посередине карточка. Живая сценка показывает, что было и что стало, потом предмет улетает на своё место.
 import type { Novelty } from '../app/contract.ts'
 import { settings } from '../app/settings.ts'
+import { towers } from '../content/towers.ts'
 import { cog } from './cog.ts'
 import { h } from './dom.ts'
 import { over, rectOf } from './fly.ts'
@@ -24,7 +25,7 @@ const gone = (at: number, x: number, y: number): Frame[] => [[at, x, y], [at + 0
 const arc = (x: number, y: number, r: number, from: number, to: number, start: number, end: number): Frame[] =>
   Array.from({ length: 7 }, (_, i) => { const a = ((from + ((to - from) * i) / 6) * Math.PI) / 180; return [start + ((end - start) * i) / 6, x + Math.sin(a) * r, y - Math.cos(a) * r] })
 const label = (text: string) => h('b', { class: 'stage-num' }, text)
-const dial = () => image('bench/dial-kitchen', 'stage-dial')
+const dial = (tower = 'kitchen') => image(`bench/dial-${tower}`, 'stage-dial')
 /** Циферблат стоит под сценой, виден его верх. Внешнее кольцо домов лежит на этом радиусе. */
 const WIDE = 236, LOW = 80, RING = 70
 /** Сундуки стоят на одной линии: у открытого крышка поднята, поэтому его середина выше. */
@@ -67,6 +68,16 @@ function guild(id: string, home: Element): Actor[] {
   if (id === 'clockmakers') return [[home, 84, stand(-58, 0)], [toward(), 20, ...pop(0.24, -4, 0)], [icon('medallion'), 80, stand(56, 0)], [finger(), 40, [0, 56, 0], [0.3, 56, 0], [0.5, 56, 0, 1, 1, 130], [0.6, 56, 0, 1, 1, 130], [0.74, 56, 0, 1, 1, 40], [0.9, 56, 0, 1, 1, 210]]]
   return [[home, 84, stand(-58, 0)], [toward(), 20, ...pop(0.24, list.length > 2 ? -13 : -4, 0)], ...list.map(([el, wide], i): Actor => [el, wide, ...pop(0.36 + i * 0.16, x0 + i * step, 0)])]
 }
+/** Новая башня: маленький циферблат прежней вырастает в большой. Одна сценка на все башни, меняются только картинки. */
+function tower(id: string): Actor[] {
+  const i = towers.findIndex((t) => t.id === id), was = towers[Math.max(0, i - 1)]!.id
+  return [
+    [dial(was), 50, ...pop(0.04, -78, 0)], [toward(), 18, ...pop(0.18, -36, 0)],
+    [dial(was), 50, [0.26, -78, 0, 1, 0], [0.28, -78, 0], [0.48, 36, 0, 1.9], [0.54, 36, 0, 2.06, 0]],
+    [dial(id), 104, [0.44, 36, 0, 0.86, 0], [0.54, 36, 0, 1.04], [0.6, 36, 0]],
+    [thumb(`tower-${id}`), 44, [0.58, 36, -70, 1.3, 0], [0.7, 36, -8, 1.1], [0.74, 36, -4, 0.96], [0.78, 36, -6]],
+  ]
+}
 function at(angle: number): [number, number] { const a = (angle * Math.PI) / 180; return [Math.sin(a) * RING, LOW - Math.cos(a) * RING] }
 /** Указатель: стрелка с этих же часов. */
 const finger = () => image('thumbs/hand-hour', 'finger')
@@ -96,7 +107,7 @@ export function openNovelty(screens: Screens, n: Novelty, where: () => Place | n
   return new Promise((done) => {
     const pic = h('span', { class: 'novelty-pic' }, draw(n.picture)), stage = h('div', { class: 'stage' })
     const close = () => screens.close(node), node = h('div', { class: 'novelty' }, h('div', { class: 'framed novelty-card' }, h('span', { class: 'tape' }, 'Новое'),
-      h('div', { class: 'novelty-head' }, pic, h('h2', null, n.title)), h('div', { class: 'velvet novelty-stage' }, stage), h('p', null, rich(n.text)), h('button', { class: 'brass big', 'data-sound': 'reward', onclick: close }, h('span', null, 'Понятно ', h('kbd', null, 'Пробел'))), h('small', null, n.from)))
+      h('div', { class: 'novelty-head' }, pic, h('h2', { class: n.title.length > 16 && 'long' }, n.title)), h('div', { class: 'velvet novelty-stage' }, stage), h('p', null, rich(n.text)), h('button', { class: 'brass big', 'data-sound': 'reward', onclick: close }, h('span', null, 'Понятно ', h('kbd', null, 'Пробел'))), h('small', null, n.from)))
     screens.show(node, { enter: close, onClose: () => {
       const from = rectOf(pic), to = where()
       if (!to || settings.calm) { done(); return }
@@ -106,6 +117,8 @@ export function openNovelty(screens: Screens, n: Novelty, where: () => Place | n
       el.animate([{ transform: 'none' }, { transform: 'scale(1.35)', offset: 0.22 }, { transform: `translate(${dx * 0.5}px,${dy * 0.5 - innerHeight * 0.08}px) scale(1.2)`, offset: 0.6 }, { transform: `translate(${dx}px,${dy}px) scale(.8)`, opacity: 1, offset: 0.96 }, { transform: `translate(${dx}px,${dy}px) scale(.7)`, opacity: 0 }], { duration: 760, easing: 'cubic-bezier(.4,0,.5,1)' })
         .finished.finally(() => { el.remove(); done() }).catch(() => {})
     } })
-    perform(stage, n.id.startsWith('guild-') ? guild(n.id.slice(6), draw(n.picture)) : scenes[n.id]?.() ?? [[draw(n.picture), 88, ...pop(0.05, 0, 0)]])
+    // Башню узнаём по картинке, гильдию и систему по имени новинки.
+    const place = 'building' in n.picture && /^tower-(.+)$/.exec(n.picture.building)?.[1]
+    perform(stage, place ? tower(place) : n.id.startsWith('guild-') ? guild(n.id.slice(6), draw(n.picture)) : scenes[n.id]?.() ?? [[draw(n.picture), 88, ...pop(0.05, 0, 0)]])
   })
 }
