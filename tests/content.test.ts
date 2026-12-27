@@ -92,15 +92,26 @@ test('шаблоны заполняются на трёх уровнях, тер
     assert.doesNotMatch(plain, /оборот|полдень|полдня|полдню|(?<![а-яё])час(а|у|ом|е)?(?![а-яё])/i, where)
     return out
   }
-  for (const b of c.buildings) for (const level of [1, 2, 3] as const) { check(b.id, b.text, b.effects, level); check(b.id, b.master, b.effects, level) }
+  for (const b of c.buildings) for (const level of [1, 2, 3] as const) { check(b.id, b.text, b.effects, level); check(b.id, b.master, b.effects, level); if (b.growth) check(b.id, b.growth, b.effects, level) }
   for (const h of [...c.gears, ...c.signs, ...c.hourRules, ...c.hands]) check(h.id, h.text, h.effects)
   for (const x of [...c.guilds, ...c.rewards, ...c.wheels, ...c.towers, ...c.steps.map((s) => ({ id: `ступень ${s.step}`, text: s.text }))]) check(x.id, x.text)
   for (const [id, t] of [...Object.entries(c.terms).map(([k, x]) => [k, x.text] as const), ...Object.entries(c.refusals)]) assert.doesNotMatch(t, /оборот|полдень|(?<![а-яё])час(а|у|ом|е)?(?![а-яё])/i, id)
   const text = (id: string, level: Level) => { const b = c.buildings.find((x) => x.id === id)!; return c.describe(b.text, b.effects, level) }
-  assert.equal(text('field', 1), 'Кладёт 3 зерна и ещё 1 за каждые 3 единицы [[рост|роста]].')
-  assert.equal(text('field', 2), 'Кладёт 6 зёрен и ещё 1 за каждые 3 единицы [[рост|роста]].')
+  assert.equal(text('field', 1), 'Кладёт в [[корзина|корзину]] 3 зерна.')
+  assert.equal(text('field', 2), 'Кладёт в [[корзина|корзину]] 6 зёрен.')
   assert.equal(text('mistgarden', 1), 'Раз в 3 хода зовёт [[привидение]] на пустой участок рядом.')
-  assert.equal(text('chapel', 1), 'Добавляет 0,5 [[звон|звона]].')
+  assert.equal(text('chapel', 1), 'Добавляет 0,5 [[звон|звона]]: все монеты после неё дороже.')
   assert.equal(text('post', 1), '[[запуск|Запускает]] здание напротив.')
   assert.equal(text('post', 2), 'Дважды [[запуск|запускает]] здание напротив.')
+})
+
+test('куда ставить: коротко, с глаголом, и картинками из того, что в игре есть', () => {
+  const kinds = new Set<string>(c.buildings.map((b) => b.kind))
+  for (const { id, where } of c.buildings) {
+    if (!where) continue
+    assert.match(where.text, /^Ставь /, id)
+    assert.ok(where.text.split(' ').length <= 8, `${id}: ${where.text}`)
+    assert.ok(where.row.length <= 4 && where.row.filter((x) => x === 'self').length === 1, id)
+    for (const x of where.row) assert.ok(x === 'self' || x === 'empty' || kinds.has(x) || known.buildings.includes(x), `${id}: ${x}`)
+  }
 })
