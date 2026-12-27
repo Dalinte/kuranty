@@ -48,18 +48,20 @@ async function live() {
     console.log(rule((await run('window.notes.length')) > 0, 'дом поёт свою ноту, когда встаёт на место'))
     // Доля известна из настроек темпа: маленький город играет на самой медленной.
     const plays: number[][] = [], unit = pace.beat.slowest / 8
-    for (const speed of [1, 4]) {
-      await run(`(() => { window.notes.length = 0; Object.assign(window.game.settings, { speed: ${speed} }); window.game.stage.speed = ${speed}; window.game.game.launch() })()`)
+    // Обычная скорость и быстрая: у первой время сцены идёт медленнее и у каждого дома больше долей.
+    for (const [speed, tempo] of [[1, 0.75], [2, 1]] as const) {
+      await run(`(() => { window.notes.length = 0; Object.assign(window.game.settings, { speed: ${speed} }); window.game.stage.speed = ${tempo}; window.game.game.launch() })()`)
       await s.page.waitForFunction('!window.game.game.view.playing', undefined, { timeout: 30000 })
       const got: { now: number; when: number }[] = await run('window.notes'), late = got.filter((n) => n.when <= n.now).length
-      plays.push([...new Set(got.map((n) => n.when * speed))].sort((a, b) => a - b))
-      console.log(rule(got.length > 8 && late === 0, `скорость ×${speed}: нот ${got.length}, опоздавших ${late}`))
+      plays.push([...new Set(got.map((n) => n.when * tempo))].sort((a, b) => a - b))
+      console.log(rule(got.length > 8 && late === 0, `скорость «${speed === 1 ? 'обычно' : 'быстро'}»: нот ${got.length}, опоздавших ${late}`))
     }
-    // Город один и тот же, поэтому обе скорости обязаны дать один ритм. Сравниваем промежутки до полудня.
-    const gaps = plays.map((t) => t.slice(1, 11).map((x, i) => x - t[i]!)), worst = Math.max(...gaps[0]!.map((g) => Math.abs(g - Math.round(g / unit) * unit) * 1000)), drift = Math.max(...gaps[0]!.map((g, i) => Math.abs(g - gaps[1]![i]!) * 1000))
-    console.log(rule(worst < 10, `промежутки между нотами лежат в сетке, худшее отклонение ${say(worst)} мс`))
-    console.log(rule(drift / 4 < 10, `ритм на ×4 тот же, что на ×1, худшее расхождение ${say(drift / 4)} мс`))
-    await run(`(() => { Object.assign(window.game.settings, { speed: 1 }); window.game.stage.speed = 1; window.game.game.launch() })()`)
+    // Долей на дом у скоростей разное число, но сетка одна: промежутки до конца хода кратны восьмой доле.
+    plays.forEach((t, k) => {
+      const worst = Math.max(...t.slice(1, 11).map((x, i) => x - t[i]!).map((g) => Math.abs(g - Math.round(g / unit) * unit) * 1000))
+      console.log(rule(worst < 10, `${k ? 'быстро' : 'обычно'}: промежутки между нотами лежат в сетке, худшее отклонение ${say(worst)} мс`))
+    })
+    await run(`(() => { Object.assign(window.game.settings, { speed: 2 }); window.game.stage.speed = 1; window.game.game.launch() })()`)
     await s.page.waitForTimeout(700)
     await run('(() => { window.notes.length = 0; window.game.game.launch() })()')
     await s.page.waitForTimeout(400)
