@@ -43,9 +43,11 @@ export function openPause(game: Game, screens: Screens, o: { book(): void; fresh
   screens.show(node)
 }
 
-/** Итог: праздник или снег, рекорды и одна строка о том, что открылось сейчас. */
-export function openResult(game: Game, screens: Screens, run: RunState, o: { rubies: number; fresh: readonly System[]; gaveUp: boolean }, again: () => void) {
+/** Итог: праздник или снег, рекорды и одна строка о том, что открылось сейчас. onward: победа ведёт на следующий уровень, поражение начинает забег заново. */
+export function openResult(game: Game, screens: Screens, run: RunState, o: { rubies: number; fresh: readonly System[]; gaveUp: boolean }, onward: () => void) {
   const { rubies, fresh } = o, won = run.phase === 'won', f = game.view.forecast, s = run.stats, best = s.bestBuilding, rule = run.plan.rules[0], lack = Math.max(0, run.plan.payment - run.coins)
+  /** Уровень, который открыла эта победа. */
+  const next = won && game.view.next !== run.setup.tower && game.view.profile.wins[game.view.next] === undefined ? game.view.next : null
   const fact = (pic: Node, label: string, value: string) => h('div', { class: 'fact' }, pic, h('span', null, label), h('b', null, value))
   // Выход из забега сам открывает стол часовщика.
   const leave = (then?: () => void) => () => { screens.close(node); game.leave(); then?.() }
@@ -60,8 +62,8 @@ export function openResult(game: Game, screens: Screens, run: RunState, o: { rub
         fact(icon('coin'), 'Лучший ход', num(s.bestRevolution)), fact(icon('chime'), 'Самый громкий звон', chimeText(s.bestChime)),
         best && fact(thumb(best.id), 'Лучшее здание', `${buildingDef(best.id).name}, ${num(best.coins)}`),
         fact(icon('passed'), 'Пройдено раундов', `${s.hoursPaid} из ${run.road.length}`)),
-      fresh.length > 0 && h('div', { class: 'result-new' }, 'Дальше: ', fresh.map((id) => { const next = openings.find((o) => o.system === id)!; return h('span', null, icon(next.icon), next.title) })),
-      h('div', { class: 'result-foot' }, brass('К столу часовщика', leave(), 'big', 'close'), brass('Ещё забег', leave(again), 'big', 'key')),
+      (fresh.length > 0 || next) && h('div', { class: 'result-new' }, 'Открылось: ', next && h('span', null, thumb(`tower-${next}`), towerDef(next).name), fresh.map((id) => { const x = openings.find((o) => o.system === id)!; return h('span', null, icon(x.icon), x.title) })),
+      h('div', { class: 'result-foot' }, h('button', { class: 'link', 'data-sound': 'close', onclick: leave() }, 'К столу'), brass(next ? 'Дальше' : won ? 'Сыграть ещё' : 'Новый забег', leave(onward), 'big', 'key')),
       h('small', { class: 'seed' }, `Зерно забега: ${run.setup.seed}`)))
   screens.show(node, { closable: false })
   return node

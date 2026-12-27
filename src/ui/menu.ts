@@ -40,11 +40,11 @@ export function createMenu(game: Game, screens: Screens, open: MenuParts) {
     return b
   }
 
-  /** Первый забег учебный. И дальше, пока выбирать не из чего, игра начинается сразу. */
+  /** Первый забег учебный. И дальше, пока выбирать нечего, следующий уровень начинается сразу, без сбора. */
   function fresh() {
-    const p = game.view.profile, have = unlocked(p)
-    if (p.runs > 0 && (have.towers.length > 1 || have.hands.length > 1 || have.guilds.length > 2 || p.systems.includes('steps'))) openBench(game, screens, start)
-    else start({ tower: 'kitchen', hand: 'hour', guilds: [have.guilds[0] ?? 'bakers', have.guilds[1] ?? have.guilds[0] ?? 'bakers'], step: 0 })
+    const { profile: p, next } = game.view, have = unlocked(p)
+    if (p.runs > 0 && (have.hands.length > 1 || have.guilds.length > 2 || Object.values(have.topStep).some(Boolean))) openBench(game, screens, start)
+    else start({ tower: next, hand: 'hour', guilds: [have.guilds[0] ?? 'bakers', have.guilds[1] ?? have.guilds[0] ?? 'bakers'], step: 0 })
   }
 
   function menu() {
@@ -55,7 +55,7 @@ export function createMenu(game: Game, screens: Screens, open: MenuParts) {
       h('h1', { class: 'logo-plate' }, 'Куранты'),
       saved
         ? thing('clock', 'Продолжить забег', [0.478, 0.735], () => { close(); game.resume() }, { note: h('small', null, `${towerDef(saved.setup.tower).name}, раунд ${saved.hour}`) })
-        : thing('clock', first ? 'Начать игру' : 'Новый забег', [0.478, 0.735], fresh),
+        : thing('clock', first ? 'Начать игру' : 'Новый забег', [0.478, 0.735], fresh, { note: !first && h('small', null, towerDef(game.view.next).name) }),
       saved && thing('key', 'Новый забег', [0.605, 0.945], fresh),
       // Шкатулка и книга оживают, когда в них есть что смотреть. До этого они просто лежат на столе.
       heart && thing('box', 'Сердце башни', [0.775, 0.735], open.heart, { note: h('span', { class: 'rubies' }, icon('ruby'), num(p.rubies)), calls: wheels.some((w) => canBuy(p, w.id) === 'yes') }),

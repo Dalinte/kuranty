@@ -1,7 +1,7 @@
 // Урок на экране: цель раунда картинками и повтор раунда, который не собрался.
 import type { Game, View } from '../app/contract.ts'
-import { h, plural } from './dom.ts'
-import { buildingDef, icon, image, kick, thumb, toward } from './kit.ts'
+import { h, num } from './dom.ts'
+import { buildingDef, icon, kick, thumb, toward } from './kit.ts'
 import type { Screens } from './screens.ts'
 import { tip } from './tip.ts'
 
@@ -38,15 +38,16 @@ export function createQuest() {
   }
 }
 
-/** Раунд не собран. Ничего не потеряно: тот же город ждёт с начала раунда, а на картинке видно, какого звена не хватило. */
+/** Раунд не собран. Ничего не потеряно: тот же город ждёт с начала раунда, а карточка говорит, сколько не хватило и почему. */
 export function openFailed(game: Game, screens: Screens, view: View): HTMLElement {
   const again = () => { screens.close(node); game.retry() }, stop = () => { screens.close(node); game.surrender() }
-  const run = view.run!, lack = run.plan.payment - run.coins
-  const node: HTMLElement = h('div', { class: 'novelty' }, h('div', { class: 'framed novelty-card failed' },
-    h('div', { class: 'novelty-head' }, h('span', { class: 'novelty-pic' }, image('icons/chest', '')), h('h2', null, `Не хватило ${lack} ${plural(lack, 'монеты', 'монет', 'монет')}`)),
-    view.lesson && h('div', { class: 'velvet novelty-stage' }, chain(view.lesson.goal)), h('p', null, view.failed!.again),
+  const { coins, plan: { payment }, hour } = view.run!
+  const node: HTMLElement = h('div', { class: 'novelty' }, h('div', { class: 'framed novelty-card failed' }, h('span', { class: 'tape' }, `Раунд ${hour} не собран`),
+    h('h2', null, 'Не хватило ', h('b', null, num(payment - coins)), icon('coin')),
+    h('div', { class: 'tube', style: { '--w': coins / payment } }, h('i', { class: 'gap' }), h('i', { class: 'fill' }), h('b', { class: 'sum' }, `${num(coins)} из ${num(payment)}`, icon('coin'))),
+    view.lesson && h('div', { class: 'velvet novelty-stage' }, chain(view.lesson.goal)), h('p', { class: 'why' }, icon('lantern'), h('span', null, view.failed!.again)),
     h('button', { class: 'brass big', 'data-sound': 'key', onclick: again }, h('span', null, 'Переиграть раунд ', h('kbd', null, 'Пробел'))),
     // Урок не бросают на полпути: из него выходят через паузу.
-    !view.lesson && h('button', { class: 'brass', 'data-sound': 'close', onclick: stop }, h('span', null, 'Закончить забег'))))
+    !view.lesson && h('button', { class: 'link', 'data-sound': 'close', onclick: stop }, 'Закончить забег')))
   return screens.show(node, { closable: false, enter: again })
 }

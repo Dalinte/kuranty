@@ -301,7 +301,7 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .rubies-won .ic{width:4.8rem;height:4.8rem}.rubies-won b{font-size:max(26px,2.9rem);line-height:.8;color:#ff9db4}
 .result-new{display:flex;align-items:center;gap:.6rem;font:400 max(20px,2.2rem)/1.1 var(--title);color:#ffe7ae;animation:gift .5s .5s backwards}
 .result-new span{display:inline-flex;align-items:center;gap:.4rem}.result-new .ic{width:3.4rem;height:3.4rem}
-.result-foot{display:flex;gap:1.6rem;margin-top:.4rem}
+.result-foot{display:flex;align-items:center;gap:1.8rem;margin-top:.4rem}.result-new .thumb{width:4.4rem;height:4.4rem;object-fit:contain}
 
 /* ── спасённая плата: табличка съезжает из-под полосы и сама уходит ── */
 .news{position:absolute;left:50%;top:10rem;translate:-50% -22rem;display:flex;align-items:center;gap:1.1rem;max-width:46rem;padding:1rem 2.2rem 1.1rem;color:var(--ink);pointer-events:none;transition:translate .4s cubic-bezier(.3,1.25,.5,1)}
@@ -309,8 +309,13 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .news>.ic{width:4.6rem;height:4.6rem}
 .news div>b{display:block;font:400 max(20px,2.1rem)/1.1 var(--title)}
 
-/* ── раунд не собран: та же карточка, на сцене цель и звено, которого не хватило ── */
-.novelty-card.failed{width:47rem;padding-top:2.4rem;padding-bottom:2.2rem}.failed .novelty-pic{width:6.4rem}
+/* ── раунд не собран: крупно, сколько не хватило, на шкале видна дыра, в уроке ещё и звено, которого нет ── */
+.novelty-card.failed{width:52rem;gap:1.2rem;padding-bottom:1.6rem}
+.failed h2{display:flex;align-items:center;gap:.7rem;font-size:max(30px,3.8rem);line-height:1}.failed h2 b{font:400 max(46px,6rem)/1 var(--title);color:#b01a42}.failed h2 .ic{width:5rem;height:5rem;margin-left:-.4rem}
+.failed .tube{width:100%;height:2.5rem;border-radius:1.25rem}.failed .sum{font-size:max(16px,1.6rem)}.failed .sum .ic{width:1.9rem;height:1.9rem}
+.tube .gap{clip-path:none;background:repeating-linear-gradient(115deg,#c23a4b 0 .5rem,#7a1130 .5rem 1rem)}
+.failed .why{display:flex;align-items:center;gap:1rem;text-align:left}.failed .why .ic{width:3.6rem;height:3.6rem}
+.failed .link{color:#7a4a12;text-shadow:none;text-decoration-color:#7a4a1266}.failed .link:hover{color:#3a2208}
 .failed .quest-row{justify-content:center;gap:1rem;padding:.8rem 0;background:none;box-shadow:none}
 .failed .quest-item{width:6.4rem;height:6.4rem}.failed .quest-link .ic{width:4rem;height:4rem}.failed .quest-link .toward{width:2rem;height:2.4rem}
 .failed .quest-row:not(:has(:nth-child(5))) .quest-item{width:9rem;height:9rem}

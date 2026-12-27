@@ -33,9 +33,11 @@ const BELT = { r: 7.12, y: -1.5, gap: 0.18 }
 export function openBench(game: Game, screens: Screens, start: (setup: Parameters<Game['newRun']>[0], done: () => void) => void) {
   const p = game.view.profile, have = unlocked(p), signs = have.open.features.includes('signPick') && p.systems.includes('signs')
   const last = (() => { try { return JSON.parse(localStorage.getItem('kuranty.setup') ?? 'null') as RunChoice | null } catch { return null } })()
+  /** Гильдия, с которой игрок ещё не играл: покупка должна пригодиться в следующем же забеге. */
+  const novice = have.guilds.find((g) => g !== 'bakers' && !content.buildings.some((b) => b.guild === g && p.seen.buildings.includes(b.id)))
   const pick: { tower: TowerId; hand: HandId; guilds: GuildId[]; step: number; layout: number } = {
-    tower: last && have.towers.includes(last.tower) ? last.tower : have.towers.at(-1)!, hand: last && have.hands.includes(last.hand) ? last.hand : 'hour',
-    guilds: last && last.guilds.every((g) => have.guilds.includes(g)) && last.guilds[0] !== last.guilds[1] ? [...last.guilds] : have.guilds.slice(0, 2), step: last?.step ?? 0, layout: 0,
+    tower: game.view.next, hand: last && have.hands.includes(last.hand) ? last.hand : 'hour',
+    guilds: novice ? ['bakers', novice] : last && last.guilds.every((g) => have.guilds.includes(g)) && last.guilds[0] !== last.guilds[1] ? [...last.guilds] : have.guilds.slice(0, 2), step: last?.tower === game.view.next ? last.step : 0, layout: 0,
   }
   /** Пока вторая гильдия не пришла, в забег идёт одна, названная дважды. */
   const want = Math.min(2, have.guilds.length), setup = (): RunChoice => ({ tower: pick.tower, hand: pick.hand, guilds: [pick.guilds[0] ?? 'bakers', pick.guilds[1] ?? pick.guilds[0] ?? 'bakers'], step: pick.step })
