@@ -19,7 +19,7 @@ function table(o: { run?: RunState; profile?: Profile } = {}) {
   let done: () => void = () => {}
   const host = createGame({
     core, profiles, signLayouts: core.signLayouts, slots: { run, profile, round: memory<RunState>() }, play: () => new Promise((ok) => { done = ok }), skip: () => done(), still() {},
-    emit() {}, sync() {}, refuse: (w) => refused.push(w), sound() {}, seed: () => 'проверка', later: (f) => setTimeout(f, 0),
+    emit() {}, sync() {}, refuse: (w) => refused.push(w), sound() {}, seed: () => 'проверка', slow: () => true, later: (f) => setTimeout(f, 0),
   })
   return { ...host, run, profile, refused, finish: async () => { done(); await new Promise((r) => setImmediate(r)) } }
 }
@@ -169,6 +169,7 @@ test('конец забега: рубины приходят ровно один
     const t = table({ profile: seasoned })
     t.game.newRun({ ...choice, seed })
     await toEnd(t)
+    if (t.game.view.failed) { assert.equal(t.game.view.profile.runs, 9); t.game.surrender() }
     const { profile } = t.game.view
     assert.equal(profile.runs, 10)
     assert.equal(profile.rubies, t.game.view.run!.stats.hoursPaid + t.game.view.run!.stats.specialPaid + (t.game.view.run!.phase === 'won' ? 4 : 0))
@@ -177,6 +178,30 @@ test('конец забега: рубины приходят ровно один
     assert.equal(t.game.view.run, null)
     assert.equal(t.game.view.profile.runs, 10)
   }
+})
+
+test('проигранный раунд переигрывают с того же города и с теми же часами, сколько угодно раз', async () => {
+  const t = table({ profile: seasoned })
+  t.game.newRun({ ...choice, seed: 'раз' })
+  const first = JSON.stringify(t.game.view.run)
+  // Обновление часов не становится началом раунда: переигровка возвращает и витки.
+  t.game.refresh()
+  const lose = async () => { while (t.game.view.run!.phase === 'build') { t.game.launch(); await new Promise((ok) => setTimeout(ok, 5)); t.game.launch(); await t.finish() } }
+  for (const _ of [1, 2]) {
+    await lose()
+    assert.ok(t.game.view.failed?.again)
+    assert.equal(t.game.view.profile.runs, 9)
+    t.game.retry()
+    assert.equal(JSON.stringify(t.game.view.run), first)
+    assert.equal(t.game.view.failed, null)
+  }
+  // Страницу закрыли на экране поражения: раунд ждёт с начала.
+  await lose()
+  const round = memory<RunState>(JSON.parse(first)), back = createGame({
+    core, profiles, signLayouts: core.signLayouts, slots: { run: memory<RunState>(t.run.value!), profile: memory<Profile>(seasoned), round }, play: () => Promise.resolve(), skip() {}, still() {},
+    emit() {}, sync() {}, refuse() {}, sound() {}, seed: () => 'x', slow: () => true, later: (f) => setTimeout(f, 0),
+  })
+  assert.equal(JSON.stringify(back.game.saved), first)
 })
 
 test('страницу закрыли на последнем обороте: рубины не пропали', async () => {

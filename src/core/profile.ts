@@ -35,6 +35,12 @@ export function unlocked(p: Profile): Unlocked {
   }
 }
 
+/** Уровень, который пора проходить: первая открытая башня без победы. Всё покорено: последняя. */
+export function nextTower(p: Profile): TowerId {
+  const { towers } = unlocked(p)
+  return towers.find((t) => p.wins[t] === undefined) ?? towers.at(-1)!
+}
+
 /** О том, чего в игре ещё нет, сердце башни молчит: закрыта система колеса или кого-то из тех, за кого оно цепляется. */
 const early = (p: Profile, wheel: WheelDef | undefined): boolean => !!wheel && ((!!wheel.needs && !p.systems.includes(wheel.needs)) || early(p, wheels.find((w) => w.id === wheel.parent)))
 

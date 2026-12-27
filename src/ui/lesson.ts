@@ -1,6 +1,6 @@
 // Урок на экране: цель раунда картинками и повтор раунда, который не собрался.
 import type { Game, View } from '../app/contract.ts'
-import { h } from './dom.ts'
+import { h, plural } from './dom.ts'
 import { buildingDef, icon, image, kick, thumb, toward } from './kit.ts'
 import type { Screens } from './screens.ts'
 import { tip } from './tip.ts'
@@ -40,10 +40,13 @@ export function createQuest() {
 
 /** Раунд не собран. Ничего не потеряно: тот же город ждёт с начала раунда, а на картинке видно, какого звена не хватило. */
 export function openFailed(game: Game, screens: Screens, view: View): HTMLElement {
-  const again = () => { screens.close(node); game.retry() }
+  const again = () => { screens.close(node); game.retry() }, stop = () => { screens.close(node); game.surrender() }
+  const run = view.run!, lack = run.plan.payment - run.coins
   const node: HTMLElement = h('div', { class: 'novelty' }, h('div', { class: 'framed novelty-card failed' },
-    h('div', { class: 'novelty-head' }, h('span', { class: 'novelty-pic' }, image('icons/chest', '')), h('h2', null, 'Раунд не собран')),
-    h('div', { class: 'velvet novelty-stage' }, view.lesson && chain(view.lesson.goal)), h('p', null, view.failed!.again),
-    h('button', { class: 'brass big', 'data-sound': 'key', onclick: again }, h('span', null, 'Ещё раз ', h('kbd', null, 'Пробел')))))
+    h('div', { class: 'novelty-head' }, h('span', { class: 'novelty-pic' }, image('icons/chest', '')), h('h2', null, `Не хватило ${lack} ${plural(lack, 'монеты', 'монет', 'монет')}`)),
+    view.lesson && h('div', { class: 'velvet novelty-stage' }, chain(view.lesson.goal)), h('p', null, view.failed!.again),
+    h('button', { class: 'brass big', 'data-sound': 'key', onclick: again }, h('span', null, 'Переиграть раунд ', h('kbd', null, 'Пробел'))),
+    // Урок не бросают на полпути: из него выходят через паузу.
+    !view.lesson && h('button', { class: 'brass', 'data-sound': 'close', onclick: stop }, h('span', null, 'Закончить забег'))))
   return screens.show(node, { closable: false, enter: again })
 }

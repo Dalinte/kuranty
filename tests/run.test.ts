@@ -286,10 +286,13 @@ test('профиль: рубины, покупки, открытия', () => {
   // Каждый забег открывает одну новинку, пока они не кончатся.
   const row: string[][] = []
   for (let x = p, i = 0; i < 12; i++) { const r = finishRun(x, won); row.push(r.opened); x = r.profile }
-  assert.deepEqual(row, Array.from({ length: 12 }, (_, i) => (openings[i] ? [openings[i].system] : [])))
-  // Сердце башни открывается с рубинами ровно на ратушу, дальше их приносит сам забег.
-  const second = finishRun(end.profile, won), later = finishRun(second.profile, { ...won, setup: setup({ tower: 'kitchen' }) })
-  assert.deepEqual([second.opened, second.profile.rubies, canBuy(second.profile, 'townhall'), later.rubies], [['heart'], 5, 'yes', 8])
+  const open = openings.filter((o) => !o.needsWin)
+  assert.deepEqual(row, Array.from({ length: 12 }, (_, i) => (open[i] ? [open[i].system] : [])))
+  // Сердце башни открывается с рубинами ровно на первое колесо, дальше их приносит сам забег.
+  let second = end.profile
+  while (!second.systems.includes('heart')) second = finishRun(second, won).profile
+  const later = finishRun(second, { ...won, setup: setup({ tower: 'kitchen' }) })
+  assert.deepEqual([second.rubies, canBuy(second, 'townhall'), later.rubies], [5, 'yes', 8])
   // Учебный забег бросили: он не засчитан и ничего не открыл.
   const cut = finishRun(p, { ...start, phase: 'lost', revolution: 5, stats: { ...start.stats, hoursPaid: 1 } })
   assert.deepEqual([cut.profile.runs, cut.profile.rubies, cut.opened], [0, 0, []])

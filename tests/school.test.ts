@@ -72,7 +72,7 @@ test('цель урока загорается по звеньям', () => {
 test('проваленный раунд проходят ещё раз с того же города, профиль не страдает', async () => {
   const memory = <T>(value: T | null = null): Slot<T> & { value: T | null } => ({ value, load() { return this.value && (JSON.parse(JSON.stringify(this.value)) as T) }, save(v) { this.value = JSON.parse(JSON.stringify(v)) as T }, clear() { this.value = null } })
   const slots = { run: memory<RunState>(), profile: memory<Profile>(), round: memory<RunState>() }
-  const make = () => createGame({ core: core.core, profiles, signLayouts: core.signLayouts, slots, play: () => Promise.resolve(), skip() {}, still() {}, emit() {}, sync() {}, refuse() {}, sound() {}, seed: () => 'x', later: (f) => setTimeout(f, 0) }).game
+  const make = () => createGame({ core: core.core, profiles, signLayouts: core.signLayouts, slots, play: () => Promise.resolve(), skip() {}, still() {}, emit() {}, sync() {}, refuse() {}, sound() {}, seed: () => 'x', slow: () => false, later: (f) => setTimeout(f, 0) }).game
   const game = make(), rest = () => new Promise((ok) => setImmediate(ok))
   game.newRun({ tower: 'kitchen', hand: 'hour', guilds: ['bakers', 'ringers'], step: 0 })
   assert.deepEqual([...game.view.fresh], ['field'])

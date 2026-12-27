@@ -1,12 +1,14 @@
 // Управление игрой: рука игрока, отмена, показ, сохранение, профиль. Правила считает ядро, картинку рисуют другие.
-import type { Anchor, BuildingId, Cell, Command, Core, GameEvent, Log, Preview, Profile, Refusal, RunSetup, RunState, SignId, System, WheelId } from '../core/types.ts'
+import type { Anchor, BuildingId, Cell, Command, Core, GameEvent, Log, Preview, Profile, Refusal, RunSetup, RunState, SignId, System, TowerId, WheelId } from '../core/types.ts'
 import type { Change, Game, RunChoice, Tool, UiSound, View } from './contract.ts'
-import { lessonOf } from './lesson.ts'
+import { lessonOf, whyLost } from './lesson.ts'
 import type { Slot } from './save.ts'
 
 export interface ProfileRules {
   fresh(): Profile
   unlocked(p: Profile): { open: RunSetup['open'] }
+  /** Уровень, который пора проходить. */
+  nextTower(p: Profile): TowerId
   canBuy(p: Profile, id: WheelId): string
   buyWheel(p: Profile, id: WheelId): Profile
   firstRun(seed: string): RunSetup
@@ -17,7 +19,7 @@ export interface ProfileRules {
 export interface Deps {
   core: Core
   profiles: ProfileRules
-  /** round: город в начале учебного раунда, к нему возвращает повтор. */
+  /** round: город в начале раунда, к нему возвращает переигровка. */
   slots: { run: Slot<RunState>; profile: Slot<Profile>; round: Slot<RunState> }
   signLayouts(setup: RunSetup): readonly (readonly (SignId | null)[])[]
   /** Показать оборот. Обещание исполняется, когда показ закончен или пропущен. */
@@ -32,6 +34,8 @@ export interface Deps {
   refuse(why: Refusal): void
   sound(s: UiSound): void
   seed(): string
+  /** Обычная скорость: показ идёт не спеша. */
+  slow(): boolean
   later(f: () => void, ms: number): ReturnType<typeof setTimeout>
 }
 
@@ -58,27 +62,33 @@ export function createGame(d: Deps): GameHost {
   let locked: ReadonlySet<Anchor> = new Set()
   /** Кого игрок знал к началу этого хода: остальные приходят с лентой «Новое». */
   let met: ReadonlySet<BuildingId> = new Set(), metAt = 0
+  /** Какой раунд лежит в сохранении для переигровки. */
+  let kept = ''
+  /** Игрок согласился с поражением: переигрывать больше нечего. */
+  let given = false
 
   const view: View = {
     run: null, rules: null, forecast: null, tool: null, hover: null, hoverRing: null, allowed: [], preview: null,
-    playing: false, chain: false, canUndo: false, canPayEarly: false, choice: null, lesson: null, failed: null, fresh: new Set(), profile: slots.profile.load() ?? profiles.fresh(),
+    eyed: null, playing: false, chain: false, canUndo: false, canPayEarly: false, choice: null, lesson: null, failed: null, fresh: new Set(), next: 'kitchen', profile: slots.profile.load() ?? profiles.fresh(),
   }
+  view.next = profiles.nextTower(view.profile)
   // Страницу закрыли во время последнего оборота: забег уже решён, рубины ещё не выданы.
-  if (saved && failed(saved)) saved = slots.round.load()
-  else if (saved && over(saved)) { finish(saved); saved = null }
+  // Проигранный раунд ждёт переигровки, а без его начала возвращаться некуда.
+  if (saved && failed(saved)) saved = slots.round.load() ?? saved
+  if (saved && (saved.phase === 'won' || saved.phase === 'lost')) { finish(saved); saved = null }
 
   const tell = (change: Change) => { for (const l of [...listeners]) l(view, change) }
   const cells = (run: RunState) => run.rings.flatMap((r, ring) => r.map((_, sector): Cell => ({ ring, sector })))
 
-  /** Учебный раунд не проигрывают: его проходят ещё раз. */
-  function failed(s: RunState) { return s.phase === 'lost' && !!s.setup.script }
-  function over(s: RunState) { return s.phase === 'won' || (s.phase === 'lost' && !s.setup.script) }
+  /** Проигранный раунд проходят ещё раз. Забег кончается, только когда игрок сам его закончит. */
+  function failed(s: RunState) { return s.phase === 'lost' && !given }
+  function over(s: RunState) { return s.phase === 'won' || (s.phase === 'lost' && given) }
   function finish(s: RunState) {
     slots.run.clear()
     slots.round.clear()
     setProfile(profiles.finishRun(profiles.remember(view.profile, s), s).profile)
   }
-  function setProfile(p: Profile) { view.profile = p; slots.profile.save(p) }
+  function setProfile(p: Profile) { view.profile = p; view.next = profiles.nextTower(p); slots.profile.save(p) }
 
   /** Пересчитать всё, что зависит от состояния. */
   function refreshView() {
@@ -90,7 +100,7 @@ export function createGame(d: Deps): GameHost {
     view.canUndo = history.length > 0 && !view.playing
     const taught = run?.setup.script && !view.playing ? lessonOf(run, view.forecast) : null
     view.lesson = taught && { title: taught.title, goal: taught.goal }
-    view.failed = taught && run && failed(run) ? { again: taught.again } : null
+    view.failed = run && !view.playing && failed(run) ? { again: taught?.again ?? whyLost(run, view.forecast!) } : null
     view.fresh = new Set(run ? run.offers.flatMap((o) => (o && !met.has(o.id) ? [o.id] : [])) : [])
     view.canPayEarly = !!run && !view.playing && core.apply(run, { type: 'payEarly' }).ok
     retry()
@@ -172,12 +182,15 @@ export function createGame(d: Deps): GameHost {
 
   function hold(tool: Tool | null) { view.tool = tool; retry(); tell('tool') }
 
+  const roundOf = (s: RunState) => `${s.setup.seed} ${s.hour}`
   function run(next: RunState | null) {
     view.run = next
     if (!next) { slots.run.clear(); return }
     slots.run.save(next)
     if (next.revolution !== metAt) { metAt = next.revolution; met = new Set(view.profile.seen.buildings) }
-    if (next.setup.script && next.turn === 1 && next.phase === 'build' && !next.built) slots.round.save(next)
+    // Переигрывают с первого состояния раунда: часы ещё не обновляли и ничего не покупали.
+    const mark = roundOf(next)
+    if (next.turn === 1 && next.phase === 'build' && mark !== kept) { kept = mark; slots.round.save(next) }
   }
 
   /** Команда стройки: события сразу уходят на экран. */
@@ -215,7 +228,10 @@ export function createGame(d: Deps): GameHost {
   function begin(state: RunState, log: Log | null) {
     history = []
     saved = null
+    given = false
     metAt = 0
+    const round = slots.round.load()
+    kept = round ? roundOf(round) : ''
     Object.assign(view, { tool: null, hover: null, hoverRing: null, playing: false, chain: false })
     run(state)
     refreshView()
@@ -289,6 +305,11 @@ export function createGame(d: Deps): GameHost {
       if (view.tool && view.preview?.ok) d.sound('hover')
       tell('hover')
     },
+    eye(id) {
+      if (id === view.eyed) return
+      view.eyed = id
+      tell('hover')
+    },
     hoverRing(ring) {
       if (ring === view.hoverRing || (ring !== null && locked.has('ring'))) return
       view.hoverRing = ring
@@ -350,7 +371,7 @@ export function createGame(d: Deps): GameHost {
       if (view.playing) { d.skip(); return }
       const s = view.run
       if (!s || s.phase !== 'build' || untaught() || empty(s)) return
-      const r = core.apply(s, { type: 'launch' })
+      const r = core.apply(s, d.slow() ? { type: 'launch', slow: true } : { type: 'launch' })
       if (!r.ok) { d.refuse(r.why); return }
       history = []
       d.sound('key')
@@ -406,10 +427,15 @@ export function createGame(d: Deps): GameHost {
       tell('profile')
     },
     surrender() {
-      if (!view.run || (view.run.phase !== 'build' && view.run.phase !== 'choice')) return
+      const now = view.run
+      if (!now || (now.phase !== 'build' && now.phase !== 'choice' && !view.failed)) return
       // Урок нельзя проиграть: из него просто выходят, а начинают снова с первого раунда.
-      if (view.run.setup.script) { run(null); game.leave() }
-      else act({ type: 'surrender' })
+      if (now.setup.script) { run(null); game.leave(); return }
+      given = true
+      if (now.phase !== 'lost') { act({ type: 'surrender' }); return }
+      refreshView()
+      tell('state')
+      after()
     },
     leave() {
       settle()

@@ -1,7 +1,7 @@
 // Строка значков: что делает здание, одним взглядом. Состав собирает src/content/glyphs.ts, здесь она рисуется.
-// Словами остались только «за» и «до»: с косой чертой и знаком ≤ строка читалась как формула.
+// Словами остались «за» и «макс.»: с косой чертой и знаком ≤ строка читалась как формула.
 import { glyphs } from '../content/glyphs.ts'
-import type { BuildingId, Glyph, Level } from '../core/types.ts'
+import type { BuildingId, Glyph, GlyphRow, Level } from '../core/types.ts'
 import { svg } from './cog.ts'
 import { h } from './dom.ts'
 import { buildingDef, icon, toward } from './kit.ts'
@@ -27,20 +27,15 @@ const SIGNS: Record<Sign, () => Element> = {
 
 /** Строка длиннее стольких кусочков на карточке подарка мельчает. */
 const LONG = 6
-/** О росте в уроке речи ещё нет: прибавка от него остаётся в подсказке. */
-function withoutGrowth(row: readonly Glyph[]) {
-  const i = row.findIndex((g) => 'icon' in g && g.icon === 'growth'), cut = i < 0 ? -1 : row.slice(0, i).findLastIndex((g) => 'sign' in g && g.sign === 'plus')
-  return cut < 0 ? row : row.slice(0, cut)
-}
-/** null: картинками честно не сказать, остаётся текст подсказки. school: идёт урок. */
-export function glyphRow(id: BuildingId, level: Level = 1, school = false): HTMLElement | null {
-  const all = glyphs(buildingDef(id), level), row = all && school ? withoutGrowth(all) : all
-  return row && h('span', { class: `glyphs ${row.length > LONG ? 'long' : ''}` }, row.map((g, i) => {
-    if (!('icon' in g)) return SIGNS[g.sign]()
-    // После плюса число своего плюса не повторяет: «+ 0,1», а не «+ +0,1».
-    const before = row[i - 1], n = before && 'sign' in before && before.sign === 'plus' ? g.n?.replace(/^\+/, '') : g.n
-    const pic = icon(PICTURE[g.icon] ?? g.icon), cap = /^до (.+)$/.exec(n ?? '')?.[1]
-    // Предел «до десяти» стоит после предмета, количество перед ним.
-    return h('span', { class: 'glyph' }, cap ? [pic, h('small', null, ', до'), h('b', null, cap)] : [n && h('b', null, n), pic])
-  }))
+const piece = (g: Glyph): Node => ('icon' in g ? h('span', { class: 'glyph' }, g.n && h('b', null, g.n), icon(PICTURE[g.icon] ?? g.icon)) : SIGNS[g.sign]())
+/** Предел стоит отдельной табличкой: «6 зёрен ▸ 6 муки» читали как рецепт. */
+export const limit = (max: NonNullable<GlyphRow['max']>) => h('span', { class: 'glyph-max' }, h('small', null, 'макс.'), h('b', null, String(max.n).replace('.', ',')))
+/** Все дела здания одной строкой. null: картинками честно не сказать, остаётся текст подсказки. grows: игрок уже знает о росте. */
+export function glyphRow(id: BuildingId, level: Level = 1, grows = true): HTMLElement | null {
+  const rows = glyphs(buildingDef(id), level)?.filter((r) => grows || !r.growth)
+  if (!rows?.length) return null
+  // После плюса число своего плюса не повторяет: «+ 0,1», а не «+ +0,1».
+  const bare = (g: Glyph): Glyph => ('icon' in g && g.n ? { ...g, n: g.n.replace(/^\+/, '') } : g)
+  return h('span', { class: `glyphs ${rows.reduce((n, r) => n + r.row.length, rows.length - 1) > LONG ? 'long' : ''}` },
+    rows.flatMap((r, i) => [...(i ? [SIGNS.plus()] : []), ...r.row.map((g, k) => { const before = r.row[k - 1]; return piece((i && !k) || (before && 'sign' in before && before.sign === 'plus') ? bare(g) : g) }), r.max && limit(r.max)]))
 }

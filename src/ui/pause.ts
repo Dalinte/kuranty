@@ -1,6 +1,6 @@
 // Пауза, настройки и итог забега.
 import type { Game } from '../app/contract.ts'
-import { set, settings, type Settings } from '../app/settings.ts'
+import { paceName, set, settings, type Settings } from '../app/settings.ts'
 import { advice } from '../content/advice.ts'
 import { openings } from '../content/guide.ts'
 import type { RunState, System } from '../core/types.ts'
@@ -25,7 +25,7 @@ export function openPause(game: Game, screens: Screens, o: { book(): void; fresh
   const run = game.view.run, going = run && run.phase !== 'won' && run.phase !== 'lost', { profile } = game.view
   /** Посреди показа ход сначала доигрывается разом: иначе его события придут уже на пустой стол. */
   const quit = (then: () => void) => { screens.close(node); if (game.view.playing) game.launch(); window.setTimeout(then) }
-  const speed = h('div', { class: 'speeds' }, ([1, 2, 4] as const).map((n) => h('button', { class: `speed ${settings.speed === n ? 'on' : ''}`, 'data-sound': 'page', onclick: (e: Event) => { set({ speed: n }); for (const b of speed.children) b.classList.toggle('on', b === e.currentTarget) } }, `×${n}`)))
+  const speed = h('div', { class: 'speeds' }, ([1, 2] as const).map((n) => h('button', { class: `speed ${settings.speed === n ? 'on' : ''}`, 'data-sound': 'page', onclick: (e: Event) => { set({ speed: n }); for (const b of speed.children) b.classList.toggle('on', b === e.currentTarget) } }, paceName[n])))
   const node: HTMLElement = h('div', { class: 'pause' }, h('h2', { class: 'logo-plate' }, run ? 'Пауза' : 'Настройки'), h('div', { class: 'velvet pause-box' },
     slider('music', 'Музыка', 'chime'), slider('sfx', 'Звуки', 'kind-bell'),
     h('div', { class: 'rail' }, icon('tool-speed'), h('span', null, 'Скорость показа'), speed),

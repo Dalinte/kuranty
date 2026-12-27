@@ -11,6 +11,11 @@ const react = eighths(pace.react), together = 3
 export class Tape {
   events: GameEvent[] = []
   now = 0
+  /** Обычный или неспешный показ: сколько долей достаётся каждому срабатыванию. */
+  readonly touch: number
+  readonly launch: number
+  readonly target: number
+  constructor(slow = false) { ({ touch: this.touch, launch: this.launch, target: this.target } = slow ? pace.slow : pace) }
   /** Сдвиг откликов от причины и сколько места до следующего срабатывания. */
   private late = 0
   private room = together * react
@@ -36,6 +41,6 @@ export class Tape {
 }
 
 /** Длина доли, при которой оборот из стольких восьмых укладывается в нужное время. */
-export const beatFor = (length: number) => Math.min(pace.beat.slowest, Math.max(pace.beat.fastest, pace.target / (length / 8)))
+export const beatFor = (length: number, target = pace.target) => Math.min(pace.beat.slowest, Math.max(pace.beat.fastest, target / (length / 8)))
 /** У стройки ритма нет, события просто идут друг за другом. */
 export const calm = 0.24

@@ -45,37 +45,39 @@ test('колесо ждёт свою систему', () => {
   }
 })
 
-test('строка значков повторяет числа здания и не врёт там, где картинок не хватает', () => {
-  const row = (id: string, level: Level = 1) => c.glyphs(c.buildings.find((b) => b.id === id)!, level)
-  const say = (list: readonly Glyph[] | null) => list?.map((g) => ('sign' in g ? g.sign : [g.icon, g.n].filter(Boolean).join(' '))).join(', ') ?? null
-  assert.equal(say(row('mill')), 'grain 6, into, flour 6')
-  assert.equal(say(row('house')), 'coin 2, plus, coin 2, each, near, kind-house')
-  assert.equal(say(row('market', 2)), 'good 8, into, coin')
-  assert.equal(say(row('chapel')), 'chime +0,5')
-  assert.equal(say(row('tavern', 3)), 'coin 3, each, good до 10')
-  assert.equal(say(row('post', 2)), 'launch ×2, opposite')
-  assert.equal(say(row('field')), 'grain 3, plus, grain 1, each, growth 3')
-  assert.equal(say(row('barn')), 'grain 2, plus, grain 1, each, grain до 4')
-  assert.equal(say(row('bakeshop')), 'bread, pie, into, coin +1, plus, good 4, into, coin')
-  // Главное видно сразу, хвост остаётся подсказке.
-  assert.equal(say(row('belfry')), 'chime +0,2')
-  assert.equal(say(row('choir')), 'coin 1, each, kind-bell')
-  assert.equal(say(row('weighhouse')), 'coin 1, each, good, kind-workshop')
-  assert.equal(say(row('cloister')), 'chime +1')
-  assert.equal(say(row('moonhouse')), 'moon-new, coin 5')
-  assert.equal(say(row('alarm', 3)), 'chime +0,6, plus, launch 2, next')
-  assert.equal(say(row('metronome')), 'coin 3, plus, coin 3, each, launch')
-  assert.equal(say(row('ferry')), 'chime +0,1, each, empty')
-  assert.equal(say(row('compost')), 'good 2, into, growth +1, near, kind-garden')
-  assert.equal(say(row('still')), 'grain, fish, apple, herb, into, elixir 3')
-  assert.equal(say(row('crypt')), 'coin 3')
+test('строка значков повторяет числа здания, предел стоит отдельно, а там, где картинок не хватает, она не врёт', () => {
+  const rows = (id: string, level: Level = 1) => c.glyphs(c.buildings.find((b) => b.id === id)!, level)
+  const say = (id: string, level: Level = 1) => rows(id, level)?.map(({ row, max, growth }) => row.map((g) => ('sign' in g ? g.sign : [g.icon, g.n].filter(Boolean).join(' '))).join(' ') + (max ? `, до ${max.n} ${max.icon}` : '') + (growth ? ', рост' : '')).join('; ') ?? null
+  assert.equal(say('mill'), 'grain into flour, до 6 grain')
+  assert.equal(say('mill', 2), 'grain into flour, до 12 grain')
+  assert.equal(say('bakery'), 'coin 2; flour into bread, до 6 flour')
+  assert.equal(say('house'), 'coin 2 plus coin 2 each near kind-house')
+  assert.equal(say('market', 2), 'good into coin, до 8 good')
+  assert.equal(say('chapel'), 'chime +0,5')
+  assert.equal(say('tavern', 3), 'coin 3 each good, до 30 coin')
+  assert.equal(say('post', 2), 'launch ×2 opposite')
+  // Поле кладёт три зерна, а рост прибавляет потом: это отдельное дело, о котором в уроке молчат.
+  assert.equal(say('field'), 'grain 3; grain 1 each growth 3, рост')
+  assert.equal(say('barn'), 'grain 2 plus grain 1 each grain, до 6 grain')
+  assert.equal(say('bakeshop'), 'bread pie into coin +1; good into coin, до 4 good')
+  assert.equal(say('canteen'), 'chime +0,3; bread into chime +0,5, до 2 bread')
+  assert.equal(say('oven'), 'grain into flour into bread into pie, до 6 good')
+  assert.equal(say('choir'), 'coin 1 each kind-bell')
+  assert.equal(say('weighhouse'), 'coin 1 each good kind-workshop')
+  assert.equal(say('moonhouse'), 'moon-new coin 5')
+  assert.equal(say('alarm', 3), 'chime +0,6; launch 2 next')
+  assert.equal(say('metronome'), 'coin 3 plus coin 3 each launch')
+  assert.equal(say('ferry'), 'chime +0,1 each empty')
+  assert.equal(say('compost'), 'good 2 into growth +1 near kind-garden, до 4 good')
+  assert.equal(say('still'), 'grain fish apple herb into elixir, до 3 good')
+  assert.equal(say('crypt'), 'coin 3')
   // Главное не нарисовать: мелкая прибавка за него не выдаётся.
-  for (const id of ['medium', 'ghostball', 'mistgarden', 'warehouse', 'fullmoon']) assert.equal(row(id), null, id)
+  for (const id of ['medium', 'ghostball', 'mistgarden', 'warehouse', 'fullmoon']) assert.equal(rows(id), null, id)
   for (const b of c.buildings) for (const level of [1, 2, 3] as const) {
     const list = c.glyphs(b, level)
     if (b.rarity === 'copper') assert.ok(list, `${b.id}: нужен хотя бы один значок`)
-    assert.ok(!list || (list.length > 0 && list.length <= 8), b.id)
-    for (const g of list ?? []) if ('icon' in g) assert.ok(g.icon === 'good' || existsSync(`public/ui/icons/${g.icon}.webp`), `${b.id}: нет картинки ${g.icon}`)
+    assert.ok(!list || (list.length > 0 && list.reduce((n, r) => n + r.row.length, list.length - 1) <= 9), b.id)
+    for (const g of (list ?? []).flatMap((r): readonly Glyph[] => [...r.row, ...(r.max ? [{ icon: r.max.icon }] : [])])) if ('icon' in g) assert.ok(g.icon === 'good' || existsSync(`public/ui/icons/${g.icon}.webp`), `${b.id}: нет картинки ${g.icon}`)
   }
 })
 

@@ -1,5 +1,5 @@
 // Всё, что вылетает из города: числа над зданиями, монеты в счётчик, метка примерки и отказ у руки.
-import { settings } from '../app/settings.ts'
+import { settings, tempo } from '../app/settings.ts'
 import { h } from './dom.ts'
 import { icon } from './kit.ts'
 import type { Place } from './tip.ts'
@@ -29,7 +29,7 @@ export function pop(text: string, at: Place | null, kind: string, sign?: string,
   const el = h('div', { class: `fly ${kind} ${big ? 'big' : ''}` }, text, sign && icon(sign))
   over.append(el)
   // Размер числа спрашивать дорого: браузер пересчитал бы страницу. Поэтому сдвиг в долях самого числа.
-  const time = 950 / Math.sqrt(settings.speed), rise = calm() ? 0 : innerHeight * 0.045
+  const time = 950 / Math.sqrt(tempo()), rise = calm() ? 0 : innerHeight * 0.045
   const where = (up: number, size: number) => `translate(${p.x}px,${p.y - up}px) translate(-50%,${-100 - row * 85}%) scale(${size})`
   const go = el.animate([
     { transform: where(-12, calm() ? 1 : 0.4), opacity: 0 },
@@ -44,7 +44,7 @@ export function pop(text: string, at: Place | null, kind: string, sign?: string,
 /** Предметы летят дугой от здания к прибору. arrive зовётся, когда долетел первый. */
 export function send(sign: string, from: Place | null, to: Place, count: number, arrive: () => void) {
   if (!from || calm() || over.childElementCount > 60) { arrive(); return }
-  const a = middle(from), b = middle(to), time = 520 / Math.sqrt(settings.speed)
+  const a = middle(from), b = middle(to), time = 520 / Math.sqrt(tempo())
   for (let i = 0; i < count; i++) {
     const el = icon(sign, 'mote'), spread = (i - (count - 1) / 2) * 16, half = 14
     over.append(el)
@@ -53,7 +53,7 @@ export function send(sign: string, from: Place | null, to: Place, count: number,
       const t = k / 12, u = 1 - t, x = u * u * (a.x + spread) + 2 * u * t * cx + t * t * b.x, y = u * u * a.y + 2 * u * t * cy + t * t * b.y
       return { transform: `translate(${x - half}px,${y - half}px) scale(${t < 0.1 ? 0.6 + t * 5 : 1.1 - t * 0.35}) rotate(${t * 300 * (i % 2 ? 1 : -1)}deg)` }
     })
-    const go = el.animate(frames, { duration: time, delay: i * 45 / settings.speed, easing: 'cubic-bezier(.45,.05,.75,.6)', fill: 'backwards' })
+    const go = el.animate(frames, { duration: time, delay: i * 45 / tempo(), easing: 'cubic-bezier(.45,.05,.75,.6)', fill: 'backwards' })
     go.onfinish = () => { el.remove(); if (i === 0) arrive() }
   }
 }

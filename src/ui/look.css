@@ -62,6 +62,7 @@ h1,h2,h3{margin:0;font:400 var(--xl)/1.1 var(--title)}
 .glyph{display:inline-flex;align-items:center;gap:.08em}.glyph b{font-weight:400}
 .glyphs i{font-style:normal;color:#8a6424}.glyphs small{font:500 max(14px,.76em)/1 'Alegreya Sans',sans-serif;color:#5b4a2c}.glyphs>small{margin:0 .12em}.glyph small{margin-right:.22em}
 .glyphs .toward{width:.8em;height:.95em}
+.glyph-max{display:inline-flex;align-items:baseline;gap:.2em;margin-left:.2em;padding:.06em .4em .1em;border-radius:.4em;color:#fff1d6;background:#8a3a1c}.glyph-max small{color:inherit!important}.glyph-max b{font-weight:400}
 .glyph-face{width:var(--pic,1.35em);height:var(--pic,1.35em);flex:none}
 .glyph-face .rimmed{fill:#fbf3df;stroke:#a87b2c;stroke-width:3}.glyph-face .on{fill:#e0962a;stroke:#5b3c12;stroke-width:1}
 .glyph-face .way{fill:none;stroke:#1f2a55;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}

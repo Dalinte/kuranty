@@ -9,7 +9,7 @@ import { preload } from '../ui/kit.ts'
 import type { Dial, Game, Music, Performer, Ui, UiSound } from './contract.ts'
 import { createGame } from './game.ts'
 import { slot } from './save.ts'
-import { onSettings, settings } from './settings.ts'
+import { onSettings, settings, tempo } from './settings.ts'
 import { createShow } from './show.ts'
 import { createTutorial } from './tutorial.ts'
 
@@ -36,7 +36,7 @@ export async function start(stage: Stage, root: HTMLElement, { curtain, broken }
   const sound = (s: UiSound) => music?.ui(s)
   /** Пауза посреди показа останавливает время сцены, а не только ввод. */
   let frozen = false
-  function hush(on: boolean) { frozen = on; stage.speed = on ? 0 : settings.speed }
+  function hush(on: boolean) { frozen = on; stage.speed = on ? 0 : tempo() }
   const host = createGame({
     core, profiles, sound, signLayouts: core.signLayouts,
     // Путь новичка переделан целиком, поэтому прогресс начинается заново. Записи первой версии лежат под старыми именами нетронутыми.
@@ -48,6 +48,7 @@ export async function start(stage: Stage, root: HTMLElement, { curtain, broken }
     sync: () => { for (const p of parts) p.sync(host.game.view) },
     refuse: (why) => ui?.refuse(why),
     later: (f, ms) => setTimeout(f, ms),
+    slow: () => settings.speed === 1,
     seed: () => query.get('seed') ?? Math.random().toString(36).slice(2, 10),
   })
   const { game } = host
@@ -72,7 +73,7 @@ export async function start(stage: Stage, root: HTMLElement, { curtain, broken }
   music = (await musicFile['../audio/music.ts']?.())?.createMusic(game)
   if (music) parts.push(music)
 
-  onSettings((s) => { if (!frozen) stage.speed = s.speed })
+  onSettings(() => { if (!frozen) stage.speed = tempo() })
   if (ui) {
     const tutorial = createTutorial(host, ui, dial, sound), { guide } = tutorial
     lessonsHear = tutorial.heard

@@ -1,17 +1,20 @@
-import type { Action, Amount, BuildingDef, ByLevel, Count, Effect, Glyph, Goods, Level, Num, Select } from '../core/types.ts'
+import type { Action, Amount, BuildingDef, ByLevel, Count, Effect, Glyph, GlyphRow, Goods, Level, Num, Select } from '../core/types.ts'
 import { number } from './describe.ts'
 import { goods as goodDefs } from './goods.ts'
 
-// Строка значков вместо фразы: собирается из тех же данных, что и текст, поэтому разойтись с ним не может.
-// Говорит только главное: условия, пределы и «раз за ход» остаются подсказке. Чего одним взглядом не сказать, того в строке нет.
+// Что здание делает, картинками: собирается из тех же данных, что и текст, поэтому разойтись с ним не может.
+// Каждое дело это своя строка, предел стоит отдельно от неё: «6 зёрен ▸ 6 муки» читали как рецепт, а это потолок.
+// Условия и «раз за ход» остаются тексту. Чего одним взглядом не сказать, того в строках нет.
 
 /** Больше восьми кусочков за один взгляд не прочесть. */
 const most = 8
 
 type Row = readonly Glyph[] | null
+type Deed = GlyphRow | null
 const pic = (icon: string, n?: string): Glyph => (n === undefined ? { icon } : { icon, n })
 const sign = (name: Extract<Glyph, { sign: string }>['sign']): Glyph => ({ sign: name })
 const join = (...rows: Row[]): Row => (rows.some((r) => !r) ? null : rows.flatMap((r) => r!))
+const deed = (row: Row, max?: GlyphRow['max']): Deed => row && (max ? { row, max } : { row })
 const at = (v: ByLevel, level: Level) => (typeof v === 'number' ? v : v[level - 1]!)
 const plain = (v: Num): v is ByLevel => typeof v === 'number' || Array.isArray(v)
 
@@ -49,98 +52,102 @@ function counted(c: Count, n: string | undefined, level: Level, event: Row): Row
 }
 
 /**
- * Число или «2 и ещё 2 за каждый соседний дом». Предел прибавки стоит при том, что считают, и пишется словом: «до 10».
- * За что платят, картинкой не показать: остаётся начальное число, а без него один значок того, что здание даёт.
+ * Число или «2 и ещё 2 за каждый соседний дом». За что платят, картинкой не показать: остаётся начальное число, а без него один значок того, что здание даёт.
  */
-function amount(v: Num, icon: string, level: Level, event: Row, mark = ''): Row {
+function amount(v: Num, icon: string, level: Level, event: Row, mark = ''): Deed {
   const one = (n: ByLevel) => pic(icon, mark + number(at(n, level)))
-  if (plain(v)) return [one(v)]
+  if (plain(v)) return deed([one(v)])
   const { base, per, count, step, max }: Amount = v
   if (!per || !count) return null
   // Каждое следующее срабатывание дороже на per: первое даёт одно per, запуск прибавляет ещё одно.
-  if (count.of === 'runs') return [one(per), sign('plus'), one(per), sign('each'), pic('launch')]
-  const cap = max === undefined ? undefined : Math.round((at(max, level) - (base ? at(base, level) : 0)) / at(per, level))
-  const n = step ? number(at(step, level)) : cap === undefined ? undefined : `до ${cap}`
-  const each = cap !== undefined && step ? null : counted(count, n, level, event)
-  if (!each) return [base ? one(base) : pic(icon)]
-  return join(base ? [one(base), sign('plus')] : [], [one(per), sign('each')], each)
+  if (count.of === 'runs') return deed([one(per), sign('plus'), one(per), sign('each'), pic('launch')])
+  const each = counted(count, step ? number(at(step, level)) : undefined, level, event), top = max === undefined ? undefined : { n: at(max, level), icon }
+  if (!each) return deed([base ? one(base) : pic(icon)], top)
+  return deed(join(base ? [one(base), sign('plus')] : [], [one(per), sign('each')], each), top)
 }
 
-function action(d: Action, to: Select | undefined, level: Level, event: Row): Row {
+function action(d: Action, to: Select | undefined, level: Level, event: Row): Deed {
   switch (d.type) {
     case 'coins': return amount(d.amount, 'coin', level, event)
     case 'coils': return amount(d.amount, 'coil', level, event)
     case 'chime': return amount(d.amount, 'chime', level, event, '+')
-    case 'chimeTimes': return [pic('chime', `×${number(at(d.amount, level))}`)]
+    case 'chimeTimes': return deed([pic('chime', `×${number(at(d.amount, level))}`)])
     case 'put': return d.good === 'dearest' || d.good === 'same' ? null : amount(d.amount, d.good, level, event)
     case 'convert': {
       if (d.into === 'dearest' || !plain(d.amount)) return null
-      const n = number(at(d.amount, level)), from = goods(d.goods)
+      const from = goods(d.goods), max = { n: at(d.amount, level), icon: from.length > 1 ? 'good' : from[0]! }
       // На ступень выше: вся лесенка товара по порядку.
-      if (d.into === 'next') return [pic(from[0]!, n), ...from.slice(1), goodDefs.find((g) => g.id === from.at(-1))!.next!].flatMap((g, i) => (i ? [sign('into'), pic(g as string)] : [g as Glyph]))
-      return [...from.map((g) => pic(g, from.length > 1 ? undefined : n)), sign('into'), pic(d.into, n)]
+      const way = d.into === 'next' ? [...from, goodDefs.find((g) => g.id === from.at(-1))!.next!].flatMap((g, i) => (i ? [sign('into'), pic(g)] : [pic(g)])) : [...from.map((g) => pic(g)), sign('into'), pic(d.into)]
+      return deed(way, max)
     }
     case 'sell': {
       if (d.times || (d.amount !== undefined && !plain(d.amount))) return null
-      const n = d.amount === undefined || d.each ? undefined : number(at(d.amount as ByLevel, level)), what = goods(d.goods).map((g) => pic(g, n))
-      if (d.extra === undefined) return [...what, sign('into'), pic('coin')]
-      if (plain(d.extra)) return [...what, sign('into'), pic('coin', `+${number(at(d.extra, level))}`)]
-      return join([...what, sign('into'), pic('coin'), sign('plus')], amount(d.extra, 'coin', level, event))
+      const max = d.amount === undefined || d.each ? undefined : { n: at(d.amount as ByLevel, level), icon: 'good' }, what = [...goods(d.goods).map((g) => pic(g)), sign('into')]
+      if (d.extra === undefined) return deed([...what, pic('coin')], max)
+      if (plain(d.extra)) return deed([...what, pic('coin', `+${number(at(d.extra, level))}`)], max)
+      return deed(join([...what, pic('coin'), sign('plus')], amount(d.extra, 'coin', level, event)?.row ?? null), max)
     }
     case 'launch': {
       const times = d.times === undefined ? 1 : plain(d.times) ? at(d.times, level) : 0
       // «×2» дважды одно и то же, «2» по разу два следующих.
       const many = to?.take === undefined ? 1 : at(to.take, level)
-      return times ? join([pic('launch', times > 1 ? `×${times}` : many > 1 ? String(many) : undefined)], who(to, level)) : null
+      return times ? deed(join([pic('launch', times > 1 ? `×${times}` : many > 1 ? String(many) : undefined)], who(to, level))) : null
     }
-    case 'grow': return plain(d.amount) ? join([pic('growth', `+${number(at(d.amount, level))}`)], who(to, level)) : null
+    case 'grow': return plain(d.amount) ? deed(join([pic('growth', `+${number(at(d.amount, level))}`)], who(to, level))) : null
     // Стрелка ждёт, и сектор срабатывает снова.
-    case 'hand': return d.move === 'stay' ? [pic('wait'), pic('launch')] : null
+    case 'hand': return d.move === 'stay' ? deed([pic('wait'), pic('launch')]) : null
     default: return null
   }
 }
 
-/** Съедает товар и даёт что-то за каждую порцию: «2 хлеба ▸ звон +0,5». */
-function eaten(e: Effect, level: Level): Row {
+/** Съедает товар и даёт что-то за каждую порцию: «хлеб ▸ звон +0,5», максимум два хлеба. */
+function eaten(e: Effect, level: Level): Deed {
   const { pay, do: d } = e, value = 'amount' in d ? d.amount : undefined
   if (!pay || value === undefined) return null
-  const paid = plain(value) ? null : value.count?.of === 'paid' ? value : null, portion = paid ? pay.by ?? (paid.step ? at(paid.step, level) : 1) : at(pay.amount, level)
-  const gain = action({ ...d, amount: paid ? paid.per! : value } as Action, e.to, level, null)
-  return join(goods(pay.goods).map((g) => pic(g, String(portion))), [sign('into')], gain)
+  const paid = plain(value) ? null : value.count?.of === 'paid' ? value : null, all = at(pay.amount, level), portion = paid ? pay.by ?? (paid.step ? at(paid.step, level) : 1) : all
+  const gain = action({ ...d, amount: paid ? paid.per! : value } as Action, e.to, level, null), food = goods(pay.goods)
+  return gain && deed([...food.map((g) => pic(g, portion > 1 ? String(portion) : undefined)), sign('into'), ...gain.row], all > portion ? { n: all, icon: food.length > 1 ? 'good' : food[0]! } : undefined)
 }
 
 /** Один эффект. first: главный, ради него здание и стоит, поэтому в подсказку уходит только его условие, а не он сам. */
-function effect(e: Effect, def: BuildingDef, level: Level, first: boolean): Row {
-  if (e.by || e.goods || e.every || e.once) return null
-  if (!first && (e.if?.some((t) => !('time' in t)) || (e.limit && e.do.type !== 'coils'))) return null
-  if (e.pay) return eaten(e, level)
+function effect(e: Effect, def: BuildingDef, level: Level, first: boolean): readonly GlyphRow[] {
+  const row = (d: Deed) => (d ? [d] : [])
+  if (e.by || e.goods || e.every || e.once) return []
+  if (!first && (e.if?.some((t) => !('time' in t)) || (e.limit && e.do.type !== 'coils'))) return []
+  if (e.pay) return row(eaten(e, level))
   // Своя продажа и свой прыжок: событие это проданный товар или пустой участок, над которым перелетела стрелка.
   const own = def.effects.map((x) => x.do).find((d) => d.type === e.when)
-  if (['activate', 'start', 'noon', 'sell', 'hand'].includes(e.when) && (!e.from || e.from.area === 'self'))
-    return action(e.do, e.to, level, own?.type === 'sell' ? goods(own.goods).map((g) => pic(g)) : own?.type === 'hand' && own.move === 'leap' ? [pic('empty')] : null)
+  if (['activate', 'start', 'noon', 'sell', 'hand'].includes(e.when) && (!e.from || e.from.area === 'self')) {
+    const v = 'amount' in e.do ? e.do.amount : undefined
+    // Рост прибавляет понемногу и не сразу: главное число отдельно, прибавка от роста отдельно.
+    if (v !== undefined && !plain(v) && v.base && v.count?.of === 'growth') return [...row(action({ ...e.do, amount: v.base } as Action, e.to, level, null)), ...row(action({ ...e.do, amount: { ...v, base: undefined } } as Action, e.to, level, null)).map((r) => ({ ...r, growth: true as const }))]
+    return row(action(e.do, e.to, level, own?.type === 'sell' ? goods(own.goods).map((g) => pic(g)) : own?.type === 'hand' && own.move === 'leap' ? [pic('empty')] : null))
+  }
   // Чужие события: «1 монета за товар, цех», «1 монета за колокол».
-  if (e.when === 'convert' && e.from?.area === 'all') return action(e.do, e.to, level, [pic('good'), pic('kind-workshop')])
+  if (e.when === 'convert' && e.from?.area === 'all') return row(action(e.do, e.to, level, [pic('good'), pic('kind-workshop')]))
   if (e.when === 'activate' && 'amount' in e.do && e.do.amount !== undefined && plain(e.do.amount)) {
     const any = who(e.from, level)
     // «За колокол» понятно и без циферблата «весь город».
-    return join(action(e.do, e.to, level, null), [sign('each')], any && e.from?.area === 'all' && any.length > 1 ? any.slice(1) : any)
+    return row(deed(join(action(e.do, e.to, level, null)?.row ?? null, [sign('each')], any && e.from?.area === 'all' && any.length > 1 ? any.slice(1) : any)))
   }
   // Манёвры и прочее, чего не нарисовать: видно хотя бы, что здание даёт.
-  return first && (e.do.type === 'coins' || e.do.type === 'chime') ? [pic(e.do.type === 'coins' ? 'coin' : 'chime')] : null
+  return first && (e.do.type === 'coins' || e.do.type === 'chime') ? [{ row: [pic(e.do.type === 'coins' ? 'coin' : 'chime')] }] : []
 }
 
 const nightly = (e: Effect | undefined) => !!e?.if?.some((t) => 'time' in t && t.time === 'night')
 
 /**
- * Что здание делает, одной строкой картинок: от главного к мелкому, сколько помещается. Мастерство сюда не входит.
- * null: и главного значками не сказать, нужен текст.
+ * Дела здания от главного к мелкому, сколько помещается. Мастерство сюда не входит.
+ * null: и главного картинками не сказать, нужен текст.
  */
-export function glyphs(def: BuildingDef, level: Level = 1): readonly Glyph[] | null {
+export function glyphs(def: BuildingDef, level: Level = 1): readonly GlyphRow[] | null {
   // Прыжок стрелки не нарисовать, но за ним всегда стоит звон, который он приносит.
-  const own = def.effects.filter((e) => !e.master && !(e.do.type === 'hand' && e.do.move !== 'stay')), out: Glyph[] = nightly(own[0]) ? [pic('moon-new')] : [], start = out.length
+  const own = def.effects.filter((e) => !e.master && !(e.do.type === 'hand' && e.do.move !== 'stay')), out: GlyphRow[] = []
+  let size = 0
   own.forEach((e, i) => {
-    const row = i && out.length === start ? null : effect(e, def, level, i === 0), next = row && [...(out.length > start ? [sign('plus')] : []), ...row]
-    if (next && out.length + next.length <= most) out.push(...next)
+    if (i && !out.length) return
+    for (const r of effect(e, def, level, i === 0)) if (size + r.row.length + (out.length ? 1 : 0) <= most) { size += r.row.length + (out.length ? 1 : 0); out.push(r) }
   })
-  return out.length > start ? out : null
+  if (out[0] && nightly(own[0])) out[0] = { ...out[0], row: [pic('moon-new'), ...out[0].row] }
+  return out.length ? out : null
 }

@@ -1,6 +1,6 @@
 // Приборы вокруг циферблата. sync приводит прибор к состоянию, остальное ему сообщает hud.ts по событиям журнала.
 import type { Game, View } from '../app/contract.ts'
-import { onSettings, set } from '../app/settings.ts'
+import { onSettings, paceName, set } from '../app/settings.ts'
 import { school } from '../content/guide.ts'
 import type { Level, StandItem } from '../core/types.ts'
 import { svg } from './cog.ts'
@@ -123,7 +123,7 @@ function watch(take: () => void, describe: () => ReturnType<typeof offerTip> | n
       inside.replaceChildren(thumb(s.id))
       lid.replaceChildren(...(s.sector === null ? [] : [timeDial(s.sector, sectors)]))
       name.style.setProperty('--gc', def.guild ? guildDef(def.guild).colors.main : '#3f5fa8')
-      const does = glyphRow(s.id, 1, s.school)
+      const does = glyphRow(s.id, 1, !s.school)
       name.replaceChildren(h('span', { class: 'watch-title' }, icon(`kind-${def.kind}`), def.name), ...(does ? [does] : []))
       up.replaceChildren(...(s.have && s.have < 3 ? [icon(`level-${s.have + 1}`)] : []))
     },
@@ -288,8 +288,8 @@ export function createKey(game: Game, open: { pause(): void; book(): void; wind(
   const key = h('button', { class: 'key', 'aria-label': 'Завести ключ', onclick: open.wind }, h('img', { class: 'key-plate', src: picture('key-plate'), alt: '', draggable: 'false' }), wings, word)
   // Встряхнули один раз: оставшийся класс встряхнул бы ключ снова, когда погаснет ready.
   key.addEventListener('animationend', () => key.classList.remove('shake'))
-  const speeds = ([1, 2, 4] as const).map((n) => { const b = h('button', { class: 'speed', onclick: () => set({ speed: n }) }, `×${n}`); tip(b, () => ({ title: 'Скорость показа', text: n === 1 ? 'Стрелка идёт не спеша.' : `Стрелка идёт в ${n} раза быстрее.`, foot: 'Клавиша F' })); return b })
-  onSettings((s) => speeds.forEach((b, i) => b.classList.toggle('on', s.speed === [1, 2, 4][i])))
+  const speeds = ([1, 2] as const).map((n) => { const b = h('button', { class: 'speed', onclick: () => set({ speed: n }) }, paceName[n]); tip(b, () => ({ title: 'Скорость показа', text: n === 1 ? 'Стрелка идёт не спеша: видно, кто что приносит.' : 'Стрелка идёт втрое быстрее.', foot: 'Клавиша F' })); return b })
+  onSettings((s) => speeds.forEach((b, i) => b.classList.toggle('on', s.speed === i + 1)))
   const pace = h('div', { class: 'speeds' }, speeds)
   const book = h('button', { class: 'tool', 'data-sound': 'open', onclick: open.book }, icon('tool-book')), pause = h('button', { class: 'tool', 'data-sound': 'open', onclick: open.pause }, icon('tool-pause'))
   tip(book, () => ({ title: 'Справочник', text: 'Здесь записано всё, что ты уже видел.', foot: 'Клавиша H' }))

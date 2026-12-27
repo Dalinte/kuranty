@@ -78,19 +78,23 @@ export const acquaintance: readonly BuildingId[] = [
   'tavern', 'barn', 'square', 'pier', 'bakeshop', 'weighhouse', 'post', 'keymaker', 'canteen', 'confectionery', 'apprentice', 'fountain', 'watchtower', 'oven',
 ]
 
-/** Законченный забег открывает следующую систему, но не больше одной. Порядок: от того, что чаще всего нужно, к тому, что усложняет. */
+/**
+ * Порядок открытий. Внутри забега новое приходит раз в два раунда, поэтому между новинками есть время пожить с прошлой.
+ * Ратуша учит подаркам, росту, пружине, шестерням и серебряным часам, потом открывается сердце башни, вокзал приносит вторую гильдию и остальное.
+ */
 export const openings: readonly OpeningDef[] = [
-  { system: 'gifts', title: 'Подарок башни', text: 'За каждый раунд башня дарит здание.', icon: 'reward-blueprint' },
-  { system: 'heart', title: 'Сердце башни', text: 'Рубины открывают новое.', icon: 'ruby' },
-  { system: 'coils', title: 'Пружина', text: 'За виток часы покажут другие здания.', icon: 'coil' },
-  // Кручение вернётся сюда, когда игрок выберет, каким ему быть: docs/ideas/spin.md. До тех пор поворот колец спрятан.
-  { system: 'guilds', title: 'Вторая гильдия', text: 'В забег идут сразу две гильдии.', icon: 'guild-ringers' },
-  { system: 'gears', title: 'Шестерни', text: 'Шестерня помогает до конца забега.', icon: 'reward-gear' },
-  { system: 'silver', title: 'Серебряные часы', text: 'Стрелка на них показывает сектор здания.', icon: 'watch' },
-  { system: 'forks', title: 'Развилка', text: 'Следующий раунд ты выбираешь сам.', icon: 'lantern' },
-  { system: 'signs', title: 'Знаки', text: 'Знак меняет свой сектор.', icon: 'sign-golden' },
-  { system: 'special', title: 'Особые раунды', text: 'Они мешают, зато награда лучше.', icon: 'hour-cuckoo' },
-  { system: 'steps', title: 'Ступени', text: 'Покорённую башню можно усложнить.', icon: 'step-1', needsWin: 'kitchen' },
+  { system: 'gifts', when: 1, title: 'Подарок башни', text: 'За каждый раунд башня дарит здание.', icon: 'reward-blueprint' },
+  { system: 'growth', when: 2, title: 'Рост', text: 'Поле растёт: каждые три хода ещё одно зерно.', icon: 'growth' },
+  { system: 'coils', when: 3, title: 'Пружина', text: 'За виток часы покажут другие здания.', icon: 'coil' },
+  // Кручение встанет сюда, когда игрок выберет, каким ему быть: docs/ideas/spin.md. До тех пор поворот колец спрятан.
+  { system: 'gears', when: 5, title: 'Шестерни', text: 'Шестерня помогает до конца забега.', icon: 'reward-gear' },
+  { system: 'silver', when: 7, title: 'Серебряные часы', text: 'Стрелка на них показывает сектор здания.', icon: 'watch' },
+  { system: 'heart', when: 'menu', title: 'Сердце башни', text: 'За рубины здесь открывают новое.', icon: 'ruby' },
+  { system: 'guilds', when: 'start', title: 'Вторая гильдия', text: 'В забег идут сразу две гильдии.', icon: 'guild-ringers' },
+  { system: 'forks', when: 2, title: 'Развилка', text: 'Следующий раунд ты выбираешь сам.', icon: 'lantern' },
+  { system: 'signs', when: 5, title: 'Знаки', text: 'Знак меняет свой сектор.', icon: 'sign-golden' },
+  { system: 'special', when: 8, title: 'Особые раунды', text: 'Они мешают, зато награда лучше.', icon: 'hour-cuckoo' },
+  { system: 'steps', when: 'menu', title: 'Ступени', text: 'Покорённую башню можно усложнить.', icon: 'step-1', needsWin: 'townhall' },
 ]
 
 /** Гильдия представляется в первом забеге с ней: чем живёт, до восьми слов. Пекарей представляет сам урок. */

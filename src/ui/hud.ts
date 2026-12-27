@@ -225,7 +225,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     else if (code === 'KeyZ') game.undo()
     else if (code === 'KeyH') { if (!veiled.has('book')) book() }
     else if (code === 'Space') { e.preventDefault(); wind() }
-    else if (code === 'KeyF' && !veiled.has('speed')) set({ speed: settings.speed === 1 ? 2 : settings.speed === 2 ? 4 : 1 })
+    else if (code === 'KeyF' && !veiled.has('speed')) set({ speed: settings.speed === 1 ? 2 : 1 })
     else if ((code === 'KeyQ' || code === 'KeyE') && ring !== null) game.rotate(ring, code === 'KeyE' ? 1 : -1)
   })
   addEventListener('keyup', (e) => { if (e.code === 'Tab') game.showChain(false) })

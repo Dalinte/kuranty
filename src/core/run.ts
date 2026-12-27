@@ -325,14 +325,14 @@ export function perform(d: Draft, c: Command, tape: Tape | null, trial = false):
 }
 
 export function apply(s: RunState, c: Command): Result {
-  const d = draft(s), tape = new Tape()
+  const d = draft(s), tape = new Tape(c.type === 'launch' && c.slow)
   let length = 0
   if (c.type === 'launch' && s.phase === 'build') length = launch(d, tape)
   else {
     const done = perform(d, c, tape)
     if (typeof done === 'string') return { ok: false, why: done }
   }
-  return { ok: true, state: d, log: length ? tape.finish(beatFor(length)) : tape.finish(calm, true) }
+  return { ok: true, state: d, log: length ? tape.finish(beatFor(length, tape.target)) : tape.finish(calm, true) }
 }
 
 export function start(wish: RunSetup): { state: RunState; log: Log } {

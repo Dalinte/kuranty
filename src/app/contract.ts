@@ -6,7 +6,7 @@
 // Во время показа view.run уже новый, а на экране старое меняется событиями. После показа приходит sync.
 // Сами они состояние не меняют и правил не считают: зовут методы Game и рисуют то, что в view.
 import type {
-  Anchor, BuildingId, Cell, Goal, Choice, Forecast, GameEvent, GearId, Log, Preview, Profile, Refusal, Rules, RunSetup, RunState, SignId, WheelId,
+  Anchor, BuildingId, Cell, Goal, Choice, Forecast, GameEvent, GearId, Log, Preview, Profile, Refusal, Rules, RunSetup, RunState, SignId, TowerId, WheelId,
 } from '../core/types.ts'
 import type { Place } from '../ui/tip.ts'
 
@@ -32,6 +32,8 @@ export interface View {
   tool: Tool | null
   /** Участок под мышью. */
   hover: Cell | null
+  /** Здание, на часы которого смотрит мышь: такие же здания в городе, которые оно улучшит, светятся ещё до щелчка. */
+  eyed: BuildingId | null
   /** Кольцо под мышью: его крутят Q и E. */
   hoverRing: number | null
   /** Участки, куда сейчас можно применить то, что в руке. */
@@ -49,8 +51,10 @@ export interface View {
   choice: Choice | null
   /** Учебный раунд: его имя и цель картинками. done: звено уже работает как надо. null в обычном забеге. */
   lesson: { title: string; goal: Omit<Goal, 'items'> & { items: readonly { id: BuildingId; done: boolean }[] } } | null
-  /** Учебный раунд не собрал плату: вместо конца забега его проходят ещё раз. again: что сказать игроку. */
+  /** Монет на цель не хватило: раунд можно переиграть с того же города, забег кончается, только когда игрок закончит его сам. again: что сказать игроку. */
   failed: { again: string } | null
+  /** Уровень, который игрок проходит сейчас: первая открытая башня, которую он ещё не покорил. */
+  next: TowerId
   /** Здания, которые игрок видит в этот ход впервые: на их часах лента «Новое». */
   fresh: ReadonlySet<BuildingId>
   profile: Profile
@@ -65,6 +69,8 @@ export interface Novelty {
   /** Откуда взялась: «За пройденный забег». Игрок должен понимать, за что получил новое. */
   from: string
   picture: { icon: string } | { building: BuildingId } | { gear: GearId }
+  /** Новое здание: вместо text карточка рисует, что оно делает и куда его ставить. Улетает в свои часы. */
+  about?: BuildingId
   /** Куда предмет улетает. Без места он просто гаснет. */
   to?: Anchor
 }
@@ -91,6 +97,8 @@ export interface Game {
   /** Снять выбор. Возвращает false, если рука была пуста. */
   drop(): boolean
   hoverCell(cell: Cell | null): void
+  /** Мышь смотрит на часы с этим зданием или ушла с них. */
+  eye(id: BuildingId | null): void
   hoverRing(ring: number | null): void
   /** Щелчок по участку: ставит, сносит, улучшает или кладёт знак, смотря что в руке. */
   clickCell(cell: Cell): void
@@ -124,10 +132,11 @@ export interface Game {
   signLayouts(setup: RunChoice): { seed: string; layouts: readonly (readonly (SignId | null)[])[] } | null
   newRun(setup: RunChoice & { seed?: string; signs?: readonly (SignId | null)[] }): void
   resume(): void
-  /** Пройти проваленный учебный раунд ещё раз, с того же города. */
+  /** Пройти проваленный раунд ещё раз, с того же города и с теми же часами. */
   retry(): void
   /** Стереть прогресс и начать путь новичка с учебного забега. */
   restart(): void
+  /** Закончить забег: сдаться посреди него или согласиться с поражением. */
   surrender(): void
   /** Закрыть итог забега и вернуться в меню. */
   leave(): void

@@ -1,6 +1,6 @@
 // Звук игры по договору src/app/contract.ts: мелодия оборота, звуки рук и тихий фон.
 import type { Game, Music } from '../app/contract.ts'
-import { onSettings, settings } from '../app/settings.ts'
+import { onSettings, tempo } from '../app/settings.ts'
 import type { GameEvent } from '../core/types.ts'
 import { createAir } from './air.ts'
 import { Sound } from './engine.ts'
@@ -37,10 +37,10 @@ export function createMusic(game: Game): Music {
 
   const clock = (t: number) => zero + t / speed
   function follow(t: number) {
-    const late = sound.now - t / settings.speed - zero
-    if (speed !== settings.speed || Math.abs(late) > 0.25) {
+    const late = sound.now - t / tempo() - zero
+    if (speed !== tempo() || Math.abs(late) > 0.25) {
       // Начало, новая скорость или возврат с паузы: часы ставятся заново.
-      speed = settings.speed
+      speed = tempo()
       zero += late + 0.04
     } else if (Math.abs(late) > SLACK) zero += Math.sign(late) * ((t - last) / speed) * PULL
     last = t

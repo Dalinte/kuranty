@@ -257,8 +257,12 @@ export interface BuildingDef {
   guild: GuildId | null
   kind: Kind
   rarity: Rarity
-  /** Что делает на любом уровне. Числа берутся из effects. */
+  /** Что делает на любом уровне, без пределов и без роста: предел стоит на карточке табличкой, см. GlyphRow. Числа берутся из effects. */
   text: string
+  /** Что прибавляет рост: «Кладёт ещё 1 зерно за каждые 3 единицы роста.» Пока игрок не знает роста, карточка об этом молчит. */
+  growth?: string
+  /** Куда ставить, чтобы здание работало в полную силу. */
+  where?: Where
   /** Что добавляет третий уровень. */
   master: string
   effects: readonly Effect[]
@@ -267,6 +271,22 @@ export interface BuildingDef {
   /** Не выпадает на выбор, его ставят другие здания. На его месте можно строить без сноса. */
   token?: true
 }
+
+/** Куда ставить здание. На карточке это отдельная строка со своей картинкой, при первой встрече её видно крупно. */
+export interface Where {
+  /** До восьми слов, с глаголом: «Ставь перед рынком, пока корзина полная.» */
+  text: string
+  /** way: одно за другим по ходу стрелки. near: вплотную. any: место не важно, здание помогает всему городу. */
+  by: 'way' | 'near' | 'any'
+  /** Та же мысль картинками, слева направо, до четырёх: ['field', 'self', 'bakery']. self это само здание, вид рисуется своим значком, empty это пустой участок. */
+  row: readonly (BuildingId | Kind | 'self' | 'empty')[]
+}
+
+/**
+ * Одно дело здания картинками. max: предел за одно срабатывание, рисуется отдельной табличкой «максимум 6» с картинкой того, что ограничено.
+ * growth: прибавка от роста. Пока игрок не знает роста, о ней молчим.
+ */
+export interface GlyphRow { row: readonly Glyph[]; max?: { n: number; icon: string }; growth?: true }
 
 /**
  * Кусочек строки значков на карточке: что здание делает, без слов. icon: картинка из public/ui/icons, n: число при ней.
@@ -327,6 +347,8 @@ export interface TowerDef {
   mods?: Mods
   /** Свойство башни, откликается сразу после стрелки. */
   effects?: readonly Effect[]
+  /** Башня открывается сама, когда покорена эта. Нет имени: открыта с самого начала. */
+  needsWin?: TowerId
 }
 
 /** Ступень сложности. Действуют все ступени до выбранной включительно. */
@@ -375,12 +397,14 @@ export type Feature = 'pocket' | 'wideStand' | 'signPick' | 'firstGear' | 'freeL
 
 /**
  * Система, которая появляется у новичка со временем.
- * gifts: подарок после раунда. coils: пружина с витками, обновление часов и молоток. spin: кручение. guilds: вторая гильдия в забеге.
+ * gifts: подарок после раунда. growth: сады растут. coils: пружина с витками, обновление часов и молоток. spin: кручение. guilds: вторая гильдия в забеге.
  */
-export type System = 'gifts' | 'heart' | 'coils' | 'spin' | 'gears' | 'guilds' | 'silver' | 'forks' | 'signs' | 'special' | 'steps'
-/** Порядок в списке это порядок появления. Законченный забег открывает следующую систему, но не больше одной. */
+export type System = 'gifts' | 'growth' | 'heart' | 'coils' | 'spin' | 'gears' | 'guilds' | 'silver' | 'forks' | 'signs' | 'special' | 'steps'
+/** Порядок в списке это порядок появления. Забег берёт из очереди подряд всё, что в него помещается: номера раундов внутри забега растут. */
 export interface OpeningDef {
   system: System
+  /** Когда приходит: в начале этого раунда, вместе с забегом (start) или в меню после забега (menu). */
+  when: number | 'start' | 'menu'
   /** Имя новинки: «Подарок башни». */
   title: string
   /** Что она даёт, до восьми слов. */
@@ -456,6 +480,8 @@ export interface RunSetup {
     queue?: readonly BuildingId[]
     /** Первый забег на новой башне: в первом раунде незнакомых часов нет, очередь начинается со второго. */
     calm?: true
+    /** Системы, которые откроются посреди забега: в начале раунда hour система переходит в systems. */
+    later?: readonly { system: System; hour: number }[]
   }
   script?: Script
   /** Раскладка знаков, если игрок выбирал её сам. */
@@ -573,8 +599,8 @@ export type Command =
   | { type: 'buyGear'; item: number }
   | { type: 'dropGear'; slot: number }
   | { type: 'moveGear'; from: number; to: number }
-  /** Завести ключ: оборот, полдень и плата, если пришло время. */
-  | { type: 'launch' }
+  /** Завести ключ: оборот, полдень и плата, если пришло время. slow: неспешный показ, у каждого здания вдвое больше времени. */
+  | { type: 'launch'; slow?: true }
   /** Заплатить досрочно, если монет уже хватает. */
   | { type: 'payEarly' }
   /** Последний оборот часа: подкрутить пружину, виток за звон этого оборота. */
@@ -619,6 +645,21 @@ export type Preview =
       gains: Readonly<Record<number, number>>
     }
 
+/** Что здание даёт за ход: эти числа стоят над его крышей. */
+export interface Yield {
+  runs: number
+  coins: number
+  chime: number
+  coils?: number
+  /** Товар, который здание положило или сделало. */
+  made?: Basket
+  /** Цех и лавка: сколько подходящего товара ехало в корзине, когда до здания дошла стрелка, и сколько из него пошло в дело. came больше took: здание не успевает. */
+  came?: number
+  took?: number
+  /** Сколько раз оно запустило других. */
+  launched?: number
+}
+
 export interface Forecast {
   /** Скрыт туманом: числа есть, но интерфейс их не показывает. */
   hidden: boolean
@@ -627,8 +668,7 @@ export interface Forecast {
   chime: number
   /** Цепочка по порядку: номера для циферблата и путь товара. */
   steps: readonly { uid: number; by: 'hand' | 'launch'; coins: number; chime: number }[]
-  /** Вклад каждого здания за оборот. */
-  byBuilding: Readonly<Record<number, { runs: number; coins: number; chime: number }>>
+  byBuilding: Readonly<Record<number, Yield>>
   /** Товар, который пропадёт в полдень. */
   wasted: Basket
   log: Log

@@ -19,6 +19,7 @@ const crowded = (run: RunState) => { const all = run.rings.flat(); return all.fi
 /** Когда новинку пора показать и куда улетает её предмет. null: ещё не время. */
 const MOMENT: Record<System, (v: View) => { to?: Anchor } | null> = {
   gifts: ({ choice }) => (choice?.type === 'blueprint' ? {} : null),
+  growth: ({ run }) => (run?.phase === 'build' && run.rings.flat().some((b) => b && buildingDef(b.id).kind === 'garden') ? {} : null),
   heart: ({ run }) => (run ? null : { to: 'heart' }),
   coils: ({ run }) => (run?.phase === 'build' ? { to: 'spring' } : null),
   spin: ({ run }) => (run?.phase === 'build' ? { to: 'ring' } : null),

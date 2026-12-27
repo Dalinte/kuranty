@@ -57,8 +57,8 @@ export function demoGame(kind: string, choice: string | null): Game {
   let n = 0
   run.rings[0]!.forEach((_, s) => run.rings.forEach((ring) => { const b = ring[s]; if (b) { n++; (forecast.steps as { uid: number; by: 'hand'; coins: number; chime: number }[]).push({ uid: b.uid, by: 'hand', coins: (n * 7) % 40, chime: 0 }) } }))
   const view: View = {
-    run, rules: { ...base, gearSlots: kind === 'early' ? 3 : 5 }, forecast, tool: null, hover: null, hoverRing: null, allowed: [], preview: null,
-    playing: false, chain: false, canUndo: true, canPayEarly: kind !== 'early', choice: choice ? demoChoices[choice] ?? null : null, lesson: null, failed: null, fresh: new Set(), profile,
+    run, rules: { ...base, gearSlots: kind === 'early' ? 3 : 5 }, forecast, tool: null, hover: null, eyed: null, hoverRing: null, allowed: [], preview: null,
+    playing: false, chain: false, canUndo: true, canPayEarly: kind !== 'early', choice: choice ? demoChoices[choice] ?? null : null, lesson: null, failed: null, fresh: new Set(), next: 'townhall', profile,
   }
   const listeners = new Set<(v: View, c: Change) => void>()
   const tell = (c: Change) => { for (const l of listeners) l(view, c) }
@@ -83,6 +83,7 @@ export function demoGame(kind: string, choice: string | null): Game {
       view.preview = ok ? ({ ok: true, forecast: { ...forecast, coins: forecast.coins + 24 }, diff: 24, coils: 0, uid: null, launches: near(cell).slice(0, 1), gains: Object.fromEntries(near(cell).map((u) => [u, 6])) } satisfies Preview) : null
       tell('hover')
     },
+    eye(id) { view.eyed = id; tell('hover') },
     hoverRing(ring) { view.hoverRing = ring; tell('hover') },
     clickCell: todo('щелчок'),
     dragRing(ring, steps) { view.tool = { type: 'ring', ring, steps }; view.preview = { ok: true, forecast: { ...forecast, coins: forecast.coins + steps * 11 }, diff: steps * 11, coils: Math.abs(steps), uid: null, launches: [], gains: {} }; tell('tool') },

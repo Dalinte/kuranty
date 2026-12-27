@@ -524,7 +524,7 @@ export class City {
     }
     b.runs++
     if (from) { this.launches++; if (from.from && !from.from.targets.includes(b)) from.from.targets.push(b) }
-    const length = by === 'hand' ? eighths(pace.touch) : eighths(pace.launch) / (++this.rush > pace.rushAfter ? 2 : 1), before = this.coins
+    const { touch, launch } = this.tape ?? pace, length = by === 'hand' ? eighths(touch) : eighths(launch) / (++this.rush > pace.rushAfter ? 2 : 1), before = this.coins
     if (this.tape) {
       this.tape.settle()
       this.tape.slot(length)
