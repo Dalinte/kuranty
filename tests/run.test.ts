@@ -425,6 +425,19 @@ test('незнакомые здания приходят по одному в р
   }
 })
 
+test('незнакомое серебро приходит в сектор, где от него больше всего толку', () => {
+  // Столовая ещё ни разу не попадалась. Со случайным сектором её совет «после пекарни и перед рынком» чаще всего было не выполнить.
+  const open = { ...everything, buildings: ['field', 'mill', 'bakery', 'market', 'house'], queue: ['tavern', 'canteen'] }
+  let s = run(town([['field', 1, 1, 3, 9], ['mill', 1, 3, 2], ['bakery', 1, 5, 2], ['market', 1, 9, 2]], { guilds: ['bakers', 'bakers'], open }, { turn: 3, coins: 1e6 }), { type: 'launch' })
+  while (s.phase === 'choice') s = run(s, { type: 'choose', option: s.choices[0]!.type === 'fork' ? 0 : -1 })
+  const { id, sector } = s.offers[0]!
+  assert.deepEqual([s.hour, s.turn, id], [2, 1, 'canteen'])
+  // Пекарня в пятом секторе, рынок в девятом.
+  assert.ok(sector! >= 4 && sector! <= 8, `сектор ${sector}`)
+  const worth = (to: number) => Math.max(...s.rings.map((_, ring) => { const p = core.preview({ ...s, offers: [{ id, sector: to }] }, [{ type: 'build', offer: 0, at: { ring, sector: to } }]); return p.ok ? p.forecast.coins : -1 }))
+  assert.equal(worth(sector!), Math.max(...s.rings[0]!.map((_, to) => worth(to))))
+})
+
 test('первое здание незнакомой гильдии стоит в городе и занимает раунд, а чужая очередь не мешает', () => {
   const open = unlocked({ ...fresh(), runs: 6, systems, wheels: ['mainspring', 'gardeners'] }).open
   const play = (guilds: RunSetup['guilds'], calm?: true) => {

@@ -20,6 +20,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   for (const [i, [offer, ring, sector]] of (process.env.WRONG ? WRONG : RIGHT).slice(0, upto).entries()) {
     console.log(`ход ${i + 1}: ${await get<string>(`v.lesson.title + ' ' + v.lesson.goal.items.map((x) => x.id + (x.done ? '✓' : '·')).join(' ')`)}, на подносе ${await get<string>(`v.run.offers.map((o) => o && o.id).join(', ')`)}, новые: ${await get<string>(`[...v.fresh].join(', ') || 'нет'`)}`)
     await read()
+    if (i === 1) await shot(`${name}-02-goal`)
     await page.locator('.watch:not(.pocket)').nth(offer).click(); await wait(450); await read()
     const p = await spot(ring, sector); await page.mouse.move(p.x, p.y, { steps: 6 }); await wait(250)
     if (i < 3 || i === 4 || i === 6 || i === 9 || i === 10) await shot(`${name}-${String(i + 1).padStart(2, '0')}-try`)
