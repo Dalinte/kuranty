@@ -13,7 +13,7 @@ export interface Tip {
   terms?: string
   /** Готовая карточка вместо заголовка и текста. found собирает термины, о которых она говорит. */
   card?: (found: Set<string>) => HTMLElement
-  /** С какой стороны от предмета встать, если место позволяет. field: на сукне слева от циферблата, чтобы не закрывать город. */
+  /** С какой стороны от предмета встать, если место позволяет. field: на сукне слева от циферблата: город остаётся на виду. */
   side?: 'above' | 'below' | 'field'
 }
 export type Place = { x: number; y: number; w?: number; h?: number }
@@ -43,7 +43,13 @@ function put(place: Place, side?: Tip['side']) {
   layer.classList.remove('above')
   const gap = 14, w = layer.offsetWidth, hgt = layer.offsetHeight, bw = place.w ?? 0, bh = place.h ?? 0
   if (side === 'field') {
-    layer.style.transform = `translate(12px, ${Math.round(Math.max(innerHeight * 0.36, Math.min(innerHeight * 0.79 - hgt, place.y - hgt / 2)))}px)`
+    // Место между целью раунда и пружиной. Что не поместилось, уходит с конца: сама карточка важнее слов рядом с ней.
+    const rem = parseFloat(getComputedStyle(document.documentElement).fontSize), roof = 11 * rem, floor = innerHeight - 16.4 * rem
+    while (layer.offsetHeight > floor - roof && layer.querySelector('.tip-term')) layer.querySelector('.tip-side')!.lastElementChild!.remove()
+    const tall = layer.offsetHeight, top = Math.max(8, Math.min(floor - tall, Math.max(roof, place.y - tall / 2)))
+    // Слева уже говорит часовщик: карточка ложится справа.
+    const said = document.querySelector('.hint.on')?.getBoundingClientRect(), taken = said && said.left < 12 + w && said.top < top + tall && said.bottom > top
+    layer.style.transform = `translate(${Math.round(taken ? innerWidth - w - 12 : 12)}px, ${Math.round(top)}px)`
     return
   }
   let x = place.x + bw / 2 - w / 2, y = place.y - hgt - gap

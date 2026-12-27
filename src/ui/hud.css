@@ -151,12 +151,20 @@
 .tray:has(.pocket:not(.none)),.tray:has([data-n="4"]){--pic:1em;--tight:.15em}
 .tray:has(.pocket:not(.none)):has([data-n="4"]){--pic:.92em;--tight:.13em;width:69rem}
 .tray:has(.pocket:not(.none)) .watch-name,[data-n="4"] .watch-name{padding-inline:.5rem}
+/* В тесноте от «макс. 6» остаётся красная табличка с числом: её уже узнают по карточке. */
+.tray:has(.pocket:not(.none)) .glyph-max small,.tray:has([data-n="4"]) .glyph-max small{display:none}
 /* Лента лежит на крышке. У серебряных и золотых под ней циферблат времени, поэтому она ниже и чуть наискось. */
-.watch .tape{position:absolute;left:50%;top:30%;translate:-50% -50%;rotate:-5deg;isolation:isolate;font-size:max(15px,1.4rem)}
-.watch:has(.time) .tape{top:38%}
-.watch-up{position:absolute;right:1%;top:44%}
-.watch-up .ic{width:2.9rem;height:2.9rem;filter:drop-shadow(0 .15rem .2rem #0009);animation:bob 1.6s ease-in-out 4}
-@keyframes bob{50%{translate:0 -.3rem}}
+.watch .tape{position:absolute;left:50%;top:28%;translate:-50% -50%;rotate:-5deg;isolation:isolate;font-size:max(18px,1.9rem)}
+.watch:has(.time) .tape,.watch:has(.time) .watch-up{top:38%}
+/* Незнакомое здание стоит в лучах: на него смотрят раньше остальных. */
+.watch.fresh::before,.watch.fresh::after{content:"";position:absolute;left:50%;top:52%;width:215%;aspect-ratio:1;translate:-50% -50%;z-index:-1;pointer-events:none;border-radius:50%}
+.watch.fresh::before{background:radial-gradient(closest-side,#fff1b8 0,#ffd05ab8 34%,#ffb52e4d 62%,#ffb52e00)}
+.watch.fresh::after{background:repeating-conic-gradient(#ffe9a6a6 0 7deg,#ffe9a600 11deg 18deg,#ffe9a6a6 22.5deg);mask:radial-gradient(closest-side,#000 30%,#0000 96%);animation:rays 9s linear 3}
+@keyframes rays{to{rotate:360deg}}
+/* Такое здание уже стоит: метка обещает улучшение, а сами дома на циферблате подсвечивает сцена. */
+.watch-up{position:absolute;left:50%;top:28%;translate:-50% -50%;display:flex;align-items:center;gap:.35rem;padding:.12rem .75rem .22rem .55rem;border-radius:.55rem;color:#fbffe9;font:400 max(15px,1.4rem)/1.15 var(--title);white-space:nowrap;text-shadow:0 .08em .1em #1d3a06;background:linear-gradient(#86b748,#4f7d22);box-shadow:0 0 0 .13rem #d7efa4,0 0 0 .24rem #2c4a10,0 .3rem .5rem #0009}
+.watch-up svg{width:.95rem;height:1.1rem;fill:#fbffe9;animation:lift 1.3s ease-in-out 4}
+@keyframes lift{50%{translate:0 -.25rem}}
 .watch:hover:not([aria-disabled=true]){transform:translateY(-.7rem) scale(1.04);filter:brightness(1.1)}
 .watch:active:not([aria-disabled=true]){transform:translateY(-.3rem) scale(1)}
 .watch.held{transform:translateY(-1.3rem) scale(1.06);filter:drop-shadow(0 0 1.1rem #ffd873) brightness(1.1)}

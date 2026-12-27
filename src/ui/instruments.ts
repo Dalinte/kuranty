@@ -6,7 +6,7 @@ import type { Level, StandItem } from '../core/types.ts'
 import { svg } from './cog.ts'
 import { h } from './dom.ts'
 import { glyphRow } from './glyph.ts'
-import { offerTip } from './card.ts'
+import { knownTo, offerTip, type Known } from './card.ts'
 import { gearTip } from './info.ts'
 import { buildingDef, coilsText, cost, gearDef, gearEl, guildDef, icon, kick, picture, thumb } from './kit.ts'
 import { hideTip, tip } from './tip.ts'
@@ -104,19 +104,25 @@ export function timeDial(sector: number, sectors: number) {
     svg('path', { d: `M${p(9, a + 180)}L${p(5, a + 90)}L${p(36, a)}L${p(5, a - 90)}Z`, fill: '#1f2a55' }), svg('circle', { r: 5, fill: '#c6973f' }))
 }
 
-interface Shown { id: string; sector: number | null; have: Level | null; /** Игрок видит это здание впервые. */ fresh?: boolean; school?: boolean }
-function watch(take: () => void, describe: () => ReturnType<typeof offerTip> | null) {
+interface Shown { id: string; sector: number | null; have: Level | null; /** Игрок видит это здание впервые. */ fresh?: boolean; knows: Known }
+/** look: мышь смотрит на часы, здание которых улучшит стоящее в городе, или ушла с них. */
+function watch(take: () => void, describe: () => ReturnType<typeof offerTip> | null, look: (id: string | null) => void) {
   const cover = h('img', { class: 'case', alt: '', draggable: 'false' }), inside = h('span', { class: 'inside' }), lid = h('span', { class: 'lid' }), name = h('span', { class: 'plate watch-name' }), up = h('span', { class: 'watch-up' }), tape = h('span', { class: 'tape' }, 'Новое')
   const el = h('button', { class: 'watch', onclick: take }, cover, lid, inside, up, name, tape)
-  let key = ''
+  let key = '', better: string | null = null, over = false
   tip(el, describe)
+  el.addEventListener('pointerenter', () => { over = true; look(better) })
+  el.addEventListener('pointerleave', () => { over = false; look(null) })
   return {
     el,
     show(s: Shown | null, sectors: number) {
-      const now = s ? `${s.id}|${s.sector}|${s.have}|${s.fresh}|${sectors}` : 'пусто'
+      const now = s ? `${s.id}|${s.sector}|${s.have}|${s.fresh}|${sectors}|${JSON.stringify(s.knows)}` : 'пусто'
       if (now === key) return
       key = now
-      el.classList.toggle('empty', !s); tape.classList.toggle('none', !s?.fresh)
+      better = s?.have && s.have < 3 ? s.id : null
+      // Часы под мышью сменились, а сама она не двигалась.
+      if (over) look(better)
+      el.classList.toggle('empty', !s); el.classList.toggle('fresh', !!s?.fresh); tape.classList.toggle('none', !s?.fresh)
       if (!s) { inside.replaceChildren(); lid.replaceChildren(); name.replaceChildren('Пусто'); up.replaceChildren(); return }
       const def = buildingDef(s.id)
       cover.src = picture(def.rarity === 'gold' ? 'card-watch' : `card-watch-${def.rarity}`)
@@ -124,9 +130,10 @@ function watch(take: () => void, describe: () => ReturnType<typeof offerTip> | n
       inside.replaceChildren(thumb(s.id))
       lid.replaceChildren(...(s.sector === null ? [] : [timeDial(s.sector, sectors)]))
       name.style.setProperty('--gc', def.guild ? guildDef(def.guild).colors.main : '#3f5fa8')
-      const does = glyphRow(s.id, 1, !s.school)
-      name.replaceChildren(h('span', { class: 'watch-title' }, icon(`kind-${def.kind}`), def.name), ...(does ? [does] : []))
-      up.replaceChildren(...(s.have && s.have < 3 ? [icon(`level-${s.have + 1}`)] : []))
+      const does = glyphRow(s.id, 1, s.knows.growth, true)
+      name.replaceChildren(h('span', { class: 'watch-title' }, s.knows.kinds && icon(`kind-${def.kind}`), def.name), ...(does ? [does] : []))
+      up.replaceChildren(...(better ? [svg('svg', { viewBox: '0 0 16 18', 'aria-hidden': 'true' }, svg('path', { d: 'M8 1L15 9H11V17H5V9H1Z' })), 'Улучшение'] : []))
+      up.classList.toggle('none', !better)
     },
   }
 }
@@ -150,7 +157,7 @@ export function createTray(game: Game) {
     // Здание в руке кладётся в пустой карман, полный карман отдаёт своё.
     if (tool?.type === 'build' && tool.offer !== 'pocket' && !run().pocket) game.stash(tool.offer)
     else game.pick('pocket')
-  }, () => (run().pocket ? offerTip(run().pocket!, game.view, { have: have(run().pocket!), pocket: true, foot: 'Клавиша 0' }) : { title: 'Карман', text: 'Возьми часы и щёлкни сюда, чтобы отложить здание. Из кармана оно встанет в любой сектор.' }))
+  }, () => (run().pocket ? offerTip(run().pocket!, game.view, { have: have(run().pocket!), pocket: true, foot: 'Клавиша 0', side: 'field' }) : { title: 'Карман', text: 'Возьми часы и щёлкни сюда, чтобы отложить здание. Из кармана оно встанет в любой сектор.' }), game.eye)
   pocketWatch.el.classList.add('pocket')
   el.append(pocketWatch.el, row)
   return {
@@ -158,20 +165,20 @@ export function createTray(game: Game) {
     /** Пришли новые часы: крышки открываются по очереди. */
     deal() { for (const [i, w] of list.entries()) { w.el.style.setProperty('--i', String(i)); kick(w.el, 'deal') } },
     sync(v: View) {
-      const s = v.run!, sectors = s.rings[0]!.length
+      const s = v.run!, sectors = s.rings[0]!.length, knows = knownTo(v)
       if (list.length !== s.offers.length) {
         list = s.offers.map((_, i) => watch(() => game.pick(i), () => {
           const o = run().offers[i]
-          return o ? offerTip(o.id, game.view, { have: have(o.id), sector: o.sector, foot: full() ? 'В этот ход строить больше нельзя.' : `Клавиша ${i + 1}` }) : null
-        }))
+          return o ? offerTip(o.id, game.view, { have: have(o.id), sector: o.sector, side: 'field', foot: full() ? 'В этот ход строить больше нельзя.' : `Клавиша ${i + 1}` }) : null
+        }, game.eye))
         row.replaceChildren(...list.map((w) => w.el))
         row.dataset.n = String(list.length)
       }
       const open = v.rules!.builds > s.built && !v.playing && s.phase === 'build'
-      list.forEach((w, i) => { const o = s.offers[i]; w.show(o ? { ...o, have: have(o.id), fresh: v.fresh.has(o.id), school: !!s.setup.script } : null, sectors); lock(w.el, !o || !open) })
+      list.forEach((w, i) => { const o = s.offers[i]; w.show(o ? { ...o, have: have(o.id), fresh: v.fresh.has(o.id), knows } : null, sectors); lock(w.el, !o || !open) })
       const pocket = s.setup.open.features.includes('pocket')
       pocketWatch.el.classList.toggle('none', !pocket)
-      if (pocket) { pocketWatch.show(s.pocket ? { id: s.pocket, sector: null, have: have(s.pocket) } : null, sectors); lock(pocketWatch.el, !open) }
+      if (pocket) { pocketWatch.show(s.pocket ? { id: s.pocket, sector: null, have: have(s.pocket), knows } : null, sectors); lock(pocketWatch.el, !open) }
       this.tool(v)
     },
     tool(v: View) {

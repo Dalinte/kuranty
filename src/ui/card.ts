@@ -3,7 +3,7 @@
 import type { View } from '../app/contract.ts'
 import { glyphs } from '../content/glyphs.ts'
 import { buildings, goods } from '../content/index.ts'
-import type { Building, BuildingDef, BuildingId, Forecast, Glyph, GlyphRow, GoodId, Level, SignId, System } from '../core/types.ts'
+import type { Building, BuildingId, Forecast, Glyph, GlyphRow, GoodId, Level, SignId, System } from '../core/types.ts'
 import { h, num } from './dom.ts'
 import { aura, face, half, PICTURE, SIGNS } from './glyph.ts'
 import { buildingText, growthText, masterText, signText } from './info.ts'
@@ -18,10 +18,10 @@ const decimal = (n: number) => String(Math.round(n * 100) / 100).replace('.', ',
 /** О незнакомом карточка молчит: «Цех, Пекари, Медь» в первых раундах ничего не говорят. */
 export interface Known { growth: boolean; kinds: boolean; guilds: boolean; metals: boolean }
 /** Дело здания зависит от вида других. Дом и цех нарисованы в самом деле, ради них вид на карточке не нужен. */
-const kindly = (def: BuildingDef) => /"(?:garden|shop|bell|device)"|"of":"kinds"/.test(JSON.stringify(def.effects.filter((e) => !e.master)))
+const kindly = new Set(buildings.filter((b) => /"(?:garden|shop|bell|device)"|"of":"kinds"/.test(JSON.stringify(b.effects.filter((e) => !e.master)))).map((b) => b.id))
 export function knownTo({ profile, run }: View): Known {
   const has = (s: System) => profile.systems.includes(s) || !!run?.setup.open.systems.includes(s)
-  return { growth: has('growth'), guilds: has('guilds'), metals: has('silver'), kinds: buildings.some((b) => profile.seen.buildings.includes(b.id) && kindly(b)) }
+  return { growth: has('growth'), guilds: has('guilds'), metals: has('silver'), kinds: profile.seen.buildings.some((id) => kindly.has(id)) }
 }
 /** Вид, гильдия, металл: на них ссылаются тексты других зданий. */
 export function traits(id: BuildingId, k: Known) {
@@ -166,9 +166,9 @@ const sheet = (id: BuildingId, k: Known, mark: Node | false, ...parts: (Node | n
   h('div', { class: 'tip card' }, h('div', { class: 'card-head' }, h('div', { class: 'tip-title' }, buildingDef(id).name, mark), traits(id, k)), parts)
 
 /** Здание на подносе, в награде или в кармане. have: уровень такого же здания, которое уже стоит в городе. */
-export function offerTip(id: BuildingId, v: View, o: { have?: Level | null; sector?: number | null; pocket?: boolean; foot?: string } = {}): Tip {
+export function offerTip(id: BuildingId, v: View, o: { have?: Level | null; sector?: number | null; pocket?: boolean; foot?: string; side?: Tip['side'] } = {}): Tip {
   const k = knownTo(v)
-  return { card: (found) => sheet(id, k, false, deeds(id, 1, k, v.run?.prices), phrase(id, 1, k, found), whereTo(id), !!o.have && o.have < 3 && upgrade(id, o.have, k),
+  return { side: o.side, card: (found) => sheet(id, k, false, deeds(id, 1, k, v.run?.prices), phrase(id, 1, k, found), whereTo(id), !!o.have && o.have < 3 && upgrade(id, o.have, k),
     o.sector != null && h('p', { class: 'card-note' }, `Встаёт только в ${o.sector + 1}-й сектор: на него смотрит стрелка часов.`), !!o.pocket && h('p', { class: 'card-note' }, 'Из кармана здание встанет в любой сектор.'),
     !!o.foot && h('div', { class: 'tip-foot' }, o.foot)) }
 }

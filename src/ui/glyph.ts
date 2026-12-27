@@ -36,12 +36,18 @@ const LONG = 6
 const piece = (g: Glyph): Node => ('icon' in g ? h('span', { class: 'glyph' }, g.n && h('b', null, g.n), icon(PICTURE[g.icon] ?? g.icon)) : SIGNS[g.sign]())
 /** Предел стоит отдельной табличкой: «6 зёрен ▸ 6 муки» читали как рецепт. */
 export const limit = (max: NonNullable<GlyphRow['max']>) => h('span', { class: 'glyph-max' }, h('small', null, 'макс.'), h('b', null, String(max.n).replace('.', ',')))
-/** Все дела здания одной строкой. null: картинками честно не сказать, остаётся текст подсказки. grows: игрок уже знает о росте. */
-export function glyphRow(id: BuildingId, level: Level = 1, grows = true): HTMLElement | null {
-  const rows = glyphs(buildingDef(id), level)?.filter((r) => grows || !r.growth)
-  if (!rows?.length) return null
+/**
+ * Все дела здания одной строкой. null: картинками честно не сказать, остаётся текст подсказки. grows: игрок уже знает о росте.
+ * brief: под часами место на одну мысль. Длинную строку сокращаем до главного дела, превращение важнее прибавки.
+ */
+export function glyphRow(id: BuildingId, level: Level = 1, grows = true, brief = false): HTMLElement | null {
+  const all = glyphs(buildingDef(id), level)?.filter((r) => grows || !r.growth)
+  if (!all?.length) return null
+  const rows = brief && all.reduce((n, r) => n + r.row.length, 0) > 4 ? [all.find((r) => r.row.some((g) => 'sign' in g && g.sign === 'into')) ?? all[0]!] : all
   // После плюса число своего плюса не повторяет: «+ 0,1», а не «+ +0,1».
   const bare = (g: Glyph): Glyph => ('icon' in g && g.n ? { ...g, n: g.n.replace(/^\+/, '') } : g)
+  // Прибавка пишется с плюсом, как над домами в городе. У превращения плюса нет: зерно тут тратят.
+  const gain = rows[0]!.row.some((g) => 'sign' in g && g.sign === 'into') ? -1 : rows[0]!.row.findIndex((g) => 'icon' in g && /^\d/.test(g.n ?? ''))
   return h('span', { class: `glyphs ${rows.reduce((n, r) => n + r.row.length, rows.length - 1) > LONG ? 'long' : ''}` },
-    rows.flatMap((r, i) => [...(i ? [SIGNS.plus()] : []), ...r.row.map((g, k) => { const before = r.row[k - 1]; return piece((i && !k) || (before && 'sign' in before && before.sign === 'plus') ? bare(g) : g) }), r.max && limit(r.max)]))
+    rows.flatMap((r, i) => [...(i ? [SIGNS.plus()] : []), ...r.row.map((g, k) => { const before = r.row[k - 1]; return piece((i && !k) || (before && 'sign' in before && before.sign === 'plus') ? bare(g) : !i && k === gain && 'icon' in g ? { ...g, n: `+${g.n}` } : g) }), r.max && limit(r.max)]))
 }
