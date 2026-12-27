@@ -2,7 +2,7 @@
 export { buildings } from './buildings.ts'
 export { describe } from './describe.ts'
 export { advice } from './advice.ts'
-export { acquaintance, hints, openings, school, schoolStart } from './guide.ts'
+export { acquaintance, greetings, hints, openings, school, schoolStart } from './guide.ts'
 export { gears } from './gears.ts'
 export { glyphIcons, glyphs } from './glyphs.ts'
 export { goods } from './goods.ts'

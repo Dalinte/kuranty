@@ -1,13 +1,13 @@
 // Путь новичка на экране: записки учебного забега, показ новинок по одной и подсказки тем, кому они нужны.
 // Что говорить, решает src/content/guide.ts, здесь решаем когда.
-import { goods, hints, openings, school, towers, wheels } from '../content/index.ts'
-import { buildingDef, goodSet } from '../core/defs.ts'
+import { goods, greetings, hints, openings, school, towers, wheels } from '../content/index.ts'
+import { buildingDef, goodSet, guildDef } from '../core/defs.ts'
 import { core } from '../core/index.ts'
 import { canBuy } from '../core/profile.ts'
 import type { Anchor, Cell, LessonDef, RunState, System } from '../core/types.ts'
 import { Guide } from '../ui/guide.ts'
 import type { Place } from '../ui/tip.ts'
-import type { Dial, Ui, UiSound, View } from './contract.ts'
+import type { Dial, Novelty, Ui, UiSound, View } from './contract.ts'
 import type { GameHost } from './game.ts'
 import { notesOf } from './lesson.ts'
 
@@ -20,7 +20,8 @@ const MOMENT: Record<System, (v: View) => { to?: Anchor } | null> = {
   coils: ({ run }) => (run?.phase === 'build' ? { to: 'spring' } : null),
   spin: ({ run }) => (run?.phase === 'build' ? { to: 'ring' } : null),
   gears: ({ run, choice }) => (choice?.type === 'gear' || (run?.phase === 'build' && run.stand.length) ? { to: 'shaft' } : null),
-  guilds: ({ run }) => (run?.phase === 'build' ? {} : null),
+  // Вторую гильдию представляет её собственная карточка, см. newcomer.
+  guilds: () => null,
   silver: ({ run }) => (run?.phase === 'build' && run.offers.some((o) => o && o.sector !== null) ? { to: 'silver' } : null),
   forks: ({ choice }) => (choice?.type === 'fork' ? { to: 'doors' } : null),
   signs: ({ run }) => (run?.phase === 'build' && run.signs.some(Boolean) ? { to: 'sign' } : null),
@@ -77,16 +78,29 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
   }
   const note = (l: LessonDef) => ({ id: l.id, text: l.text, at: () => at(l.at), until: l.until })
 
-  /** Показать самую раннюю новинку, которой пришло время. Больше одной за раз не бывает. */
+  /** Гильдия, с которой игрок ещё не играл: её первое здание уже стоит в городе. */
+  function newcomer({ run }: View): Novelty | null {
+    const id = run?.phase === 'build' ? run.setup.guilds.find((g) => g in greetings && !guide.has('new-guild-' + g)) : undefined
+    if (!id) return null
+    const { name, starter } = guildDef(id)
+    return { id: 'guild-' + id, title: name, text: greetings[id as keyof typeof greetings], from: id === 'ringers' ? 'За пройденный забег' : 'Из сердца башни', picture: { building: starter } }
+  }
+  function system(view: View): Novelty | null {
+    const next = openings.find((o) => view.profile.systems.includes(o.system) && !guide.has('new-' + o.system) && MOMENT[o.system](view))
+    return next ? { id: next.system, title: next.title, text: next.text, from: 'За пройденный забег', picture: { icon: next.icon }, ...MOMENT[next.system](view)! } : null
+  }
+  /** Ход, на котором уже была новинка: вторая подождёт следующего. */
+  let last = ''
+  /** Показать самую раннюю новинку, которой пришло время. Больше одной за ход не бывает. */
   function introduce(view: View): boolean {
     if (showing || view.playing || !guide.enabled) return showing
-    const next = openings.find((o) => view.profile.systems.includes(o.system) && !guide.has('new-' + o.system) && MOMENT[o.system](view))
+    const now = view.run ? `${view.run.setup.seed} ${view.run.revolution}` : 'меню', next = now === last ? null : newcomer(view) ?? system(view)
     if (!next) return false
-    // Показ займёт экран, поэтому решаем до него, а запоминаем сразу: перезагрузка второй раз его не начнёт.
-    const { to } = MOMENT[next.system](view)!
+    // Запоминаем до показа: перезагрузка второй раз его не начнёт.
+    last = now
     showing = true
-    guide.know('new-' + next.system)
-    void ui.present({ id: next.system, title: next.title, text: next.text, from: 'За пройденный забег', picture: { icon: next.icon }, ...(to ? { to } : {}) }).then(() => { showing = false; veil(); look(game.view) })
+    guide.know('new-' + next.id)
+    void ui.present(next).then(() => { showing = false; veil(); look(game.view) })
     return true
   }
 

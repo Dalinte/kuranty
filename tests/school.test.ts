@@ -4,7 +4,7 @@ import { test } from 'node:test'
 import { createGame } from '../src/app/game.ts'
 import { reached } from '../src/app/lesson.ts'
 import type { Slot } from '../src/app/save.ts'
-import { school } from '../src/content/index.ts'
+import { greetings, guilds, hints, openings, school } from '../src/content/index.ts'
 import * as core from '../src/core/index.ts'
 import * as profiles from '../src/core/profile.ts'
 import { int, makeRng } from '../src/core/rng.ts'
@@ -81,4 +81,13 @@ test('проваленный раунд проходят ещё раз с тог
   assert.equal(make().saved?.revolution, 1)
   game.retry()
   assert.deepEqual([game.view.failed, game.view.run!.revolution, game.view.run!.rings.flat().filter(Boolean).length], [null, 1, 1])
+})
+
+test('записки, новинки и подсказки не длиннее восьми слов, у каждой гильдии есть своё представление', () => {
+  const short = (where: string, text: string) => assert.ok(text.split(/\s+/).length <= 8, `${where}: ${text}`)
+  for (const r of school) { short(r.title, r.again); for (const t of r.turns) for (const n of t.notes) short(n.id, n.text) }
+  for (const o of openings) short(o.system, o.text)
+  for (const [id, text] of Object.entries(greetings)) short(id, text)
+  for (const [id, text] of Object.entries(hints)) short(id, typeof text === 'string' ? text : text('Зерно', 'мельница'))
+  assert.deepEqual(Object.keys(greetings).sort(), guilds.map((g) => g.id).filter((id) => id !== 'bakers').sort())
 })

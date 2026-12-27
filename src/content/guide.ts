@@ -1,4 +1,4 @@
-import type { BuildingId, Cell, OpeningDef, SchoolRound } from '../core/types.ts'
+import type { BuildingId, Cell, GuildId, OpeningDef, SchoolRound } from '../core/types.ts'
 
 // Путь новичка. Одна мысль за раунд, одна новая система за забег, в записке не больше восьми слов.
 // Учим делом: плата учебного раунда не собирается, пока игрок не поймёт, чему раунд учит.
@@ -89,6 +89,17 @@ export const openings: readonly OpeningDef[] = [
   { system: 'special', title: 'Особые раунды', text: 'Они мешают, зато награда лучше.', icon: 'hour-cuckoo' },
   { system: 'steps', title: 'Ступени', text: 'Покорённую башню можно усложнить.', icon: 'step-1', needsWin: 'kitchen' },
 ]
+
+/** Гильдия представляется в первом забеге с ней: чем живёт, до восьми слов. Пекарей представляет сам урок. */
+export const greetings: Readonly<Record<Exclude<GuildId, 'bakers'>, string>> = {
+  ringers: 'Поднимают звон и запускают здания ещё раз.',
+  gardeners: 'Их сады растут каждый ход.',
+  clockmakers: 'Управляют стрелкой: она возвращается и прыгает.',
+  lunatics: 'Днём копят, ночью тратят всё сразу.',
+  smugglers: 'Любят пустые участки и переправляют товар.',
+  alchemists: 'Превращают дешёвый товар в дорогой.',
+  ghosts: 'Снесённые здания продолжают им служить.',
+}
 
 /** Подсказки по делу: приходят только тому, кому нужны, и не больше одной за ход. */
 export const hints = {
