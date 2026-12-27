@@ -167,6 +167,8 @@ export interface Dial extends Performer {
   place(what: { cell: Cell } | { building: number; number?: true } | { sector: number } | { hand: true } | { tower: true } | { arch: Side }): Place | null
   /** Показать или убрать циферблат: в меню и в сердце башни его нет. */
   visible(on: boolean): void
+  /** Предметы, до которых обучение ещё не дошло. Из сцены это одна арка: убрали из списка, и она вырастает на своём месте. */
+  veil(parts: ReadonlySet<Anchor>): void
   /** Механизм повернулся: угол в радианах с начала игры. Приборы крутятся с ним, поэтому в покое, между тактами, страница стоит. */
   turned?(angle: number): void
 }

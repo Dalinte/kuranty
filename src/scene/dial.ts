@@ -44,7 +44,7 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
   // Тень и дома готовы первыми, видеокарта может за них браться.
   crowd.mesh.onAfterRender = () => stage.hasten()
   stage.canvas.addEventListener('webglcontextrestored', () => { clock.backdrop.forget(); stage.invalidate() })
-  let cast: Cast | null = null, play: Play | null = null, probe: Probe | null = null, key = '', seed = '', gardens = false
+  let cast: Cast | null = null, play: Play | null = null, probe: Probe | null = null, key = '', seed = '', gardens = false, veiled = false
 
   // ── кадр: идёт, пока что-нибудь движется ──
   let awake = false, time = 0, mood = 0, tick = 0, spun = 0
@@ -111,9 +111,12 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
     const id = run.setup.tower, l = layoutOf(id), city = new City(l, models), hand = new Hand(l, models, run.setup.hand), signs = new Signs(l, city), name = 'tower-' + id, node = models.make(models.has(name) ? name : 'tower-townhall'), size = l.inner * 0.8
     cast?.city.clear(); discard(board); board.clear()
     node.scale.setScalar(size); node.position.y = 0.06
-    const arch = new Arch(l, (sector) => !!signs.at(sector)), dish = new Dish(l, () => { city.spun(); hand.spun(); node.rotation.y = l.spin })
+    const arch = new Arch(l, (sector) => !!signs.at(sector))
+    arch.veil(veiled)
+    const dish = new Dish(l, () => { city.spun(); hand.spun(); node.rotation.y = l.spin })
     cast = { l, dish, arch, city, hand, load: new Load(hand), fx, signs, tower: { node, size, height: new THREE.Box3().setFromObject(node).max.y } }
     probe = new Probe(l, city, fx, models)
+    probe.labels.taken = () => arch.boxes(fx)
     play = new Play(cast, probe.labels, camera.kick)
     fx.still.length = 0
     const lamps = lampSpots(l), up = new THREE.Vector3(), axis = new THREE.Vector3(0, 1, 0)
@@ -235,6 +238,11 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
       return roofed ? { x: s.x + (x < 0 ? -2 : 2) * lift * k, y: s.y } : { x: s.x, y: s.y - lift * k }
     },
     visible(on) { world.visible = on && !!game.view.run; stage.invalidate() },
+    veil(parts) {
+      if (veiled === parts.has('arch')) return
+      veiled = !veiled
+      if (cast && game.view.run) { cast.arch.veil(veiled); cast.arch.sync(game.view); wake() }
+    },
   }
   return dial
 }

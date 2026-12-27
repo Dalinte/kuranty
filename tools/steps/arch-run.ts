@@ -10,7 +10,7 @@ import { kit } from './qa-kit.ts'
 
 interface Way { sector: number; side: Side; diff: number | null }
 interface Point { x: number; y: number }
-const { FROM = '1', TO = '8', SEE = '', SEED = 'арка', TAG = '' } = process.env, file = (hour: number) => `.shots/arch-run${TAG}-${hour}.json`
+const { FROM = '1', TO = '8', SEE = '', SEED = 'арка 0', TAG = '' } = process.env, file = (hour: number) => `.shots/arch-run${TAG}-${hour}.json`
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const k = kit(page), { get, wait, say } = k, snap = (name: string) => shot(`run${TAG}-${name}`), see = SEE.split(',').map(Number)
   await k.ready()
@@ -49,7 +49,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
       const p = await k.place(last, best.sector)
       await page.mouse.move(p.x, p.y, { steps: 3 }); await wait(220)
       const aim = await get<{ sector: number } | null>('v.aim')
-      if (aim?.sector !== best.sector) bad.push(`раунд ${hour}: мышь над сектором ${best.sector + 1}, а видит ${aim ? aim.sector + 1 : 'ничего'}`)
+      if (aim?.sector !== best.sector) bad.push(`раунд ${hour}: мышь над сектором ${best.sector + 1}, а видит ${aim ? aim.sector + 1 : 'ничего'}, участок ${JSON.stringify(await get('v.hover'))}, сверху ${await page.evaluate(`(() => { const e = document.elementFromPoint(${p.x}, ${p.y}); return e.tagName + ' ' + e.className })()`)}, повороты ${JSON.stringify(list)}`)
       if (how < 3) await snap(`aim-${hour}`)
       await page.mouse.click(p.x, p.y)
     } else if (way === 'рука') {
@@ -83,8 +83,13 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
       if (at) { await page.mouse.move(at.x, at.y, { steps: 2 }); await wait(150); await page.mouse.click(at.x, at.y); await wait(420) }
       continue
     }
-    const b = await k.best()
-    if (b) { await page.keyboard.press(`Digit${b.offer + 1}`); await wait(90); const p = await k.place(b.ring, b.sector); await page.mouse.move(p.x, p.y, { steps: 2 }); await wait(110); await page.mouse.click(p.x, p.y); await wait(480) }
+    // Первый щелчок раунда может посадить на место его плашку, тогда здание ставим ещё раз.
+    for (let i = 0; i < 3 && !(await get<number>('v.run.built')); i++) {
+      const b = await k.best()
+      if (!b) break
+      await page.keyboard.press(`Digit${b.offer + 1}`); await wait(90)
+      const p = await k.place(b.ring, b.sector); await page.mouse.move(p.x, p.y, { steps: 2 }); await wait(110); await page.mouse.click(p.x, p.y); await wait(480)
+    }
     if (!(await get<number>('v.run.built'))) bad.push(`раунд ${hour}: здание не встало`)
     await spin()
     await cards()

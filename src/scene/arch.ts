@@ -7,7 +7,7 @@ import { sectorsUnderArch } from '../content/rules.ts'
 import type { BonusId, GameEvent, RunState, Side } from '../core/types.ts'
 import { num } from '../ui/dom.ts'
 import type { Fx } from './fx.ts'
-import { FIRST, LANE, polar, RAIL, slotOf, TRAY, type Layout } from './layout.ts'
+import { FIRST, LANE, polar, RAIL, slotOf, TRAY, type Box, type Layout } from './layout.ts'
 import { ease } from './motion.ts'
 import { highOf, tag, widthOf, type Mark } from './tag.ts'
 
@@ -105,6 +105,8 @@ export class Arch {
   /** Можно ли сейчас крутить город: иначе бонусы тускнеют. */
   private ready = false; private bright = 0
   private on = false; private show = 0
+  /** Обучение ещё не рассказало об арке: её не видно, хотя она уже в правилах. */
+  private hidden = false
   private tags = 0; private tagsTo = 0
   /** Поворот ещё не начался: от сектора к арке стоят стрелки. */
   private road = false
@@ -148,7 +150,7 @@ export class Arch {
   set(run: RunState) {
     const { arch } = run
     this.flight = null
-    this.on = !!arch
+    this.on = !!arch && !this.hidden
     this.show = this.on ? 1 : 0
     this.have = { left: arch?.left ?? null, right: arch?.right ?? null }
     this.age.left = this.age.right = 9
@@ -171,7 +173,7 @@ export class Arch {
   sync(view: View) {
     const { run, tool, playing, stops } = view, free = !tool || tool.type === 'city'
     if (!run) return
-    if (!!run.arch !== this.on) this.on = !!run.arch
+    this.on = !!run.arch && !this.hidden
     this.ready = !playing && stops.length > 0
     this.aim = view.aim
     this.road = !tool
@@ -191,6 +193,7 @@ export class Arch {
     this.glow.to = target && !playing ? 1 : 0
     if (!playing) this.hold(run)
   }
+  veil(hidden: boolean) { this.hidden = hidden }
   /** Поворот засчитан: бонус летит на сектор. */
   spun(e: Extract<GameEvent, { type: 'spun' }>) {
     this.have[e.side] = null
@@ -266,13 +269,22 @@ export class Arch {
     const way = side === 'left' ? 1 : -1, from = Math.abs(((this.angle(sector) + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI), spin = (a: number) => way * a + (way > 0 ? 0 : Math.PI)
     for (let a = from - (this.l.step * this.wide) / 2 - 0.04; a > 0.1; a -= 0.17) { const q = polar(RAIL, -way * a), p = new THREE.Vector3(q.x, 0.12, q.z); for (const [size, color] of [[0.56, '#141b45'], [0.4, TINT[id]]] as const) fx.icon('arrow', p, { size, flat: true, spin: spin(a), color, alpha: this.tags }) }
   }
+  /** Что закрывать нельзя: медальоны арки и секторов, прибавки у края. Таблички домов обходят эти места. */
+  boxes(fx: Fx): Box[] {
+    if (!this.on) return []
+    return [
+      ...SIDES.filter((s) => this.have[s]).map((s) => ({ ...this.spot(fx, s), w: MEDAL, h: MEDAL })),
+      ...[...this.lit].filter(([, x]) => x.wedge.to).map(([sector]) => ({ ...fx.at(this.badge(sector)), w: TOKEN, h: TOKEN })),
+      ...(this.tagsTo ? this.seats(fx).map(({ x, y, w, h }) => ({ x, y, w, h })) : []),
+    ]
+  }
   /** Прибавка каждого поворота: табличка у края своего сектора. */
-  private numbers(fx: Fx) {
+  private seats(fx: Fx) {
     const size = this.l.sectors > 12 ? 18 : 20, high = highOf(size), { wide } = fx, hooks = SIDES.map((s) => this.spot(fx, s))
-    for (const { sector, side, diff } of this.stops) {
+    return this.stops.flatMap(({ sector, side, diff }) => {
       const id = this.have[side]
-      if (!id) continue
-      const hot = this.aim?.sector === sector && this.aim.side === side, big = hot ? 1.2 : 1, a = this.angle(sector), q = polar(6.12, a), p = new THREE.Vector3(q.x, 0.1, q.z), at = fx.at(p)
+      if (!id) return []
+      const q = polar(6.12, this.angle(sector)), p = new THREE.Vector3(q.x, 0.1, q.z), at = fx.at(p)
       const marks: Mark[] = [diff === null ? { icon: defs.get(id)!.icon } : { text: (diff > 0 ? '+' : diff < 0 ? '−' : '') + num(Math.abs(diff)), icon: 'coin' }], w = widthOf(fx, marks, size)
       let { x, y } = at
       // У нижнего сектора две дороги, поэтому и таблички две.
@@ -281,8 +293,11 @@ export class Arch {
       if (far < LANE.half) y = Math.min(y, -LANE.low - high / 2 - 4)
       if (far < TRAY.half) y = Math.max(y, -TRAY.top + high / 2 + 4)
       for (const h of hooks) if (Math.abs(h.x - x) < (MEDAL + w) / 2 && Math.abs(h.y - y) < (MEDAL + high) / 2) y = h.y - (MEDAL + high) / 2 - 1
-      tag(fx, p, marks, { x: x - at.x, y: y - at.y, size: size * big, alpha: this.tags * (this.aim && !hot ? 0.6 : 1), kind: diff ? 'boon' : 'dull', color: diff ? TINT[id] : undefined })
-    }
+      return [{ x, y, w, h: high, p, at, marks, size, id, zero: !diff && diff !== null, hot: this.aim?.sector === sector && this.aim.side === side }]
+    })
+  }
+  private numbers(fx: Fx) {
+    for (const { x, y, p, at, marks, size, id, zero, hot } of this.seats(fx)) tag(fx, p, marks, { x: x - at.x, y: y - at.y, size: size * (hot ? 1.2 : 1), alpha: this.tags * (this.aim && !hot ? 0.6 : 1), kind: zero ? 'dull' : 'boon', color: zero ? undefined : TINT[id] })
   }
   private fly(fx: Fx) {
     const f = this.flight

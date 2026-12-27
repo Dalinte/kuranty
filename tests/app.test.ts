@@ -96,6 +96,19 @@ test('свободная рука видит, что даст поворот, и
   assert.deepEqual([game.view.aim, game.view.run!.rotations, game.view.tool?.type], [null, 0, 'build'])
 })
 
+test('пока об арке не рассказали, город не крутится, а после карточки крутится сразу', () => {
+  const { game, lock, refused } = table({ run: spinning(), profile: seasoned })
+  lock(new Set(['arch']))
+  game.resume()
+  game.nudge('left')
+  game.aimCity({ sector: 6, side: 'left' })
+  assert.deepEqual([game.view.stops, game.view.tool, game.view.aim, refused], [[], null, null, []])
+  const heard: string[] = []
+  game.on((_, change) => heard.push(change))
+  lock(new Set())
+  assert.deepEqual([game.view.stops.length, heard], [4, ['run', 'hover']])
+})
+
 test('мастер за витки поднимает уровень и дорожает', () => {
   const s = core.start(setup()).state, at = { ring: 0, sector: s.rings[0]!.findIndex(Boolean) }
   const { game, refused } = table({ run: { ...s, hour: 4, coils: 10 }, profile: seasoned })

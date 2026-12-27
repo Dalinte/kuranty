@@ -15,7 +15,7 @@ import { onSettings, set } from './settings.ts'
 /** Предметы, которые появляются вместе со своей системой. Пока её нет, их нет и на экране. */
 const PARTS: Partial<Record<System, readonly Anchor[]>> = { coils: ['spring', 'refresh', 'demolish', 'early'], spin: ['arch'], gears: ['shaft', 'stand'] }
 /** Эти предметы въезжают вместе со своей карточкой: до неё игрок гадал бы, что это такое. */
-const CARDED: readonly System[] = ['coils', 'gears']
+const CARDED: readonly System[] = ['coils', 'spin', 'gears']
 /** Столько ходов подряд записка просит попробовать новинку. Кто не захотел, того больше не держим. */
 const PATIENCE = 3
 /** Одни часы на подносе: записка смотрит на то здание, о котором говорит. */
@@ -43,7 +43,7 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
   const { game } = host
   const guide = new Guide([...game.view.profile.hints], (seen) => host.hints(seen))
   /** Новинка на экране: записки ждут, пока игрок её рассмотрит. */
-  let showing = false
+  let showing = false, shown = ''
   /** Какой раунд урока идёт и сколько раз подряд он не собран. */
   let round = 0, fails = 0
 
@@ -83,7 +83,8 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
     if (run) {
       for (const [system, parts] of Object.entries(PARTS)) if (!run.setup.open.systems.includes(system as System)) for (const p of parts) hidden.add(p)
       if (guide.enabled && !guide.has('demolish') && !crowded(run) && !run.setup.guilds.includes('ghosts')) hidden.add('demolish')
-      if (guide.enabled) for (const s of CARDED) if (!guide.has('new-' + s)) for (const p of PARTS[s]!) hidden.add(p)
+      // И пока карточка на экране: предмет вырастает там, куда улетит её картинка.
+      if (guide.enabled) for (const s of CARDED) if (!guide.has('new-' + s) || (showing && shown === s)) for (const p of PARTS[s]!) hidden.add(p)
       if (guide.enabled && !guide.has('speed') && (run.setup.script || (game.view.profile.runs < 2 && run.hour < paceFrom))) hidden.add('speed')
       if (run.setup.script) {
         hidden.add('book')
@@ -91,11 +92,12 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
         for (const [turn, { notes }] of school.flatMap((r) => r.turns).entries()) for (const l of notes) if (l.arrives && !guide.has(l.id) && (turn > now || guide.waits(l.id))) hidden.add(l.at)
       }
     }
-    // Прибор въезжает со щелчком шестерни: игрок повернётся к нему раньше, чем прочтёт записку. Арка стоит на циферблате, она звучит сама.
-    if (run && guide.enabled && [...veiled].some((p) => p !== 'arch' && !hidden.has(p))) sound('gear')
+    // Прибор въезжает со щелчком шестерни: игрок повернётся к нему раньше, чем прочтёт записку.
+    if (run && guide.enabled && [...veiled].some((p) => !hidden.has(p))) sound('gear')
     veiled = hidden
     host.lock(hidden)
     ui.veil(hidden)
+    dial.veil(hidden)
   }
   /** На повторе раунда решающая записка говорит прямо и показывает место. */
   const note = (l: LessonDef) => (fails && l.key ? { id: l.id, text: school[round - 1]!.again, at: () => at('cell'), until: 'placed' } : { id: l.id, text: l.text, at: () => at(l.at), until: l.until })
@@ -139,6 +141,7 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
     // Запоминаем до показа: перезагрузка второй раз его не начнёт.
     last = next === watch ? '' : now
     showing = true
+    shown = next.id
     if (!next.about) guide.know('new-' + next.id)
     sound('reward')
     void ui.present(next).then(() => { showing = false; veil(); look(game.view) })

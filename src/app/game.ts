@@ -466,7 +466,12 @@ export function createGame(d: Deps): GameHost {
   return {
     game,
     hints(seen) { setProfile({ ...view.profile, hints: seen }) },
-    lock(parts) { locked = parts },
+    lock(parts) {
+      const was = locked.has('arch')
+      locked = parts
+      // Об арке рассказали посреди хода: город можно крутить сразу.
+      if (was !== parts.has('arch') && view.run) { retry(); tell('hover') }
+    },
     skipLessons(all) { setProfile({ ...view.profile, systems: all }); tell('profile') },
   }
 }

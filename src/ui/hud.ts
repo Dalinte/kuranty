@@ -50,8 +50,9 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   root.append(hud, over)
   onSettings((s) => document.documentElement.classList.toggle('calm', s.calm))
 
-  let mouse: Place = { x: innerWidth / 2, y: innerHeight / 2 }
-  addEventListener('pointermove', (e) => { mouse = { x: e.clientX, y: e.clientY } }, { passive: true })
+  let mouse: Place = { x: innerWidth / 2, y: innerHeight / 2 }, pulls = false
+  // На захват: сцена на том же событии уже спросит, где рука.
+  addEventListener('pointermove', (e) => { mouse = { x: e.clientX, y: e.clientY }; pulls = e.buttons === 1; if (pulls && game.view.tool?.type === 'city') tryLabel(game.view) }, { passive: true, capture: true })
 
   // ── состояние целиком ──
   function sync(view: View) {
@@ -76,8 +77,8 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   }
   function tryLabel(view: View) {
     const p = view.preview, t = view.tool
-    // Метка стоит над крышей примеряемого здания, а без него над участком.
-    const at = !p || !t || view.playing ? null : t.type === 'city' ? t.aim && dial.place({ sector: t.aim.sector }) : (p.ok && p.uid !== null && dial.place({ building: p.uid })) || (view.hover && dial.place({ cell: view.hover }))
+    // Метка стоит над крышей примеряемого здания, а без него над участком. Когда город тянут, она идёт за рукой: у клавиш есть числа у края и на полосе раунда.
+    const at = !p || !t || view.playing ? null : t.type === 'city' ? (t.aim && pulls ? mouse : null) : (p.ok && p.uid !== null && dial.place({ building: p.uid })) || (view.hover && dial.place({ cell: view.hover }))
     label.classList.toggle('on', !!at)
     label.classList.remove('denied')
     if (!at || !p) return
