@@ -2,7 +2,7 @@
 //   WHO=lead npm run shot -- --steps tools/steps/school.ts        UPTO=6: остановиться после шестого хода
 import type { Page } from 'playwright-core'
 type Put = [offer: number, ring: number, sector: number]
-const RIGHT: Put[] = [[0, 0, 0], [0, 0, 2], [0, 0, 3], [0, 1, 6], [0, 1, 7], [0, 0, 6], [0, 1, 0], [0, 0, 1], [1, 0, 7], [0, 0, 0], [0, 0, 5], [1, 1, 0]]
+const RIGHT: Put[] = [[0, 0, 0], [0, 0, 2], [0, 0, 3], [0, 0, 0], [0, 0, 5], [0, 1, 6], [0, 1, 7], [0, 0, 6], [0, 0, 7], [0, 1, 0], [0, 0, 1], [1, 1, 5]]
 /** Пекарня раньше мельницы, потом тот же раунд ещё раз как надо. */
 const WRONG: Put[] = [[0, 0, 0], [0, 0, 2], [0, 0, 1], ...RIGHT.slice(0, 3)]
 

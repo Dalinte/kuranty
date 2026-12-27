@@ -33,35 +33,9 @@ export const school: readonly SchoolRound[] = [
         { id: 'where', at: 'goal', until: 'placed', key: true, text: 'Куда её поставить? Картинка подскажет.' },
       ] },
     ] },
-  // Дома врозь дают за раунд до 102, вплотную 111, поэтому плата 105.
-  { title: 'Соседи', payment: 105, goal: { kind: 'near', items: ['house', 'house'] },
-    again: 'Ставь дома вплотную: каждый сосед приносит монеты.',
-    turns: [
-      { offers: ['house'], cells: [...at(0, 6, 7), ...at(1, 5, 6)], notes: [
-        { id: 'house', at: 'offer1', until: 'picked', text: 'Дом сам приносит монеты.' },
-        { id: 'home', at: 'cell', until: 'placed', text: 'Поставь его на свободное место.' },
-        { id: 'undo', at: 'undo', arrives: true, text: 'Передумал? Отмени ход.' },
-      ] },
-      { offers: ['house'], notes: [
-        { id: 'near', at: 'offer1', until: 'picked', text: 'Соседние дома приносят больше.' },
-        { id: 'beside', at: 'cell', until: 'placed', key: true, text: 'Поставь второй дом вплотную к первому.' },
-      ] },
-      // Поля здесь нет: дойди оно до третьего уровня раньше четвёртого раунда, улучшать там было бы нечего.
-      { offers: ['house', 'bakery'], notes: [{ id: 'choose', at: 'offers', until: 'picked', text: 'Теперь выбирай сам.' }] },
-    ] },
-  // Часовня после рынка даёт за раунд до 192, самый слабый город с часовней вовремя 227, поэтому плата 220.
-  { title: 'Звон', payment: 220, goal: { kind: 'order', items: ['chapel', 'market'] },
-    again: 'Звон помогает только тем, кто стоит после часовни.',
-    turns: [
-      { offers: ['chapel'], notes: [
-        { id: 'chime', at: 'chime', arrives: true, text: 'Звон это множитель: монеты после него дороже.' },
-        { id: 'early-bell', at: 'cell', until: 'placed', key: true, text: 'Поставь часовню в начало круга.' },
-      ] },
-      { offers: ['chapel', 'house'], notes: [] },
-      { offers: ['chapel', 'house', 'field'], notes: [] },
-    ] },
-  // Уровням учат первые два хода, а не плата: в часах лежит одно здание, и встаёт оно только поверх такого же. Самый слабый город собирает 351, поэтому плата 340.
-  { title: 'Уровни', payment: 340, goal: { kind: 'level', items: ['field', 'market'] },
+  // Улучшение идёт раньше любого выбора: с третьего раунда на подносе лежат здания, которые уже стоят, и игрок должен знать, что их ставят поверх старых.
+  // Учат этому сами ходы, а не плата: в часах лежит одно здание, и встаёт оно только поверх такого же. Любой город приносит 38, 56 и 58, вместе 152.
+  { title: 'Улучшение', payment: 150, goal: { kind: 'level', items: ['field', 'market'] },
     again: 'Поставь такое же здание поверх старого.',
     turns: [
       // Зерна становится вдвое больше, и над рынком видно «4 из 6»: зачем улучшать рынок, игрок понимает сам.
@@ -73,7 +47,33 @@ export const school: readonly SchoolRound[] = [
         { id: 'crowded', at: 'offer1', until: 'picked', text: 'Рынок не успевает продать весь хлеб.' },
         { id: 'over-market', at: 'cell', until: 'placed', text: 'Улучши его так же.' },
       ] },
-      { offers: ['bakery', 'chapel', 'house'], notes: [] },
+      { offers: ['house'], cells: [...at(0, 6, 7), ...at(1, 5, 6)], notes: [
+        { id: 'house', at: 'offer1', until: 'picked', text: 'Дом сам приносит монеты.' },
+        { id: 'home', at: 'cell', until: 'placed', text: 'Поставь его на свободное место.' },
+        { id: 'undo', at: 'undo', arrives: true, text: 'Передумал? Отмени ход.' },
+      ] },
+    ] },
+  // Два дома вплотную с первого хода дают за раунд от 196, врозь обычно 186, поэтому плата 195.
+  { title: 'Соседи', payment: 195, goal: { kind: 'near', items: ['house', 'house'] },
+    again: 'Ставь дома вплотную: каждый сосед приносит монеты.',
+    turns: [
+      { offers: ['house'], notes: [
+        { id: 'near', at: 'offer1', until: 'picked', text: 'Соседние дома приносят больше.' },
+        { id: 'beside', at: 'cell', until: 'placed', key: true, text: 'Поставь второй дом вплотную к первому.' },
+      ] },
+      { offers: ['house', 'bakery'], notes: [{ id: 'choose', at: 'offers', until: 'picked', text: 'Улучшай старое или строй новое.' }] },
+      { offers: ['house', 'mill', 'field'], notes: [] },
+    ] },
+  // Самый слабый город с часовней вовремя собирает 291, поэтому плата 290. Часовня после рынка даёт обычно 219 и дотягивает только в самом богатом городе.
+  { title: 'Звон', payment: 290, goal: { kind: 'order', items: ['chapel', 'market'] },
+    again: 'Звон помогает только тем, кто стоит после часовни.',
+    turns: [
+      { offers: ['chapel'], notes: [
+        { id: 'chime', at: 'chime', arrives: true, text: 'Звон это множитель: монеты после него дороже.' },
+        { id: 'early-bell', at: 'cell', until: 'placed', key: true, text: 'Поставь часовню в начало круга.' },
+      ] },
+      { offers: ['chapel', 'house'], notes: [] },
+      { offers: ['chapel', 'house', 'bakery'], notes: [] },
     ] },
 ]
 
@@ -150,6 +150,3 @@ export const hints = {
   /** Товар остаётся в корзине, а на подносе лежит тот, кто пустит его в дело. good: «зерна», building: «мельница». */
   wasted: (good: string, building: string) => `${good[0]!.toUpperCase() + good.slice(1)} производится больше, чем продаётся. Поможет ${building}.`,
 }
-
-/** Скорость предлагают, когда на неспешном показе всё уже увидели: в четвёртом раунде второго забега, восьмом по счёту. */
-export const paceFrom = 4

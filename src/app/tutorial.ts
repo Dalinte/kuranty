@@ -1,6 +1,6 @@
 // Путь новичка на экране: записки учебного забега, показ новинок по одной и подсказки тем, кому они нужны.
 // Что говорить, решает src/content/guide.ts, здесь решаем когда.
-import { arrivals, bonuses, firsts, goods, greetings, hints, ofGood, openings, paceFrom, school, wheels } from '../content/index.ts'
+import { arrivals, bonuses, firsts, goods, greetings, hints, ofGood, openings, school, wheels } from '../content/index.ts'
 import { buildingDef, goodSet, guildDef, towerDef } from '../core/defs.ts'
 import { core } from '../core/index.ts'
 import { canBuy } from '../core/profile.ts'
@@ -85,7 +85,8 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
       if (guide.enabled && !guide.has('demolish') && !crowded(run) && !run.setup.guilds.includes('ghosts')) hidden.add('demolish')
       // И пока карточка на экране: предмет вырастает там, куда улетит её картинка.
       if (guide.enabled) for (const s of CARDED) if (!guide.has('new-' + s) || (showing && shown === s)) for (const p of PARTS[s]!) hidden.add(p)
-      if (guide.enabled && !guide.has('speed') && (run.setup.script || (game.view.profile.runs < 2 && run.hour < paceFrom))) hidden.add('speed')
+      // Быстрый показ приходит со второй башней: за урок игрок уже рассмотрел, кто что кладёт в корзину.
+      if (guide.enabled && !guide.has('speed') && run.setup.script) hidden.add('speed')
       if (run.setup.script) {
         hidden.add('book')
         const now = run.revolution - 1
@@ -209,10 +210,10 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
       if (done) guide.forget((x) => x === 'refresh' || x.startsWith('wasted-'))
       const fee = view.rules?.masterCost ?? 0, helped = run.setup.script || done ? null : wasted(view)
       if (untried) guide.forget((x) => x === 'speed' || x.startsWith('wasted-'))
+      else if (!guide.has('speed') && !veiled.has('speed') && !run.setup.script) tell('speed', hints.speed, 'speed')
       else if (helped) tell('wasted-' + helped.text, helped.text, helped.at)
       else if (view.canPayEarly) tell('early', hints.early, 'early')
       else if (ui.anchor('crank') && !view.forecast?.hidden) tell('crank', hints.crank, 'crank')
-      else if (!guide.has('speed') && !veiled.has('speed') && !run.setup.script) tell('speed', hints.speed, 'speed')
       // Незнакомое здание только что представили: сказать следом, что оно не поможет, было бы странно.
       else if (!guide.has('refresh') && guide.has('first-coils') && !view.fresh.size && dull(view)) tell('refresh', hints.refresh, 'refresh')
       else if (fee && run.coils >= fee) tell('master', hints.master, 'master')
