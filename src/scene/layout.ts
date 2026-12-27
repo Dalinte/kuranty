@@ -1,4 +1,5 @@
 import { towers } from '../content/towers.ts'
+import * as THREE from 'three'
 import type { TowerId } from '../core/types.ts'
 
 // Геометрия циферблата: где лежит участок и какой участок под точкой. Двенадцать смотрит от камеры (-Z), стрелка идёт вправо.
@@ -11,6 +12,8 @@ export interface Layout {
   depth: number
   /** Угол одного сектора. */
   step: number
+  /** На сколько город сейчас повёрнут под аркой, по ходу стрелки. Меняет его только арка. */
+  spin: number
 }
 /** Внешний край эмалевого обода. */
 export const BEZEL = 5.75
@@ -28,12 +31,16 @@ const TAU = Math.PI * 2
 export function layoutOf(tower: TowerId): Layout {
   // Узким секторам нужен большой круг, иначе внутренние дома сожмутся.
   const t = towers.find((x) => x.id === tower)!, inner = t.sectors > 12 ? 2.15 : 1.45, outer = 4.9
-  return { sectors: t.sectors, rings: t.rings, inner, outer, depth: (outer - inner) / t.rings, step: TAU / t.sectors }
+  return { sectors: t.sectors, rings: t.rings, inner, outer, depth: (outer - inner) / t.rings, step: TAU / t.sectors, spin: 0 }
 }
 export const radiusOf = (l: Layout, ring: number) => l.inner + (ring + 0.5) * l.depth
-/** Угол середины сектора по ходу стрелки от двенадцати. */
-export const angleOf = (l: Layout, sector: number) => (sector + 0.5) * l.step
+/** Угол середины сектора на самом циферблате: он крутится вместе с городом. Для того, что лежит на циферблате. */
+export const slotOf = (l: Layout, sector: number) => (sector + 0.5) * l.step
+/** Где середина сектора сейчас, по ходу стрелки от арки. Для всего, что рисуется поверх сцены. */
+export const angleOf = (l: Layout, sector: number) => slotOf(l, sector) + l.spin
 export const polar = (r: number, a: number) => ({ x: Math.sin(a) * r, z: -Math.cos(a) * r })
+/** Начало круга на ободе: отсюда стартует стрелка, здесь ждёт корзина. */
+export const noon = (l: Layout, y = 0.2) => { const p = polar(RAIL, l.spin); return new THREE.Vector3(p.x, y, p.z) }
 
 /** Во сколько раз растянуть здание, чтобы оно заполнило участок. Модель занимает круг диаметром 0,9; дальние от центра кольца чуть крупнее. */
 export function fitOf(l: Layout, ring: number): number {
@@ -47,7 +54,7 @@ export function spotOf(l: Layout, x: number, z: number): { ring: number; angle: 
   return { ring, angle: (Math.atan2(x, -z) + TAU) % TAU }
 }
 /** offset: насколько кольцо сейчас повёрнуто относительно своих участков. */
-export const sectorAt = (l: Layout, angle: number, offset = 0) => Math.floor((((angle - offset) % TAU) + TAU) % TAU / l.step) % l.sectors
+export const sectorAt = (l: Layout, angle: number, offset = 0) => Math.floor((((angle - offset - l.spin) % TAU) + TAU) % TAU / l.step) % l.sectors
 
 /** Приборы посередине экрана, в пикселях макета от его верха: полоса раундов кончается, часы на подносе начинаются. half: половина их ширины. */
 export const LANE = { half: 440, low: 142 }, TRAY = { half: 500, top: 812 }

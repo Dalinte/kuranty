@@ -1,37 +1,38 @@
 import * as THREE from 'three'
-import type { Game } from '../app/contract.ts'
+import type { Aim, Game } from '../app/contract.ts'
 import type { Cell } from '../core/types.ts'
 import type { City } from './city.ts'
+import type { Dish } from './dish.ts'
 import { BEZEL, sectorAt, spotOf } from './layout.ts'
 import type { Stage } from './stage.ts'
 
 const TAU = Math.PI * 2
 const wrap = (a: number) => ((a + Math.PI) % TAU + TAU) % TAU - Math.PI
+/** Сколько миллисекунд после постройки щелчок ещё не крутит город: второй щелчок подряд это привычка, а не решение. */
+const REST = 450
 
-/** Мышь на циферблате: наведение, щелчок и перетаскивание кольца с прилипанием к секторам. */
+/** Мышь на циферблате: наведение, щелчок и поворот города рукой. Город прилипает к арке там, где сектор возьмёт бонус. */
 export class Mouse {
-  /** Кольцо, которое сейчас тянут. */
-  drag: { ring: number; from: number; last: number; raw: number; steps: number; moved: boolean } | null = null
+  /** Город тянут: где была рука и на сколько она его увела. */
+  private hand: { last: number; raw: number; moved: boolean } | null = null
   private readonly ray = new THREE.Raycaster()
   private readonly ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.06)
   private readonly point = new THREE.Vector3()
   private readonly stage: Stage
   private readonly game: Game
-  private readonly city: () => City | null
-
-  /** Кольцо упёрлось: дрожит, пока не затихнет. */
-  private stuck = 0
-  /** tell: предметы обода рассказывают о себе. sector: под мышью обод, а не участок. true, если рассказали. */
+  private readonly town: () => { city: City; dish: Dish } | null
+  private used = -REST
+  /** tell: предметы сцены рассказывают о себе. sector: под мышью обод, а не участок. true, если рассказали. */
   private readonly on: { wake(): void; tell(at: { x: number; y: number } | null, sector: number | null): boolean }
 
-  constructor(stage: Stage, game: Game, city: () => City | null, on: Mouse['on']) {
-    this.stage = stage; this.game = game; this.city = city; this.on = on
+  constructor(stage: Stage, game: Game, town: Mouse['town'], on: Mouse['on']) {
+    this.stage = stage; this.game = game; this.town = town; this.on = on
     const c = stage.canvas
     c.addEventListener('pointermove', this.move)
     c.addEventListener('pointerdown', this.down)
     c.addEventListener('pointerup', this.up)
     c.addEventListener('pointercancel', this.up)
-    c.addEventListener('pointerleave', () => { if (!this.drag) { game.hoverCell(null); game.hoverRing(null); on.tell(null, null) } })
+    c.addEventListener('pointerleave', () => { if (!this.hand) { game.hoverCell(null); game.aimCity(null); on.tell(null, null) } })
     c.addEventListener('contextmenu', (e) => { e.preventDefault(); game.drop() })
   }
 
@@ -59,8 +60,8 @@ export class Mouse {
    * С постройкой в руке он целится в место: дома прозрачны. Исключение это здание, которое можно улучшить,
    * но и его крыша уступает середине пустого участка за ней.
    */
-  private spot(e: PointerEvent): { ring: number; angle: number; cell: Cell } | null {
-    const city = this.city()
+  private spot(e: PointerEvent): Cell | null {
+    const city = this.town()?.city
     if (!city) return null
     this.aim(e)
     const { tool, allowed } = this.game.view, may = (c: Cell) => allowed.some((a) => a.ring === c.ring && a.sector === c.sector)
@@ -71,79 +72,69 @@ export class Mouse {
     // Знак ложится на обод, поэтому и сам обод отвечает за свой сектор.
     if (type === 'sign' && !land) { const s = this.rim(e); if (s !== null) land = { ring: city.l.rings - 1, sector: s } }
     const middle = build && hit && land && may(land) && hit.distanceTo(city.point(land, hit.y)) < city.l.depth * 0.28
-    const cell = middle ? land : house ?? land
-    return cell && { ring: cell.ring, angle: g?.angle ?? 0, cell }
+    return middle ? land : house ?? land
   }
   /** Сектор обода под мышью. */
   private rim(e: PointerEvent): number | null {
-    const a = this.angle(e), r = Math.hypot(this.point.x, this.point.z), city = this.city()
+    const a = this.angle(e), r = Math.hypot(this.point.x, this.point.z), city = this.town()?.city
     return a === null || !city || r < city.l.outer || r > BEZEL ? null : sectorAt(city.l, a)
-  }
-  private shake(ring: number) {
-    const city = this.city()!, was = this.stuck
-    this.stuck = 1
-    if (was > 0) return
-    this.stage.animate((dt) => {
-      this.stuck -= dt * 3.4
-      const d = this.drag, base = d ? (d.steps + 0.12 * Math.sign(d.raw - d.steps * city.l.step)) * city.l.step : 0
-      if (this.stuck > 0 && d) { city.turn(ring, base + Math.sin(this.stuck * 38) * this.stuck * 0.022); return }
-      this.stuck = 0
-      return false
-    })
   }
   private angle(e: PointerEvent): number | null {
     this.aim(e)
     const hit = this.ray.ray.intersectPlane(this.ground, this.point)
     return hit ? Math.atan2(hit.x, -hit.z) : null
   }
+  /** Сектор под мышью, на участке или на ободе, и сторона, с которой он подъедет к арке. У нижнего сектора сторона та, где мышь. */
+  private way(e: PointerEvent, cell: Cell | null): Aim | null {
+    const dish = this.town()?.dish, sector = cell?.sector ?? this.rim(e), r = this.stage.canvas.getBoundingClientRect()
+    return !dish || sector === null ? null : { sector: dish.first(sector), side: dish.side(sector, e.clientX > r.left + r.width / 2) }
+  }
+  private turns({ sector, side }: Aim) { return this.game.view.stops.some((s) => s.sector === sector && s.side === side) }
 
   private move = (e: PointerEvent) => {
-    const city = this.city(), d = this.drag
-    if (d && city) {
+    const { game } = this, dish = this.town()?.dish, d = this.hand, { canvas } = this.stage
+    if (d && dish) {
       const a = this.angle(e)
       if (a === null) return
       d.raw += wrap(a - d.last); d.last = a
-      if (!d.moved && Math.abs(d.raw) < Math.min(0.07, city.l.step * 0.2)) return
-      d.moved = true
-      const step = city.l.step
-      let steps = Math.round(d.raw / step)
-      if (steps !== d.steps) {
-        this.game.dragRing(d.ring, steps)
-        // Витков не хватило: кольцо упирается на последнем оплаченном секторе.
-        if (this.game.view.preview && !this.game.view.preview.ok) { steps = d.steps; this.game.dragRing(d.ring, steps); d.raw = (steps + 0.3 * Math.sign(d.raw - steps * step)) * step; this.shake(d.ring) }
-        d.steps = steps
-      }
-      // Мягкое прилипание: у середины сектора кольцо идёт за рукой, у щелчка держится.
-      const rest = d.raw / step - d.steps
-      city.rings[d.ring]!.held = true
-      city.turn(d.ring, (d.steps + Math.sign(rest) * Math.abs(rest * 2) ** 2.2 / 2) * step)
+      if (!d.moved && Math.abs(d.raw) < 0.07) return
+      if (!d.moved) { d.moved = true; game.aimCity(null); this.on.tell(null, null) }
+      const { stops } = game.view
+      // Крутить уже нечем: город в руку не берётся.
+      if (!stops.length) return
+      game.dragCity(dish.drag(d.raw, stops))
+      canvas.style.cursor = 'grabbing'
       this.on.wake()
-      this.stage.canvas.style.cursor = 'grabbing'
       this.stage.invalidate()
       return
     }
-    const s = this.spot(e), v = this.game.view
-    this.game.hoverCell(s?.cell ?? null)
-    this.game.hoverRing(s?.ring ?? null)
-    const over = s && !v.playing && v.run?.phase === 'build', told = !v.tool && !v.playing && this.on.tell({ x: e.clientX, y: e.clientY }, s ? null : this.rim(e))
-    this.stage.canvas.style.cursor = told ? 'help' : !s ? 'default' : v.tool && v.allowed.some((c) => c.ring === s.cell.ring && c.sector === s.cell.sector) ? 'pointer' : over && !v.tool ? 'grab' : 'default'
+    const cell = this.spot(e), v = game.view, way = this.way(e, cell), free = !v.tool && !v.playing
+    game.hoverCell(cell)
+    const told = free && this.on.tell({ x: e.clientX, y: e.clientY }, cell ? null : this.rim(e)), turn = free && !!way && this.turns(way)
+    game.aimCity(turn ? way : null)
+    canvas.style.cursor = turn || (v.tool && cell && v.allowed.some((c) => c.ring === cell.ring && c.sector === cell.sector)) ? 'pointer' : told ? 'help' : way && free && v.stops.length ? 'grab' : 'default'
   }
   private down = (e: PointerEvent) => {
     if (e.button !== 0) return
-    const s = this.spot(e), a = this.angle(e), v = this.game.view
-    if (!s || a === null || v.playing) return
-    if (v.run?.phase === 'build') { this.drag = { ring: s.ring, from: a, last: a, raw: 0, steps: 0, moved: false }; this.stage.canvas.setPointerCapture(e.pointerId) }
-    else this.game.clickCell(s.cell)
+    const cell = this.spot(e), a = this.angle(e), v = this.game.view
+    if (a === null || v.playing) return
+    if (v.run?.phase !== 'build') { if (cell) this.game.clickCell(cell); return }
+    if (!cell && this.rim(e) === null) return
+    this.hand = { last: a, raw: 0, moved: false }
+    this.stage.canvas.setPointerCapture(e.pointerId)
   }
   private up = (e: PointerEvent) => {
-    const d = this.drag, city = this.city()
-    if (!d || !city) return
-    this.drag = null
+    const d = this.hand, dish = this.town()?.dish, { game } = this
+    if (!d || !dish) return
+    this.hand = null
     this.stage.canvas.style.cursor = ''
-    city.rings[d.ring]!.held = false
-    // Кольцо докатится само: либо к новому сектору, либо обратно.
-    if (d.moved) { if (!d.steps) this.game.dragRing(d.ring, 0); this.game.releaseRing(); this.on.wake(); return }
-    const s = this.spot(e)
-    if (s) this.game.clickCell(s.cell)
+    // Город докатится сам: либо сектором под арку, либо обратно.
+    if (d.moved) { dish.release(); game.releaseCity(); this.on.wake(); return }
+    if (e.type === 'pointercancel') return
+    const cell = this.spot(e), v = game.view
+    if (v.tool) { this.used = e.timeStamp; if (cell) game.clickCell(cell); return }
+    // Пока город ещё можно повернуть, щелчок по любому сектору отвечает: поворотом или причиной.
+    const way = v.stops.length && e.timeStamp - this.used > REST ? this.way(e, cell) : null
+    if (way) game.spin(way)
   }
 }

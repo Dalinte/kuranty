@@ -170,8 +170,8 @@ export class Fx {
     return total
   }
   /** Табличка любой ширины: два края и середина между ними. */
-  plaque(kind: string, p: THREE.Vector3, o: { x: number; y: number; w: number; size: number; alpha: number }) {
-    const { x, y, w, size, alpha } = o, cap = size * 0.46, look = { y, size, alpha, top: true }
+  plaque(kind: string, p: THREE.Vector3, o: { x: number; y: number; w: number; size: number; alpha: number; color?: THREE.ColorRepresentation }) {
+    const { x, y, w, size, alpha, color } = o, cap = size * 0.46, look = { y, size, alpha, color, top: true }
     this.icon(kind + '-mid', p, { ...look, x, wide: Math.max(0, w - cap * 2) + 1.5 })
     this.icon(kind + '-left', p, { ...look, x: x - w / 2 + cap / 2, wide: cap }); this.icon(kind + '-right', p, { ...look, x: x + w / 2 - cap / 2, wide: cap })
   }

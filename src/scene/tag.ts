@@ -23,9 +23,9 @@ const iconOf = (m: Mark, size: number) => (!m.icon ? 0 : size * (m.small ? 0.85 
 export function widthOf(fx: Fx, marks: readonly Mark[], size: number) {
   return marks.reduce((w, m) => w + (m.text ? fx.measure(m.text, size) : 0) + iconOf(m, size), 0) + (marks.length - 1) * size * 0.4 + size * 0.95
 }
-export function tag(fx: Fx, p: THREE.Vector3, marks: readonly Mark[], o: { x?: number; y: number; size: number; alpha?: number; kind?: 'enamel' | 'dull' }) {
-  const { x = 0, y, size, alpha = 1, kind = 'enamel' } = o, w = widthOf(fx, marks, size)
-  fx.plaque(kind, p, { x, y, w, size: highOf(size), alpha })
+export function tag(fx: Fx, p: THREE.Vector3, marks: readonly Mark[], o: { x?: number; y: number; size: number; alpha?: number; kind?: 'enamel' | 'dull' | 'boon'; color?: THREE.ColorRepresentation }) {
+  const { x = 0, y, size, alpha = 1, kind = 'enamel', color } = o, w = widthOf(fx, marks, size)
+  fx.plaque(kind, p, { x, y, w, size: highOf(size), alpha, color })
   let at = x - w / 2 + size * 0.5
   for (const m of marks) {
     const pic = iconOf(m, size), dull = m.dull || kind === 'dull'

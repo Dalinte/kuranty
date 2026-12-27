@@ -4,7 +4,7 @@ import { buildings } from '../content/buildings.ts'
 import type { Building, BuildingDef, Cell, RunState } from '../core/types.ts'
 import type { Fx } from './fx.ts'
 import { brass, marksOf, noise, plots, type Marks } from './ground.ts'
-import { angleOf, FIRST, fitOf, polar, radiusOf, type Layout } from './layout.ts'
+import { angleOf, FIRST, fitOf, polar, radiusOf, slotOf, type Layout } from './layout.ts'
 import { shared, skin, toy, type Models, type Part, type Skin } from './models.ts'
 import { ease } from './motion.ts'
 import { night } from './night.ts'
@@ -41,11 +41,11 @@ export interface House {
 
 interface Ring {
   group: THREE.Group
-  /** На сколько кольцо сейчас повёрнуто глазами относительно своих участков. Пока его не держат, само докатывается до goal: это ноль или поворот клавишами, который ещё не засчитан. */
-  offset: number; goal: number; held: boolean
-  /** На сколько секторов оно повёрнуто по правилам с начала забега. Земля под домами крутится вместе с ними. */
+  /** На сколько кольцо сейчас повёрнуто глазами относительно своих участков. Само докатывается до нуля. */
+  offset: number
+  /** На сколько секторов его повернули правила: в астрономических часах кольца ходят сами. Земля под домами крутится вместе с ними. */
   turn: number
-  /** Приподнято под мышью: сейчас и куда едет. */
+  /** Приподнято, пока город тянут рукой: сейчас и куда едет. */
   lift: number; rise: number
   /** Подсветка участков: сейчас и к чему идёт. */
   marks: Marks; goals: Marks
@@ -102,7 +102,7 @@ export class City {
       group.add(plots(l, r, marks, this.tints), buttons)
       yard(l, r, models, group)
       this.root.add(group)
-      this.rings.push({ group, offset: 0, goal: 0, held: false, turn: 0, lift: 0, rise: 0, marks, goals: marksOf(l.sectors), buttons })
+      this.rings.push({ group, offset: 0, turn: 0, lift: 0, rise: 0, marks, goals: marksOf(l.sectors), buttons })
     }
   }
 
@@ -119,7 +119,7 @@ export class City {
     const at = new THREE.Object3D()
     this.rings.forEach((ring, r) => {
       const taken = new Set([...this.houses.values()].filter((h) => h.ring === r).map((h) => this.slot(h)))
-      for (let s = 0; s < this.l.sectors; s++) { const p = polar(radiusOf(this.l, r), angleOf(this.l, s)); at.position.set(p.x, 0.06, p.z); at.scale.setScalar(taken.has(s) ? 0 : 1); at.updateMatrix(); ring.buttons.setMatrixAt(s, at.matrix) }
+      for (let s = 0; s < this.l.sectors; s++) { const p = polar(radiusOf(this.l, r), slotOf(this.l, s)); at.position.set(p.x, 0.06, p.z); at.scale.setScalar(taken.has(s) ? 0 : 1); at.updateMatrix(); ring.buttons.setMatrixAt(s, at.matrix) }
       ring.buttons.instanceMatrix.needsUpdate = true
     })
   }
@@ -179,11 +179,11 @@ export class City {
     const ring = this.rings[at.ring]!
     if (h.ring !== at.ring) ring.group.add(h.root)
     h.ring = at.ring; h.sector = at.sector
-    const p = polar(radiusOf(this.l, at.ring), angleOf(this.l, at.sector - ring.turn))
+    const p = polar(radiusOf(this.l, at.ring), slotOf(this.l, at.sector - ring.turn))
     h.size = fitOf(this.l, at.ring) * (0.95 + h.level * 0.05)
     h.root.position.set(p.x, 0.06, p.z)
     h.root.scale.setScalar(h.size)
-    h.root.rotation.y = -ring.group.rotation.y
+    this.face(h)
     if (h.trim.level !== h.level) {
       h.trim.node?.removeFromParent()
       const node = trim(h.level, lightOf(h.id)), c = tone.set(lightOf(h.id))
@@ -195,12 +195,16 @@ export class City {
   }
   remove(uid: number) { const h = this.houses.get(uid); if (h) { h.root.removeFromParent(); h.skin.material.dispose(); this.houses.delete(uid); this.vacant() } }
 
-  /** Повернуть кольцо глазами. Дома при этом всё время смотрят на игрока. */
+  /** Дома всё время смотрят на игрока, как бы ни повернулись их кольцо и весь город. */
+  private face(h: House) { h.root.rotation.y = this.l.spin - this.rings[h.ring]!.group.rotation.y }
+  /** Город повернули под аркой. */
+  spun() { for (const h of this.houses.values()) this.face(h) }
+  /** Повернуть кольцо глазами. */
   turn(ring: number, offset: number) {
     const r = this.rings[ring]!
     r.offset = offset
     r.group.rotation.y = -offset - r.turn * this.l.step
-    for (const h of this.houses.values()) if (h.ring === ring) h.root.rotation.y = -r.group.rotation.y
+    for (const h of this.houses.values()) if (h.ring === ring) this.face(h)
   }
   /** Кольцо сдвинулось на сектор по правилам: участки другие, глазами всё на месте. */
   shift(ring: number, by: number) {
@@ -218,7 +222,7 @@ export class City {
   /** То же место, но когда кольцо докатится. */
   rest(c: Cell, y: number) { const p = polar(radiusOf(this.l, c.ring), angleOf(this.l, c.sector)); return new THREE.Vector3(p.x, y, p.z) }
   /** Стоит ли участок сейчас на левой, ночной половине. */
-  west(c: Cell) { return Math.sin(angleOf(this.l, c.sector) + (this.rings[c.ring]?.offset ?? 0)) < 0 }
+  west(c: Cell) { return Math.sin(slotOf(this.l, c.sector) + (this.rings[c.ring]?.offset ?? 0)) < 0 }
   /** Точка над домом: part это доля его высоты. */
   over(h: House, part = 1, out = new THREE.Vector3()) { return this.point(h, 0.06 + h.height * h.size * part + h.body.position.y * h.size, out) }
 
@@ -262,8 +266,7 @@ export class City {
     this.lampsNow += (this.lamps - this.lampsNow) * (1 - Math.exp(-dt * 7))
     const soon = 1 - Math.exp(-dt * 16)
     for (const [i, r] of this.rings.entries()) {
-      const rest = r.offset - r.goal
-      if (rest && !r.held) { this.turn(i, settings.calm || Math.abs(rest) < 0.002 ? r.goal : r.goal + rest * Math.exp(-dt * 15)); busy = true }
+      if (r.offset) { this.turn(i, settings.calm || Math.abs(r.offset) < 0.002 ? 0 : r.offset * Math.exp(-dt * 15)); busy = true }
       if (Math.abs(r.rise - r.lift) > 0.0005) { r.lift += (r.rise - r.lift) * soon; r.group.position.y = r.lift; busy = true }
       r.goals.forEach((g, i) => { const m = r.marks[i]!; if (Math.abs(g.w - m.w) > 0.004) busy = true; if (g.w > 0) { m.x = g.x; m.y = g.y; m.z = g.z } m.w += (g.w - m.w) * soon })
     }

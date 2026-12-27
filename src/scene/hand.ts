@@ -3,7 +3,7 @@ import { settings } from '../app/settings.ts'
 import type { GameEvent, HandId } from '../core/types.ts'
 import type { Fx } from './fx.ts'
 import { brass } from './ground.ts'
-import { angleOf, polar, RAIL, type Layout } from './layout.ts'
+import { polar, RAIL, slotOf, type Layout } from './layout.ts'
 import { skin, type Models } from './models.ts'
 import { ease } from './motion.ts'
 
@@ -31,7 +31,7 @@ function swell(o: THREE.Object3D, tail: number) {
 /** Стрелка с корзиной. Лежит на земле, дома стоят над ней, поэтому она никого не закрывает. */
 export class Hand {
   readonly root = new THREE.Group()
-  /** Угол по ходу стрелки, 0 это двенадцать. */
+  /** Угол по ходу стрелки, 0 это начало круга. Стрелка лежит на циферблате и крутится вместе с городом. */
   angle = 0
   /** Светящийся сектор под стрелкой: сила и цвет. */
   readonly beam: THREE.Mesh
@@ -88,12 +88,16 @@ export class Hand {
     this.aim(0)
   }
 
-  aim(a: number) { this.angle = a; this.root.rotation.y = Math.PI - a; this.cart.rotation.y = a - Math.PI; this.light.uniforms.uAngle!.value = a }
+  aim(a: number) { this.angle = a; this.root.rotation.y = Math.PI - a; this.cart.rotation.y = a - Math.PI + this.l.spin; this.light.uniforms.uAngle!.value = a }
+  /** Где стрелка сейчас, если считать от арки, а не от начала круга. */
+  get facing() { return this.angle + this.l.spin }
+  /** Город повернули под аркой: корзина по-прежнему смотрит на игрока. */
+  spun() { this.aim(this.angle) }
   /** Поставить сразу, без движения. */
   rest(a = 0) { this.go = null; this.sway = this.swing = this.bump = this.glow = this.glowNow = 0; this.light.uniforms.uTrail!.value = 0; this.aim(a); this.pose() }
 
   /** -1 и число секторов это двенадцать с двух сторон круга. */
-  private mark(m: number) { return m < 0 ? 0 : m >= this.l.sectors ? TAU : angleOf(this.l, m) }
+  private mark(m: number) { return m < 0 ? 0 : m >= this.l.sectors ? TAU : slotOf(this.l, m) }
   move(e: Move) {
     const to = this.mark(e.to)
     let from = this.mark(e.from)
@@ -109,14 +113,14 @@ export class Hand {
   /** Товар упал в корзину: она вздрагивает. */
   catch() { this.bump = 1 }
   /** Точка над корзиной. */
-  basket(out = new THREE.Vector3(), y = 0.55) { const p = polar(RAIL, this.angle); return out.set(p.x, y + this.arm.position.y, p.z) }
+  basket(out = new THREE.Vector3(), y = 0.55) { const p = polar(RAIL, this.facing); return out.set(p.x, y + this.arm.position.y, p.z) }
 
   /** На показе остриё горит: взгляд сразу находит, где стрелка. */
   draw(fx: Fx) {
     if (this.glowNow < 0.05) return
-    const p = polar(this.l.outer - 0.12, this.angle), at = new THREE.Vector3(p.x, 0.2 + this.arm.position.y, p.z), k = Math.min(1, this.glowNow)
+    const a = this.facing, p = polar(this.l.outer - 0.12, a), at = new THREE.Vector3(p.x, 0.2 + this.arm.position.y, p.z), k = Math.min(1, this.glowNow)
     fx.icon('glow', at, { size: 150, color: '#ffc766', light: 1, alpha: 0.55 * k })
-    fx.icon('spark', at, { size: 46, color: '#fff0c0', light: 1, alpha: 0.8 * k, spin: this.angle })
+    fx.icon('spark', at, { size: 46, color: '#fff0c0', light: 1, alpha: 0.8 * k, spin: a })
   }
 
   update(dt: number): boolean {

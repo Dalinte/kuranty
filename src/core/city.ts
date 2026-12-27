@@ -4,7 +4,7 @@
 // Место на пути (pos) считается по ходу стрелки: 0 первый сектор, sectors - 1 последний. Для обратного хода оно не равно номеру сектора.
 // В событии hand двенадцать часов это -1 перед первым сектором и sectors после последнего.
 import { goods as goodDefs, pace } from '../content/index.ts'
-import { at, buildingDef, cents, type Draft, gearDef, goodIds, goodIndex, goodNext, goodSet, handDef, isGarden, ruleDef, signDef, towerDef, wound } from './defs.ts'
+import { at, bonusDef, buildingDef, cents, type Draft, gearDef, goodIds, goodIndex, goodNext, goodSet, handDef, isGarden, ruleDef, signDef, towerDef, wound } from './defs.ts'
 import { rand } from './rng.ts'
 import { rules } from './rules.ts'
 import { eighths, type Moment, type Tape } from './tape.ts'
@@ -108,6 +108,8 @@ export class City {
   private uid: number
   private brokenGears = new Set<number>()
   private erased = new Set<number>()
+  /** Во сколько раз дороже монеты сектора: бонус арки. */
+  private rich: number[] = []
 
   constructor(s: RunState | Draft, tape: Tape | null) {
     this.s = s
@@ -133,6 +135,8 @@ export class City {
     this.index()
     for (const b of this.list) this.listen({ b, pos: b.pos, source: { building: b.uid } }, b.def.effects, this.heard, b.own)
     s.signs.forEach((id, sector) => { if (id) this.listen({ b: null, pos: this.flip(sector), source: { sign: sector } }, signDef(id).effects, null, this.signs) })
+    // Бонус арки откликается сразу за знаком того же сектора.
+    for (const { sector, bonus } of s.arch?.lit ?? []) { const def = bonusDef(bonus), pos = this.flip(sector); this.listen({ b: null, pos, source: { bonus: sector } }, def.effects, null, this.signs); this.rich[pos] = def.coins ?? 1 }
     this.listen({ b: null, pos: -1, source: { hand: true } }, this.hand.effects, this.outer)
     this.listen({ b: null, pos: -1, source: { hand: true } }, towerDef(s.setup.tower).effects, this.outer)
     s.shaft.forEach((g, i) => {
@@ -339,7 +343,7 @@ export class City {
     for (const h of this.outer[when] ?? nothing) this.hear(h, ev)
   }
   private concerns(o: Owner, e: Effect, ev: Happening): boolean {
-    if (broad.has(ev.when)) return ev.when !== 'sector' || !('sign' in o.source) || ev.pos === o.pos
+    if (broad.has(ev.when)) return ev.when !== 'sector' || !!o.b || o.pos < 0 || ev.pos === o.pos
     if (!e.from) return o.b ? ev.b === o.b : o.pos < 0 || ev.b?.pos === o.pos
     if (!ev.b || !this.fits(ev.b, e.from)) return false
     switch (e.from.area) {
@@ -386,7 +390,8 @@ export class City {
     if ('sign' in o.source) { this.erased.add(o.source.sign); this.tape?.push({ type: 'signPlaced', sector: o.source.sign, sign: null }) }
   }
 
-  private earn(o: Owner, base: number) {
+  private earn(o: Owner, worth: number) {
+    const base = worth * (o.b ? this.rich[o.b.pos] ?? 1 : 1)
     const amount = Math.floor(base * this.chime + 1e-6)
     if (amount <= 0) return
     this.coins += amount

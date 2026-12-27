@@ -58,7 +58,7 @@ export function plots(l: Layout, ring: number, marks: Marks, tints: Marks): THRE
   const material = new THREE.MeshStandardMaterial({ map: grass, roughness: 1 })
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { uMarks: { value: marks }, uTints: { value: tints }, uPlot: { value: new THREE.Vector3(l.inner + ring * l.depth, l.inner + (ring + 1) * l.depth, l.step) }, uOdd: { value: ring % 2 } })
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vHere; varying vec2 vThere;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHere = position.xz; vThere = (modelMatrix * vec4(position, 1.0)).xz;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vHere; varying vec2 vThere;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHere = position.xz; vec2 there = (modelMatrix * vec4(position, 1.0)).xz; vThere = vec2(dot(there, uEast), dot(there, vec2(-uEast.y, uEast.x)));')
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec2 vHere; varying vec2 vThere; uniform vec4 uMarks[${l.sectors}]; uniform vec4 uTints[${l.sectors}]; uniform vec3 uPlot; uniform float uOdd;

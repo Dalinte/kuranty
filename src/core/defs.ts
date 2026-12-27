@@ -13,6 +13,7 @@ const table = <T extends { id: string }>(list: readonly T[], what: string) => {
 export const buildingDef = table(all.buildings, 'здания')
 export const gearDef = table(all.gears, 'шестерни')
 export const signDef = table(all.signs, 'знака')
+export const bonusDef = table(all.bonuses, 'бонуса')
 export const handDef = table(all.hands, 'стрелки')
 export const ruleDef = table(all.hourRules, 'особого часа')
 export const towerDef = table(all.towers, 'башни')

@@ -48,7 +48,7 @@ export const common: readonly BuildingDef[] = [
       { when: 'activate', do: { type: 'coins', amount: { per: [1, 2, 3], count: { of: 'goods' }, max: [10, 20, 30] } } },
       { master: true, when: 'activate', do: { type: 'chime', amount: { per: 0.1, count: { of: 'goodKinds' } } } },
     ] },
-  // Будит ранний колокол поздно или поздний рынок рано. Пара в одном кольце не расстаётся при повороте.
+  // Будит ранний колокол поздно или поздний рынок рано. Поворот города пару не разлучает.
   { id: 'post', name: 'Почта', guild: null, kind: 'house', rarity: 'copper', note: 6,
     text: '{0.times:twice} [[запуск|запускает]] здание напротив.',
     where: { text: 'Ставь напротив часовни, но раньше рынка.', by: 'across', row: ['self', 'chapel'] },

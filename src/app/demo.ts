@@ -57,7 +57,7 @@ export function demoGame(kind: string, choice: string | null): Game {
   let n = 0
   run.rings[0]!.forEach((_, s) => run.rings.forEach((ring) => { const b = ring[s]; if (b) { n++; (forecast.steps as { uid: number; by: 'hand'; coins: number; chime: number }[]).push({ uid: b.uid, by: 'hand', coins: (n * 7) % 40, chime: 0 }) } }))
   const view: View = {
-    run, rules: { ...base, gearSlots: kind === 'early' ? 3 : 5 }, forecast, tool: null, hover: null, eyed: null, hoverRing: null, allowed: [], preview: null,
+    run, rules: { ...base, gearSlots: kind === 'early' ? 3 : 5 }, forecast, tool: null, hover: null, eyed: null, aim: null, stops: [], allowed: [], preview: null,
     playing: false, chain: false, canUndo: true, canPayEarly: kind !== 'early', choice: choice ? demoChoices[choice] ?? null : null, lesson: null, failed: null, fresh: new Set(), next: 'townhall', profile,
   }
   const listeners = new Set<(v: View, c: Change) => void>()
@@ -78,17 +78,17 @@ export function demoGame(kind: string, choice: string | null): Game {
     hireMode() { view.tool = view.tool?.type === 'master' ? null : { type: 'master' }; tell('tool') },
     drop() { const had = !!view.tool; view.tool = null; view.allowed = []; view.preview = null; tell('tool'); return had },
     hoverCell(cell) {
-      view.hover = cell; view.hoverRing = cell?.ring ?? null
+      view.hover = cell
       const ok = cell && view.tool?.type === 'build' && view.allowed.some((c) => c.ring === cell.ring && c.sector === cell.sector)
       view.preview = ok ? ({ ok: true, forecast: { ...forecast, coins: forecast.coins + 24 }, diff: 24, coils: 0, uid: null, launches: near(cell).slice(0, 1), gains: Object.fromEntries(near(cell).map((u) => [u, 6])) } satisfies Preview) : null
       tell('hover')
     },
     eye(id) { view.eyed = id; tell('hover') },
-    hoverRing(ring) { view.hoverRing = ring; tell('hover') },
+    aimCity(aim) { view.aim = aim; tell('hover') },
     clickCell: todo('щелчок'),
-    dragRing(ring, steps) { view.tool = { type: 'ring', ring, steps }; view.preview = { ok: true, forecast: { ...forecast, coins: forecast.coins + steps * 11 }, diff: steps * 11, coils: Math.abs(steps), uid: null, launches: [], gains: {} }; tell('tool') },
-    releaseRing() { this.drop() },
-    rotate: todo('поворот'), refresh: todo('обновить'), stash: todo('карман'), buyGear: todo('купить'), dropGear: todo('снять'), moveGear: todo('переставить'),
+    dragCity(aim) { view.tool = { type: 'city', aim }; tell('tool') },
+    releaseCity() { this.drop() },
+    spin: todo('поворот'), nudge: todo('поворот клавишей'), refresh: todo('обновить'), stash: todo('карман'), buyGear: todo('купить'), dropGear: todo('снять'), moveGear: todo('переставить'),
     undo: todo('отмена'), launch: todo('ключ'), payEarly: todo('досрочно'), still() {}, choose: todo('выбор'),
     showChain(on) { view.chain = on; tell('chain') },
     signLayouts: () => null, newRun: todo('новый забег'), resume: todo('продолжить'), retry: todo('ещё раз'), restart: todo('сначала'), surrender: todo('сдаться'), leave: todo('в меню'),

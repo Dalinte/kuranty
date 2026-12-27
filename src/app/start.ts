@@ -44,7 +44,7 @@ export async function start(stage: Stage, root: HTMLElement, { curtain, broken }
     play: (log) => { music?.prepare(log, host.game.view); return show.play(log) },
     skip: () => { hush(false); show.skip() },
     still: hush,
-    emit: (e) => { if ('source' in e && (e.type === 'built' || e.type === 'leveled' || e.type === 'rotated')) lessonsHear(e.type, !!e.source && 'player' in e.source); if (e.type === 'offers' && e.refreshed) lessonsHear('refreshed', true); if (e.type === 'gearAdded') lessonsHear('bought', true); show.emit(e) },
+    emit: (e) => { if ('source' in e && (e.type === 'built' || e.type === 'leveled')) lessonsHear(e.type, !!e.source && 'player' in e.source); if (e.type === 'spun') lessonsHear('spun', true); if (e.type === 'offers' && e.refreshed) lessonsHear('refreshed', true); if (e.type === 'gearAdded') lessonsHear('bought', true); show.emit(e) },
     sync: () => { for (const p of parts) p.sync(host.game.view) },
     refuse: (why) => ui?.refuse(why),
     later: (f, ms) => setTimeout(f, ms),

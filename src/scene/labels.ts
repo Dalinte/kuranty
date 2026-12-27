@@ -7,7 +7,7 @@ import type { Cell, Forecast, Glyph, Yield } from '../core/types.ts'
 import { num } from '../ui/dom.ts'
 import type { City } from './city.ts'
 import type { Fx } from './fx.ts'
-import { cover, fitOf, outside, RAIL, type Box, type Layout } from './layout.ts'
+import { cover, fitOf, noon as start, outside, type Box, type Layout } from './layout.ts'
 import { highOf, marksOf, tag, widthOf, type Mark } from './tag.ts'
 
 // Что каждый дом даст в этот ход: одна табличка на дом. Она же служит примерке и пути по Tab, второго числа на доме не бывает.
@@ -18,7 +18,6 @@ const CROWD = 12, BEST = 10
 /** Мелкой табличке, которой такое место уже не по карману, лучше не появляться: она легла бы на соседей. */
 const TIGHT = 1.2
 const UP = '#8dffa6', DOWN = '#ff8fa3', SHORT = '#ffab4d'
-const NOON = new THREE.Vector3(0, 0.2, -RAIL)
 
 const defs = new Map(buildings.map((b) => [b.id as string, b]))
 /** Какой картинкой помечен ноль: тем, что здание даёт, когда работает. У цеха это его товар, а не попутные монеты. */
@@ -76,7 +75,7 @@ export class Labels {
   /** quiet: над домами ещё стоят итоги прошлого хода. calls: над этими крышами стоят щиты улучшения. */
   sync(view: View, quiet: boolean, calls: readonly number[] = []) {
     const { run, tool, preview: p, hover, chain, playing } = view, was = view.forecast, now = p?.ok ? p.forecast : was
-    const built = run?.phase === 'build' || run?.phase === 'choice', trying = !!tool && !!p?.ok
+    const built = run?.phase === 'build' || run?.phase === 'choice', trying = (!!tool || !!view.aim) && !!p?.ok
     let list: Label[] = []
     if (now) this.crowded = Object.values(now.byBuilding).filter((y) => y.runs).length > CROWD
     const all = run && was && now && !playing && !now.hidden && built ? this.all(view, now, trying ? was : null) : []
@@ -144,7 +143,7 @@ export class Labels {
   /** Каждой табличке место рядом со своим домом: обычно над крышей, а если там чужая, то сбоку или снизу. */
   private seat(list: Label[], roofed: readonly number[], lost: number, kept: number): Label[] {
     // У двенадцати стоит корзина. Справа от неё спрятанный товар, слева по Tab тот, что пропадёт.
-    const { fx, l, city } = this, noon = fx.at(NOON), { wide } = fx, right = 42 + (kept && 60 + kept * 75), left = 42 + (lost && 30 + lost * 52), busy: Box[] = [{ x: noon.x + (right - left) / 2, y: noon.y + 22, w: left + right, h: 84 }]
+    const { fx, l, city } = this, noon = fx.at(start(l)), { wide } = fx, right = 42 + (kept && 60 + kept * 75), left = 42 + (lost && 30 + lost * 52), busy: Box[] = [{ x: noon.x + (right - left) / 2, y: noon.y + 22, w: left + right, h: 84 }]
     // Дом в руке тоже дом: чужое число на его стене читалось бы как его собственное.
     const homes = [...[...city.houses.values()].map((h) => ({ uid: h.uid, at: h as Cell })), ...list.filter((x) => !city.houses.has(x.uid))].map(({ uid, at }) => { const top = fx.at(this.point(uid, at, 1)), low = fx.at(this.point(uid, at, 0)), half = 26 * fitOf(l, at.ring); return { uid, x: top.x, y: (top.y + low.y) / 2, w: half * 2, h: top.y - low.y + half * 0.6 } })
     const all = list.map((x) => {

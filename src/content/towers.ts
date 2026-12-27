@@ -6,7 +6,6 @@ const astro: TowerDef = { id: 'astro', name: 'Астрономические ч�
   payments: [25, 70, 150, 300, 580, 1050, 1750, 2800, 4100, 5500], special: [5, 10], signs: 5,
   start: [{ ring: 0, sector: 1 }, { ring: 1, sector: 2 }, { ring: 1, sector: 7 }],
   rubies: { hour: 1, special: 1, win: 12 },
-  mods: { freeRotations: { add: 1 } },
   effects: [{ when: 'noon', do: { type: 'rotate', ring: 0, by: 1 } }, { when: 'noon', do: { type: 'rotate', ring: 2, by: -1 } }] }
 
 // Башня это карта забега: размер циферблата, длина и плата. Плату подбирают боты, цели лежат в docs/BALANCE.md.
@@ -28,7 +27,7 @@ export const towers: readonly TowerDef[] = [
     payments: [20, 85, 270, 650, 1450, 2700, 4400, 6800, 10000, 15000, 20000, 24000], first: [20, 85, 270, 700, 1550, 2900, 4700, 7600, 11200, 16800, 22000, 26800], special: [4, 8, 12], signs: 8,
     start: [{ ring: 0, sector: 2 }, { ring: 1, sector: 4 }, { ring: 0, sector: 15 }],
     rubies: { hour: 1, special: 1, win: 12 },
-    mods: { gearSlots: { set: 6 }, freeRotations: { add: 2 } } },
+    mods: { gearSlots: { set: 6 } } },
   astro,
 ]
 

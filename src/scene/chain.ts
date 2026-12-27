@@ -1,15 +1,13 @@
-import * as THREE from 'three'
 import type { Cell, Forecast } from '../core/types.ts'
 import type { City } from './city.ts'
 import type { Fx } from './fx.ts'
 import type { Labels } from './labels.ts'
-import { fitOf, RAIL, type Layout } from './layout.ts'
+import { fitOf, noon, type Layout } from './layout.ts'
 import { listOf } from './tag.ts'
 
 // Путь оборота по Tab: номера и дуги поверх обычных табличек. Ничего не считает, всё берёт из журнала прогноза.
 
 const GOLD = '#ffcf70', PINK = '#ffd9ff'
-const NOON = new THREE.Vector3(0, 0.2, -RAIL)
 
 /** Здание на пути: номер и сколько раз сработало. */
 interface Stop { uid: number; at: Cell; order: number; runs: number }
@@ -65,7 +63,8 @@ export class Chain {
       fx.text(String(s.order), at, { x, y: y + 0.5, size: labels.late ? (wide ? 14.5 : 16) : wide ? 17 : 19, color: '#0c1238', top: true, alpha: k, plain: true })
       if (s.runs > 1 && !labels.late && !f.hidden) fx.text('×' + s.runs, at, { x, y: y - 26, size: 14, color: PINK, top: true, alpha: k })
     }
-    // Что пропадёт в конце хода: серое, у двенадцати.
+    // Что пропадёт в конце хода: серое, у корзины.
+    const NOON = noon(this.l)
     if (!f.hidden) listOf(f.wasted).forEach(([id, n], i) => { const x = -70 - i * 52; fx.icon('disc', NOON, { x, y: 26, size: 46, top: true, alpha: 0.85 * k }); fx.icon(id, NOON, { x, y: 27, size: 32, color: '#8f8c98', top: true, alpha: k }); fx.icon('forbid', NOON, { x: x + 15, y: 42, size: 20, top: true, alpha: k }); fx.text(String(n), NOON, { x, y: 4, size: 16, color: '#d9b8c0', top: true, alpha: k }) })
   }
 }

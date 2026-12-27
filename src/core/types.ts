@@ -17,6 +17,10 @@ export type HandId = 'hour' | 'minute' | 'heavy' | 'lame' | 'reverse' | 'generou
 export type BuildingId = string
 export type GearId = string
 export type SignId = string
+/** Бонус арки: держится на секторе до конца раунда. */
+export type BonusId = 'coins' | 'again' | 'chime' | 'star'
+/** Сторона арки. С неё подъезжает сектор, её бонус он и получает. */
+export type Side = 'left' | 'right'
 export type HourRuleId = string
 export type RewardId = 'gear' | 'goldGear' | 'blueprint' | 'master' | 'spring' | 'sign' | 'tooth'
 export type WheelId = string
@@ -91,7 +95,7 @@ export type Count =
   | { of: 'emptySectors' }                       // сколько секторов без единого здания
   | { of: 'event' }                              // размер события: штук товара, пропущенных участков
   | { of: 'paid' }                               // сколько товара забрал pay этого эффекта
-  | { of: 'rotations' }                          // сколько раз игрок повернул кольца в этот ход
+  | { of: 'rotations' }                          // сколько раз игрок повернул город в этот ход
   | { of: 'built' }                              // сколько зданий игрок поставил или улучшил в этот ход
   | { of: 'revolution' }                         // номер оборота с начала забега
   | { of: 'demolished' }                         // сколько зданий игрок снёс за забег, побеги и привидения не в счёт
@@ -200,8 +204,7 @@ export interface Rules {
   builds: number           // зданий за ход
   coilsPerTurn: number     // витков каждый ход
   coilsMax: number         // запас пружины
-  rotateCost: number       // цена поворота кольца на сектор
-  freeRotations: number    // бесплатных поворотов за ход
+  spins: number            // сколько раз за ход можно повернуть город под аркой
   refreshCost: number      // цена первого обновления за ход, каждое следующее дороже на 1
   freeRefreshes: number    // бесплатных обновлений за ход
   demolishCost: number
@@ -223,6 +226,7 @@ export interface Rules {
   cutoff: number           // сколько последних секторов стрелка проходит мимо
   payFactor: number        // множитель платы
   anyTime: number          // 1 разрешает ставить серебро и золото в любой сектор
+  brief: number            // 1 гасит бонусы арки в конце хода, а не раунда
   noForecast: number       // 1 прячет прогноз
 }
 /** Порядок сложения поправок: сначала все set, потом все add, потом все times. */
@@ -314,6 +318,23 @@ export interface GearDef {
  * swing: в нечётный оборот вперёд, в чётный назад; в полдень нечётного оборота корзина и звон не сбрасываются.
  */
 export type Path = 'round' | 'rim' | 'tall' | 'lame' | 'swing' | 'moon'
+
+/** Бонус арки пишется теми же эффектами, что знак сектора, только живёт один раунд. Порядок в списке это порядок знакомства. */
+export interface BonusDef {
+  id: BonusId
+  name: string
+  /** Что он делает с сектором. Числа берутся из effects и coins. */
+  text: string
+  /** Картинка из public/ui/icons без расширения, одна и та же на арке, у сектора и в подсказке. */
+  icon: string
+  /** Число на медальоне рядом с картинкой: «×2», «+1». */
+  badge: string
+  effects?: readonly Effect[]
+  /** Во сколько раз дороже монеты, которые заработали здания сектора. */
+  coins?: number
+  /** Не горит, а сразу и навсегда поднимает уровень одному зданию сектора. */
+  level?: true
+}
 
 export interface HandDef {
   id: HandId
@@ -444,7 +465,7 @@ export interface SchoolRound {
 }
 /** cell, hand, ring и sign показывает сцена, остальное интерфейс. turns: три ключа раунда. silver: часы с серебряным зданием. heart и steps лежат в меню и на сборе забега. */
 export type Anchor =
-  | 'cell' | 'hand' | 'ring' | 'sign'
+  | 'cell' | 'hand' | 'arch' | 'sign'
   | 'offers' | 'offer1' | 'offer2' | 'offer3' | 'offer4' | 'silver' | 'forecast' | 'key' | 'turns' | 'goal' | 'road' | 'spring' | 'refresh' | 'demolish' | 'master' | 'undo' | 'speed' | 'book' | 'coins' | 'early' | 'crank' | 'chime' | 'stand' | 'shaft' | 'doors' | 'heart' | 'steps'
 export type LessonAction = 'picked' | 'placed' | 'launched' | 'noon' | 'rotated' | 'refreshed' | 'bought' | 'leveled' | 'paid'
 
@@ -484,10 +505,33 @@ export interface RunSetup {
     calm?: true
     /** Системы, которые откроются посреди забега: в начале раунда hour система встаёт в systems. Список за забег не меняется, по нему видно, что было закрыто раньше. */
     later?: readonly { system: System; hour: number }[]
+    /** Виды бонусов арки, знакомые с начала забега. Нет поля: известны все. */
+    bonuses?: readonly BonusId[]
+    /** Виды, которые придут посреди забега: в начале раунда hour новый бонус сразу висит справа от арки. */
+    laterBonuses?: readonly { bonus: BonusId; hour: number }[]
   }
   script?: Script
   /** Раскладка знаков, если игрок выбирал её сам. */
   signs?: readonly (SignId | null)[]
+}
+
+/**
+ * Арка на двенадцати, под ней крутится весь город. Слева и справа висят бонусы: сектор, который встал под арку, берёт бонус той стороны, откуда подъехал.
+ * Здания друг относительно друга не сдвигаются, поэтому rings от поворота не меняется. Вместе с городом едут номера секторов, знаки, день и ночь и начало круга.
+ */
+export interface Arch {
+  /** null: бонус забрали в этот ход, новый придёт в начале следующего. */
+  left: BonusId | null
+  right: BonusId | null
+  /** Сектор под аркой: по нему сцена знает, как повёрнут город. На вокзале их два, здесь первый. null: город ещё не крутили, под аркой начало круга. */
+  under: number | null
+  /** Горят до конца раунда. */
+  lit: readonly { sector: number; bonus: BonusId }[]
+  /** Кто в этом раунде уже брал бонус: второй раз он не достаётся. Уровень гаснет сразу, а сектор остаётся в этом списке. */
+  used: readonly number[]
+  /** Мешок: каждый вид приходит по разу, потом мешок набирают заново. */
+  bag: readonly BonusId[]
+  rng: RngState
 }
 
 export interface Building {
@@ -562,6 +606,8 @@ export interface RunState {
   shaft: readonly Gear[]
   /** Знак каждого сектора. */
   signs: readonly (SignId | null)[]
+  /** Нет, пока кручение закрыто. */
+  arch?: Arch
   /** Текущий час и всё, что о дороге уже известно: у постоянных особых часов правило видно заранее. */
   plan: HourPlan
   road: readonly (HourPlan | null)[]
@@ -592,8 +638,8 @@ export type Command =
   /** offer: номер часов с нуля или 'pocket'. На такое же здание ниже третьего уровня: улучшение. */
   | { type: 'build'; offer: number | 'pocket'; at: Cell }
   | { type: 'stash'; offer: number }
-  /** by: 1 по ходу стрелки, -1 против. */
-  | { type: 'rotate'; ring: number; by: 1 | -1 }
+  /** Повернуть город: sector встаёт под арку со стороны side и берёт её бонус. Витков не стоит. Нижний сектор подъезжает с любой стороны. */
+  | { type: 'spin'; sector: number; side: Side }
   | { type: 'refresh' }
   | { type: 'demolish'; at: Cell }
   /** Позвать мастера за витки: он поднимет уровень здания. */
@@ -615,6 +661,8 @@ export type Command =
 export type Refusal =
   | 'notNow' | 'noCoils' | 'noOffer' | 'cellTaken' | 'wrongTime' | 'cellEmpty' | 'topLevel' | 'onlyOne'
   | 'noBuildsLeft' | 'shaftFull' | 'pocketFull' | 'noCoins' | 'badTarget' | 'buildFirst' | 'notHere' | 'idle'
+  /** Арка: город уже повёрнут, сектор уже под ней, бонус в этом раунде уже был, зданий в секторе нет. */
+  | 'spun' | 'underArch' | 'hadBonus' | 'emptySector'
 
 export type Result = { ok: true; state: RunState; log: Log } | { ok: false; why: Refusal }
 
@@ -626,6 +674,8 @@ export interface Core {
   forecast(state: RunState): Forecast
   /** Прогноз после нескольких команд подряд (поворот на три сектора это три команды). */
   preview(state: RunState, commands: readonly Command[]): Preview
+  /** Кого сейчас можно остановить под аркой: сначала слева, потом справа, от ближнего к дальнему. Прибавку показывает preview с командой spin. */
+  stops(s: RunState): readonly { sector: number; side: Side }[]
   /** Действующие числа правил со всеми поправками. */
   rules(state: RunState): Rules
 }
@@ -689,7 +739,8 @@ export interface Log {
 }
 
 /** Кто это сделал. */
-export type Source = { building: number } | { gear: number } | { sign: number } | { hand: true } | { hourRule: HourRuleId } | { player: true }
+/** bonus: бонус арки, номер его сектора. */
+export type Source = { building: number } | { gear: number } | { sign: number } | { bonus: number } | { hand: true } | { hourRule: HourRuleId } | { player: true }
 
 export type GameEvent = { t: number } & (
   // стройка
@@ -697,6 +748,10 @@ export type GameEvent = { t: number } & (
   | { type: 'leveled'; uid: number; at: Cell; level: Level; source: Source }
   | { type: 'demolished'; uid: number; at: Cell }
   | { type: 'rotated'; ring: number; by: number; source: Source }
+  /** Город повернулся: sector встал под арку со стороны side и взял бонус. from: кто стоял под ней раньше. За star сразу идёт leveled. Бонусы гаснут вместе с paid. */
+  | { type: 'spun'; sector: number; side: Side; bonus: BonusId; from: number | null }
+  /** На арке сменились бонусы. fresh: этот вид игрок видит впервые. */
+  | { type: 'bonuses'; left: BonusId | null; right: BonusId | null; fresh?: BonusId }
   | { type: 'offers'; offers: readonly (Offer | null)[]; refreshed: boolean }
   | { type: 'stashed'; building: BuildingId }
   | { type: 'stand'; items: readonly StandItem[] }
@@ -752,5 +807,7 @@ export interface Profile {
   /** Пройденные шаги обучения и показанные подсказки. */
   hints: readonly string[]
   systems: readonly System[]
+  /** Бонусы арки, которые игрок уже встречал. Нет поля у того, кто открыл всё сразу: он знает все. */
+  bonuses?: readonly BonusId[]
   records: { bestRevolution: number; bestChime: number; fastestWin: Partial<Record<TowerId, number>> }
 }

@@ -29,8 +29,6 @@ export class Probe {
   private readonly look = skin()
   private ghost: THREE.Object3D | null = null
   private view: View | null = null
-  /** Что было в руке в прошлый раз: отказ показываем один раз на нажатие. */
-  private tried: View['tool'] = null
   /** Дома, которые станут лучше от здания в руке или от того, на чьи часы смотрит мышь. */
   private calls: House[] = []
   private readonly chain: Chain
@@ -80,26 +78,15 @@ export class Probe {
     city.unmark()
     this.ghost?.removeFromParent(); this.ghost = null
     this.gate.visible = false
-    // Кольцо под рукой приподнято: видно, что его можно взять.
-    const free = !view.playing && view.run?.phase === 'build'
-    for (const [r, ring] of city.rings.entries()) {
-      const mine = tool?.type === 'ring' && tool.ring === r, near = !tool && !view.chain && view.hoverRing === r
-      ring.rise = !free ? 0 : mine ? 0.11 : near ? 0.075 : 0
-      // Какое кольцо повернут Q и E: по краям его участков бежит едва заметный свет.
-      if (free && near) for (let sector = 0; sector < l.sectors; sector++) city.mark({ ring: r, sector }, PALE, 0.13)
-      // Клавиши крутят кольцо без руки на нём: оно само доезжает до сектора, а без витков дёргается и остаётся на месте.
-      if (!mine) ring.goal = 0
-      else if (p?.ok !== false) ring.goal = tool.steps * l.step
-      else if (tool !== this.tried && !ring.held) city.turn(r, ring.offset + Math.sign(tool.steps) * l.step * 0.25)
-    }
-    this.tried = tool
+    // Город в руке приподнят: видно, что его держат.
+    for (const ring of city.rings) ring.rise = tool?.type === 'city' ? 0.07 : 0
     if (view.playing || !view.run) return
     // Шестерня может разрешить любой сектор: тогда часы своего времени не навязывают.
     const only = tool?.type === 'build' ? (view.allowed.every((c) => c.sector === tool.sector) ? tool.sector : null) : tool?.type === 'sign' ? hover?.sector ?? null : null
     if (only !== null) { this.gate.visible = true; this.gate.rotation.y = -angleOf(l, only) }
     // Улучшение и новая постройка не должны выглядеть одинаково: дома зовут ярко, свободные участки рядом с ними тише.
     const loud = () => { for (const h of this.calls) city.mark(h, '#ffd45c', 1) }
-    if (!tool || tool.type === 'ring') { if (hover && !tool && city.at(hover)) city.mark(hover, PALE, 0.3); loud(); return }
+    if (!tool || tool.type === 'city') { if (hover && !tool && city.at(hover)) city.mark(hover, PALE, 0.3); loud(); return }
     const color = tool.type === 'demolish' ? BAD : GOLD
     if (tool.type === 'sign') { if (hover) for (let ring = 0; ring < l.rings; ring++) city.mark({ ring, sector: hover.sector }, GOLD, 0.6) }
     else for (const c of view.allowed) city.mark(c, color, (only !== null ? 0.55 : tool.type === 'demolish' ? 0.22 : 0.3) * (this.calls.length ? 0.7 : 1))
@@ -157,8 +144,8 @@ export class Probe {
   private drawTry(v: View) {
     const { fx, city } = this, { tool, hover, preview: p } = v, k = Math.min(1, this.age * 7)
     if (!tool || !p) return
-    if (!p.ok) { if (hover && tool.type !== 'ring') fx.icon('forbid', city.point(hover, 0.5), { size: 46 * k, top: true, alpha: 0.95 }); return }
-    if (tool.type === 'ring' || !hover) return
+    if (!p.ok) { if (hover && tool.type !== 'city') fx.icon('forbid', city.point(hover, 0.5), { size: 46 * k, top: true, alpha: 0.95 }); return }
+    if (tool.type === 'city' || !hover) return
     const home = city.point(hover, 0.14), top = p.uid === null ? null : this.point(p.uid, hover, 0.95)
     if (tool.type === 'build' || tool.type === 'blueprint') {
       const old = city.at(hover), size = fitOf(this.l, hover.ring)

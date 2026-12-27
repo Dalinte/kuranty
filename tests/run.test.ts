@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { acquaintance, buildings, gears, openings, startCoils, towers, wheels } from '../src/content/index.ts'
-import { core, signLayouts } from '../src/core/index.ts'
+import { core, signLayouts, stops } from '../src/core/index.ts'
 import { adopt, buyWheel, canBuy, finishRun, firstRun, fresh, nextTower, remember, unlocked } from '../src/core/profile.ts'
 import { strangers } from '../src/core/draw.ts'
 import { rubies } from '../src/core/run.ts'
@@ -19,10 +19,10 @@ const size = (b: Basket) => Object.values(b).reduce((a, n) => a + n, 0)
 function anything(r: RngState, s: RunState): Command {
   const at = () => ({ ring: int(r, 0, s.rings.length - 1), sector: int(r, 0, s.rings[0]!.length - 1) })
   if (s.phase === 'choice') return pick<Command>(r, [{ type: 'choose', option: int(r, -1, 2), at: at(), sector: int(r, 0, s.signs.length - 1) }, { type: 'dropGear', slot: int(r, 0, 5) }])
-  const offer = int(r, 0, 2), o = s.offers[offer]
+  const offer = int(r, 0, 2), o = s.offers[offer], turns = stops(s)
   return pick<Command>(r, [
     { type: 'build', offer, at: { ring: int(r, 0, s.rings.length - 1), sector: o?.sector ?? at().sector } }, { type: 'build', offer: 'pocket', at: at() },
-    { type: 'build', offer, at: at() }, { type: 'stash', offer }, { type: 'rotate', ring: int(r, 0, s.rings.length - 1), by: pick(r, [1, -1] as const) }, { type: 'refresh' },
+    { type: 'build', offer, at: at() }, { type: 'stash', offer }, { type: 'spin', sector: at().sector, side: pick(r, ['left', 'right'] as const) }, ...(turns.length ? [{ type: 'spin', ...pick(r, turns) } as const] : []), { type: 'refresh' },
     { type: 'demolish', at: at() }, { type: 'buyGear', item: int(r, 0, 3) }, { type: 'dropGear', slot: int(r, 0, 5) }, { type: 'moveGear', from: int(r, 0, 5), to: int(r, 0, 5) },
     { type: 'launch' }, { type: 'launch' }, { type: 'launch' }, { type: 'payEarly' },
   ])
@@ -111,10 +111,10 @@ test('preview не меняет состояние и показывает ра�
   // Витка за безделье больше нет, зато мельница утроила цену зерна.
   assert.deepEqual([p.diff, p.coils, p.uid, p.gains], [core.forecast(run(s, build)).coins - core.forecast(s).coins, 0, 4, { 2: p.diff }])
   assert.ok(p.diff > 0)
-  const turn = { type: 'rotate', ring: 0, by: 1 } as const
-  const two = core.preview(s, [turn, turn])
-  assert.ok(two.ok && two.coils === 1) // первый поворот часовой стрелки бесплатный
-  assert.deepEqual(core.preview(s, [turn, turn, turn]), { ok: false, why: 'noCoils' })
+  // Поворот ничего не стоит, но за ход он один. Вместе с постройкой примеряется так же.
+  const [near, far] = stops(s).map((x) => ({ type: 'spin', ...x }) as const), both = core.preview(s, [build, near!])
+  assert.ok(both.ok && both.coils === 0 && both.forecast.coins === core.forecast(run(s, build, near!)).coins)
+  assert.deepEqual(core.preview(s, [near!, far!]), { ok: false, why: 'spun' })
   const alarm = core.preview({ ...s, offers: [{ id: 'alarm', sector: null }] }, [{ ...build, at: { ring: 0, sector: 3 } }])
   assert.ok(alarm.ok && alarm.launches[0] === 2)
   assert.equal(JSON.stringify(s), text)
@@ -132,22 +132,20 @@ test('отказы', () => {
   assert.equal(refusal({ ...s, offers: [{ id: 'fair', sector: 4 }] }, build(0, 5)), 'wrongTime')
   assert.equal(refusal({ ...s, pocket: 'fair' }, build('pocket', 5)), 'ok')
   assert.equal(refusal({ ...s, built: 1 }, build(0, 5)), 'noBuildsLeft')
-  assert.equal(refusal(s, { type: 'rotate', ring: 0, by: 1 }), 'noCoils')
+  assert.equal(refusal(s, { type: 'spin', sector: 1, side: 'right' }), 'spun')
   assert.equal(refusal(s, { type: 'demolish', at: { ring: 2, sector: 0 } }), 'cellEmpty')
   assert.equal(refusal(s, { type: 'payEarly' }), 'noCoins')
   assert.equal(refusal(s, { type: 'choose', option: 0 }), 'notNow')
   assert.equal(refusal({ ...s, shaft: shaft('oil', 'fork', 'loupe', 'can', 'gong'), coils: 9, stand: [{ id: 'broom', price: 4 }] }, { type: 'buyGear', item: 0 }), 'shaftFull')
 })
 
-test('цены: повороты, обновления, шестерни, лишние витки', () => {
+test('цены: обновления, шестерни, лишние витки', () => {
   let s = town([['house', 1, 1]], {}, { built: 0, coils: 10, stand: [{ id: 'broom', price: 4 }] })
-  s = run(s, { type: 'rotate', ring: 0, by: 1 }, { type: 'rotate', ring: 0, by: -1 })
-  assert.equal(s.coils, 9)
   s = run(s, { type: 'refresh' }, { type: 'refresh' })
-  assert.equal(s.coils, 6)
+  assert.equal(s.coils, 7)
   s = run(s, { type: 'buyGear', item: 0 }, { type: 'dropGear', slot: 0 })
-  assert.equal(s.coils, 4)
-  assert.equal(run(s, { type: 'launch' }).coils, 4 + 1 + core.rules(s).coilsPerTurn) // виток за ход без стройки и новый ход
+  assert.equal(s.coils, 5)
+  assert.equal(run(s, { type: 'launch' }).coils, 5 + 1 + core.rules(s).coilsPerTurn) // виток за ход без стройки и новый ход
   assert.equal(run({ ...s, coils: 14 }, { type: 'launch' }).coils, 14)
 })
 
@@ -302,14 +300,14 @@ test('брошенный забег ничего не теряет: неоткр
 
 test('закрытая система молчит', () => {
   const play = (...open: typeof systems) => core.start(setup({ guilds: ['ringers', 'gardeners'], open: { ...everything, systems: open } })).state
-  const turn: Command = { type: 'rotate', ring: 0, by: 1 }, none = play(), all = { ...none, coils: 9 }
+  const none = play(), all = { ...none, coils: 9 }, turn: Command = { type: 'spin', sector: none.rings[0]!.findIndex(Boolean), side: 'right' }
   // Без пружины: ни запаса, ни прихода, ни мастера, ни рычага, а всё, что стоит витков, не работает.
   assert.deepEqual([none.coils, run(none, { type: 'launch' }).coils], [0, 0])
   for (const c of [turn, { type: 'refresh' }, { type: 'demolish', at: { ring: 0, sector: 1 } }, { type: 'hire', at: { ring: 0, sector: 1 } }, { type: 'crank' }, { type: 'payEarly' }] as const) assert.equal(refusal(rich({ ...all, hour: 5, turn: 3 }), c), 'notNow', c.type)
   const keymaker = { ...town([['keymaker', 1, 1]], { open: { ...everything, systems: [] } }), coils: 0 }
   assert.equal(run(keymaker, { type: 'launch' }).coils, 0)
-  // Кручение приходит позже пружины.
-  assert.deepEqual([refusal(play('coils'), { type: 'refresh' }), refusal(play('coils'), turn), refusal(play('coils', 'spin'), turn)], ['ok', 'notNow', 'ok'])
+  // Арка живёт без пружины, а пружина без арки.
+  assert.deepEqual([refusal(play('coils'), { type: 'refresh' }), refusal(play('coils'), turn), refusal(play('spin'), turn)], ['ok', 'notNow', 'ok'])
   // Подарка нет: после платы сразу следующий раунд.
   assert.ok(none.road.every((h) => h!.reward === null))
   assert.deepEqual([run(rich({ ...none, turn: 3 }), { type: 'launch' }).phase, run(rich({ ...play('gifts'), turn: 3 }), { type: 'launch' }).choices.map((c) => c.type)], ['build', ['blueprint']])
