@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { buildings, gears, openings, towers, wheels } from '../src/content/index.ts'
 import { core, signLayouts } from '../src/core/index.ts'
-import { buyWheel, canBuy, finishRun, firstRun, fresh, remember, unlocked } from '../src/core/profile.ts'
+import { buyWheel, canBuy, finishRun, firstRun, fresh, nextTower, remember, unlocked } from '../src/core/profile.ts'
 import { rubies } from '../src/core/run.ts'
 import { int, makeRng, pick, type RngState } from '../src/core/rng.ts'
 import type { Basket, Choice, Command, Log, RunSetup, RunState } from '../src/core/types.ts'
@@ -272,14 +272,10 @@ test('профиль: рубины, покупки, открытия', () => {
   let p = fresh()
   assert.deepEqual([unlocked(p).towers, unlocked(p).hands, unlocked(p).guilds], [['kitchen'], ['hour'], ['bakers']])
   assert.equal(canBuy(p, 'mainspring'), 'owned')
-  assert.equal(canBuy(p, 'station'), 'parent')
-  assert.equal(canBuy(p, 'townhall'), 'win')
   assert.equal(canBuy(p, 'gardeners'), 'system')
   assert.equal(canBuy({ ...p, systems }, 'gardeners'), 'rubies')
   // Ящик с бумагами цепляется за Окраину, поэтому шестерён ему мало.
   assert.deepEqual([canBuy({ ...p, systems: ['gears'] }, 'copperbox'), canBuy({ ...p, systems: ['gears'] }, 'paperbox'), canBuy({ ...p, systems: ['gears', 'silver'] }, 'paperbox')], ['rubies', 'system', 'parent'])
-  // Сначала в сердце башни видна одна ратуша, за ней следующие башни.
-  assert.deepEqual(wheels.filter((w) => !['owned', 'system', 'parent'].includes(canBuy(p, w.id))).map((w) => w.id), ['townhall'])
   const start = core.start(firstRun('x')).state, won = { ...start, phase: 'won' as const, revolution: 12, stats: { ...start.stats, hoursPaid: 4 } }
   const end = finishRun(p, won)
   assert.equal(end.rubies, 0)
@@ -292,12 +288,12 @@ test('профиль: рубины, покупки, открытия', () => {
   let second = end.profile
   while (!second.systems.includes('heart')) second = finishRun(second, won).profile
   const later = finishRun(second, { ...won, setup: setup({ tower: 'kitchen' }) })
-  assert.deepEqual([second.rubies, canBuy(second, 'townhall'), later.rubies], [5, 'yes', 8])
+  assert.deepEqual([second.rubies, later.rubies], [5, 8])
   // Учебный забег бросили: он не засчитан и ничего не открыл.
   const cut = finishRun(p, { ...start, phase: 'lost', revolution: 5, stats: { ...start.stats, hoursPaid: 1 } })
   assert.deepEqual([cut.profile.runs, cut.profile.rubies, cut.opened], [0, 0, []])
   p = { ...end.profile, rubies: 8, systems }
-  assert.deepEqual([p.runs, p.rubies, p.wins, p.records.fastestWin, unlocked(p).topStep], [1, 8, { kitchen: 0 }, { kitchen: 11 }, { kitchen: 1 }])
+  assert.deepEqual([p.runs, p.rubies, p.wins, p.records.fastestWin, unlocked(p).topStep], [1, 8, { kitchen: 0 }, { kitchen: 11 }, { kitchen: 1, townhall: 0 }])
   const bought = buyWheel(p, 'gardeners')
   assert.equal(bought.rubies, 2)
   assert.ok(unlocked(bought).open.queue!.includes('oak') && !unlocked(p).open.queue!.includes('oak'))
@@ -308,6 +304,19 @@ test('профиль: рубины, покупки, открытия', () => {
   const all: RunSetup['open'] = unlocked({ ...p, wheels: wheels.map((w) => w.id) }).open
   assert.equal(all.gears.length, gears.length)
   assert.equal(all.buildings.length + all.queue!.length, buildings.filter((b) => !b.token).length)
+})
+
+test('башни открываются победой, подряд, и следующий уровень всегда известен', () => {
+  const p = fresh(), start = core.start(firstRun('x')).state
+  assert.equal(nextTower(p), 'kitchen')
+  // Урок это победа на кухне: второй забег сразу ратуша.
+  let now = finishRun(p, { ...start, phase: 'won' }).profile
+  assert.deepEqual([unlocked(now).towers, nextTower(now)], [['kitchen', 'townhall'], 'townhall'])
+  const win = (tower: RunSetup['tower']) => { now = finishRun(now, { ...core.start(setup({ tower })).state, phase: 'won' }).profile; return nextTower(now) }
+  const lost = finishRun(now, { ...core.start(setup()).state, phase: 'lost' }).profile
+  assert.equal(nextTower(lost), 'townhall')
+  assert.deepEqual([win('townhall'), win('station'), win('astro')], ['station', 'astro', 'astro'])
+  assert.deepEqual(unlocked(now).towers, towers.map((t) => t.id))
 })
 
 test('незнакомые здания приходят по одному в раунд, первым предложением первого хода', () => {

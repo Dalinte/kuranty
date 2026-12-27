@@ -5,7 +5,7 @@ const third: readonly WheelDef[] = [
     text: 'Открывает гильдию алхимиков: они превращают товар и сами здания.' },
   { id: 'ghosts', name: 'Призраки', cost: 18, parent: 'alchemists', angle: 100, teeth: 24, needs: 'guilds', opens: { guilds: ['ghosts'] },
     text: 'Открывает гильдию призраков: снесённые здания продолжают им служить.' },
-  { id: 'moresigns', name: 'Ящик гравёра', cost: 10, parent: 'station', angle: 145, teeth: 16, needs: 'signs', opens: { signs: ['magnet', 'trade', 'busy', 'solid', 'tailwind', 'hungry'] },
+  { id: 'moresigns', name: 'Ящик гравёра', cost: 10, parent: 'signs', angle: 35, teeth: 16, needs: 'signs', opens: { signs: ['magnet', 'trade', 'busy', 'solid', 'tailwind', 'hungry'] },
     text: 'Добавляет на циферблат ещё шесть знаков.' },
   { id: 'craftbox', name: 'Ящик ремесленника', cost: 11, parent: 'paperbox', angle: 220, teeth: 18, needs: 'gears', opens: { gears: ['maul', 'thirdeye', 'seal', 'awning', 'bellows'] },
     text: 'Добавляет на витрину Кувалду, Третий глаз, Сургучную печать, Второй навес и Меха.' },
@@ -16,8 +16,6 @@ const second: readonly WheelDef[] = [
     text: 'Открывает гильдию лунатиков: они копят днём и тратят [[ночь|ночью]].' },
   { id: 'smugglers', name: 'Контрабандисты', cost: 14, parent: 'lunatics', angle: 80, teeth: 24, needs: 'guilds', opens: { guilds: ['smugglers'] },
     text: 'Открывает гильдию контрабандистов: они любят пустые улицы.' },
-  { id: 'astro', name: 'Астрономические часы', cost: 20, parent: 'station', angle: 25, teeth: 30, needsWin: 'station', opens: { towers: ['astro'] },
-    text: 'Открывает башню, где кольца каждый ход поворачиваются сами.' },
   { id: 'moon', name: 'Лунная стрелка', cost: 12, parent: 'reverse', angle: 85, teeth: 18, needs: 'gears', opens: { hands: ['moon'] },
     text: 'Открывает стрелку, которая дважды проходит [[ночь|ночную]] половину.' },
   { id: 'nightbox', name: 'Ночной ящик', cost: 10, parent: 'toolbox', angle: 215, teeth: 18, needs: 'gears', opens: { gears: ['moonstone', 'sunbeam', 'emptypocket', 'lockpick'] },
@@ -37,7 +35,6 @@ export const toothModule = 0.1
 /** Открыто с самого начала. Здания гильдии открываются вместе с гильдией. */
 export const startOpen: Opens = {
   guilds: ['bakers', 'ringers'],
-  towers: ['kitchen'],
   hands: ['hour'],
   buildings: ['house', 'market', 'pier', 'chapel', 'tavern', 'post', 'square', 'keymaker', 'fountain', 'watchtower'],
   gears: ['butterfly', 'fork', 'loupe', 'scales', 'oil', 'ladle', 'rattle', 'trowel', 'rooster', 'clapper', 'can', 'moneybox', 'knocker', 'gong'],
@@ -53,12 +50,6 @@ export const wheels: readonly WheelDef[] = [
     text: 'Открывает гильдию садовников: их сады растут каждый ход.' },
   { id: 'clockmakers', name: 'Часовщики', cost: 10, parent: 'gardeners', angle: 135, teeth: 24, needs: 'guilds', opens: { guilds: ['clockmakers'] },
     text: 'Открывает гильдию часовщиков: они управляют стрелкой.' },
-
-  // башни
-  { id: 'townhall', name: 'Ратуша', cost: 5, parent: 'mainspring', angle: 90, teeth: 28, needsWin: 'kitchen', opens: { towers: ['townhall'] },
-    text: 'Открывает ратушу: двенадцать секторов, три кольца, восемь плат.' },
-  { id: 'station', name: 'Вокзал', cost: 15, parent: 'townhall', angle: 90, teeth: 30, needsWin: 'townhall', opens: { towers: ['station'] },
-    text: 'Открывает вокзал: двадцать четыре узких сектора и двенадцать плат.' },
 
   // стрелки
   { id: 'minute', name: 'Минутная стрелка', cost: 5, parent: 'mainspring', angle: 15, teeth: 18, needs: 'gears', opens: { hands: ['minute'] },
@@ -99,9 +90,9 @@ export const wheels: readonly WheelDef[] = [
     text: 'На первом ходу каждого раунда одно обновление бесплатное.' },
 
   // знаки
-  { id: 'signs', name: 'Новые знаки', cost: 6, parent: 'townhall', angle: 155, teeth: 18, needs: 'signs', opens: { signs: ['rusty', 'winding', 'mirrored', 'lucky'] },
+  { id: 'signs', name: 'Новые знаки', cost: 6, parent: 'mainspring', angle: 90, teeth: 18, needs: 'signs', opens: { signs: ['rusty', 'winding', 'mirrored', 'lucky'] },
     text: 'Добавляет на циферблат четыре знака: ржавый, заводной, зеркальный и счастливый.' },
-  { id: 'signpick', name: 'Гравёр', cost: 8, parent: 'signs', angle: 110, teeth: 16, needs: 'signs', opens: { feature: 'signPick' },
+  { id: 'signpick', name: 'Гравёр', cost: 8, parent: 'signs', angle: 115, teeth: 16, needs: 'signs', opens: { feature: 'signPick' },
     text: 'Перед забегом можно выбрать одну раскладку знаков из двух.' },
   ...second,
   ...third,

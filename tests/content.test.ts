@@ -25,6 +25,7 @@ test('все ссылки ведут на существующее', () => {
   for (const t of c.towers) {
     for (const cell of t.start) assert.ok(cell.ring < t.rings && cell.sector < t.sectors, t.id)
     for (const h of t.special) assert.ok(h >= 1 && h <= t.payments.length, t.id)
+    if (t.needsWin) assert.ok(c.towers.findIndex((x) => x.id === t.needsWin) < c.towers.indexOf(t), `${t.id}: башни идут подряд`)
     assert.equal(new Set(t.start.map((x) => `${x.ring}:${x.sector}`)).size, 3)
   }
   for (const w of c.wheels) { if (w.parent) exists(ids(c.wheels), w.parent, w.id); if (w.needsWin) exists(known.towers, w.needsWin, w.id) }
@@ -32,10 +33,21 @@ test('все ссылки ведут на существующее', () => {
   for (const id of c.acquaintance) exists(known.buildings, id, 'знакомство')
 })
 
-test('колёса открывают каждую шестерню, знак, общее здание, гильдию, башню и стрелку ровно один раз', () => {
+test('колёса открывают каждую шестерню, знак, общее здание, гильдию и стрелку ровно один раз', () => {
   const opens: Opens[] = [c.startOpen, ...c.wheels.map((w) => w.opens)]
-  for (const key of ['gears', 'signs', 'guilds', 'towers', 'hands'] as const) assert.deepEqual(opens.flatMap((o): readonly string[] => o[key] ?? []).sort(), [...known[key]].sort(), key)
+  for (const key of ['gears', 'signs', 'guilds', 'hands'] as const) assert.deepEqual(opens.flatMap((o): readonly string[] => o[key] ?? []).sort(), [...known[key]].sort(), key)
   assert.deepEqual(opens.flatMap((o) => o.buildings ?? []).sort(), c.buildings.filter((b) => !b.guild).map((b) => b.id).sort())
+})
+
+test('сердце башни сцепляется: колесо касается только родителя', () => {
+  const spots: { id: string; parent: string | null; x: number; y: number; r: number }[] = []
+  for (const w of c.wheels) {
+    const r = (w.teeth * c.toothModule) / 2, p = spots.find((s) => s.id === w.parent), a = (w.angle * Math.PI) / 180
+    assert.ok(p || !w.parent, `${w.id} стоит в списке раньше родителя`)
+    const s = { id: w.id, parent: w.parent, x: p ? p.x + Math.cos(a) * (p.r + r) : 0, y: p ? p.y + Math.sin(a) * (p.r + r) : 0, r }
+    for (const o of spots) if (o.id !== w.parent) assert.ok(Math.hypot(s.x - o.x, s.y - o.y) > s.r + o.r + 0.1, `${w.id} задевает ${o.id}`)
+    spots.push(s)
+  }
 })
 
 test('колесо ждёт свою систему', () => {
