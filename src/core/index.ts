@@ -3,13 +3,14 @@ import { type Draft, draft } from './defs.ts'
 import { rules } from './rules.ts'
 import { apply, perform, start } from './run.ts'
 import { beatFor, Tape } from './tape.ts'
-import type { Command, Core, Forecast, Log, Preview, RunState } from './types.ts'
+import type { Command, Core, Forecast, Log, Preview, RunState, Yield } from './types.ts'
 
 const look = (s: RunState | Draft) => new City(s, null).revolve()
 
 function report(city: City, s: RunState | Draft): Forecast {
-  const byBuilding: Record<number, { runs: number; coins: number; chime: number }> = {}
-  for (const b of city.list) if (b.runs || b.coins || b.chime) byBuilding[b.uid] = { runs: b.runs, coins: b.coins, chime: b.chime }
+  const byBuilding: Record<number, Yield> = {}
+  // Сработавшее впустую тоже здесь, с нулями: над крышей видно, что оно не помогло.
+  for (const b of city.list) if (b.runs || b.coins || b.chime || b.made || b.coils) byBuilding[b.uid] = city.yield(b)
   let log: Log | undefined
   return {
     hidden: city.rules.noForecast > 0, coins: city.coins, chime: city.chime, steps: city.steps, byBuilding, wasted: city.wasted,

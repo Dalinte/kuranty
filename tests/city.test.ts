@@ -17,6 +17,27 @@ test('пример из GDD, раздел 7: 90 монет', () => {
   assert.deepEqual(f.steps.map((s) => [s.uid, s.by]), [[1, 'hand'], [6, 'hand'], [2, 'hand'], [3, 'hand'], [7, 'hand'], [4, 'hand'], [8, 'launch'], [8, 'hand'], [5, 'hand']])
 })
 
+test('над крышей: что здание положило, застало, забрало и кого запустило', () => {
+  const of = (plots: Plot[], change: Partial<RunState> = {}) => core.forecast(town(plots, {}, change)).byBuilding
+  // Поле кладёт 3 зерна, мельница мелет все три, рынок застаёт муку и рыбу, а продаёт четыре штуки из пяти.
+  const chain = of([['field', 1, 1], ['mill', 1, 2], ['pier', 1, 3], ['market', 1, 4]])
+  assert.deepEqual(chain[1], { runs: 1, coins: 0, chime: 0, made: { grain: 3 } })
+  assert.deepEqual(chain[2], { runs: 1, coins: 0, chime: 0, made: { flour: 3 }, came: 3, took: 3 })
+  assert.deepEqual(chain[4], { runs: 1, coins: 14, chime: 0, came: 5, took: 4 })
+  // Мельница раньше поля сработала впустую, но в списке есть. Чужой товар она не считает.
+  assert.deepEqual(of([['pier', 1, 1], ['mill', 1, 2], ['field', 1, 3]])[2], { runs: 1, coins: 0, chime: 0, came: 0, took: 0 })
+  // Почта будит рынок напротив второй раз: при первом касании застал шесть рыб, продал их за два захода.
+  const post = of([['pier', 1, 1, 2], ['pier', 2, 1], ['market', 1, 2], ['post', 1, 8]])
+  assert.deepEqual(post[4], { runs: 1, coins: 0, chime: 0, launched: 1 })
+  assert.deepEqual([post[3]!.runs, post[3]!.came, post[3]!.took], [2, 6, 6])
+  // Почта запускает пустой участок: никого. Маяк запускает себя, это не «других».
+  assert.equal(of([['post', 1, 1]])[1]!.launched, undefined)
+  assert.equal(of([['lighthouse', 1, 1]])[1]!.launched, undefined)
+  assert.deepEqual(of([['keymaker', 1, 1]], { coils: 2 })[1], { runs: 1, coins: 2, chime: 0, coils: 1 })
+  // Весовая берёт монеты за чужую работу и сама товара не трогает.
+  assert.deepEqual(of([['weighhouse', 1, 1], ['field', 1, 2], ['mill', 1, 3]])[1], { runs: 1, coins: 3, chime: 0 })
+})
+
 test('манёвры: задержка, отход, прыжок, пропуск, дополнительные секторы', () => {
   assert.deepEqual(order(town([['anchor', 1, 2], ['house', 2, 2], ['house', 1, 3]])), [1, 2, 1, 2, 3])
   assert.deepEqual(order(town([['house', 1, 1], ['house', 1, 2], ['lever', 1, 3]])), [1, 2, 3, 2, 3])

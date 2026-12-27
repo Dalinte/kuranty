@@ -9,7 +9,7 @@ import { rand } from './rng.ts'
 import { rules } from './rules.ts'
 import { eighths, type Moment, type Tape } from './tape.ts'
 import type {
-  Basket, Building, BuildingDef, Cell, Count, Effect, Goods, HandDef, Kind, Level, Num, RngState, Rules, RunState, Select, Source, Test, When,
+  Basket, Building, BuildingDef, Cell, Count, Effect, Goods, HandDef, Kind, Level, Num, RngState, Rules, RunState, Select, Source, Test, When, Yield,
 } from './types.ts'
 
 /** Рабочая копия здания: меняется по месту, исходное состояние остаётся целым. */
@@ -24,6 +24,12 @@ export interface Work {
   runs: number
   coins: number
   chime: number
+  /** Для чисел над крышей, см. Yield: что положило, сколько подходящего товара застало и забрало, витки и запуски. */
+  made: number[] | null
+  came: number | null
+  took: number
+  coils: number
+  launched: number
   /** Кого запустило за оборот. */
   targets: Work[]
   own: Hook[]
@@ -42,6 +48,14 @@ export interface Step { uid: number; by: 'hand' | 'launch'; coins: number; chime
 const broad = new Set<When>(['start', 'sector', 'twelve', 'noon', 'hour', 'short'])
 const isOwn = (e: Effect) => !broad.has(e.when) && (!e.from || e.from.area === 'self')
 const nothing: readonly Hook[] = []
+
+/** Какой товар цех или лавка пускают в дело, когда срабатывают. null: товар им не нужен. */
+function needs({ kind, effects }: BuildingDef, level: Level): readonly boolean[] | null {
+  if (kind !== 'workshop' && kind !== 'shop') return null
+  const sets = effects.flatMap((e) => (e.when !== 'activate' || e.from || (e.master && level < 3) ? [] : e.pay ? [goodSet(e.pay.goods)] : e.do.type === 'convert' || e.do.type === 'sell' ? [goodSet(e.do.goods)] : []))
+  return sets.length ? goodIds.map((_, i) => sets.some((set) => set[i])) : null
+}
+const size = (list: readonly number[]) => list.reduce((a, n) => a + n, 0)
 
 export class City {
   readonly rules: Rules
@@ -137,7 +151,7 @@ export class City {
     return ring < 0 || ring >= this.K ? null : this.grid[((pos + this.N) % this.N) * this.K + ring]!
   }
   private place(b: Building, ring: number, pos: number, was: Building | null): Work {
-    const w: Work = { uid: b.uid, def: buildingDef(b.id), level: b.level, growth: b.growth, hidden: !!b.hidden, ring, pos, runs: 0, coins: 0, chime: 0, targets: [], own: [], near: null, was }
+    const w: Work = { uid: b.uid, def: buildingDef(b.id), level: b.level, growth: b.growth, hidden: !!b.hidden, ring, pos, runs: 0, coins: 0, chime: 0, made: null, came: null, took: 0, coils: 0, launched: 0, targets: [], own: [], near: null, was }
     this.grid[pos * this.K + ring] = w
     return w
   }
@@ -193,8 +207,8 @@ export class City {
     this.dear = goodIds.map((_, i) => i).sort((a, b) => this.price(b) - this.price(a) || a - b)
     this.cheap = goodIds.map((_, i) => i).sort((a, b) => this.price(a) - this.price(b) || a - b)
   }
-  private total(goods?: Goods) {
-    const set = goodSet(goods)
+  private total(goods?: Goods) { return this.held(goodSet(goods)) }
+  private held(set: readonly boolean[]) {
     let n = 0
     for (let i = 0; i < set.length; i++) if (set[i]) n += this.basket[i]!
     return n
@@ -217,6 +231,17 @@ export class City {
     const n = Math.min(amount, this.rules.basketMax - this.total())
     if (n > 0) this.basket[i]! += n
     return Math.max(0, n)
+  }
+
+  private make(b: Work | null, good: number, n: number) {
+    if (b) { b.made ??= goodIds.map(() => 0); b.made[good]! += n }
+  }
+  /** Что здание дало за ход. */
+  yield(b: Work): Yield {
+    return {
+      runs: b.runs, coins: b.coins, chime: b.chime, ...(b.coils && { coils: b.coils }), ...(b.made && { made: this.bag(b.made) }),
+      ...(b.came !== null && { came: b.came, took: b.took }), ...(b.launched && { launched: b.launched }),
+    }
   }
 
   // ── отбор и счёт ──
@@ -343,7 +368,8 @@ export class City {
       const { by = 1, goods } = e.pay, have = Math.min(at(e.pay.amount, level), this.total(goods))
       const eaten = this.pull(goods, this.cheap, have - (have % by))
       if (!eaten) { this.waiting = outerWaiting; return }
-      now = { ...ev, paid: eaten.reduce((a, b) => a + b, 0) }
+      now = { ...ev, paid: size(eaten) }
+      if (o.b) o.b.took += now.paid
       if (this.tape) this.log({ type: 'take', goods: this.bag(eaten), basket: this.bag(), source: o.source, why: 'pay' })
     }
     h.used++
@@ -389,6 +415,7 @@ export class City {
         const good = a.good === 'same' ? ev.good : a.good === 'dearest' ? this.dear.find((i) => this.basket[i]) ?? -1 : goodIndex[a.good]
         const n = good < 0 ? 0 : this.addGoods(good, this.num(o, a.amount, ev, level))
         if (!n) break
+        this.make(o.b, good, n)
         if (this.tape) this.log({ type: 'put', good: goodIds[good]!, amount: n, basket: this.bag(), source })
         this.emit('put', maker, { pos: ev.pos, good, size: n })
         break
@@ -407,7 +434,8 @@ export class City {
         }
         if (!made.length) break
         from.forEach((n, i) => { this.basket[i]! -= n })
-        for (const [i, n] of made) this.basket[i]! += n
+        for (const [i, n] of made) { this.basket[i]! += n; this.make(o.b, i, n) }
+        if (o.b) o.b.took += size(from)
         if (this.tape) this.log({ type: 'convert', from: this.bag(from), into: Object.fromEntries(made.map(([i, n]) => [goodIds[i], n])), basket: this.bag(), source })
         for (const [good, size] of made) this.emit('convert', maker, { pos: ev.pos, good, size })
         break
@@ -416,16 +444,17 @@ export class City {
         const sold = this.pull(a.goods, this.dear, a.amount === undefined ? Infinity : this.num(o, a.amount, ev, level), a.each)
         if (!sold) break
         const extra = a.extra === undefined ? 0 : this.num(o, a.extra, ev, level)
-        let sum = 0, size = 0
-        sold.forEach((n, i) => { if (n) { sum += n * (this.price(i) + extra); size += n; this.sold[i] = true } })
+        let sum = 0
+        sold.forEach((n, i) => { if (n) { sum += n * (this.price(i) + extra); this.sold[i] = true } })
+        if (o.b) o.b.took += size(sold)
         if (this.tape) this.log({ type: 'sell', goods: this.bag(sold), basket: this.bag(), source })
         this.earn(o, a.times === undefined ? sum : sum * this.num(o, a.times, ev, level))
-        this.emit('sell', maker, { pos: ev.pos, sold, size })
+        this.emit('sell', maker, { pos: ev.pos, sold, size: size(sold) })
         break
       }
       case 'chime': this.ring(o, this.num(o, a.amount, ev, level)); break
       case 'chimeTimes': this.ring(o, this.chime * (at(a.amount, level) - 1)); break
-      case 'coils': this.wind(this.num(o, a.amount, ev, level), source); break
+      case 'coils': { const gain = this.wind(this.num(o, a.amount, ev, level), source); if (o.b) o.b.coils += gain; break }
       case 'launch': {
         const times = a.times === undefined ? 1 : this.num(o, a.times, ev, level), list = to()
         if (list.length) this.flushReact()
@@ -502,10 +531,11 @@ export class City {
     }
   }
 
-  wind(gain: number, source: Source) {
+  wind(gain: number, source: Source): number {
     const total = wound(this.coils, gain, this.rules.coilsMax), amount = total - this.coils
     this.coils = total
     if (amount && this.tape) this.log({ type: 'coils', amount, total, source })
+    return amount
   }
   raise(b: Work, source: Source) {
     if (b.level >= 3) return
@@ -522,7 +552,8 @@ export class City {
       if (this.tape) this.log({ type: 'blocked', uid: b.uid, at: this.cell(b), why: b.hidden ? 'hidden' : 'worn' })
       return
     }
-    b.runs++
+    if (!b.runs++) { const set = needs(b.def, b.level); if (set) b.came = this.held(set) }
+    if (from?.from && from.from !== b) from.from.launched++
     if (from) { this.launches++; if (from.from && !from.from.targets.includes(b)) from.from.targets.push(b) }
     const { touch, launch } = this.tape ?? pace, length = by === 'hand' ? eighths(touch) : eighths(launch) / (++this.rush > pace.rushAfter ? 2 : 1), before = this.coins
     if (this.tape) {
