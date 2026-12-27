@@ -38,7 +38,7 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
   let fails = 0
 
   function at(name: Anchor): Place | null {
-    const { run, playing, allowed } = game.view
+    const { run, playing } = game.view
     if (showing) return null
     if (name !== 'hand' && name !== 'cell' && name !== 'ring' && name !== 'sign') return ui.anchor(name)
     // Записка о городе ждёт, если город закрыт экраном или показ ещё не дошёл до стройки. Записка о стрелке, наоборот, живёт во время показа.
@@ -47,15 +47,20 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
       case 'hand': return dial.place({ hand: true })
       case 'ring': return dial.place({ ring: 0 })
       case 'sign': { const sector = run.signs.findIndex(Boolean); return sector < 0 ? null : dial.place({ sector }) }
-      case 'cell': { const cell = fails > 1 ? best() : allowed[Math.floor(allowed.length / 2)]; return cell ? dial.place({ cell }) : null }
+      case 'cell': { const cell = best(); return cell ? dial.place({ cell }) : null }
     }
   }
-  /** Участок, где здание в руке принесёт больше всего. */
+  /** Участок, где здание в руке принесёт больше всего. Место записки спрашивают каждый кадр, поэтому ответ помним. */
+  let asked: View['allowed'] | null = null, answer: Cell | undefined
   function best(): Cell | undefined {
     const { run, tool, allowed } = game.view
     if (!run || tool?.type !== 'build') return
-    const worth = (cell: Cell) => { const p = core.preview(run, [{ type: 'build', offer: tool.offer, at: cell }]); return p.ok ? p.forecast.coins : -1 }
-    return [...allowed].sort((a, b) => worth(b) - worth(a))[0]
+    if (asked !== allowed) {
+      const worth = new Map(allowed.map((at) => { const p = core.preview(run, [{ type: 'build', offer: tool.offer, at }]); return [at, p.ok ? p.forecast.coins : -1] }))
+      asked = allowed
+      answer = [...allowed].sort((a, b) => worth.get(b)! - worth.get(a)!)[0]
+    }
+    return answer
   }
 
   /** На экране только то, о чём уже рассказано. Прибор въезжает, когда до его записки дошла очередь. */

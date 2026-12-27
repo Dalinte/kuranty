@@ -24,19 +24,19 @@ export const school: readonly SchoolRound[] = [
       { offers: ['mill'], cells: at(0, 2, 3), notes: [
         { id: 'mill', at: 'offer1', until: 'picked', text: 'Мельница смелет зерно в муку.' },
         { id: 'between', at: 'cell', until: 'placed', text: 'Поставь её между полем и рынком.' },
-        { id: 'forecast', at: 'turns', text: 'Столько монет принесёт этот ход.' },
+        { id: 'forecast', at: 'forecast', text: 'Столько монет принесёт этот ход.' },
       ] },
       // Первое решение игрока: места есть и до мельницы, и после рынка.
       { offers: ['bakery'], cells: at(0, 0, 2, 3, 4, 6), notes: [
         { id: 'bakery', at: 'offer1', until: 'picked', text: 'Пекарня печёт из муки хлеб.' },
-        { id: 'where', at: 'cell', until: 'placed', text: 'Подумай, куда её поставить.' },
+        { id: 'where', at: 'goal', until: 'placed', text: 'Куда её поставить? Цель раунда подскажет.' },
       ] },
     ] },
   // Дома врозь дают за раунд 126, поэтому плата 130.
   { title: 'Соседи', payment: 130, goal: { kind: 'near', items: ['house', 'house'] },
     again: 'Ставь дома вплотную: каждый сосед приносит монеты.',
     turns: [
-      { offers: ['house'], cells: [...at(0, 6, 7), ...at(1, 6, 7)], notes: [
+      { offers: ['house'], cells: [...at(0, 6, 7), ...at(1, 5, 6)], notes: [
         { id: 'house', at: 'offer1', until: 'picked', text: 'Дом сам приносит монеты.' },
         { id: 'undo', at: 'undo', arrives: true, text: 'Передумал? Отмени ход.' },
       ] },

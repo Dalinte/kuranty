@@ -34,7 +34,7 @@ test('урок: кто не понял мысль раунда, платы не 
   const failed = (steps: Step[], hour: number) => { const s = play(steps); assert.deepEqual([s.phase, s.hour], ['lost', hour], `${steps}`) }
   failed([[0, 0, 1], [0, 0, 3], [0, 0, 2]], 1)
   failed([[0, 0, 1], [0, 0, 2], [0, 0, 6]], 1)
-  failed([...chain, [0, 1, 7], [0, 1, 5], [0, 1, 2]], 2)
+  failed([...chain, [0, 1, 5], [0, 1, 7], [0, 1, 3]], 2)
   failed([...chain, ...homes, [0, 0, 7], [1, 1, 5], [1, 1, 4]], 3)
 })
 
