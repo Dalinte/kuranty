@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import type { Dial, Game, View } from '../app/contract.ts'
 import { settings } from '../app/settings.ts'
+import { terms } from '../content/words.ts'
 import type { GameEvent, RunState } from '../core/types.ts'
 import { signTip } from '../ui/info.ts'
 import { hideTip, showTip, type Place } from '../ui/tip.ts'
@@ -26,7 +27,7 @@ import type { Stage } from './stage.ts'
 
 /** Циферблат с городом. Собирает части по договору: земля, дома, стрелка с корзиной, показ журнала, мышь. */
 export async function createDial(stage: Stage, game: Game): Promise<Dial> {
-  const models = new Models(), world = new THREE.Group(), board = new THREE.Group(), fx = new Fx(stage), light = createLight(stage), clock = buildClock(), camera = createCamera(stage), podium = new Podium(stage), crowd = new Crowd()
+  const models = new Models(), world = new THREE.Group(), board = new THREE.Group(), fx = new Fx(stage), light = createLight(stage), clock = buildClock(), camera = createCamera(stage), podium = new Podium(), crowd = new Crowd()
   const { table } = clock
   stage.onResize((w, h) => { podium.reseat(); table.fit(w / h) })
   await Promise.all([
@@ -101,8 +102,8 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
     cast?.city.clear(); discard(board); board.clear()
     node.scale.setScalar(size); node.position.y = 0.06
     cast = { l, city, hand, load: new Load(hand), fx, signs: new Signs(l, city), tower: { node, size, height: new THREE.Box3().setFromObject(node).max.y } }
-    play = new Play(cast, camera.kick)
     probe = new Probe(l, city, fx, models)
+    play = new Play(cast, probe.labels, camera.kick)
     fx.still.length = 0
     const lamps = lampSpots(l), up = new THREE.Vector3()
     fx.still.push(
@@ -128,29 +129,31 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
     board.add(city.root, probe.root, node, hand.root, hand.beam, buildGround(l, split, models.shape('lamp')))
   }
 
-  let told: number | null = null
+  /** О чём сейчас рассказывает подсказка: сектор знака или корзина. */
+  let told: number | 'basket' | null = null
   new Mouse(stage, game, () => cast?.city ?? null, {
     wake,
-    // Медальон знака на ободе рассказывает о себе сам: под ним нет участка.
-    medal(sector) {
-      const id = sector === null ? null : cast?.signs.at(sector) ?? null, p = id && sector !== told ? dial.place({ sector: sector! }) : null
-      if (!id) hideTip(world)
-      else if (p) showTip(signTip(id), { x: p.x - 24, y: p.y - 24, w: 48, h: 48 }, world)
-      told = id ? sector : null
-      return !!id
+    // Корзина и медальон знака рассказывают о себе сами: под ними нет участка.
+    tell(at, sector) {
+      const p = at && cast && stage.project(cast.hand.basket(new THREE.Vector3(), 0.3)), near = !!p && Math.hypot(p.x - at.x, p.y - at.y) < stage.canvas.clientHeight * 0.03
+      const id = sector === null ? null : cast?.signs.at(sector) ?? null, now = near ? 'basket' : id ? sector : null
+      if (now === null) hideTip(world)
+      else if (now !== told) { const q = near ? p : dial.place({ sector: sector! }); if (q) showTip(near ? terms['корзина']! : signTip(id!), { x: q.x - 24, y: q.y - 24, w: 48, h: 48 }, world) }
+      told = now
+      return now !== null
     },
   })
 
   /** Игрок взялся за следующий ход: итог прошлого оборота уходит. */
-  const settled = () => { if (podium.shown) { podium.drop(); wake() } }
+  const settled = () => { if (podium.shown) { podium.drop(); probe?.sync(game.view); wake() } }
   // Экран, который открыл сам игрок. Награда и развилка открываются без него, итог дождётся их под ними.
   document.addEventListener('focusin', (e) => { if (!game.view.choice && (e.target as Element).closest('[role=dialog]')) settled() })
 
   game.on((view, change) => {
     // Чертёж, знак и мастер при выборе это ещё награда за прошлый оборот.
-    if (change === 'tool' && view.tool && !view.choice) settled()
+    if ((change === 'tool' && view.tool && !view.choice) || view.eyed) settled()
     if (cast && change === 'run' && view.run) { play!.open(); wake() }
-    if (cast && (change === 'hover' || change === 'tool' || change === 'state' || change === 'playing' || change === 'chain')) { probe!.sync(view); if (view.chain) { hideTip(world); told = null } wake() }
+    if (cast && (change === 'hover' || change === 'tool' || change === 'state' || change === 'playing' || change === 'chain')) { probe!.sync(view, podium.shown); if (view.chain) { hideTip(world); told = null } wake() }
   })
 
   /** Привести всё к состоянию сразу. */
@@ -165,9 +168,9 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
     const { city, hand, load, tower, signs } = cast!
     if (seed !== run.setup.seed) { seed = run.setup.seed; city.clear(); podium.clear() }
     city.sync(run); city.lamps = run.phase === 'lost' ? 0.12 : run.phase === 'won' ? 3.6 : 2; city.settle()
-    hand.rest(); load.set(run.kept); tower.node.scale.setScalar(tower.size)
+    hand.rest(); load.set(run.kept); load.open = false; tower.node.scale.setScalar(tower.size)
     signs.set(run.signs); gardens = run.setup.guilds.includes('gardeners')
-    probe!.sync(view); podium.reseat()
+    probe!.sync(view, podium.shown); podium.reseat()
     moved = true
     wake()
   }

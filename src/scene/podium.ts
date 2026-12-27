@@ -4,7 +4,6 @@ import type { City } from './city.ts'
 import type { Fx } from './fx.ts'
 import { cover, type Box } from './layout.ts'
 import { ease } from './motion.ts'
-import type { Stage } from './stage.ts'
 import { num } from '../ui/dom.ts'
 
 /** Первое место крупнее остальных: его видно раньше, чем прочитаешь число. high это высота таблички, digits высота цифр. */
@@ -31,9 +30,6 @@ export class Podium {
   private age = 0; private left = 0
   /** Показан и никуда не уходит. */
   shown = false
-  private readonly stage: Stage
-  constructor(stage: Stage) { this.stage = stage }
-
   /** Слушает и пропущенные события: сумма нужна в любом случае. */
   hear(e: GameEvent) {
     if (e.type === 'start') { this.sums.clear(); this.drop() }
@@ -62,7 +58,7 @@ export class Podium {
 
   /** Выбрать каждой табличке место сверху, снизу или сбоку от дома: ни один из трёх домов не закрыт, таблички не лежат друг на друге. */
   private seat(fx: Fx, city: City) {
-    const { clientWidth, clientHeight } = this.stage.canvas, wide = (clientWidth / clientHeight) * 1080
+    const { wide } = fx
     const all = this.best.map(({ uid, coins }, i) => {
       const h = city.houses.get(uid)
       if (!h) return null
@@ -115,9 +111,7 @@ export class Podium {
         fx.icon('crown', p, { y: crown, size: 60, alpha: Math.min(1, c * 3) * fade, top: true })
         for (const [sx, sy, size] of [[-44, 40, 30], [46, 50, 38], [54, 14, 24]] as const) fx.icon('spark', p, { x: sx, y: sy, size: size * c, light: 1, color: '#fff2c4', alpha: 0.9 * c * fade, top: true })
       }
-      const cap = high * 0.46, look = { y, size: high, alpha, top: true }
-      fx.icon(place.metal + '-mid', p, { ...look, x, wide: Math.max(0, w - cap * 2) + 1.5 })
-      fx.icon(place.metal + '-left', p, { ...look, x: x - w / 2 + cap / 2, wide: cap }); fx.icon(place.metal + '-right', p, { ...look, x: x + w / 2 - cap / 2, wide: cap })
+      fx.plaque(place.metal, p, { x, y, w, size: high, alpha })
       fx.icon('coin', p, { x: x - w / 2 + high * 0.56, y: y + 1, size: high * 0.68, alpha, top: true })
       fx.text(coins, p, { x: x - w / 2 + high * 0.98, y, size: place.digits * pop, color: '#1b2140', alpha, top: true, plain: true }, 0)
     }

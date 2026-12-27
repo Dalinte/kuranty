@@ -21,7 +21,8 @@ export class Mouse {
 
   /** Кольцо упёрлось: дрожит, пока не затихнет. */
   private stuck = 0
-  private readonly on: { wake(): void; medal(sector: number | null): boolean }
+  /** tell: предметы обода рассказывают о себе. sector: под мышью обод, а не участок. true, если рассказали. */
+  private readonly on: { wake(): void; tell(at: { x: number; y: number } | null, sector: number | null): boolean }
 
   constructor(stage: Stage, game: Game, city: () => City | null, on: Mouse['on']) {
     this.stage = stage; this.game = game; this.city = city; this.on = on
@@ -30,7 +31,7 @@ export class Mouse {
     c.addEventListener('pointerdown', this.down)
     c.addEventListener('pointerup', this.up)
     c.addEventListener('pointercancel', this.up)
-    c.addEventListener('pointerleave', () => { if (!this.drag) { game.hoverCell(null); game.hoverRing(null); on.medal(null) } })
+    c.addEventListener('pointerleave', () => { if (!this.drag) { game.hoverCell(null); game.hoverRing(null); on.tell(null, null) } })
     c.addEventListener('contextmenu', (e) => { e.preventDefault(); game.drop() })
   }
 
@@ -124,8 +125,8 @@ export class Mouse {
     const s = this.spot(e), v = this.game.view
     this.game.hoverCell(s?.cell ?? null)
     this.game.hoverRing(s?.ring ?? null)
-    const over = s && !v.playing && v.run?.phase === 'build', medal = !v.tool && !v.playing && this.on.medal(s ? null : this.rim(e))
-    this.stage.canvas.style.cursor = medal ? 'help' : !s ? 'default' : v.tool && v.allowed.some((c) => c.ring === s.cell.ring && c.sector === s.cell.sector) ? 'pointer' : over && !v.tool ? 'grab' : 'default'
+    const over = s && !v.playing && v.run?.phase === 'build', told = !v.tool && !v.playing && this.on.tell({ x: e.clientX, y: e.clientY }, s ? null : this.rim(e))
+    this.stage.canvas.style.cursor = told ? 'help' : !s ? 'default' : v.tool && v.allowed.some((c) => c.ring === s.cell.ring && c.sector === s.cell.sector) ? 'pointer' : over && !v.tool ? 'grab' : 'default'
   }
   private down = (e: PointerEvent) => {
     if (e.button !== 0) return

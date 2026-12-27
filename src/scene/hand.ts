@@ -8,6 +8,8 @@ import { skin, type Models } from './models.ts'
 import { ease } from './motion.ts'
 
 const TAU = Math.PI * 2
+/** Во сколько раз увеличена корзина: её должно быть видно с первого взгляда. */
+const BASKET = 3.1
 type Move = Extract<GameEvent, { type: 'hand' }>
 
 /**
@@ -56,7 +58,7 @@ export class Hand {
     const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.36, 0.07, 28), brass)
     plate.castShadow = plate.receiveShadow = true
     const basket = models.make('basket')
-    basket.scale.setScalar(2.5); basket.position.y = 0.05
+    basket.scale.setScalar(BASKET); basket.position.y = 0.05
     this.cart.position.set(0, 0.02, RAIL)
     this.cart.add(plate, basket)
     this.arm.add(this.cart)
@@ -145,7 +147,7 @@ export class Hand {
   private pose() {
     const s = this.cart.children[1]!, k = settings.calm ? 0 : 1
     s.rotation.z = THREE.MathUtils.clamp(this.sway, -0.5, 0.5) * k
-    s.scale.set(2.5 * (1 + this.bump * 0.12 * k), 2.5 * (1 - this.bump * 0.16 * k), 2.5 * (1 + this.bump * 0.12 * k))
+    s.scale.set(BASKET * (1 + this.bump * 0.12 * k), BASKET * (1 - this.bump * 0.16 * k), BASKET * (1 + this.bump * 0.12 * k))
     this.light.uniforms.uPower!.value = this.glowNow
     this.beam.visible = this.glowNow > 0.01
     this.metal.flash.w = 0.05 + this.glowNow * 0.2

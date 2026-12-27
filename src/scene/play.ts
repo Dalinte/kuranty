@@ -1,27 +1,31 @@
 import * as THREE from 'three'
 import { settings } from '../app/settings.ts'
-import { goods as goodDefs } from '../content/goods.ts'
+import { pace } from '../content/rules.ts'
 import type { Basket, Cell, GameEvent, GoodId, Source } from '../core/types.ts'
 import { goodColor } from './atlas.ts'
 import type { Load } from './basket.ts'
 import { kindOf, lightOf, type City, type House } from './city.ts'
 import type { Fx } from './fx.ts'
 import type { Hand } from './hand.ts'
+import type { Labels } from './labels.ts'
 import { angleOf, polar, RAIL, type Layout } from './layout.ts'
 import { ease } from './motion.ts'
 import type { Signs } from './signs.ts'
+import { highOf, into, listOf as list, marksOf, tag, type Mark } from './tag.ts'
 
 /** Всё, что участвует в показе. */
 export interface Cast { l: Layout; city: City; hand: Hand; load: Load; fx: Fx; signs: Signs; tower: Tower }
 /** Башня в центре: size это обычный масштаб модели, height её высота в сцене. */
 export interface Tower { node: THREE.Object3D; size: number; height: number }
 
-const ORDER = goodDefs.map((g) => g.id)
 const GOLD = '#ffc766', CHIME = '#8fd3ff', GREEN = '#b7f06a'
 const UP = new THREE.Vector3(0, 1, 0)
 /** У кого самая высокая точка модели это труба. */
 const SMOKY = new Set(['bakery', 'house', 'tavern', 'apprentice', 'foundry', 'oven', 'burrow', 'gallery'])
-const list = (b: Basket) => ORDER.filter((id) => b[id]).map((id): [GoodId, number] => [id, b[id]!])
+/** Высота цифр рассказа. Короче этого времени рассказ не прочесть, и здание работает как на быстрой скорости. */
+const SAY = 27, SHORT = 0.34
+/** Сколько висит число интерфейса: src/ui/fly.ts. */
+const POP = 0.8
 
 /** Журнал в движение. Правил не знает: кто, куда и сколько, всё написано в событии. */
 export class Play {
@@ -29,8 +33,57 @@ export class Play {
   private lastWave = -1
   private now = 0
   private readonly kick: (k: number) => void
-  constructor(cast: Cast, kick: (k: number) => void) { this.c = cast; this.kick = kick }
+  private readonly labels: Labels
+  constructor(cast: Cast, labels: Labels, kick: (k: number) => void) { this.c = cast; this.labels = labels; this.kick = kick }
   tick(dt: number) { this.now += dt }
+
+  // ── обычная скорость: каждое здание рассказывает свою историю и укладывается в отведённое время ──
+  private slow = false
+  /** Доля, она видна по шагу стрелки. Сколько запусков подряд: после восьмого они идут вдвое чаще. */
+  private beat = 0.3; private rush = 0
+  /** Кто сейчас рассказывает, с какого мига и сколько у него времени. */
+  private hero: { uid: number; since: number; span: number } | null = null
+  /** Сколько времени у этого события. Отклик соседа приходит после чужого рассказа и говорит короче. 0: рассказа не будет. */
+  private room(h: House | undefined): number {
+    const { hero } = this
+    if (!this.slow || !hero || hero.span < SHORT) return 0
+    return h?.uid === hero.uid && this.now - hero.since < hero.span * 0.6 ? hero.span : this.beat * 2
+  }
+  /** Что уже висит над каждой крышей: до какого мига. Число интерфейса и вторая табличка не ложатся друг на друга. */
+  private readonly hung = new Map<number, [from: number, to: number][]>()
+  private hang(uid: number, from: number, to: number): number {
+    const all = (this.hung.get(uid) ?? []).filter((x) => x[1] > this.now), above = all.filter((x) => x[0] < this.now + to - 0.02 && x[1] > this.now + from + 0.02).length
+    this.hung.set(uid, [...all, [this.now + from, this.now + to]])
+    return above
+  }
+  /** Табличка над крышей: вырастает, держится и гаснет. Стоит там же, где стояло число прогноза. */
+  private say(h: House, marks: Mark[], from: number, to: number) {
+    const { fx, city } = this.c, at = this.labels.placeOf(h.uid), life = to - from, up = this.hang(h.uid, from, to) * highOf(SAY)
+    fx.play(life, (_, t) => {
+      const grow = settings.calm ? 1 : ease.back(Math.min(1, t / 0.15))
+      tag(fx, city.point(h, 0.06 + h.height * h.size), marks, { x: at?.x ?? 0, y: (at?.y ?? 6 + highOf(SAY) / 2) + up, size: SAY * grow, alpha: Math.min(1, t * 14, (life - t) * 9) })
+    }, from)
+  }
+  /** Откуда вылетает товар: из таблички над крышей. */
+  private crown = (h: House) => () => this.c.city.point(h, 0.32 + h.height * h.size)
+  private put(h: House, good: GoodId, n: number, room: number) {
+    this.say(h, [{ text: '+' + n, icon: good }], 0, room * 0.66)
+    this.fly(good, n, this.crown(h), this.toBasket, { delay: room * 0.36, life: room * 0.36, gap: room * 0.035, land: (k) => this.c.load.land(good, k) })
+  }
+  /** Товар уходит из корзины в дом, над домом видно сколько. */
+  private take(h: House, goods: Basket, room: number, until: number) {
+    this.say(h, marksOf(goods), room * 0.06, room * until)
+    for (const [id, n] of list(goods)) this.fly(id, n, this.toBasket, this.toHouse(h), { life: room * 0.28, gap: room * 0.03 })
+  }
+  private convert(h: House, from: Basket, made: Basket, room: number) {
+    const { city, fx, load } = this.c
+    // Касание стрелки отмечает маленький прыжок, большой достаётся работе.
+    city.jump(h, 0.12, 0.2)
+    this.take(h, from, room, 0.4)
+    fx.after(room * 0.4, () => { city.jump(h, 0.42, 0.34); city.light(h, 0.9, 1.2); city.stir(h); this.puff(h); this.halo(h, lightOf(h.id)) })
+    this.say(h, [...marksOf(from).slice(0, 2), into, ...marksOf(made).slice(0, 2)], room * 0.42, room * 0.99)
+    for (const [id, n] of list(made)) this.fly(id, n, this.crown(h), this.toBasket, { delay: room * 0.66, life: room * 0.25, gap: room * 0.025, land: (k) => load.land(id, k) })
+  }
 
   // ── откуда идёт событие ──
   private house(s: Source | undefined): House | undefined { return s && 'building' in s ? this.c.city.houses.get(s.building) : undefined }
@@ -56,8 +109,8 @@ export class Play {
     fx.play(0.46, (t) => fx.ring(city.point(at, 0.06, p), r * (0.7 + ease.out(t) * 0.95), { color, power: 1.15, alpha: (1 - t) * k, band: 0.16 - t * 0.1, fill: (1 - t) * 0.35 }))
   }
   /** Товар летит дугой. from и to живые: стрелка едет, кольцо крутится. */
-  private fly(id: GoodId, n: number, from: () => THREE.Vector3, to: () => THREE.Vector3, o: { delay?: number; life?: number; land?: (share: number) => void } = {}) {
-    const { fx } = this.c, items = Math.min(6, n > 3 ? 2 + Math.ceil(n / 3) : n), life = o.life ?? 0.46, a = new THREE.Vector3()
+  private fly(id: GoodId, n: number, from: () => THREE.Vector3, to: () => THREE.Vector3, o: { delay?: number; life?: number; gap?: number; land?: (share: number) => void } = {}) {
+    const { fx } = this.c, items = Math.min(6, n > 3 && !o.gap ? 2 + Math.ceil(n / 3) : n), life = o.life ?? 0.46, big = o.gap ? 50 : 41, a = new THREE.Vector3()
     let left = n
     if (settings.calm) {
       // Без движения: значок проявляется над местом, а число в корзине просто меняется.
@@ -73,8 +126,8 @@ export class Play {
         a.lerpVectors(p, q, u).addScaledVector(UP, h * 4 * u * (1 - u))
         fx.arc(p, q, { height: h, width: 10, tail: Math.max(0, u - 0.3), head: u, color: goodColor[id], alpha: 0.4 * Math.min(1, (1 - k) * 5) })
         fx.icon('glow', a, { size: 62, color: goodColor[id], light: 1, alpha: 0.26, top: true })
-        fx.icon(id, a, { size: 41 * (k < 0.18 ? 0.5 + k * 2.8 : 1 - Math.max(0, k - 0.8) * 1.1), spin: side * (1 - k) * 1.6, top: true })
-      }, (o.delay ?? 0) + i * 0.035, () => o.land?.(share))
+        fx.icon(id, a, { size: big * (k < 0.18 ? 0.5 + k * 2.8 : 1 - Math.max(0, k - 0.8) * 1.1), spin: side * (1 - k) * 1.6, top: true })
+      }, (o.delay ?? 0) + i * (o.gap ?? 0.035), () => o.land?.(share))
     }
   }
   private toBasket = () => this.c.hand.basket()
@@ -111,11 +164,13 @@ export class Play {
     const { city, hand, load, fx, l } = this.c, soft = settings.calm
     switch (e.type) {
       case 'start':
-        load.set(e.basket); hand.tint(GOLD); this.lamps(e.chime)
+        this.slow = settings.speed === 1; this.hero = null; this.rush = 0; this.hung.clear()
+        load.set(e.basket); load.open = true; hand.tint(GOLD); this.lamps(e.chime)
         fx.play(0.6, (t) => fx.ring(new THREE.Vector3(), l.inner * (0.8 + ease.out(t) * 0.5), { power: 1.4, alpha: (1 - t) * 0.8, band: 0.1 }))
         break
       case 'hand': {
         hand.move(e)
+        if ((e.how === 'step' || e.how === 'pass') && e.duration) this.beat = (e.duration / pace.step) * (l.sectors > 12 ? 2 : 1)
         // На двенадцати сектора нет, поэтому и свет под стрелкой гаснет.
         hand.glow = e.to < 0 || e.to >= l.sectors ? 0 : e.how === 'pass' ? 0.18 : e.how === 'step' ? 0.8 : 1.25
         hand.tint(e.how === 'step' || e.how === 'pass' ? GOLD : e.how === 'rim' || e.how === 'over' ? '#ffe9a8' : '#5fe6da')
@@ -131,6 +186,8 @@ export class Play {
         const h = city.houses.get(e.uid)
         if (!h) break
         const launched = e.by === 'launch', color = lightOf(h.id), by = this.house(e.source)
+        this.rush = launched ? this.rush + 1 : 0
+        this.hero = { uid: h.uid, since: this.now, span: this.beat * (launched ? pace.slow.launch / (this.rush > pace.rushAfter ? 2 : 1) : pace.slow.touch) }
         city.color(h); city.light(h, launched ? 0.5 : 0.65, 1); city.stir(h)
         city.jump(h, launched ? 0.24 : 0.42, launched ? 0.27 : 0.34)
         this.halo(e.at, color, launched ? 0.8 : 1)
@@ -160,41 +217,54 @@ export class Play {
         break
       }
       case 'put': {
-        const h = this.house(e.source), p = this.from(e.source)
+        const h = this.house(e.source), p = this.from(e.source), room = this.room(h)
         load.change(e.basket, { [e.good]: e.amount })
-        this.fly(e.good, e.amount, h ? () => city.over(h, 0.75) : () => p.clone(), this.toBasket, { land: (n) => load.land(e.good, n) })
+        if (h && room) this.put(h, e.good, e.amount, room)
+        else this.fly(e.good, e.amount, h ? () => city.over(h, 0.75) : () => p.clone(), this.toBasket, { land: (n) => load.land(e.good, n) })
         break
       }
       case 'convert': {
         // Цех забирает товар из корзины и возвращает другим.
-        const h = this.house(e.source), there = h ? this.toHouse(h) : () => this.top()
+        const h = this.house(e.source), there = h ? this.toHouse(h) : () => this.top(), room = this.room(h)
         load.change(e.basket, e.into)
+        if (h && room) { this.convert(h, e.from, e.into, room); break }
         for (const [id, n] of list(e.from)) this.fly(id, n, this.toBasket, there, { life: 0.24 })
         for (const [id, n] of list(e.into)) this.fly(id, n, there, this.toBasket, { delay: 0.22, life: 0.36, land: (s) => load.land(id, s) })
         break
       }
       case 'sell': {
-        const h = this.house(e.source), there = h ? this.toHouse(h) : () => this.top()
+        const h = this.house(e.source), there = h ? this.toHouse(h) : () => this.top(), room = this.room(h)
         load.change(e.basket)
+        // Монеты придут своим событием, когда товар уже в лавке.
+        if (h && room) {
+          city.jump(h, 0.12, 0.2); this.take(h, e.goods, room, pace.slow.sold - 0.02)
+          if (this.labels.short(h.uid)) fx.after(room * 0.3, () => load.remind())
+          break
+        }
         for (const [id, n] of list(e.goods)) this.fly(id, n, this.toBasket, there, { life: 0.36 })
         fx.after(0.3, () => { this.burst(there(), '#ffc83d', 14, 70, 30, 0.6); if (h) { city.color(h, '#ffc83d'); city.light(h, 1, 1.2); this.halo(h, '#ffc83d') } })
         break
       }
       case 'take': {
         load.change(e.basket)
-        const h = this.house(e.source)
+        const h = this.house(e.source), room = this.room(h)
         if (e.why === 'lose') this.spill(e.goods)
+        else if (h && room) this.take(h, e.goods, room, 0.6)
         else for (const [id, n] of list(e.goods)) this.fly(id, n, this.toBasket, h ? this.toHouse(h) : () => this.top(), { life: 0.36 })
         break
       }
       case 'coins': {
         // Сами монеты и число рисует интерфейс, здесь только блеск у здания.
         const h = this.house(e.source)
+        if (h) this.hang(h.uid, 0, POP)
+        if (h && this.room(h) && kindOf(h.id) === 'shop') { city.jump(h, 0.36, 0.32); city.color(h, '#ffc83d'); city.light(h, 1, 1.2); this.halo(h, '#ffc83d') }
         if (h) this.burst(city.over(h, 1), '#ffc83d', Math.min(12, 4 + Math.round(Math.log2(e.amount + 1))), 40, 20)
         break
       }
       case 'chime': {
-        const gain = e.after - e.before, h = this.house(e.source), at = h ? city.point(h, 0.12) : 'sign' in e.source ? this.medal(e.source.sign) : new THREE.Vector3(0, 0.12, 0)
+        const gain = e.after - e.before, h = this.house(e.source)
+        if (h) this.hang(h.uid, 0, POP)
+        const at = h ? city.point(h, 0.12) : 'sign' in e.source ? this.medal(e.source.sign) : new THREE.Vector3(0, 0.12, 0)
         this.lamps(e.after)
         this.ringOut(at, (h && kindOf(h.id) === 'bell' ? 1 : 0.7) * Math.min(1.5, 0.6 + gain * 0.5))
         break

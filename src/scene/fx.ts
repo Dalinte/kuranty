@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { atlas, cell, text as line } from './atlas.ts'
+import { atlas, cell, has, text as line } from './atlas.ts'
 import { BEZEL } from './layout.ts'
 import type { Stage } from './stage.ts'
 
@@ -151,6 +151,8 @@ export class Fx {
 
   // ── фигуры ──
 
+  has(name: string) { return has(name) }
+
   icon(name: string, p: THREE.Vector3, o: Look) {
     const c = cell(name), [r, g, b] = paint(o.color ?? '#fff'), k = o.power ?? 1
     this.icons.push([p.x, p.y, p.z, o.flat ? 2 : o.top ? 1 : 0, o.x ?? 0, o.y ?? 0, o.wide ?? o.size * c.ratio, o.size, c.u, c.v, c.w, c.h, r * k, g * k, b * k, o.alpha ?? 1, o.spin ?? 0, o.light ?? 0])
@@ -166,6 +168,12 @@ export class Fx {
     const y = (o.y ?? 0) + (line.line / 2 - 20 - line.cap / 2) * k
     ;[...s].forEach((ch, i) => { if (!/\s/.test(ch)) this.icon(kind + ch, p, { ...o, x: x + widths[i]! / 2, y, size: h }); x += widths[i]! })
     return total
+  }
+  /** Табличка любой ширины: два края и середина между ними. */
+  plaque(kind: string, p: THREE.Vector3, o: { x: number; y: number; w: number; size: number; alpha: number }) {
+    const { x, y, w, size, alpha } = o, cap = size * 0.46, look = { y, size, alpha, top: true }
+    this.icon(kind + '-mid', p, { ...look, x, wide: Math.max(0, w - cap * 2) + 1.5 })
+    this.icon(kind + '-left', p, { ...look, x: x - w / 2 + cap / 2, wide: cap }); this.icon(kind + '-right', p, { ...look, x: x + w / 2 - cap / 2, wide: cap })
   }
   /** Дуга света. tail и head вырезают часть пути. dash: сколько штрихов, shift: сдвиг штрихов. */
   arc(from: THREE.Vector3, to: THREE.Vector3, o: { height?: number; width?: number; tail?: number; head?: number; color?: THREE.ColorRepresentation; alpha?: number; power?: number; dash?: number; shift?: number }) {
@@ -186,6 +194,8 @@ export class Fx {
   }
   /** Где точка сцены на экране, в пикселях макета. y растёт вверх, как у сдвигов значков. */
   at(p: THREE.Vector3) { const { x, y } = this.stage.project(p), k = 1080 / this.stage.canvas.clientHeight; return { x: x * k, y: -y * k } }
+  /** Ширина окна в тех же пикселях. */
+  get wide() { const { clientWidth, clientHeight } = this.stage.canvas; return (clientWidth / clientHeight) * 1080 }
   /** Угол наконечника на экране: куда смотрит путь в точке b, если идти из a. */
   heading(a: THREE.Vector3, b: THREE.Vector3): number {
     const p = this.stage.project(a), q = this.stage.project(b)

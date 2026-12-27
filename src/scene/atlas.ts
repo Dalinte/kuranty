@@ -27,6 +27,7 @@ function draw(name: string, w: number, h: number, paint: (g: CanvasRenderingCont
   x += w + GAP; row = Math.max(row, h)
 }
 export function cell(name: string): Cell { return cells.get(name) ?? cells.get('glow')! }
+export const has = (name: string) => cells.has(name)
 
 const round = (r: number, stops: [number, string][]) => { const f = g.createRadialGradient(r, r, 0, r, r, r); for (const [k, c] of stops) f.addColorStop(k, c); return f }
 const circle = (cx: number, cy: number, r: number, fill: string | CanvasGradient) => { g.fillStyle = fill; g.beginPath(); g.arc(cx, cy, r, 0, 7); g.fill() }
@@ -54,16 +55,17 @@ draw('seal', 128, 128, () => {
   circle(64, 66, 61, 'rgba(8,10,34,.6)'); circle(64, 64, 57, '#7a5520'); circle(64, 64, 55, '#f0cb73'); circle(64, 64, 48, '#9c6f28')
   g.save(); g.translate(19, 19); circle(45, 45, 45, round(45, [[0, '#fffaf0'], [0.75, '#f4ead2'], [1, '#d9c69c']])); g.restore()
 })
-/** Таблички лучших зданий: золото, серебро, бронза. Из краёв и середины собирается любая ширина. */
-const METALS = { gold: ['#fff6d2', '#f6cd62', '#c2872a', '#6b4310'], silver: ['#ffffff', '#cfd8e3', '#8b97a8', '#3f4a5e'], bronze: ['#ffe0c4', '#dc9763', '#9a5a30', '#4f2a14'] } as const
+/** Таблички: металл у лучших зданий, тёмная эмаль у чисел над домами, серая у тех, кто в этот ход ничего не даст. Из краёв и середины собирается любая ширина. */
+const METALS = { gold: ['#fff6d2', '#f6cd62', '#c2872a', '#6b4310'], silver: ['#ffffff', '#cfd8e3', '#8b97a8', '#3f4a5e'], bronze: ['#ffe0c4', '#dc9763', '#9a5a30', '#4f2a14'], enamel: ['#3c4aa0', '#212c6c', '#10163e', '#d9ac52'], dull: ['#6d7186', '#4a4e63', '#31344a', '#8a8fa6'] } as const
 for (const [metal, [light, body, dark, line]] of Object.entries(METALS)) {
   draw(metal, 216, 100, () => {
     const plaque = (d: number) => { g.beginPath(); g.roundRect(d, d, 216 - d * 2, 100 - d * 2, 26 - d * 0.6) }
     plaque(2); g.fillStyle = 'rgba(8,10,34,.75)'; g.fill(); plaque(5); g.fillStyle = line; g.fill()
     const f = g.createLinearGradient(0, 8, 0, 92); f.addColorStop(0, light); f.addColorStop(0.42, body); f.addColorStop(1, dark)
     plaque(9); g.fillStyle = f; g.fill()
-    plaque(15); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 2; g.stroke()
-    plaque(17.5); g.strokeStyle = line; g.globalAlpha = 0.35; g.stroke(); g.globalAlpha = 1
+    const soft = metal === 'enamel' || metal === 'dull'
+    plaque(15); g.strokeStyle = `rgba(255,255,255,${soft ? 0.14 : 0.55})`; g.lineWidth = 2; g.stroke()
+    if (!soft) { plaque(17.5); g.strokeStyle = line; g.globalAlpha = 0.35; g.stroke(); g.globalAlpha = 1 }
   })
   const c = cells.get(metal)!, part = (name: string, from: number, wide: number) => cells.set(metal + name, { ...c, u: c.u + (from / 216) * c.w, w: (wide / 216) * c.w, ratio: wide / 100 })
   part('-left', 0, 46); part('-mid', 100, 16); part('-right', 170, 46)
@@ -90,14 +92,14 @@ draw('beam', 128, 256, () => {
 draw('shade', 128, 128, () => { g.fillStyle = round(64, [[0, 'rgba(6,8,30,.85)'], [0.5, 'rgba(6,8,30,.62)'], [1, 'rgba(6,8,30,0)']]); g.fillRect(0, 0, 128, 128) })
 for (const { id } of goods) draw(id, 128, 128, () => circle(64, 64, 44, goodColor[id] ?? '#fff'))
 /** Прочие значки интерфейса, которые нужны и в сцене. */
-const EXTRA = ['coin', 'chime', 'coil', 'growth', 'forbid', 'level-2', 'level-3']
+const EXTRA = ['coin', 'chime', 'coil', 'growth', 'forbid', 'level-2', 'level-3', 'launch', 'wait', 'pointer', 'basket']
 for (const id of EXTRA) draw(id, 128, 128, () => circle(64, 64, 44, '#ffc83d'))
 for (const { id } of signs) draw('sign-' + id, 128, 128, () => circle(64, 64, 60, '#1f2a55'))
 
 const PX = 76
-/** Цифры и буквы для «1,2 млн» белые, цвет задаёт тот, кто пишет. Поверх города нужна тёмная обводка (=), на светлой эмали нет (~). */
+/** Цифры и буквы для «1,2 млн» и «4 из 9» белые, цвет задаёт тот, кто пишет. Поверх города нужна тёмная обводка (=), на светлой эмали нет (~). */
 function glyphs() {
-  for (const kind of '=~') for (const ch of '0123456789×+−,млнрдт') {
+  for (const kind of '=~') for (const ch of '0123456789×+−,млнрдтиз') {
     if (kind === '~' && /[×+−]/.test(ch)) continue
     g.font = `${PX}px Oranienbaum, Georgia, serif`
     const w = Math.ceil(g.measureText(ch).width) + 18
