@@ -8,7 +8,7 @@ import { kindOf, lightOf, type City, type House } from './city.ts'
 import type { Fx } from './fx.ts'
 import type { Hand } from './hand.ts'
 import type { Labels } from './labels.ts'
-import { angleOf, polar, RAIL, type Layout } from './layout.ts'
+import { angleOf, LANE, polar, RAIL, type Layout } from './layout.ts'
 import { ease } from './motion.ts'
 import type { Signs } from './signs.ts'
 import { highOf, into, listOf as list, marksOf, tag, type Mark } from './tag.ts'
@@ -56,12 +56,12 @@ export class Play {
     this.hung.set(uid, [...all, [this.now + from, this.now + to]])
     return above
   }
-  /** Табличка над крышей: вырастает, держится и гаснет. Стоит там же, где стояло число прогноза. */
+  /** Табличка над крышей: вырастает, держится и гаснет. Под полосу раундов не заходит. */
   private say(h: House, marks: Mark[], from: number, to: number) {
-    const { fx, city } = this.c, at = this.labels.placeOf(h.uid), life = to - from, up = this.hang(h.uid, from, to) * highOf(SAY)
+    const { fx, city } = this.c, life = to - from, high = highOf(SAY), up = this.hang(h.uid, from, to) * high
     fx.play(life, (_, t) => {
-      const grow = settings.calm ? 1 : ease.back(Math.min(1, t / 0.15))
-      tag(fx, city.point(h, 0.06 + h.height * h.size), marks, { x: at?.x ?? 0, y: (at?.y ?? 6 + highOf(SAY) / 2) + up, size: SAY * grow, alpha: Math.min(1, t * 14, (life - t) * 9) })
+      const p = city.point(h, 0.06 + h.height * h.size), grow = settings.calm ? 1 : ease.back(Math.min(1, t / 0.15))
+      tag(fx, p, marks, { y: Math.min(6 + high / 2 + up, -LANE.low - high / 2 - fx.at(p).y), size: SAY * grow, alpha: Math.min(1, t * 14, (life - t) * 9) })
     }, from)
   }
   /** Откуда вылетает товар: из таблички над крышей. */

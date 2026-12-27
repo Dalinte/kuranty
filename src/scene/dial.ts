@@ -83,8 +83,11 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
   /** Разбудить кадр. seconds: сколько времени движение должно быть плавным. */
   function wake(seconds = 0.8) { brisk = Math.max(brisk, seconds); if (!awake && cast) { awake = true; late = 0; stage.animate(frame) } }
   // В покое часы тикают раз в три секунды, между тактами кадры не рисуются. Дым идёт редко.
-  let beats = 0
+  let beats = 0, medals = 0
   setInterval(() => {
+    // Медали прошлого хода сами уступают место числам нового. Пока их закрывает награда, время не идёт.
+    medals = podium.shown && !game.view.playing && !game.view.choice && !document.hidden ? medals + 1 : 0
+    if (medals > 2) settled()
     if (!cast || document.hidden || !world.visible || game.view.playing || settings.calm) return
     tick = 1
     const homes = [...cast.city.houses.values()], h = homes[Math.floor(Math.random() * homes.length)]
@@ -152,7 +155,7 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
   game.on((view, change) => {
     // Чертёж, знак и мастер при выборе это ещё награда за прошлый оборот.
     if ((change === 'tool' && view.tool && !view.choice) || view.eyed) settled()
-    if (cast && change === 'run' && view.run) { play!.open(); wake() }
+    if (cast && change === 'run' && view.run) { play!.open(); probe!.labels.hold(1); wake() }
     if (cast && (change === 'hover' || change === 'tool' || change === 'state' || change === 'playing' || change === 'chain')) { probe!.sync(view, podium.shown); if (view.chain) { hideTip(world); told = null } wake() }
   })
 

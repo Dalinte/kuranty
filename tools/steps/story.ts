@@ -1,16 +1,26 @@
 // Показ на обычной скорости по кадрам: первый ход урока, ход с мельницей, пекарня.
 //   WHO=scene TURNS=1,2 npm run shot -- --size 1366x768 --query "?play" --steps tools/steps/story.ts
-// EVERY=0.4 шаг между кадрами в секундах игрока, SPEED=2 быстрая скорость, STILL=1 только стройка, без показа.
+// EVERY=0.4 шаг между кадрами в секундах игрока, SPEED=2 быстрая скорость, CALM=1 «Меньше движения», STILL=1 только стройка, без показа.
 import type { Page } from 'playwright-core'
 
 type Put = [offer: number, ring: number, sector: number]
 const TURNS: Put[] = [[0, 0, 0], [0, 0, 2], [0, 0, 3], [0, 1, 6], [0, 1, 7], [0, 0, 6], [0, 1, 0], [0, 0, 1], [1, 0, 7], [0, 0, 5], [0, 0, 0], [1, 1, 0]]
-const { EVERY = '0.45', SPEED = '1', STILL, TAG = '' } = process.env, want = (process.env.TURNS ?? '1,2').split(',').map(Number)
+const { EVERY = '0.45', SPEED = '1', STILL, CALM, TAG = '' } = process.env, want = (process.env.TURNS ?? '1,2').split(',').map(Number)
+/** Завести ключ и снять весь ход кадрами. Время сцены идёт по команде, поэтому кадры не зависят от занятой машины. */
+export async function film(page: Page, shot: (name: string) => Promise<void>, name: string, every: number) {
+  await page.evaluate('(() => { const { stage, game } = window.game; window.tempo = stage.speed; game.launch(); stage.speed = 0 })()')
+  for (let k = 0; k < 300 && await page.evaluate('window.game.game.view.playing'); k++) {
+    await page.evaluate(`(() => { const { stage } = window.game; for (let left = ${every} * window.tempo; left > 0; left -= 1 / 60) stage.step(Math.min(left, 1 / 60)) })()`); await page.waitForTimeout(40)
+    await shot(`${name}-play-${String(k).padStart(2, '0')}`)
+  }
+  await page.evaluate('window.game.stage.speed = window.tempo')
+}
+
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const errors: string[] = [], run = <T>(code: string) => page.evaluate(code) as Promise<T>, wait = (ms: number) => page.waitForTimeout(ms)
   page.on('pageerror', (e) => errors.push(e.message))
   await page.waitForFunction('window.game', undefined, { timeout: 30000 })
-  await run(`(() => { localStorage.clear(); localStorage.setItem('kuranty.settings', JSON.stringify({ speed: ${SPEED} })) })()`); await page.reload()
+  await run(`(() => { localStorage.clear(); localStorage.setItem('kuranty.settings', JSON.stringify({ speed: ${SPEED}, calm: ${!!CALM} })) })()`); await page.reload()
   await page.waitForFunction('window.game && window.game.game.view.run', undefined, { timeout: 30000 }); await wait(1500)
   for (const [i, [offer, ring, sector]] of TURNS.slice(0, Math.max(...want)).entries()) {
     const n = i + 1, name = `story${TAG}-${String(n).padStart(2, '0')}`, seen = want.includes(n)
@@ -21,14 +31,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     await run(`window.game.game.clickCell({ ring: ${ring}, sector: ${sector} })`); await wait(seen ? 900 : 200)
     if (seen) await shot(`${name}-built`)
     if (!seen || STILL) { await run('(() => { const g = window.game.game; g.launch(); g.launch() })()'); await wait(900); continue }
-    // Время сцены идёт по команде, поэтому кадры не зависят от занятой машины.
-    await run('(() => { const { stage, game } = window.game; window.tempo = stage.speed; game.launch(); stage.speed = 0 })()')
-    const length = Number(EVERY)
-    for (let t = 0, k = 0; t < 40 && await run<boolean>('window.game.game.view.playing'); t += length, k++) {
-      await run(`(async () => { const { stage } = window.game; for (let left = ${length} * window.tempo; left > 0; left -= 1 / 60) stage.step(Math.min(left, 1 / 60)) })()`); await wait(40)
-      await shot(`${name}-play-${String(k).padStart(2, '0')}`)
-    }
-    await run('window.game.stage.speed = window.tempo'); await wait(1200)
+    await film(page, shot, name, Number(EVERY)); await wait(1200)
     await shot(`${name}-after`)
   }
   if (errors.length) throw new Error(errors.join('; '))

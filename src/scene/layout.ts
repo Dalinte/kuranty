@@ -49,6 +49,8 @@ export function spotOf(l: Layout, x: number, z: number): { ring: number; angle: 
 /** offset: насколько кольцо сейчас повёрнуто относительно своих участков. */
 export const sectorAt = (l: Layout, angle: number, offset = 0) => Math.floor((((angle - offset) % TAU) + TAU) % TAU / l.step) % l.sectors
 
+/** Полоса раундов сверху посередине, в пикселях макета: половина ширины и нижний край. Под неё ничего не ставим. */
+export const LANE = { half: 440, low: 142 }
 /** Прямоугольник на экране в пикселях макета высотой 1080: середина и размер, y растёт вверх. */
 export interface Box { x: number; y: number; w: number; h: number }
 /** Площадь, на которой два прямоугольника закрывают друг друга. */

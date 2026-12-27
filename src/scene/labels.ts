@@ -7,7 +7,7 @@ import type { Cell, Forecast, Glyph, Yield } from '../core/types.ts'
 import { num } from '../ui/dom.ts'
 import type { City } from './city.ts'
 import type { Fx } from './fx.ts'
-import { cover, fitOf, RAIL, type Box, type Layout } from './layout.ts'
+import { cover, fitOf, LANE, RAIL, type Box, type Layout } from './layout.ts'
 import { highOf, marksOf, tag, widthOf, type Mark } from './tag.ts'
 
 // Что каждый дом даст в этот ход: одна табличка на дом. Она же служит примерке и пути по Tab, второго числа на доме не бывает.
@@ -16,16 +16,18 @@ import { highOf, marksOf, tag, widthOf, type Mark } from './tag.ts'
 /** Больше стольких зданий сразу не прочитать: дальше подписаны самые полезные, здание под мышью и те, чьё число изменилось. */
 const CROWD = 12, BEST = 10
 const UP = '#8dffa6', DOWN = '#ff8fa3', SHORT = '#ffab4d'
-/** Полоса раундов сверху: половина ширины и нижний край. */
-const LANE = { half: 440, low: 142 }
 const NOON = new THREE.Vector3(0, 0.2, -RAIL)
 
 const defs = new Map(buildings.map((b) => [b.id as string, b]))
 /** Какой картинкой помечен ноль: тем, что здание даёт, когда работает. У цеха это его товар, а не попутные монеты. */
+const products = new Map<string, string>()
 function product(fx: Fx, id: string): string {
+  const known = products.get(id)
+  if (known) return known
   const into = (r: readonly Glyph[]) => r.findLastIndex((g) => 'sign' in g && g.sign === 'into'), rows = glyphs(defs.get(id)!)?.map((g) => g.row) ?? [], row = rows.find((r) => into(r) >= 0) ?? rows[0] ?? []
-  for (const g of row.slice(into(row) + 1)) if ('icon' in g && fx.has(g.icon)) return g.icon
-  return 'coin'
+  const found = row.slice(into(row) + 1).flatMap((g) => ('icon' in g && fx.has(g.icon) ? [g.icon] : []))[0] ?? 'coin'
+  products.set(id, found)
+  return found
 }
 const makes = (id: string) => !!defs.get(id)?.effects.some((e) => e.do.type === 'convert')
 const KEYS = ['coins', 'chime', 'made', 'coils', 'launched'] as const
@@ -57,12 +59,8 @@ export class Labels {
   private readonly point: (uid: number, at: Cell, part?: number) => THREE.Vector3
   private live = new Map<number, Live>()
   private crowded = false
-  private readonly spots = new Map<number, { x: number; y: number }>()
   private slack: ReadonlySet<number> = new Set()
   constructor(l: Layout, city: City, fx: Fx, point: Labels['point']) { this.l = l; this.city = city; this.fx = fx; this.point = point }
-
-  /** Где стояла табличка этого дома: рассказ показа встаёт на то же место. */
-  placeOf(uid: number): { x: number; y: number } | undefined { return this.spots.get(uid) }
 
   /** До дома доедет больше, чем он обработает. */
   short(uid: number) { return this.slack.has(uid) }
@@ -78,10 +76,10 @@ export class Labels {
     const { run, tool, preview: p, hover, chain, playing } = view, was = view.forecast, now = p?.ok ? p.forecast : was
     const built = run?.phase === 'build' || run?.phase === 'choice', trying = !!tool && !!p?.ok
     let list: Label[] = []
-    if (run && was && now && !playing && !now.hidden && built && (chain || !quiet)) {
-      this.crowded = Object.values(now.byBuilding).filter((y) => y.runs).length > CROWD
-      const all = this.all(view, now, trying ? was : null)
-      this.slack = new Set(all.filter((x) => x.short.length).map((x) => x.uid))
+    if (now) this.crowded = Object.values(now.byBuilding).filter((y) => y.runs).length > CROWD
+    const all = run && was && now && !playing && !now.hidden && built ? this.all(view, now, trying ? was : null) : []
+    if (!playing) this.slack = new Set(all.filter((x) => x.short.length).map((x) => x.uid))
+    if (run && now && all.length && (chain || !quiet)) {
       list = this.pick(all, now, this.city.at(hover)?.uid ?? (trying ? p.uid : null) ?? -1, trying)
       if (!chain && !settings.labels) list = list.filter((x) => x.tone)
       this.seat(list, [...(trying && p.uid !== null ? [p.uid] : []), ...calls], chain ? Object.keys(now.wasted).length : 0, Object.keys(run.kept).length)
@@ -149,7 +147,7 @@ export class Labels {
       const roof = fx.at(this.point(x.uid, x.at, 1)), foot = fx.at(this.point(x.uid, x.at, 0)), half = 30 * fitOf(l, x.at.ring), side = half + x.w / 2 + 4, mid = (foot.y - roof.y) / 2, low = foot.y - roof.y - half * 0.5 - x.h / 2, up = 7 + x.h / 2
       // Над примеряемым домом метка интерфейса, над улучшаемым щит: крыша занята.
       if (roofed.includes(x.uid)) busy.push({ x: roof.x, y: roof.y + 40, w: 130, h: 62 })
-      const old = this.live.get(x.uid), tries = ([[0, up, 0], [0, low, 0.2], [side, up - x.h * 0.6, 0.22], [-side, up - x.h * 0.6, 0.22], [side, mid, 0.28], [-side, mid, 0.28], [side * 0.6, up + 4, 0.3], [-side * 0.6, up + 4, 0.3], [side, low + x.h * 0.5, 0.34], [-side, low + x.h * 0.5, 0.34], [0, up + x.h, 0.4]] as const).map(([dx, dy, price], i) => {
+      const old = this.live.get(x.uid), tries = ([[0, up, 0], [side * 0.3, up, 0.08], [-side * 0.3, up, 0.08], [0, low, 0.2], [side, up - x.h * 0.6, 0.22], [-side, up - x.h * 0.6, 0.22], [side, mid, 0.28], [-side, mid, 0.28], [side * 0.6, up + 4, 0.3], [-side * 0.6, up + 4, 0.3], [side, low + x.h * 0.5, 0.34], [-side, low + x.h * 0.5, 0.34], [0, up + x.h, 0.4]] as const).map(([dx, dy, price], i) => {
         const box: Box = { x: roof.x + dx, y: roof.y + dy, w: x.w + 4, h: x.h + 2 }, top = box.y + box.h / 2
         const off = Math.max(0, top + (Math.abs(box.x - wide / 2) < LANE.half + box.w / 2 ? LANE.low : 6)) + Math.max(0, box.w / 2 + 6 - box.x, box.x + box.w / 2 + 6 - wide)
         // Место с прошлого раза чуть дешевле: таблички не прыгают от каждого движения мыши.
@@ -164,17 +162,21 @@ export class Labels {
     })
     for (const { x, old, tries, pick } of all) {
       const { dx, dy } = tries[pick]!
-      this.spots.set(x.uid, { x: dx, y: dy })
       this.live.set(x.uid, { ...x, toX: dx, toY: dy, x: old?.on ? old.x : dx, y: old?.on ? old.y : dy, alpha: old?.alpha ?? 0, on: true, place: pick })
     }
   }
 
+  /** Город ещё поднимается: таблички подождут домов. */
+  hold(seconds: number) { this.wait = settings.calm ? 0 : seconds }
+  private wait = 0
+
   /** true, пока таблички проявляются или переезжают. */
   update(dt: number): boolean {
     const k = settings.calm ? 1 : 1 - Math.exp(-dt * 16)
-    let busy = false
+    let busy = this.wait > 0
+    this.wait = Math.max(0, this.wait - dt)
     for (const [uid, v] of this.live) {
-      const far = Math.abs(v.toX - v.x) + Math.abs(v.toY - v.y), to = v.on ? 1 : 0
+      const far = Math.abs(v.toX - v.x) + Math.abs(v.toY - v.y), to = v.on && !this.wait ? 1 : 0
       if (far > 0.5 || Math.abs(to - v.alpha) > 0.01) busy = true
       v.x += (v.toX - v.x) * k; v.y += (v.toY - v.y) * k; v.alpha += (to - v.alpha) * k
       if (!v.on && v.alpha < 0.02) this.live.delete(uid)

@@ -7,7 +7,7 @@ import { Chain } from './chain.ts'
 import type { City, House } from './city.ts'
 import type { Fx } from './fx.ts'
 import { Labels } from './labels.ts'
-import { angleOf, fitOf, polar, RAIL, type Layout } from './layout.ts'
+import { angleOf, fitOf, LANE, polar, RAIL, type Layout } from './layout.ts'
 import { skin, type Models } from './models.ts'
 
 // Ответы до щелчка: куда можно поставить, кого это запустит, чей доход изменится. Весь путь оборота по Tab рисует chain.ts.
@@ -102,7 +102,7 @@ export class Probe {
     if (!tool || tool.type === 'ring') { if (hover && !tool && city.at(hover)) city.mark(hover, PALE, 0.3); loud(); return }
     const color = tool.type === 'demolish' ? BAD : GOLD
     if (tool.type === 'sign') { if (hover) for (let ring = 0; ring < l.rings; ring++) city.mark({ ring, sector: hover.sector }, GOLD, 0.6) }
-    else for (const c of view.allowed) city.mark(c, color, (only !== null ? 0.55 : tool.type === 'demolish' ? 0.22 : 0.3) * (this.calls.length ? 0.55 : 1))
+    else for (const c of view.allowed) city.mark(c, color, (only !== null ? 0.55 : tool.type === 'demolish' ? 0.22 : 0.3) * (this.calls.length ? 0.7 : 1))
     loud()
     if (!hover || tool.type === 'sign') return
     city.mark(hover, p?.ok ? (tool.type === 'demolish' ? BAD : '#ffe9b0') : BAD, p?.ok ? 0.5 : 0.8)
@@ -144,7 +144,8 @@ export class Probe {
   private drawCalls(v: View) {
     const { fx, city } = this, k = Math.min(1, this.age * 7), bob = settings.calm ? 0 : Math.sin(this.time * 4.5) * 5, aim = v.tool ? city.at(v.hover) : undefined
     for (const h of this.calls) {
-      const p = city.over(h, 1), y = 44 + bob
+      // Под полосу раундов щит не заходит, даже если дом стоит у самого верха.
+      const p = city.over(h, 1), y = Math.min(44, -LANE.low - 40 - fx.at(p).y) + bob
       fx.ring(city.point(h), 0.72 * h.size, { color: '#ffd45c', alpha: k, band: 0.1, fill: 0.5 })
       if (h === aim) continue
       fx.icon('glow', p, { y, size: 170, color: GOLD, light: 1, alpha: 0.7 * k, top: true })
