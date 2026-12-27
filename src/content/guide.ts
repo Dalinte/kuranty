@@ -4,6 +4,8 @@ import type { BuildingId, Cell, OpeningDef, SchoolRound } from '../core/types.ts
 // Учим делом: плата учебного раунда не собирается, пока игрок не поймёт, чему раунд учит.
 
 const at = (ring: number, ...sectors: number[]): Cell[] => sectors.map((sector) => ({ ring, sector }))
+/** Начало круга во втором раунде бережём для часовни: займёт его дом, и третий раунд уже не пройти никак. */
+const spare = [...at(0, 1, 2, 3, 4, 5, 6, 7), ...at(1, 1, 2, 3, 4, 5, 6, 7)]
 
 /** В начале стоит один рынок: всю цепочку игрок строит сам и видит, как зерно, мука и хлеб втрое дорожают. */
 export const schoolStart: readonly { id: BuildingId; at: Cell }[] = [{ id: 'market', at: { ring: 0, sector: 5 } }]
@@ -38,11 +40,11 @@ export const school: readonly SchoolRound[] = [
         { id: 'house', at: 'offer1', until: 'picked', text: 'Дом сам приносит монеты.' },
         { id: 'undo', at: 'undo', arrives: true, text: 'Передумал? Отмени ход.' },
       ] },
-      { offers: ['house'], notes: [
+      { offers: ['house'], cells: spare, notes: [
         { id: 'near', at: 'offer1', until: 'picked', text: 'Соседние дома приносят больше.' },
         { id: 'beside', at: 'cell', until: 'placed', text: 'Поставь второй дом вплотную к первому.' },
       ] },
-      { offers: ['house', 'field'], notes: [{ id: 'choose', at: 'offers', until: 'picked', text: 'Теперь выбирай сам.' }] },
+      { offers: ['house', 'field'], cells: spare, notes: [{ id: 'choose', at: 'offers', until: 'picked', text: 'Теперь выбирай сам.' }] },
     ] },
   // Часовня после рынка даёт за раунд 178, поэтому плата 250.
   { title: 'Звон', payment: 250, goal: { kind: 'order', items: ['chapel', 'market'] },
@@ -55,8 +57,8 @@ export const school: readonly SchoolRound[] = [
       { offers: ['chapel', 'house'], notes: [] },
       { offers: ['chapel', 'house', 'field'], notes: [{ id: 'speed', at: 'speed', arrives: true, text: 'Показ можно ускорить.' }] },
     ] },
-  // Без второго уровня раунд даёт 444, поэтому плата 480.
-  { title: 'Уровни', payment: 480, goal: { kind: 'level', items: ['market'] },
+  // Без второго уровня раунд даёт 444, а самый слабый город с уровнями 458, поэтому плата 455.
+  { title: 'Уровни', payment: 455, goal: { kind: 'level', items: ['market'] },
     again: 'Поставь такое же здание поверх старого.',
     turns: [
       { offers: ['market'], cells: at(0, 5), notes: [
