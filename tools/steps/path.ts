@@ -45,7 +45,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   await read('меню'); await shot(`${name}-menu`)
   // Первые рубины: заходим в сердце башни и покупаем то, что зовёт к себе.
   if (await get(`v.profile.systems.includes('heart') && v.profile.wheels.length === 1`)) {
-    await page.click('.thing.at-box'); await wait(1600); await shot(`${name}-heart`)
+    await page.locator('.thing.at-box .plate').first().click(); await wait(1600); await shot(`${name}-heart`)
     const ready = page.locator('.wheel.ready'), names = await ready.evaluateAll((l) => l.map((e) => e.getAttribute('aria-label')))
     console.log('  можно купить:', names.join(', ') || 'ничего')
     if (names.length) { await ready.first().click(); await wait(700); await shot(`${name}-wheel`); await page.locator('.wheel-card .brass').click(); await wait(1500); await shot(`${name}-bought`) }
