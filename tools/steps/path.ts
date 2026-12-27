@@ -58,7 +58,13 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   await wait(1800); await read('начало'); await shot(`${name}-start`)
   for (let t = 0; t < turns; t++) {
     if (await get(`v.run.setup.open.systems.includes('coils') && v.run.coils > 0 && !v.profile.hints.includes('first-coils') && v.profile.hints.includes('new-coils')`)) { await shot(`${name}-first-coils`); await page.locator('.tool.refresh').click(); await wait(900); console.log('  обновил часы, витков', await get('v.run.coils')) }
-    const pick = await get<{ offer: number; ring: number; sector: number; diff: number } | null>(`(() => { let best = null; v.run.offers.forEach((o, offer) => { if (!o) return; g.pick(offer); for (const c of [...v.allowed]) { g.hoverCell(c); const d = v.preview?.ok ? v.preview.diff : -1; if (!best || d > best.diff) best = { offer, ...c, diff: d } } g.hoverCell(null); g.drop() }); return best })()`)
+    // Шестерня с витрины: покупаем, пока хватает витков и места.
+    const ware = page.locator('.ware:not(.sold):not([aria-disabled=true])').first()
+    if (await ware.isVisible().catch(() => false)) { await shot(`${name}-stand${t + 1}`); await ware.click(); await wait(900); console.log('  купил шестерню, на валу', await get('v.run.shaft.map((x) => x.id).join()')) }
+    const best = () => get<{ offer: number; ring: number; sector: number; diff: number } | null>(`(() => { let best = null; v.run.offers.forEach((o, offer) => { if (!o) return; g.pick(offer); for (const c of [...v.allowed]) { g.hoverCell(c); const d = v.preview?.ok ? v.preview.diff : -1; if (!best || d > best.diff) best = { offer, ...c, diff: d } } g.hoverCell(null); g.drop() }); return best })()`)
+    let pick = await best()
+    // Ничего стоящего на подносе: обновляем часы, как советует игра.
+    for (let i = 0; i < 3 && (await get<boolean>(`v.run.setup.open.systems.includes('coils') && v.run.coils > v.run.refreshes && !v.fresh.size && ${pick?.diff ?? 0} < v.forecast.coins * 0.04`)); i++) { await page.locator('.tool.refresh').click(); await wait(700); pick = await best(); console.log('  обновил часы') }
     const news = await get<string>(`[...v.fresh].join()`), round = `раунд ${await get('v.run.hour')} ход ${await get('v.run.turn')}`
     if (pick) {
       await page.locator('.watch:not(.pocket)').nth(pick.offer).hover(); await wait(500)
