@@ -3,6 +3,7 @@
 //   npm run bots -- --first --bot novice --pairs br --runs 200          учебный забег
 //   npm run bots -- --journey 8 --bot pupil --runs 100 --tower kitchen  путь новичка: 8 забегов подряд с одним профилем, башня не выше названной
 // Игроки: random ставит что попало куда попало, novice примеряет пять участков, pupil берёт лучшее число и больше ничего не умеет,
+// --refresh: ученик ещё и обновляет часы, когда ни одно здание не прибавит хотя бы 4%, как советует подсказка игры.
 // smart перебирает повороты, обновления, шестерни и мастера, master ещё и заглядывает вперёд.
 //   npm run bots -- --tower station --pairs lg --immortal --keep .shots/states/station.json    один забег, все его ходы для проверки в браузере
 // runs считается на каждую пару гильдий. Больше четырёх потоков не берём: процессор перегревается.
@@ -19,9 +20,9 @@ import { buildings, gears, goods, guilds, hourRules, openings, signs, towers, wh
 import type { Building, BuildingId, Cell, Command, GuildId, HandId, Profile, RunSetup, RunState, System, TowerId } from '../src/core/types.ts'
 
 type Bot = 'random' | 'novice' | 'pupil' | 'smart' | 'master'
-export interface Job { tower: TowerId; bot: Bot; hand: HandId; step: number; pair: [GuildId, GuildId]; seed: string; immortal: boolean; love: string[]; once: string; gift: boolean; first?: boolean; keep?: RunState[]; without: System[]; journey: number }
+export interface Job { tower: TowerId; bot: Bot; hand: HandId; step: number; pair: [GuildId, GuildId]; seed: string; immortal: boolean; love: string[]; once: string; gift: boolean; first?: boolean; keep?: RunState[]; without: System[]; journey: number; refresh?: boolean }
 /** Один забег пути новичка. news: новых зданий, most: больше всего новых за раунд, gears: сколько шестерён пришлось прочесть, fresh: сколько из них впервые. */
-export interface Step { tower: TowerId; win: boolean; hour: number; news: number; most: number; gears: number; fresh: number; opened: System[]; bought: string[]; sums: number[]; pays: number[] }
+export interface Step { tower: TowerId; guilds: readonly GuildId[]; win: boolean; hour: number; news: number; most: number; gears: number; fresh: number; opened: System[]; bought: string[]; sums: number[]; pays: number[] }
 export interface Result { pair: string; win: boolean; hour: number; sums: number[]; pays: number[]; offered: Record<string, number>; taken: Record<string, number>; gears: Record<string, number>; rotations: number; chime: number; coins: Record<string, number>; shown: number; left: number; idle: number; turns: number; path: Step[] }
 
 const kindOf = new Map(buildings.map((b) => [b.id, b.kind])), goldBuilding = new Set(buildings.filter((b) => b.rarity === 'gold').map((b) => b.id))
@@ -219,11 +220,24 @@ function randomTurn(s: RunState, rng: RngState): RunState {
   const offer = pick(rng, [...new Set(can.map((x) => x.offer))])
   return pick(rng, can.filter((x) => x.offer === offer)).s
 }
-/** Ровно то, чему учит урок: лучшее число среди всех часов и участков. Шестерню берёт, если число растёт. */
-function pupilTurn(s: RunState, rng: RngState, note: (kind: 'taken' | 'gears', id: string) => void): RunState {
+/** Прибавка, ниже которой игра напоминает: «Ничего не подходит? Обнови часы». Порог тот же, что в src/app/tutorial.ts. */
+const DULL = 0.04
+/**
+ * Ровно то, чему учит урок: лучшее число среди всех часов и участков. Шестерню берёт, если число растёт.
+ * renew: ещё и слушается подсказки, обновляет часы, пока ни одно здание не даёт заметной прибавки.
+ */
+function pupilTurn(s: RunState, rng: RngState, note: Note, renew: boolean): RunState {
   for (let left = rules(s).builds; left > 0; left--) {
     let best: { s: RunState; id: string }[] = [], top = -1
-    s.offers.forEach((o, offer) => { for (const { at } of o ? spots(s) : []) { const r = apply(s, { type: 'build', offer, at }); if (!r.ok) continue; const v = forecast(r.state).coins; if (v > top) { top = v; best = [] } if (v === top) best.push({ s: r.state, id: o!.id }) } })
+    for (;;) {
+      s.offers.forEach((o, offer) => { for (const { at } of o ? spots(s) : []) { const r = apply(s, { type: 'build', offer, at }); if (!r.ok) continue; const v = forecast(r.state).coins; if (v > top) { top = v; best = [] } if (v === top) best.push({ s: r.state, id: o!.id }) } })
+      const now = forecast(s).coins, r = renew && top - now <= now * DULL ? apply(s, { type: 'refresh' }) : null
+      if (!r?.ok) break
+      s = r.state
+      best = []
+      top = -1
+      for (const o of s.offers) if (o) note('offered', o.id)
+    }
     if (!best.length) break
     const x = pick(rng, best)
     note('taken', x.id)
@@ -257,8 +271,8 @@ function gift(s: RunState, bot: Bot): RunState {
 }
 
 type Note = (kind: 'offered' | 'taken' | 'gears', id: string) => void
-const turnOf = (s: RunState, bot: Bot, rng: RngState, note: Note) =>
-  bot === 'random' ? randomTurn(s, rng) : bot === 'novice' ? noviceTurn(s, rng, note) : bot === 'pupil' ? pupilTurn(s, rng, note) : smartTurn(s, bot, note)
+const turnOf = (s: RunState, { bot, refresh: renew = false }: Job, rng: RngState, note: Note) =>
+  bot === 'random' ? randomTurn(s, rng) : bot === 'novice' ? noviceTurn(s, rng, note) : bot === 'pupil' ? pupilTurn(s, rng, note, renew) : smartTurn(s, bot, note)
 
 /** Забег от начала до конца. see: заглянуть в каждое состояние, которое увидел бы игрок. */
 function play(s: RunState, j: Job, rng: RngState, res: Result, see?: (s: RunState) => void): RunState {
@@ -271,7 +285,7 @@ function play(s: RunState, j: Job, rng: RngState, res: Result, see?: (s: RunStat
     if (s.phase === 'choice') { s = decide(s, j.bot, rng); continue }
     if (s.phase !== 'build') break
     for (const o of s.offers) if (o) note('offered', o.id)
-    s = turnOf(s, j.bot, rng, note)
+    s = turnOf(s, j, rng, note)
     see?.(s)
     res.rotations += s.rotations
     res.turns++
@@ -303,7 +317,7 @@ function journey(j: Job): Result {
   for (let i = 0; i < j.journey; i++) {
     const have = unlocked(p), tower = order.filter((t, k) => k <= last && have.towers.includes(t)).at(-1)!, pair = shuffle(rng, have.guilds)
     const seed = `${j.seed}-${i}`, setup = trim(i ? { seed, tower, hand: 'hour', guilds: [pair[0]!, pair[1] ?? pair[0]!], step: 0, open: have.open } : firstRun(seed), j.without)
-    const step: Step = { tower: setup.tower, win: false, hour: 0, news: 0, most: 0, gears: 0, fresh: 0, opened: [], bought: [], sums: [], pays: [] }, byHour = new Map<number, number>(), read = new Set<string>()
+    const step: Step = { tower: setup.tower, guilds: setup.guilds, win: false, hour: 0, news: 0, most: 0, gears: 0, fresh: 0, opened: [], bought: [], sums: [], pays: [] }, byHour = new Map<number, number>(), read = new Set<string>()
     let round = start(setup).state, end = round
     const see = (s: RunState) => {
       const before = p.seen.buildings
@@ -343,12 +357,12 @@ const PAIRS: [GuildId, GuildId][] = guilds.flatMap((a, i) => guilds.slice(i + 1)
 if (!isMainThread && workerData?.jobs) {
   for (const j of workerData.jobs as Job[]) parentPort!.postMessage(playRun(j))
 } else if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { values: v } = parseArgs({ options: { tower: { type: 'string', default: 'townhall' }, bot: { type: 'string', default: 'smart' }, runs: { type: 'string', default: '6' }, hand: { type: 'string', default: 'hour' }, step: { type: 'string', default: '0' }, pairs: { type: 'string', default: '' }, from: { type: 'string', default: '0' }, immortal: { type: 'boolean', default: false }, full: { type: 'boolean', default: false }, love: { type: 'string', default: '' }, once: { type: 'string', default: '' }, gift: { type: 'boolean', default: false }, json: { type: 'string' }, first: { type: 'boolean', default: false }, keep: { type: 'string' }, journey: { type: 'string', default: '0' },
+  const { values: v } = parseArgs({ options: { tower: { type: 'string', default: 'townhall' }, bot: { type: 'string', default: 'smart' }, runs: { type: 'string', default: '6' }, hand: { type: 'string', default: 'hour' }, step: { type: 'string', default: '0' }, pairs: { type: 'string', default: '' }, from: { type: 'string', default: '0' }, immortal: { type: 'boolean', default: false }, full: { type: 'boolean', default: false }, love: { type: 'string', default: '' }, once: { type: 'string', default: '' }, gift: { type: 'boolean', default: false }, json: { type: 'string' }, first: { type: 'boolean', default: false }, keep: { type: 'string' }, journey: { type: 'string', default: '0' }, refresh: { type: 'boolean', default: false },
     // Поворот колец сейчас переделывают, поэтому баланс считаем без него. --without '' вернёт все системы.
     without: { type: 'string', default: 'spin' } } })
   const pairs = +v.journey ? PAIRS.slice(0, 1) : PAIRS.filter((p) => !v.pairs || v.pairs.split(',').includes(code(p)))
   // У каждой пары своё зерно: с общим 28 пар играли бы один и тот же расклад часов, и замер был бы в 28 раз беднее.
-  const jobs = pairs.flatMap((pair) => Array.from({ length: +v.runs }, (_, i): Job => ({ tower: v.tower as TowerId, bot: v.bot as Bot, hand: v.hand as HandId, step: +v.step, pair, seed: `${v.tower}-${+v.from + i}-${code(pair)}`, immortal: v.immortal, love: v.love ? v.love.split(',') : [], once: v.once, gift: v.gift, first: v.first, without: v.without.split(',') as System[], journey: +v.journey })))
+  const jobs = pairs.flatMap((pair) => Array.from({ length: +v.runs }, (_, i): Job => ({ tower: v.tower as TowerId, bot: v.bot as Bot, hand: v.hand as HandId, step: +v.step, pair, seed: `${v.tower}-${+v.from + i}-${code(pair)}`, immortal: v.immortal, love: v.love ? v.love.split(',') : [], once: v.once, gift: v.gift, first: v.first, without: v.without.split(',') as System[], journey: +v.journey, refresh: v.refresh })))
   if (v.keep) {
     const keep: RunState[] = [], done = playRun({ ...jobs[0]!, keep })
     mkdirSync(dirname(v.keep), { recursive: true })
@@ -363,7 +377,7 @@ if (!isMainThread && workerData?.jobs) {
   })))
   if (+v.journey) {
     const share = (n: number, of: number) => `${Math.round((n / Math.max(1, of)) * 100)}%`
-    console.log(`путь новичка, ${v.bot}: игроков ${out.length}, башня не выше ${v.tower}, ${((performance.now() - t0) / 1000).toFixed(0)} с`)
+    console.log(`путь новичка, ${v.bot}${v.refresh ? ' с обновлением' : ''}: игроков ${out.length}, башня не выше ${v.tower}, ${((performance.now() - t0) / 1000).toFixed(0)} с`)
     for (let i = 0; i < +v.journey; i++) {
       const row = out.map((r) => r.path[i]!), avg = (f: (x: Step) => number) => (row.reduce((a, x) => a + f(x), 0) / row.length).toFixed(1)
       const where = towers.flatMap((t) => { const l = row.filter((x) => x.tower === t.id); return l.length ? [`${t.id} ${share(l.filter((x) => x.win).length, l.length)} из ${l.length}`] : [] })
@@ -376,7 +390,7 @@ if (!isMainThread && workerData?.jobs) {
   if (v.json) writeFileSync(v.json, JSON.stringify(out.map(({ pair, sums, pays, win }) => ({ pair, sums, pays, win }))))
   const rate = (l: Result[]) => `${Math.round((l.filter((r) => r.win).length / Math.max(1, l.length)) * 100)}%`, mid = (a: number[]) => a.sort((x, y) => x - y)[a.length >> 1] ?? 0
   const lost = out.filter((r) => !r.win).map((r) => r.hour), hours = Math.max(...out.map((r) => r.sums.length))
-  console.log(`${v.tower}, ${v.hand}, ступень ${v.step}, ${v.bot}: побед ${rate(out)} из ${out.length} | гибель по часам ${Array.from({ length: hours }, (_, h) => lost.filter((x) => x === h + 1).length).join(' ')} | звон ${mid(out.map((r) => r.chime)).toFixed(1)}, поворотов ${(out.reduce((a, r) => a + r.rotations, 0) / out.length).toFixed(1)}, шестерён прочёл ${(out.reduce((a, r) => a + r.shown, 0) / out.length).toFixed(1)}, витков к ключу ${(out.reduce((a, r) => a + r.left, 0) / out.reduce((a, r) => a + r.turns, 0)).toFixed(1)}, сгорает в ${Math.round((out.reduce((a, r) => a + r.idle, 0) / out.reduce((a, r) => a + r.turns, 0)) * 100)}% ходов | ${((performance.now() - t0) / 1000).toFixed(0)} с`)
+  console.log(`${v.tower}, ${v.hand}, ступень ${v.step}, ${v.bot}${v.refresh ? ' с обновлением' : ''}: побед ${rate(out)} из ${out.length} | гибель по часам ${Array.from({ length: hours }, (_, h) => lost.filter((x) => x === h + 1).length).join(' ')} | звон ${mid(out.map((r) => r.chime)).toFixed(1)}, поворотов ${(out.reduce((a, r) => a + r.rotations, 0) / out.length).toFixed(1)}, шестерён прочёл ${(out.reduce((a, r) => a + r.shown, 0) / out.length).toFixed(1)}, витков к ключу ${(out.reduce((a, r) => a + r.left, 0) / out.reduce((a, r) => a + r.turns, 0)).toFixed(1)}, сгорает в ${Math.round((out.reduce((a, r) => a + r.idle, 0) / out.reduce((a, r) => a + r.turns, 0)) * 100)}% ходов | ${((performance.now() - t0) / 1000).toFixed(0)} с`)
   console.log('  пары: ' + pairs.map(code).map((p) => `${p} ${rate(out.filter((r) => r.pair === p))}`).join('  '))
   console.log('  доход часа, середина: ' + Array.from({ length: hours }, (_, h) => Math.round(mid(out.flatMap((r) => (r.sums[h] === undefined ? [] : [r.sums[h]!]))))).join(' '))
   if (v.full) {
