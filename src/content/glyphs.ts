@@ -41,7 +41,7 @@ function counted(c: Count, n: string | undefined, level: Level, event: Row): Row
   }
 }
 
-/** Число или «2 и ещё 2 за каждый соседний дом». Предел прибавки стоит при том, что считают: «до 10». */
+/** Число или «2 и ещё 2 за каждый соседний дом». Предел прибавки стоит при том, что считают, и пишется словом: «до 10». */
 function amount(v: Num, icon: string, level: Level, event: Row, mark = ''): Row {
   const one = (n: ByLevel) => pic(icon, mark + number(at(n, level)))
   if (plain(v)) return [one(v)]
@@ -49,7 +49,7 @@ function amount(v: Num, icon: string, level: Level, event: Row, mark = ''): Row 
   if (!per || !count) return null
   const cap = max === undefined ? undefined : Math.round((at(max, level) - (base ? at(base, level) : 0)) / at(per, level))
   if (cap !== undefined && step) return null
-  const n = step ? number(at(step, level)) : cap === undefined ? undefined : `≤${cap}`
+  const n = step ? number(at(step, level)) : cap === undefined ? undefined : `до ${cap}`
   return join(base ? [one(base), sign('plus')] : [], [one(per), sign('each')], counted(count, n, level, event))
 }
 

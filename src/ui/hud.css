@@ -147,6 +147,10 @@
 .watch-name{position:absolute;left:50%;top:86.5%;translate:-50% 0;display:grid;justify-items:center;gap:.1rem;padding:.12rem .8rem .22rem;white-space:nowrap;font:400 var(--l)/1.1 var(--title);border-color:var(--gc,#3f5fa8);box-shadow:0 0 0 .13rem var(--brass),0 0 0 .2rem #4a3010,0 .25rem .4rem #0009}
 .watch-title{display:flex;align-items:center;gap:.3rem;margin-left:-.35rem}.watch-title .ic{width:1.9rem;height:1.9rem;margin:-.2rem 0}
 .watch-name .glyphs{font-size:max(15px,1.4rem)}
+/* Часов больше трёх, а строка по-прежнему одна: мельчают картинки, слова и числа остаются. Пятым часам поднос добавляет места. */
+.tray:has(.pocket:not(.none)),.tray:has([data-n="4"]){--pic:1em;--tight:.15em}
+.tray:has(.pocket:not(.none)):has([data-n="4"]){--pic:.92em;--tight:.13em;width:69rem}
+.tray:has(.pocket:not(.none)) .watch-name,[data-n="4"] .watch-name{padding-inline:.5rem}
 /* Лента лежит на крышке. У серебряных и золотых под ней циферблат времени, поэтому она ниже и чуть наискось. */
 .watch .tape{position:absolute;left:50%;top:30%;translate:-50% -50%;rotate:-5deg;isolation:isolate;font-size:max(15px,1.4rem)}
 .watch:has(.time) .tape{top:38%}

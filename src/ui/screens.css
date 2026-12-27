@@ -21,7 +21,7 @@
 .drawing .tape{position:absolute;bottom:-.9rem;isolation:isolate;font-size:max(15px,1.5rem)}.drawing{position:relative}
 .gift-name{display:inline-flex;align-items:center;gap:.3em}.gift-name .ic{width:1.3em;height:1.3em}
 /* На бархате знаки светлые, а сама строка крупнее: ради неё карточку и читают. */
-.gift .glyphs{font-size:max(22px,2.5rem);color:#f8efd9}.gift .glyphs i{color:#e3b95f}
+.gift .glyphs{font-size:max(22px,2.5rem);color:#f8efd9}.gift .glyphs i{color:#e3b95f}.gift .glyphs small{color:#d9cfb4}
 button.gift:hover{transform:translateY(-.8rem);background:radial-gradient(ellipse at 50% 30%,#ffc76644,#ffc76600 70%)}
 button.gift:hover .gift-thing{filter:drop-shadow(0 .8rem .7rem #000b) brightness(1.15)}
 button.gift:active{transform:translateY(-.2rem) scale(.98)}
@@ -30,11 +30,11 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .drawing .thumb{height:9rem;width:9rem;object-fit:contain;scale:1.22}
 .choice-foot{position:relative;z-index:1;display:flex;gap:2.4rem;margin-top:.5rem}.fork .choice-foot{margin-top:1.8rem}
 /* Из двух выбирают чаще всего: предметы крупные, на каждый хватает взгляда. */
-[data-n="2"]>.gift{justify-content:center;gap:.7rem;padding-top:0}
+[data-n="2"]>.gift{min-width:0;justify-content:center;gap:.7rem;padding-top:0}
 [data-n="2"]>.gift .gift-thing{height:12.4rem}[data-n="2"]>.gift .gift-thing .ic{width:11.6rem;height:11.6rem}[data-n="2"]>.gift .gear{--g:12.2rem}
 [data-n="2"]>.gift .hub .ic{width:86%;height:86%}
 [data-n="2"]>.gift .drawing{width:15rem;height:12rem}[data-n="2"]>.gift .drawing .thumb{width:11.4rem;height:11.4rem}
-[data-n="2"]>.gift>b{font-size:2.7rem}[data-n="2"]>.gift .gift-text{font-size:max(17px,1.75rem)}[data-n="2"]>.gift .glyphs{font-size:max(26px,3.3rem)}
+[data-n="2"]>.gift>b{font-size:2.7rem}[data-n="2"]>.gift .gift-text{font-size:max(17px,1.75rem)}[data-n="2"]>.gift .glyphs{font-size:max(24px,3rem)}[data-n="2"]>.gift .long{--pic:1.15em;--tight:.2em;font-size:max(20px,2.45rem)}
 /* Взяли награду в руку или смотрят город: экран уходит, под ним живой циферблат. */
 .choice-note{max-width:44rem;margin-top:.6rem;text-align:center;color:#ffd9a0;font-size:max(16px,1.35rem)}.choice-note[hidden]{display:none}
 .choice.held{visibility:hidden;opacity:0;pointer-events:none}

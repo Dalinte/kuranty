@@ -52,10 +52,10 @@ test('строка значков повторяет числа здания и 
   assert.equal(say(row('house')), 'coin 2, plus, coin 2, each, near, kind-house')
   assert.equal(say(row('market', 2)), 'good 8, into, coin')
   assert.equal(say(row('chapel')), 'chime +0,5')
-  assert.equal(say(row('tavern', 3)), 'coin 3, each, good ≤10')
+  assert.equal(say(row('tavern', 3)), 'coin 3, each, good до 10')
   assert.equal(say(row('post', 2)), 'launch ×2, opposite')
   assert.equal(say(row('field')), 'grain 3, plus, grain 1, each, growth 3')
-  assert.equal(say(row('barn')), 'grain 2, plus, grain 1, each, grain ≤4')
+  assert.equal(say(row('barn')), 'grain 2, plus, grain 1, each, grain до 4')
   assert.equal(say(row('bakeshop')), 'bread, pie, into, coin +1, plus, good 4, into, coin')
   // Условие, счёт за круг и неизвестная картинка остаются словами.
   for (const id of ['moonhouse', 'cloister', 'anchor', 'oven', 'fair', 'still']) assert.equal(row(id), null, id)
