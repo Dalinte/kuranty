@@ -314,7 +314,7 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .novelty-head h2{font-size:max(26px,3.3rem);line-height:1}.novelty-head .long{font-size:max(22px,2.75rem)}
 .novelty-pic{display:grid;place-items:center;width:5.4rem;height:5.4rem}
 .novelty-pic>*{width:100%;height:100%;object-fit:contain}.novelty-pic .gear{--g:5.4rem}
-.novelty-card p{font-size:max(18px,1.85rem);line-height:1.2;font-weight:500}
+.novelty-card p{font-size:max(18px,1.85rem);line-height:1.2;font-weight:500;text-wrap:balance}
 .brass kbd{display:inline-block;margin-left:.35em;padding:.1em .55em .16em;font:500 .55em/1.2 'Alegreya Sans',sans-serif;vertical-align:.22em;color:#4a2f16;border-radius:.35em;background:#fff3cd66;box-shadow:inset 0 0 0 .09em #7a552099}
 .novelty-card small{font-size:var(--s);color:#8a6a3a}
 .novelty-stage{width:100%;padding:1rem 1.2rem;filter:none}
