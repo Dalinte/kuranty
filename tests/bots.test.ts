@@ -1,6 +1,7 @@
 // Путь новичка глазами ботов: одна система за забег, одно новое здание за раунд, наугад не победить.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { openings } from '../src/content/index.ts'
 import { type Job, playRun } from '../tools/bots.ts'
 
 const job = (more: Partial<Job>): Job => ({ tower: 'kitchen', bot: 'pupil', hand: 'hour', step: 0, pair: ['bakers', 'ringers'], seed: '1', immortal: false, love: [], once: '', gift: false, without: [], journey: 0, ...more })
@@ -15,7 +16,7 @@ test('восемь забегов подряд: не больше одной н�
       if (k) assert.ok(step.most <= 1, `забег ${k + 1}: новых зданий за раунд ${step.most}`)
       assert.ok(step.gears <= (step.tower === 'kitchen' ? 5 : 11), `забег ${k + 1}: шестерён ${step.gears}`)
     }
-    assert.deepEqual(path.flatMap((s) => s.opened), ['gifts', 'heart', 'coils', 'spin', 'gears', 'guilds', 'silver', 'forks'])
+    assert.deepEqual(path.flatMap((s) => s.opened), openings.slice(0, 8).map((o) => o.system))
   }
 })
 
