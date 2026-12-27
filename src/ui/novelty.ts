@@ -58,7 +58,7 @@ const scenes: Record<string, () => Actor[]> = {
 /** Чем живёт гильдия: справа от её дома то, что он умеет. */
 const crafts: Record<string, () => [Element, number][]> = {
   ringers: () => [[icon('chime'), 44], [icon('launch'), 46]], gardeners: () => [[icon('growth'), 28], [icon('growth'), 40], [icon('growth'), 54]],
-  clockmakers: () => [[icon('launch'), 34]], lunatics: () => [[icon('moon-half'), 40], [icon('coin'), 48]], smugglers: () => [[icon('empty'), 44], [icon('basket-full'), 44]],
+  lunatics: () => [[icon('moon-half'), 40], [icon('coin'), 48]], smugglers: () => [[icon('empty'), 44], [icon('basket-full'), 44]],
   alchemists: () => [[icon('herb'), 40], [icon('gold'), 48]], ghosts: () => [[icon('tool-hammer'), 42], [thumb('ghost'), 50]],
 }
 function guild(id: string, home: Element): Actor[] {
