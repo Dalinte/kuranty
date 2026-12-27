@@ -57,13 +57,25 @@ test('строка значков повторяет числа здания и 
   assert.equal(say(row('field')), 'grain 3, plus, grain 1, each, growth 3')
   assert.equal(say(row('barn')), 'grain 2, plus, grain 1, each, grain до 4')
   assert.equal(say(row('bakeshop')), 'bread, pie, into, coin +1, plus, good 4, into, coin')
-  // Условие, счёт за круг и неизвестная картинка остаются словами.
-  for (const id of ['moonhouse', 'cloister', 'anchor', 'oven', 'fair', 'still']) assert.equal(row(id), null, id)
+  // Главное видно сразу, хвост остаётся подсказке.
+  assert.equal(say(row('belfry')), 'chime +0,2')
+  assert.equal(say(row('choir')), 'coin 1, each, kind-bell')
+  assert.equal(say(row('weighhouse')), 'coin 1, each, good, kind-workshop')
+  assert.equal(say(row('cloister')), 'chime +1')
+  assert.equal(say(row('moonhouse')), 'moon-new, coin 5')
+  assert.equal(say(row('alarm', 3)), 'chime +0,6, plus, launch 2, next')
+  assert.equal(say(row('metronome')), 'coin 3, plus, coin 3, each, launch')
+  assert.equal(say(row('ferry')), 'chime +0,1, each, empty')
+  assert.equal(say(row('compost')), 'good 2, into, growth +1, near, kind-garden')
+  assert.equal(say(row('still')), 'grain, fish, apple, herb, into, elixir 3')
+  assert.equal(say(row('crypt')), 'coin 3')
+  // Главное не нарисовать: мелкая прибавка за него не выдаётся.
+  for (const id of ['medium', 'ghostball', 'mistgarden', 'warehouse', 'fullmoon']) assert.equal(row(id), null, id)
   for (const b of c.buildings) for (const level of [1, 2, 3] as const) {
     const list = c.glyphs(b, level)
-    if (b.rarity === 'copper' && (!b.guild || b.guild === 'bakers')) assert.ok(list, `${b.id}: нужен хотя бы один значок`)
+    if (b.rarity === 'copper') assert.ok(list, `${b.id}: нужен хотя бы один значок`)
     assert.ok(!list || (list.length > 0 && list.length <= 8), b.id)
-    for (const g of list ?? []) if ('icon' in g) assert.ok((c.glyphIcons as readonly string[]).includes(g.icon) || existsSync(`public/ui/icons/${g.icon}.webp`), `${b.id}: нет картинки ${g.icon}`)
+    for (const g of list ?? []) if ('icon' in g) assert.ok(g.icon === 'good' || existsSync(`public/ui/icons/${g.icon}.webp`), `${b.id}: нет картинки ${g.icon}`)
   }
 })
 
