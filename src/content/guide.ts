@@ -57,8 +57,8 @@ export const school: readonly SchoolRound[] = [
       { offers: ['chapel', 'house'], notes: [] },
       { offers: ['chapel', 'house', 'field'], notes: [{ id: 'speed', at: 'speed', arrives: true, text: 'Показ можно ускорить.' }] },
     ] },
-  // Без второго уровня раунд даёт 444, а самый слабый город с уровнями 458, поэтому плата 455.
-  { title: 'Уровни', payment: 455, goal: { kind: 'level', items: ['market'] },
+  // Без второго уровня раунд даёт 444, а самый слабый город с уровнями 449 (перебор в tools/school.ts), поэтому плата 445.
+  { title: 'Уровни', payment: 445, goal: { kind: 'level', items: ['market'] },
     again: 'Поставь такое же здание поверх старого.',
     turns: [
       { offers: ['market'], cells: at(0, 5), notes: [
