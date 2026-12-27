@@ -21,11 +21,12 @@ export function strangers(setup: RunSetup): { standing: BuildingId[]; coming: (B
   const { guilds, open } = setup, own = (open.queue ?? []).filter((id) => { const { guild } = buildingDef(id); return !guild || guilds.includes(guild) })
   const standing = own.filter((id) => guilds.some((g) => guildDef(g).starter === id))
   const busy = Math.max(standing.length, open.calm ? 1 : 0), rest = own.filter((id) => !standing.includes(id))
-  // Ключник ждёт пружину, серебро серебряных часов. Пришла система посреди забега: первым идёт тот, кто ждал её, на нём новинку и видно.
+  // Серебро идёт первым в тот же раунд, что и серебряные часы: на нём новинку и видно. Ключник приходит в свою очередь, но не раньше,
+  // чем через раунд после пружины: сначала игрок узнаёт, что такое виток.
   const coming = towerDef(setup.tower).payments.map((_, i) => {
     if (i < busy) return null
-    const ready = (hour: number) => (id: BuildingId) => comes(buildingDef(id), systemsAt(setup, hour)), can = rest.filter(ready(i + 1))
-    const next = (i ? can.find((id) => !ready(i)(id)) : undefined) ?? can[0]
+    const ready = (id: BuildingId, hour: number) => comes(buildingDef(id), systemsAt(setup, hour)), rare = (id: BuildingId) => buildingDef(id).rarity !== 'copper'
+    const can = rest.filter((id) => ready(id, i + 1) && (rare(id) || ready(id, i))), next = can.find((id) => !ready(id, i)) ?? can[0]
     if (next) rest.splice(rest.indexOf(next), 1)
     return next ?? null
   })

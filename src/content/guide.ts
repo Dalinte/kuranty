@@ -76,7 +76,7 @@ export const late = 'Теперь верно. Сделай так с перво�
 
 /** Порядок знакомства со зданиями. Незнакомое приходит по одному в раунд, первым же ходом. */
 export const acquaintance: readonly BuildingId[] = [
-  'tavern', 'barn', 'square', 'pier', 'bakeshop', 'weighhouse', 'post', 'keymaker', 'canteen', 'confectionery', 'apprentice', 'fountain', 'watchtower', 'oven',
+  'tavern', 'barn', 'keymaker', 'bakeshop', 'square', 'pier', 'weighhouse', 'post', 'canteen', 'confectionery', 'apprentice', 'fountain', 'watchtower', 'oven',
 ]
 
 /**

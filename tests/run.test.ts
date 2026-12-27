@@ -291,9 +291,13 @@ test('брошенный забег ничего не теряет: неоткр
   assert.deepEqual(unlocked(quit.profile).open.later, [{ system: 'gears', hour: 5 }, { system: 'silver', hour: 7 }])
   // На кухне всего четыре раунда: то, что не поместилось, ждёт следующего забега.
   assert.deepEqual(core.start(setup({ tower: 'kitchen', open: unlocked(quit.profile).open })).state.setup.open.later, [])
-  // Ключник приходит вместе с пружиной, первое серебро вместе с серебряными часами, а очередь из-за них не встаёт.
+  // Ключник приходит через раунд после пружины, первое серебро вместе с серебряными часами, а очередь из-за них не встаёт.
   const { coming } = strangers(core.start(setup({ open: unlocked(p).open })).state.setup), at = (id: string) => coming.indexOf(id) + 1
-  assert.ok(coming.every(Boolean) && at('keymaker') === 3 && at('canteen') === 7 && coming.every((id, i) => def(id!).rarity === 'copper' || i >= 6))
+  assert.ok(coming.every(Boolean) && at('keymaker') === 4 && at('canteen') === 7 && coming.every((id, i) => def(id!).rarity === 'copper' || i >= 6))
+  // С первого спокойного раунда всё сдвигается на один, а пружина и серебро остаются на местах.
+  assert.deepEqual(strangers(core.start(setup({ open: { ...unlocked(p).open, calm: true } })).state.setup).coming, [null, 'tavern', 'barn', 'keymaker', 'bakeshop', 'square', 'canteen', 'pier'])
+  // Кто знал пружину до забега, ключника ждать не заставляет.
+  assert.equal(strangers(core.start(setup({ open: { ...unlocked({ ...p, systems }).open, queue: ['keymaker', 'post'] } })).state.setup).coming[0], 'keymaker')
 })
 
 test('закрытая система молчит', () => {
@@ -410,7 +414,7 @@ test('незнакомые здания приходят по одному в р
     const met: Set<string> = new Set(open.buildings)
     while (s.phase !== 'won') {
       const news: string[] = s.offers.flatMap((o) => (o && !met.has(o.id) ? [o.id] : []))
-      assert.deepEqual(news, s.turn === 1 ? [['tavern', 'barn', 'keymaker', 'square'][s.hour - 1]] : [])
+      assert.deepEqual(news, s.turn === 1 ? [['tavern', 'barn', 'bakeshop', 'keymaker'][s.hour - 1]] : [])
       if (s.turn === 1) assert.equal(s.offers[0]!.id, news[0])
       news.forEach((id) => met.add(id))
       s = run(rich(s), { type: 'launch' })
@@ -433,9 +437,9 @@ test('первое здание незнакомой гильдии стоит �
     }
     return { city: city.sort(), news: news.slice(0, 4) }
   }
-  assert.deepEqual(play(['bakers', 'ringers']), { city: ['belfry', 'field', 'market'], news: [[], ['tavern'], ['barn'], ['square']] })
+  assert.deepEqual(play(['bakers', 'ringers']), { city: ['belfry', 'field', 'market'], news: [[], ['tavern'], ['barn'], ['keymaker']] })
   // Незнакомы обе гильдии: стоят оба здания, часы приносят новое с третьего раунда. Амбар чужой, его в очереди нет.
-  assert.deepEqual(play(['ringers', 'gardeners']), { city: ['bed', 'belfry', 'market'], news: [[], [], ['tavern'], ['square']] })
+  assert.deepEqual(play(['ringers', 'gardeners']), { city: ['bed', 'belfry', 'market'], news: [[], [], ['tavern'], ['keymaker']] })
   // Спокойное начало освобождает только первый раунд и с незнакомой гильдией не складывается.
   const known = { ...open, buildings: [...open.buildings, 'belfry'], queue: open.queue!.filter((id) => id !== 'belfry') }
   const first = (calm?: true) => core.start(setup({ open: calm ? { ...known, calm } : known })).state.offers.filter((o) => !known.buildings.includes(o!.id)).map((o) => o!.id)
