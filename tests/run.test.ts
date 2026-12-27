@@ -252,6 +252,16 @@ test('первая ратуша: системы приходят в свои р�
   assert.ok(rounds.slice(0, 6).every((s) => !silver(s)) && silver(rounds[6]!))
 })
 
+test('первым рубинам есть куда деться, и купленное играет уже в следующем забеге', () => {
+  const p = newcomer().end.profile, can = wheels.filter((w) => canBuy(p, w.id) === 'yes'), one = (w: (typeof wheels)[number]) => w.opens
+  assert.equal(p.rubies, 5)
+  // Три разные покупки: гильдия, стрелка и здания.
+  assert.ok(can.some((w) => one(w).guilds) && can.some((w) => one(w).hands) && can.some((w) => one(w).buildings), can.map((w) => w.id).join())
+  const guild = unlocked(buyWheel(p, 'gardeners')), city = core.start(setup({ tower: 'station', guilds: ['bakers', 'gardeners'], open: guild.open })).state
+  assert.deepEqual([guild.guilds, city.setup.guilds, city.rings.flat().some((b) => b?.id === 'bed')], [['bakers', 'ringers', 'gardeners'], ['bakers', 'gardeners'], true])
+  assert.ok(unlocked(buyWheel(p, 'minute')).hands.includes('minute') && unlocked(buyWheel(p, 'fairground')).open.queue!.includes('fair'))
+})
+
 test('вокзал: вторая гильдия сразу, потом развилка, знаки и особые раунды, пройденное не меняется', () => {
   const { rounds, logs, end } = newcomer(newcomer().end.profile, 'station'), open = (s: RunState) => s.setup.open.systems
   assert.ok(open(rounds[0]!).includes('guilds') && rounds[0]!.setup.guilds[1] === 'ringers')
@@ -335,8 +345,7 @@ test('профиль: рубины, покупки, открытия', () => {
   let p = fresh()
   assert.deepEqual([unlocked(p).towers, unlocked(p).hands, unlocked(p).guilds], [['kitchen'], ['hour'], ['bakers']])
   assert.equal(canBuy(p, 'mainspring'), 'owned')
-  assert.equal(canBuy(p, 'gardeners'), 'system')
-  assert.equal(canBuy({ ...p, systems }, 'gardeners'), 'rubies')
+  assert.deepEqual([canBuy(p, 'clockmakers'), canBuy(p, 'gardeners')], ['system', 'rubies'])
   // Ящик с бумагами цепляется за Окраину, поэтому шестерён ему мало.
   assert.deepEqual([canBuy({ ...p, systems: ['gears'] }, 'copperbox'), canBuy({ ...p, systems: ['gears'] }, 'paperbox'), canBuy({ ...p, systems: ['gears', 'silver'] }, 'paperbox')], ['rubies', 'system', 'parent'])
   const start = core.start(firstRun('x')).state, won = { ...start, phase: 'won' as const, revolution: 12, stats: { ...start.stats, hoursPaid: 4 } }
@@ -354,7 +363,7 @@ test('профиль: рубины, покупки, открытия', () => {
   p = { ...end.profile, rubies: 8, systems }
   assert.deepEqual([p.runs, p.rubies, p.wins, p.records.fastestWin, unlocked(p).topStep], [1, 8, { kitchen: 0 }, { kitchen: 11 }, { kitchen: 1, townhall: 0 }])
   const bought = buyWheel(p, 'gardeners')
-  assert.equal(bought.rubies, 2)
+  assert.equal(bought.rubies, 3)
   assert.ok(unlocked(bought).open.queue!.includes('oak') && !unlocked(p).open.queue!.includes('oak'))
   assert.equal(buyWheel(bought, 'clockmakers'), bought)
   const seen = remember(p, start)

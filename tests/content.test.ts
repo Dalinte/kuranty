@@ -53,7 +53,9 @@ test('сердце башни сцепляется: колесо касаетс�
 test('колесо ждёт свою систему', () => {
   for (const w of c.wheels) {
     const need = w.opens.gears || w.opens.hands ? 'gears' : w.opens.guilds ? 'guilds' : w.opens.signs ? 'signs' : w.opens.buildings ? 'silver' : w.needs
-    assert.equal(w.needs, need, w.id)
+    // Садовников видно раньше второй гильдии: их покупают на первые рубины.
+    if (w.id !== 'gardeners') assert.equal(w.needs, need, w.id)
+    assert.doesNotMatch(w.text, /сектор|кольц|плат[аыу]?(?![а-яё])/i, `${w.id}: колесо говорит, что получит игрок`)
   }
 })
 
