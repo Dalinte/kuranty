@@ -37,6 +37,13 @@ test('колёса открывают каждую шестерню, знак, �
   assert.deepEqual(opens.flatMap((o) => o.buildings ?? []).sort(), c.buildings.filter((b) => !b.guild).map((b) => b.id).sort())
 })
 
+test('колесо ждёт свою систему', () => {
+  for (const w of c.wheels) {
+    const need = w.opens.gears || w.opens.hands ? 'gears' : w.opens.guilds ? 'guilds' : w.opens.signs ? 'signs' : w.opens.buildings ? 'silver' : w.needs
+    assert.equal(w.needs, need, w.id)
+  }
+})
+
 test('шаблоны заполняются на трёх уровнях, термины есть в словаре, строки короткие', () => {
   const check = (where: string, text: string, effects?: readonly Effect[], level?: Level) => {
     const out = c.describe(text, effects, level), plain = out.replace(/\[\[(?:[^\]|]+\|)?([^\]]+)\]\]/g, '$1')

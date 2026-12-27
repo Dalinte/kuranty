@@ -2,7 +2,7 @@
 import { acquaintance, buildings, firstRubies, hourRules, openings, school, schoolStart, startOpen, steps, wheels } from '../content/index.ts'
 import { buildingDef, comes } from './defs.ts'
 import { rubies } from './run.ts'
-import type { BuildingId, GearId, GuildId, HandId, HourRuleId, Opens, Profile, RunSetup, RunState, SignId, System, TowerId, WheelId } from './types.ts'
+import type { BuildingId, GearId, GuildId, HandId, HourRuleId, Opens, Profile, RunSetup, RunState, SignId, System, TowerId, WheelDef, WheelId } from './types.ts'
 
 /** Главная пружина есть у всех с самого начала. */
 const root = wheels.filter((w) => !w.parent).map((w) => w.id)
@@ -35,10 +35,14 @@ export function unlocked(p: Profile): Unlocked {
   }
 }
 
-export function canBuy(p: Profile, id: WheelId): 'yes' | 'owned' | 'rubies' | 'parent' | 'win' {
+/** О том, чего в игре ещё нет, сердце башни молчит: закрыта система колеса или кого-то из тех, за кого оно цепляется. */
+const early = (p: Profile, wheel: WheelDef | undefined): boolean => !!wheel && ((!!wheel.needs && !p.systems.includes(wheel.needs)) || early(p, wheels.find((w) => w.id === wheel.parent)))
+
+export function canBuy(p: Profile, id: WheelId): 'yes' | 'owned' | 'system' | 'rubies' | 'parent' | 'win' {
   const wheel = wheels.find((w) => w.id === id)
   if (!wheel) throw new Error(`Нет колеса «${id}»`)
   if (p.wheels.includes(id)) return 'owned'
+  if (early(p, wheel)) return 'system'
   if (wheel.parent && !p.wheels.includes(wheel.parent)) return 'parent'
   if (wheel.needsWin && p.wins[wheel.needsWin] === undefined) return 'win'
   return p.rubies < wheel.cost ? 'rubies' : 'yes'

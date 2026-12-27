@@ -259,7 +259,12 @@ test('профиль: рубины, покупки, открытия', () => {
   assert.equal(canBuy(p, 'mainspring'), 'owned')
   assert.equal(canBuy(p, 'station'), 'parent')
   assert.equal(canBuy(p, 'townhall'), 'win')
-  assert.equal(canBuy(p, 'gardeners'), 'rubies')
+  assert.equal(canBuy(p, 'gardeners'), 'system')
+  assert.equal(canBuy({ ...p, systems }, 'gardeners'), 'rubies')
+  // Ящик с бумагами цепляется за Окраину, поэтому шестерён ему мало.
+  assert.deepEqual([canBuy({ ...p, systems: ['gears'] }, 'copperbox'), canBuy({ ...p, systems: ['gears'] }, 'paperbox'), canBuy({ ...p, systems: ['gears', 'silver'] }, 'paperbox')], ['rubies', 'system', 'parent'])
+  // Сначала в сердце башни видна одна ратуша, за ней следующие башни.
+  assert.deepEqual(wheels.filter((w) => !['owned', 'system', 'parent'].includes(canBuy(p, w.id))).map((w) => w.id), ['townhall'])
   const start = core.start(firstRun('x')).state, won = { ...start, phase: 'won' as const, revolution: 12, stats: { ...start.stats, hoursPaid: 4 } }
   const end = finishRun(p, won)
   assert.equal(end.rubies, 0)
@@ -296,7 +301,7 @@ test('незнакомые здания приходят по одному в р
   assert.ok(unlocked({ ...p, systems: ['silver'] }).open.queue!.includes('oven'))
   for (let i = 0; i < 20; i++) {
     let s = core.start(setup({ seed: `n${i}`, tower: 'kitchen', open })).state
-    const met = new Set<string>(open.buildings)
+    const met: Set<string> = new Set(open.buildings)
     while (s.phase !== 'won') {
       const news: string[] = s.offers.flatMap((o) => (o && !met.has(o.id) ? [o.id] : []))
       assert.deepEqual(news, s.turn === 1 ? [open.queue![s.hour - 1]] : [])
