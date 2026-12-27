@@ -288,3 +288,25 @@ button.gift:active{transform:translateY(-.2rem) scale(.98)}
 .news>.ic{width:4.6rem;height:4.6rem}
 .news div>b{display:block;font:400 max(20px,2.1rem)/1.1 var(--title)}
 
+/* ── новинка: карточка посреди тёмного стола, в ней сценка ── */
+.novelty{display:grid;place-items:center;background:radial-gradient(ellipse at 50% 46%,#0b0f2bb8,#04061aef 72%)}
+.novelty-card{position:relative;isolation:isolate;display:grid;justify-items:center;gap:1.1rem;width:41rem;padding:3.6rem 2.6rem 1.5rem;color:var(--ink);text-align:center;background:linear-gradient(#f3e8cc,#f3e8cc) center/calc(100% - .7rem) calc(100% - .7rem) no-repeat;animation:card .42s cubic-bezier(.25,1.45,.5,1)}
+@keyframes card{0%{scale:.7;opacity:0}}
+.novelty-card .tape{position:absolute;top:-1.5rem}
+.novelty-head{display:flex;align-items:center;gap:1.1rem}
+.novelty-head h2{font-size:max(26px,3.3rem);line-height:1}
+.novelty-pic{display:grid;place-items:center;width:5.4rem;height:5.4rem}
+.novelty-pic>*{width:100%;height:100%;object-fit:contain}.novelty-pic .gear{--g:5.4rem}
+.novelty-card p{font-size:max(18px,1.85rem);line-height:1.2;font-weight:500}
+.brass kbd{display:inline-block;margin-left:.35em;padding:.1em .55em .16em;font:500 .55em/1.2 'Alegreya Sans',sans-serif;vertical-align:.22em;color:#4a2f16;border-radius:.35em;background:#fff3cd66;box-shadow:inset 0 0 0 .09em #7a552099}
+.novelty-card small{font-size:var(--s);color:#8a6a3a}
+.novelty-stage{width:100%;padding:1rem 1.2rem;filter:none}
+.stage{position:relative;height:15rem;overflow:hidden;container-type:size;border-radius:.3rem}
+.actor{position:absolute;left:50%;top:50%;width:calc(var(--wide)*1cqh);translate:-50% -50%;display:grid;place-items:center;filter:drop-shadow(0 .3rem .3rem #0009)}
+.actor>*{width:100%;height:auto;object-fit:contain}.actor .gear{--g:100%}.stage .hub .thumb{width:104%;height:104%;object-fit:contain}
+.stage-num{font:400 26cqh/1 var(--title);color:#ffe7ae;text-align:center}
+.stage-rod{display:block;height:9cqh!important;border-radius:5cqh;background:linear-gradient(#fff0b8,#c6973f 40%,#6b461a)}
+.stage-wedge{display:block;aspect-ratio:1;border-radius:50%;scale:.8;background:conic-gradient(from var(--from),#ffcf5ae0 var(--wide),#0000 0)}
+.stage-dial{border-radius:50%}
+.finger{rotate:100deg}
+.flying{position:absolute;filter:drop-shadow(0 .4rem .6rem #000a) drop-shadow(0 0 1rem #ffd873)}

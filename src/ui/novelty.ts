@@ -1,0 +1,103 @@
+// Новинка: стол темнеет, посередине карточка. Живая сценка показывает, что было и что стало, потом предмет улетает на своё место.
+import type { Novelty } from '../app/contract.ts'
+import { settings } from '../app/settings.ts'
+import { cog } from './cog.ts'
+import { h } from './dom.ts'
+import { over, rectOf } from './fly.ts'
+import { timeDial } from './instruments.ts'
+import { gearEl, icon, image, thumb, toward } from './kit.ts'
+import type { Screens } from './screens.ts'
+import { rich, type Place } from './tip.ts'
+
+// ── сценка ──
+/** Время от 0 до 1, место от середины сцены в сотых долях её высоты, размер, видимость и поворот. */
+type Frame = [at: number, x: number, y: number, size?: number, show?: number, turn?: number]
+/** Кто на сцене: предмет, его ширина в тех же долях и что он делает. Последний кадр остаётся на экране. */
+type Actor = [thing: Element, wide: number, ...frames: Frame[]]
+
+/** Один показ и сколько их подряд: дольше трёх раз смотреть незачем. */
+const TIME = 3000, TIMES = 3
+/** Предмет появляется на месте и чуть подпрыгивает. */
+const pop = (at: number, x: number, y: number): Frame[] => [[at, x, y, 0.3, 0], [at + 0.07, x, y, 1.15], [at + 0.12, x, y]]
+const gone = (at: number, x: number, y: number): Frame[] => [[at, x, y], [at + 0.06, x, y, 0.3, 0]]
+/** Дуга по циферблату. Угол от двенадцати по ходу стрелки. */
+const arc = (x: number, y: number, r: number, from: number, to: number, start: number, end: number): Frame[] =>
+  Array.from({ length: 7 }, (_, i) => { const a = ((from + ((to - from) * i) / 6) * Math.PI) / 180; return [start + ((end - start) * i) / 6, x + Math.sin(a) * r, y - Math.cos(a) * r] })
+const label = (text: string) => h('b', { class: 'stage-num' }, text)
+const dial = () => image('bench/dial-kitchen', 'stage-dial')
+/** Циферблат стоит под сценой, виден его верх. Внешнее кольцо домов лежит на этом радиусе. */
+const WIDE = 236, LOW = 80, RING = 70
+/** Сундуки стоят на одной линии: у открытого крышка поднята, поэтому его середина выше. */
+const CHEST = 54, FLOOR = 40, shut = FLOOR - CHEST * 0.44, ajar = FLOOR - CHEST * 0.55
+/** Колесо сердца башни: на его ступице лежит то, что оно открывает. */
+function wheel() { const rim = h('span', { class: 'rim' }); rim.append(cog({ teeth: 18, metal: 'brass', spokes: 5 })); return h('span', { class: 'gear' }, rim, h('span', { class: 'hub' }, thumb('tower-townhall'))) }
+const stand = (x: number, y: number): Frame => [0, x, y]
+
+const scenes: Record<string, () => Actor[]> = {
+  // Раунд пройден, и чертёж становится домом.
+  gifts: () => [[icon('passed'), 50, ...pop(0.04, -62, 0)], [toward(), 20, ...pop(0.2, -14, 0)], [icon('reward-blueprint'), 62, ...pop(0.28, 46, 0), ...gone(0.54, 46, 0)], [thumb('tavern'), 74, ...pop(0.56, 46, 0)]],
+  // Рубин открывает замок, под ним колесо с новой башней.
+  heart: () => [[icon('lock'), 56, stand(48, 0), ...gone(0.46, 48, 0)], [icon('ruby'), 44, ...pop(0.04, -58, 0), [0.26, -58, 0], [0.44, 44, 4, 0.5], [0.47, 46, 4, 0.2, 0]], [wheel(), 84, [0.46, 48, 0, 0.3, 0], [0.58, 48, 0, 1.12], [0.64, 48, 0]], [icon('ruby'), 44, ...pop(0.7, -58, 0)], [toward(), 20, ...pop(0.76, -10, 0)]],
+  // Виток летит в часы, и в них уже другое здание.
+  coils: () => [[image('card-watch-copper', ''), 66, stand(48, 0)], [thumb('field'), 42, stand(48, 18), [0.42, 48, 18], [0.5, 48, 18, 0.2, 0]], [icon('coil'), 46, ...pop(0.04, -58, 0), [0.24, -58, 0], [0.42, 36, 6, 0.6], [0.46, 46, 14, 0.2, 0]], [thumb('house'), 44, [0.46, 48, 14, 0.2, 0], [0.56, 48, 10, 1.2], [0.62, 48, 14]], [icon('coil'), 46, ...pop(0.7, -58, 0)], [toward(), 20, ...pop(0.76, -10, 0)]],
+  // Кольцо повернулось вместе с домами.
+  spin: () => [[dial(), WIDE, stand(0, LOW)], [thumb('field'), 50, stand(...at(-67)), ...arc(0, LOW, RING, -67, -22, 0.3, 0.6)], [thumb('mill'), 50, stand(...at(-22)), ...arc(0, LOW, RING, -22, 23, 0.3, 0.6)], [toward(), 20, [0.2, -30, -36, 0.6, 0, -24], [0.3, -20, -41, 1.1, 1, -12], [0.6, 22, -41, 1.1, 1, 14], [0.7, 30, -36, 0.6, 0, 24]]],
+  // Шестерня встала на вал и приносит монеты.
+  gears: () => [[h('i', { class: 'stage-rod' }), 126, stand(-38, 0)], ...[-74, -34, 6].map((x): Actor => [icon('seat'), 38, stand(x, 0)]), [gearEl('scales'), 58, [0.06, -74, -70, 1.2, 0], [0.26, -74, 0, 1], [0.3, -74, 0, 0.9], [0.34, -74, 0]], [toward(), 18, ...pop(0.46, 40, 0)], ...[62, 76, 90].map((x, i): Actor => [icon('coin'), 32, ...pop(0.54 + i * 0.07, x, 0)])],
+  guilds: () => [[icon('guild-bakers'), 66, ...pop(0.04, -50, 0)], [label('+'), 20, ...pop(0.3, 0, 0)], [icon('guild-ringers'), 66, [0.34, 130, 0, 1, 0], [0.52, 44, 0], [0.56, 54, 0], [0.6, 50, 0]]],
+  // Часы показывают сектор, туда здание и встаёт.
+  silver: () => [[image('card-watch-silver', ''), 66, stand(-62, 0)], [timeDial(1, 8), 25, stand(-62, -27)], [dial(), 98, stand(46, 0)], [wedge(1, 8), 98, [0.2, 46, 0, 1, 0], [0.34, 46, 0], [0.42, 46, 0, 1, 0.4], [0.5, 46, 0]], [thumb('fountain'), 40, stand(-62, 18), [0.44, -62, 18], [0.56, 0, -34, 0.9], [0.68, 70, -12, 0.8], [0.72, 70, -9, 0.74]]],
+  // Два раунда на выбор, один открывается.
+  forks: () => [[image('icons/chest', ''), CHEST, stand(-52, shut), ...gone(0.66, -52, shut)], [image('icons/chest', ''), CHEST, stand(52, shut), [0.64, 52, shut], [0.7, 52, shut, 0.9, 0.3]], [icon('reward-gear'), 28, ...pop(0.1, -52, -34)], [icon('ruby'), 26, ...pop(0.16, 52, -34), [0.64, 52, -34], [0.7, 52, -34, 0.9, 0.3]], [image('icons/chest-open', ''), CHEST, [0.66, -52, ajar, 0.7, 0], [0.74, -52, ajar, 1.12], [0.8, -52, ajar]], [finger(), 50, [0.2, 16, 40, 1, 0], [0.3, 86, 24], [0.42, 86, 24], [0.56, -14, 24], [0.62, -20, 20, 0.86], [0.68, -14, 24]]],
+  // Знак лёг на сектор, и дом в нём приносит больше.
+  signs: () => [[dial(), WIDE, stand(0, LOW)], [thumb('house'), 48, stand(...at(23))], [icon('coin'), 26, ...pop(0.04, 66, -18), ...gone(0.52, 66, -18)], [icon('sign-golden'), 46, [0.22, -70, -26, 1, 0], [0.3, -64, -26], [0.46, 40, -20, 0.7], [0.5, 40, -23, 0.56]], ...[0, 18, 36].map((x, i): Actor => [icon('coin'), 26, ...pop(0.56 + i * 0.05, 66 + x, -18)])],
+  // Раунд труднее, зато награда лучше.
+  special: () => [[image('icons/chest', ''), CHEST, stand(-56, shut)], [icon('hour-cuckoo'), 50, [0.08, -56, -80, 1, 0], [0.24, -56, -16], [0.28, -56, -22], [0.32, -56, -19]], [toward(), 20, ...pop(0.42, 0, 4)], [icon('reward-goldGear'), 76, ...pop(0.54, 56, 2)]],
+  steps: () => [[thumb('tower-kitchen'), 84, stand(-58, 0)], [icon('step-1'), 42, [0.1, -10, -50, 1, 0], [0.26, -32, 24], [0.32, -32, 24]], [toward(), 20, ...pop(0.42, 8, 0)], ...[40, 65, 90].map((x, i): Actor => [icon('ruby'), 36, ...pop(0.52 + i * 0.07, x, 0)])],
+}
+function at(angle: number): [number, number] { const a = (angle * Math.PI) / 180; return [Math.sin(a) * RING, LOW - Math.cos(a) * RING] }
+/** Указатель: стрелка с этих же часов. */
+const finger = () => image('thumbs/hand-hour', 'finger')
+/** Светящийся сектор маленького циферблата. */
+function wedge(sector: number, n: number) {
+  const el = h('i', { class: 'stage-wedge' }), a = (360 / n) * sector
+  el.style.setProperty('--from', `${a}deg`); el.style.setProperty('--wide', `${360 / n}deg`)
+  return el
+}
+
+/** Ставит сценку на сцену и проигрывает её. Без движения виден сразу последний кадр. */
+function perform(stage: HTMLElement, cast: Actor[]) {
+  for (const [thing, wide, ...frames] of cast) {
+    const el = h('span', { class: 'actor', style: { '--wide': wide } }, thing), first = frames[0]!, last = frames.at(-1)!
+    stage.append(el)
+    // Кто стоит с самого начала, проявляется вместе со сценой: повтор начинается мягко.
+    const open: Frame[] = first[0] === 0 ? [[0, first[1], first[2], first[3], 0], [0.05, first[1], first[2], first[3], first[4]], ...frames.slice(1)] : [[0, first[1], first[2], first[3], 0], ...frames]
+    el.animate([...open, [1, last[1], last[2], last[3], last[4], last[5]] as Frame].map(([offset, x, y, size = 1, opacity = 1, turn = 0]) => ({ offset, opacity, transform: `translate(${x.toFixed(1)}cqh,${y.toFixed(1)}cqh) rotate(${turn}deg) scale(${size})`, easing: 'ease-in-out' })),
+      { duration: settings.calm ? 1 : TIME, iterations: settings.calm ? 1 : TIMES, fill: 'both' })
+  }
+}
+
+// ── карточка ──
+const draw = (p: Novelty['picture']) => ('icon' in p ? icon(p.icon) : 'building' in p ? thumb(p.building) : gearEl(p.gear))
+/** Показать новинку. where: куда предмету лететь. Обещание исполняется, когда он долетел. */
+export function openNovelty(screens: Screens, n: Novelty, where: () => Place | null): Promise<void> {
+  return new Promise((done) => {
+    const pic = h('span', { class: 'novelty-pic' }, draw(n.picture)), stage = h('div', { class: 'stage' }), born = performance.now()
+    const close = () => screens.close(node), node = h('div', { class: 'novelty' }, h('div', { class: 'framed novelty-card' }, h('span', { class: 'tape' }, 'Новое'),
+      h('div', { class: 'novelty-head' }, pic, h('h2', null, n.title)), h('div', { class: 'velvet novelty-stage' }, stage), h('p', null, rich(n.text)), h('button', { class: 'brass big', 'data-sound': 'reward', onclick: close }, h('span', null, 'Понятно ', h('kbd', null, 'Пробел'))), h('small', null, n.from)))
+    // Пробел, которым пропускали показ, не должен закрыть карточку непрочитанной.
+    const key = (e: KeyboardEvent) => { if (e.code !== 'Space' && e.code !== 'Enter') return; e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat && screens.top === node && performance.now() - born > 500) close() }
+    addEventListener('keydown', key, true)
+    screens.show(node, { onClose: () => {
+      removeEventListener('keydown', key, true)
+      const from = rectOf(pic), to = where()
+      if (!to || settings.calm) { done(); return }
+      const el = h('span', { class: 'novelty-pic flying' }, draw(n.picture)), dx = to.x + (to.w ?? 0) / 2 - from.x - from.w! / 2, dy = to.y + (to.h ?? 0) / 2 - from.y - from.h! / 2
+      Object.assign(el.style, { left: `${from.x}px`, top: `${from.y}px`, width: `${from.w}px`, height: `${from.h}px` })
+      over.append(el)
+      el.animate([{ transform: 'none' }, { transform: 'scale(1.35)', offset: 0.22 }, { transform: `translate(${dx * 0.5}px,${dy * 0.5 - innerHeight * 0.08}px) scale(1.2)`, offset: 0.6 }, { transform: `translate(${dx}px,${dy}px) scale(.8)`, opacity: 1, offset: 0.96 }, { transform: `translate(${dx}px,${dy}px) scale(.7)`, opacity: 0 }], { duration: 760, easing: 'cubic-bezier(.4,0,.5,1)' })
+        .finished.finally(() => { el.remove(); done() }).catch(() => {})
+    } })
+    perform(stage, (scenes[n.id] ?? (() => [[draw(n.picture), 88, ...pop(0.05, 0, 0)] as Actor]))())
+  })
+}

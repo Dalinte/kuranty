@@ -92,7 +92,7 @@ export function createTools(game: Game, spend: Spend) {
 // ── снизу: поднос с карманными часами ────────────────────────────────────────────────────────────────────
 
 /** Крышка серебряных и золотых часов: маленький циферблат, на котором стрелка смотрит на свой сектор. */
-function timeDial(sector: number, sectors: number) {
+export function timeDial(sector: number, sectors: number) {
   const step = 360 / sectors, a = (sector + 0.5) * step, rad = (d: number) => (d * Math.PI) / 180, p = (r: number, d: number) => `${(r * Math.sin(rad(d))).toFixed(2)} ${(-r * Math.cos(rad(d))).toFixed(2)}`
   return svg('svg', { viewBox: '-50 -50 100 100', class: 'time' },
     svg('circle', { r: 47, fill: '#f4ead2', stroke: '#a87b2c', 'stroke-width': 5 }),

@@ -1,5 +1,5 @@
 // Интерфейс игры: приборы вокруг циферблата, подсказки, клавиши и все экраны. Правил не считает: рисует view и журнал событий.
-import type { Change, Dial, Game, Ui, View } from '../app/contract.ts'
+import type { Change, Dial, Game, Novelty, Ui, View } from '../app/contract.ts'
 import { onSettings, set, settings } from '../app/settings.ts'
 import { refusals, terms } from '../content/words.ts'
 import type { Anchor, Cell, GameEvent, Source, System } from '../core/types.ts'
@@ -13,6 +13,7 @@ import { over, pin, pop, rectOf, refusal, seatOf, send } from './fly.ts'
 import { buildingTip, signTip } from './info.ts'
 import { createKey, createShaft, createSpring, createStand, createTools, createTray } from './instruments.ts'
 import { chimeText, icon, kick, preload, preloadBench, signed } from './kit.ts'
+import { openNovelty } from './novelty.ts'
 import { createRound } from './round.ts'
 import { Screens } from './screens.ts'
 import { defineTerms, hideTip, showTip, type Place } from './tip.ts'
@@ -118,6 +119,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
 
   function event(e: GameEvent, skipped: boolean) {
     const quiet = skipped || !game.view.run
+    if (glowing && USED[glowing]?.includes(e.type) && !(e.type === 'coils' && e.amount > 0)) dark()
     switch (e.type) {
       case 'start': short = false; round.start(e.chime); break
       case 'coins': {
@@ -158,6 +160,8 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
         break
     }
   }
+  /** Где сейчас светится место новинки и как его погасить. */
+  let glowing: Anchor | null = null, dark = () => {}
   /** Забег решён, профиль уже получил рубины: показываем итог. */
   let gain = 0, known: readonly System[] = [], short = false
   function finish(view: View) {
@@ -174,6 +178,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     if ((why === 'run' || why === 'profile') && view.profile.runs > 0) preloadBench()
     if (why === 'profile') { menu.refresh(); finish(view) }
     if (why === 'run') {
+      dark()
       if (view.run) menu.close()
       else if (playing) menu.open()
       playing = !!view.run
@@ -239,15 +244,50 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     coins: () => round.goal, early: () => lit(round.early), crank: () => lit(round.crank), chime: () => round.bell, stand: () => stand.el, shaft: () => shaft.el, silver: () => tray.silver(), road: () => round.ahead,
     doors: choice.doors, heart: menu.heart, steps: menu.steps,
   }
+  /** Под открытым экраном приборы не видны, а предметы самого экрана видны. */
+  const seen = (name: Anchor) => { const el = anchors[name]?.() ?? null; return screens.top?.contains(el) === false ? null : el }
+
+  // ── новинки ──
+  /** Где новинка живёт: у сцены спрашиваем каждый раз, она плывёт за мышью. */
+  const home = (name: Anchor): Place | null => {
+    if (name === 'ring') return dial.place({ ring: 0 })
+    if (name === 'sign') { const sector = game.view.run?.signs.findIndex(Boolean) ?? -1; return sector < 0 ? null : dial.place({ sector }) }
+    return box(seen(name))
+  }
+  /** Чем пользуются на этом месте: после такого события оно гаснет. По остальным местам щёлкают. */
+  const USED: Partial<Record<Anchor, readonly GameEvent['type'][]>> = { spring: ['coils'], ring: ['rotated'], sign: ['built', 'leveled'], silver: ['built'], shaft: ['gearAdded'], doors: ['hour'], road: ['hour'] }
+  /** Место новинки светится, пока игрок им не воспользуется. */
+  function light(name: Anchor) {
+    dark()
+    const el = seen(name), halo = h('div', { class: 'halo' })
+    let frame = 0
+    const off = () => dark(), follow = () => {
+      const p = screens.open || game.view.playing ? null : home(name)
+      halo.classList.toggle('on', !!p)
+      if (p) halo.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`
+      frame = requestAnimationFrame(follow)
+    }
+    if (el) { el.classList.add('lit'); el.addEventListener('pointerdown', off) } else { over.append(halo); follow() }
+    glowing = name
+    dark = () => { glowing = null; dark = () => {}; el?.classList.remove('lit'); el?.removeEventListener('pointerdown', off); cancelAnimationFrame(frame); halo.remove() }
+  }
+  async function present(n: Novelty) {
+    // Посреди экрана одно дело за раз: сначала новый раунд садится в лоток.
+    await Promise.resolve()
+    while (round.opening) await round.landed()
+    await openNovelty(screens, n, () => (n.to ? home(n.to) : null))
+    if (n.to) light(n.to)
+  }
+
   return {
     sync,
     event,
-    // Под открытым экраном приборы не видны, а предметы самого экрана видны. Пока посреди экрана стоит новый раунд, записки ждут.
-    anchor(name) { const el = round.opening ? null : anchors[name]?.() ?? null; return screens.top?.contains(el) === false ? null : box(el) },
+    // Пока посреди экрана стоит новый раунд, записки ждут.
+    anchor: (name) => (round.opening ? null : box(seen(name))),
     // Примерка уже назвала причину у руки: вторая такая же надпись не нужна, встряхивается первая.
     refuse(why) { if (label.classList.contains('on') && label.textContent === refusals[why]) kick(label, 'denied'); else refusal(refusals[why], mouse) },
     veil,
-    present: () => Promise.resolve(),
+    present,
     menu: menu.open,
   }
 }

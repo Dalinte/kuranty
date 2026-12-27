@@ -3,17 +3,14 @@
 import type { Game, View } from '../app/contract.ts'
 import { settings } from '../app/settings.ts'
 import type { Forecast, HourRuleId } from '../core/types.ts'
-import { svg } from './cog.ts'
 import { h, num, plural } from './dom.ts'
 import { rectOf } from './fly.ts'
 import { hourText } from './info.ts'
-import { chimeText, goodsRow, hourDef, icon, kick, picture } from './kit.ts'
+import { chimeText, goodsRow, hourDef, icon, image, kick, picture, toward } from './kit.ts'
 import { rich, tip } from './tip.ts'
 
 /** Сколько новый раунд стоит крупно посреди экрана. С правилом дольше: его надо прочесть. */
 const HOLD = 1500, READ = 3600
-const image = (name: string, cls: string) => h('img', { class: cls, src: picture(name), alt: '', draggable: 'false' })
-const arrow = () => svg('svg', { viewBox: '0 0 24 28', class: 'toward', 'aria-hidden': 'true' }, svg('path', { d: 'M3 3L21 14L3 25L7 14Z' }))
 const coinsText = (n: number) => `${num(n)} ${plural(n, 'монету', 'монеты', 'монет')}`
 /** Длинное число мельче, чтобы место не росло. */
 const write = (el: Element, text: string) => { if (el.textContent !== text) el.textContent = text; el.classList.toggle('long', text.length > 5) }
@@ -24,7 +21,7 @@ export function createRound(game: Game) {
   const past = h('div', { class: 'past' }), ahead = h('div', { class: 'ahead' }), turns = h('div', { class: 'turns' })
   const name = h('b', { class: 'plate now-name' }), rules = h('span', { class: 'rules' }), chest = image('icons/chest', 'chest'), top = icon('crown', 'crown'), pay = h('b')
   const fill = h('i', { class: 'fill' }), ghost = h('i', { class: 'ghost' }), goal = h('div', { class: 'goal-chest' }, h('span', { class: 'chest-box' }, chest, top), pay)
-  const now = h('div', { class: 'framed now' }, h('div', { class: 'now-top' }, name, rules), h('div', { class: 'now-row' }, turns, arrow(), goal), h('div', { class: 'tube' }, ghost, fill))
+  const now = h('div', { class: 'framed now' }, h('div', { class: 'now-top' }, name, rules), h('div', { class: 'now-row' }, turns, toward(), goal), h('div', { class: 'tube' }, ghost, fill))
   const value = h('b'), bell = h('div', { class: 'bell' }, icon('chime'), value)
   const gain = h('span', { class: 'gain' }), early = h('button', { class: 'early', onclick: () => game.payEarly() }, icon('tool-pay'), h('span', { class: 'early-text' }, h('b', null, 'Заплатить сразу'), gain))
   // Тот же рычаг наоборот: монет не хватит, и витки уходят в звон последнего хода.

@@ -34,6 +34,18 @@ h1,h2,h3{margin:0;font:400 var(--xl)/1.1 var(--title)}
 .cost .ic{width:1.15em;height:1.15em}
 .goods{display:inline-flex;gap:.5em}.goods span{display:inline-flex;align-items:center;font-weight:700}
 
+/* Лента «Новое»: одна на карточке новинки и на крышке часов. */
+.tape{position:relative;display:inline-block;padding:.18em 1.25em .28em;font:400 max(20px,2.1rem)/1.1 var(--title);color:#fff1d6;text-shadow:0 .08em .1em #5d0a22;background:linear-gradient(#e0405f,#c21f4b 45%,#9a1238);box-shadow:0 .25rem .5rem #0007,inset 0 .1rem 0 #ff9bb088,inset 0 -.1rem 0 #6e0c28}
+.tape::before,.tape::after{content:"";position:absolute;z-index:-1;top:.32em;width:1.1em;height:100%;background:linear-gradient(#a3163c,#7c0d2c)}
+.tape::before{right:calc(100% - .5em);clip-path:polygon(0 0,100% 0,100% 100%,0 100%,38% 50%)}
+.tape::after{left:calc(100% - .5em);clip-path:polygon(0 0,100% 0,62% 50%,100% 100%,0 100%)}
+/* Место новинки светится, пока игрок им не воспользуется. Пульс конечный, свет остаётся. */
+.lit{filter:drop-shadow(0 0 .9rem #ffd873) brightness(1.12)!important;animation:lit 1.3s ease-in-out 5}
+@keyframes lit{50%{filter:drop-shadow(0 0 1.9rem #ffd873) brightness(1.3)}}
+.halo{position:absolute;left:0;top:0;opacity:0;transition:opacity .2s}.halo.on{opacity:1}
+.halo::before{content:"";position:absolute;width:6.4rem;height:4.4rem;margin:-2.2rem -3.2rem;border-radius:50%;box-shadow:0 0 0 .22rem #ffd873,0 0 1.6rem .3rem #ffc766,inset 0 0 1.2rem #ffc76699;animation:halo 1.3s ease-in-out 5}
+@keyframes halo{50%{scale:1.2;opacity:.6}}
+
 /* Шестерня: обод крутится, предмет стоит. */
 .gear{position:relative;display:grid;place-items:center;width:var(--g,4rem);aspect-ratio:1}
 .gear>*{grid-area:1/1}

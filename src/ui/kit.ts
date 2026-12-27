@@ -1,7 +1,7 @@
 // Общие детали стола часовщика: картинки, цена в витках, барабаны с цифрами, шестерня с предметом внутри.
 import * as content from '../content/index.ts'
 import type { Basket, Rarity } from '../core/types.ts'
-import { cog } from './cog.ts'
+import { cog, svg } from './cog.ts'
 import { h, num, plural } from './dom.ts'
 
 function table<T extends { id: string }>(list: readonly T[]) {
@@ -15,6 +15,9 @@ export const kindName = { garden: 'Сад', workshop: 'Цех', shop: 'Лавк�
 export const metalName: Record<Rarity, string> = { copper: 'Медь', silver: 'Серебро', gold: 'Золото' }
 
 export const picture = (path: string) => `${import.meta.env.BASE_URL}ui/${path}.webp`
+export const image = (name: string, cls: string) => h('img', { class: cls, src: picture(name), alt: '', draggable: 'false' })
+/** «Поэтому»: слева то, что было, справа то, что вышло. */
+export const toward = () => svg('svg', { viewBox: '0 0 24 28', class: 'toward', 'aria-hidden': 'true' }, svg('path', { d: 'M3 3L21 14L3 25L7 14Z' }))
 export const icon = (name: string, cls = '') => h('img', { class: `ic ${cls}`, src: picture(`icons/${name}`), alt: '', draggable: 'false' })
 /** Снимок модели. Пока его нет, вместо здания лежит значок вида, вместо башни и стрелки пустой медальон. */
 export function thumb(id: string, cls = '') {
