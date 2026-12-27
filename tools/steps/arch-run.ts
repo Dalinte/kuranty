@@ -46,7 +46,9 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     const was = await get<number>('v.forecast.coins'), way = ['щелчок', 'рука', 'клавиши'][how++ % 3]!, last = (await get<number>('v.run.rings.length')) - 1
     const a = await angle(best.sector)
     if (way === 'щелчок') {
-      const p = await k.place(last, best.sector)
+      // У нижнего сектора бонус выбирает мышь: левая половина берёт левый, правая правый.
+      const p = await k.place(last, best.sector), low = list.some((x) => x.sector === best.sector && x.side !== best.side)
+      if (low) p.x += best.side === 'left' ? -16 : 16
       await page.mouse.move(p.x, p.y, { steps: 3 }); await wait(220)
       const aim = await get<{ sector: number } | null>('v.aim')
       if (aim?.sector !== best.sector) bad.push(`раунд ${hour}: мышь над сектором ${best.sector + 1}, а видит ${aim ? aim.sector + 1 : 'ничего'}, участок ${JSON.stringify(await get('v.hover'))}, сверху ${await page.evaluate(`(() => { const e = document.elementFromPoint(${p.x}, ${p.y}); return e.tagName + ' ' + e.className })()`)}, повороты ${JSON.stringify(list)}`)
@@ -91,6 +93,8 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
       const p = await k.place(b.ring, b.sector); await page.mouse.move(p.x, p.y, { steps: 2 }); await wait(110); await page.mouse.click(p.x, p.y); await wait(480)
     }
     if (!(await get<number>('v.run.built'))) bad.push(`раунд ${hour}: здание не встало`)
+    // Карточка могла дождаться, пока сядет плашка раунда, и лежать поверх города.
+    await cards()
     await spin()
     await cards()
     if (s.turn === 2) await snap(`town-${hour}`)

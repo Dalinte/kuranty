@@ -107,6 +107,8 @@ export class Arch {
   private on = false; private show = 0
   /** Обучение ещё не рассказало об арке: её не видно, хотя она уже в правилах. */
   private hidden = false
+  /** Город тянут рукой: число поворота идёт рядом с ней, второе такое же у края не нужно. */
+  pulled = false
   private tags = 0; private tagsTo = 0
   /** Поворот ещё не начался: от сектора к арке стоят стрелки. */
   private road = false
@@ -297,7 +299,7 @@ export class Arch {
     })
   }
   private numbers(fx: Fx) {
-    for (const { x, y, p, at, marks, size, id, zero, hot } of this.seats(fx)) tag(fx, p, marks, { x: x - at.x, y: y - at.y, size: size * (hot ? 1.2 : 1), alpha: this.tags * (this.aim && !hot ? 0.6 : 1), kind: zero ? 'dull' : 'boon', color: zero ? undefined : TINT[id] })
+    for (const { x, y, p, at, marks, size, id, zero, hot } of this.seats(fx)) if (!hot || !this.pulled) tag(fx, p, marks, { x: x - at.x, y: y - at.y, size: size * (hot ? 1.2 : 1), alpha: this.tags * (this.aim && !hot ? 0.6 : 1), kind: zero ? 'dull' : 'boon', color: zero ? undefined : TINT[id] })
   }
   private fly(fx: Fx) {
     const f = this.flight

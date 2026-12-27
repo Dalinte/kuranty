@@ -313,7 +313,8 @@ function play(s: RunState, j: Job, rng: RngState, res: Result, see?: (s: RunStat
   return s
 }
 
-const trim = (setup: RunSetup, without: readonly System[]): RunSetup => ({ ...setup, open: { ...setup.open, systems: setup.open.systems.filter((x) => !without.includes(x)) } })
+/** Закрыть системы насовсем: и те, что открыты сразу, и те, что пришли бы посреди забега. */
+const trim = (setup: RunSetup, without: readonly System[]): RunSetup => ({ ...setup, open: { ...setup.open, systems: setup.open.systems.filter((x) => !without.includes(x)), later: (setup.open.later ?? []).filter((l) => !without.includes(l.system)) } })
 const empty = (j: Job): Result => ({ pair: code(j.pair), win: false, hour: 0, sums: [], pays: [], offered: {}, taken: {}, gears: {}, rotations: 0, chime: 1, coins: {}, shown: 0, left: 0, idle: 0, turns: 0, path: [] })
 
 /** Несколько забегов подряд с одним профилем, от урока. Проваленный раунд урока повторяют, рубины тратят на ближайшее колесо, башню берут самую позднюю из открытых. */

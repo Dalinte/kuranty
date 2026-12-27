@@ -65,6 +65,7 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
     time += dt
     play!.tick(dt); fx.update(dt)
     const rolls = dish.update(dt)
+    arch.pulled = dish.held
     if (turning && !rolls) { probe!.sync(game.view, podium.shown); podium.reseat() }
     turning = rolls
     // Механизм: на показе идёт ровно, в покое поворачивается тактами.

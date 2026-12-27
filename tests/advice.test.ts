@@ -6,7 +6,8 @@ import { advice, buildings } from '../src/content/index.ts'
 import { core } from '../src/core/index.ts'
 import { type Plot, town } from './kit.ts'
 
-const tip = (plots: Plot[], turn = {}) => { const s = town(plots, { tower: 'kitchen' }, turn); return advice(s, core.forecast(s)) }
+/** used: какие секторы в этом раунде уже побывали под аркой. */
+const tip = (plots: Plot[], turn = {}, used = [0]) => { const s = town(plots, { tower: 'kitchen' }, turn), x = { ...s, arch: s.arch && { ...s.arch, used } }; return advice(x, core.forecast(x)) }
 
 test('разорванная цепочка названа по именам', () => {
   // Город из проверки 4: мельница сразу после двенадцати, пекарня без муки.
@@ -23,6 +24,13 @@ test('колокол после всех лавок назван, а колок�
   assert.equal(tip([['field', 1, 1], ['market', 1, 5], ['chapel', 1, 7]]), 'Часовня звонит позже всех лавок, и звон им не достался. Ставь колокол раньше лавок.')
   assert.doesNotMatch(tip([['field', 1, 1], ['chapel', 1, 2], ['market', 1, 5]]), /позже всех лавок/)
   assert.doesNotMatch(tip([['field', 1, 1], ['market', 1, 5], ['chapel', 1, 6], ['house', 1, 7], ['house', 1, 8]]), /позже всех лавок/)
+})
+
+test('кто ни разу не повернул город, узнаёт об арке раньше общих советов, но после разорванной цепочки', () => {
+  assert.match(tip([['field', 1, 1, 3]], {}, []), /ни разу не повернулся/)
+  assert.match(tip([['mill', 1, 1], ['field', 1, 2], ['market', 2, 5]], {}, []), /^Мельница стоит раньше поля/)
+  const s = town([['field', 1, 1, 3]], { tower: 'kitchen' }), ice = { ...s, plan: { ...s.plan, rules: ['ice'] } }
+  assert.match(advice(ice, core.forecast(ice)), /^Товар остался непроданным/)
 })
 
 test('общие советы остались тем, у кого порядок верный', () => {

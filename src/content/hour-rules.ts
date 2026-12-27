@@ -33,7 +33,7 @@ export const hourRules: readonly HourRuleDef[] = [
   // Крути каждый ход: копить бонусы к концу раунда больше незачем.
   { id: 'gust', name: 'Сквозняк',
     text: 'Задувает бонусы арки в конце каждого хода.',
-    mods: { brief: { set: 1 }, payFactor: { times: 0.85 } } },
+    mods: { brief: { set: 1 }, payFactor: { times: 0.8 } } },
   // Нужны монеты, а не только множитель.
   { id: 'hush', name: 'Тишина',
     text: '[[звон|Звон]] прибавляется вдвое медленнее.',
