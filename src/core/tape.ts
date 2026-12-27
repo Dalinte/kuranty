@@ -6,7 +6,7 @@ export type Moment = NoTime<GameEvent>
 
 /** Восьмые доли: в них пишется журнал, секунды появляются в конце, когда известна длина оборота. */
 export const eighths = (beats: number) => Math.round(beats * 8)
-const react = eighths(pace.react), together = 3
+const together = 3
 
 export class Tape {
   events: GameEvent[] = []
@@ -15,17 +15,31 @@ export class Tape {
   readonly touch: number
   readonly launch: number
   readonly target: number
-  constructor(slow = false) { ({ touch: this.touch, launch: this.launch, target: this.target } = slow ? pace.slow : pace) }
+  private readonly slow: boolean
+  private readonly react: number
+  constructor(slow = false) { ({ touch: this.touch, launch: this.launch, target: this.target } = slow ? pace.slow : pace); this.slow = slow; this.react = eighths((slow ? pace.slow : pace).react); this.room = together * this.react }
   /** Сдвиг откликов от причины и сколько места до следующего срабатывания. */
   private late = 0
-  private room = together * react
+  private room: number
+  /** Неспешный показ: когда товар доехал до лавки и когда здание закончило своё дело. */
+  private sold = 0
+  private done = 0
 
-  push(e: Moment) { this.events.push({ t: this.now + this.late, ...e } as GameEvent) }
+  push(e: Moment) {
+    // Сначала видно, что лавка забрала, потом сколько за это дали.
+    if (e.type === 'coins' && this.events.at(-1)?.type === 'sell') this.late = Math.max(this.late, this.sold)
+    this.events.push({ t: this.now + this.late, ...e } as GameEvent)
+  }
   /** Следующие события это отклик: он чуть позже причины, после третьего сдвига все звучат вместе. */
-  echo() { this.late = Math.min(this.late + react, this.room) }
+  echo() { this.late = this.late < this.done ? this.done : Math.min(this.late + this.react, this.room) }
   /** Начать срабатывание, которое длится length восьмых. */
-  slot(length: number) { this.room = Math.min(together * react, length - 1) }
-  wait(length: number) { this.now += length; this.late = 0; this.room = together * react }
+  slot(length: number) {
+    if (!this.slow) { this.room = Math.min(together * this.react, length - 1); return }
+    this.sold = Math.round(length * pace.slow.sold); this.done = Math.round(length * pace.slow.done)
+    this.room = this.done + (together - 1) * this.react
+  }
+  /** Неспешный показ ждёт, пока прочтут последний отклик. */
+  wait(length: number) { this.now += this.slow && this.late ? Math.max(length, this.late + eighths(pace.slow.rest)) : length; this.late = this.sold = this.done = 0; this.room = together * this.react }
   /** Дать прозвучать откликам, если они были, и вернуться на ровную половину доли. */
   settle() { if (this.late) this.wait(eighths(0.5)) }
 
@@ -40,7 +54,7 @@ export class Tape {
   }
 }
 
-/** Длина доли, при которой оборот из стольких восьмых укладывается в нужное время. */
-export const beatFor = (length: number, target = pace.target) => Math.min(pace.beat.slowest, Math.max(pace.beat.fastest, target / (length / 8)))
+/** Длина доли, при которой оборот из стольких восьмых укладывается в нужное время. У неспешного показа свой предел спешки. */
+export const beatFor = (length: number, target = pace.target) => Math.min(pace.beat.slowest, Math.max(target === pace.slow.target ? pace.slow.fastest : pace.beat.fastest, target / (length / 8)))
 /** У стройки ритма нет, события просто идут друг за другом. */
 export const calm = 0.24

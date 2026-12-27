@@ -13,7 +13,7 @@ function read(): Settings {
 export const settings: Settings = read()
 export const paceName = { 1: 'Обычно', 2: 'Быстро' } as const
 /** Во сколько раз время показа идёт быстрее настоящего. На обычной скорости видно, что каждое здание кладёт в корзину. */
-export const tempo = () => (settings.speed === 2 ? 1 : 0.55)
+export const tempo = () => (settings.speed === 2 ? 1 : 0.75)
 
 export function set(patch: Partial<Settings>) {
   Object.assign(settings, patch)
