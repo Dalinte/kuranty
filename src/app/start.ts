@@ -5,6 +5,7 @@ import * as profiles from '../core/profile.ts'
 import type { Profile, RunState } from '../core/types.ts'
 import { createDial } from '../scene/dial.ts'
 import type { Stage } from '../scene/stage.ts'
+import { preload } from '../ui/kit.ts'
 import type { Dial, Game, Music, Performer, Ui, UiSound } from './contract.ts'
 import { createGame } from './game.ts'
 import { slot } from './save.ts'
@@ -17,7 +18,19 @@ const uiFile = import.meta.glob<{ createUi(root: HTMLElement, game: Game, dial: 
 const musicFile = import.meta.glob<{ createMusic(game: Game): Music }>('../audio/music.ts')
 const SYSTEMS = openings.map((o) => o.system)
 
-export async function start(stage: Stage, root: HTMLElement) {
+/** Циферблат, дома которого ещё едут: меню живёт без него, а место любого предмета пока неизвестно. */
+function lateDial(coming: Promise<Dial>): Dial {
+  let real: Dial | null = null, turned: Dial['turned'], shown = true
+  coming.then((d) => { real = d; d.turned = (angle) => turned?.(angle); d.visible(shown) }, () => {})
+  return {
+    sync: (view) => real?.sync(view), event: (e, skipped) => real?.event(e, skipped), place: (what) => real?.place(what) ?? null,
+    visible(on) { shown = on; real?.visible(on) },
+    get turned() { return turned }, set turned(f) { turned = f },
+  }
+}
+
+/** curtain: заставка поверх всего, пока едут дома. broken: они не приехали. */
+export async function start(stage: Stage, root: HTMLElement, { curtain, broken }: { curtain(on: boolean): void; broken(e: unknown): void }) {
   const query = new URLSearchParams(location.search), parts: Performer[] = [], show = createShow(stage, () => parts)
   let ui: Ui | undefined, music: Music | undefined
   const sound = (s: UiSound) => music?.ui(s)
@@ -40,8 +53,20 @@ export async function start(stage: Stage, root: HTMLElement) {
   const { game } = host
   let lessonsHear: (type: string, byPlayer: boolean) => void = () => {}
 
-  const dial = await createDial(stage, game)
+  // Меню это картинка: оно открывается сразу, дома приезжают за ним.
+  // Слушает игру сцена первой, хоть и приходит позже: число ставится над домом, который она уже подняла.
+  const first = new Set<Parameters<Game['on']>[0]>()
+  game.on((view, change) => { for (const l of first) l(view, change) })
+  const scene: Game = Object.create(game, { on: { value: (l: Parameters<Game['on']>[0]) => { first.add(l); l(game.view, 'run'); return () => { first.delete(l) } } } })
+  const coming = createDial(stage, scene), dial = lateDial(coming)
+  let arrived = false
+  // Значки нужны только в забеге: раньше домов им качаться незачем.
+  coming.then((d) => { arrived = true; d.sync(game.view); preload() }).catch(broken)
   parts.push(dial)
+  // Начатый забег ждёт дома под заставкой, а не на пустом столе.
+  const wait = <A extends unknown[]>(go: (...a: A) => void) => (...a: A) => { if (arrived) { go(...a); return } curtain(true); void coming.then(() => { curtain(false); go(...a) }) }
+  game.newRun = wait(game.newRun)
+  game.resume = wait(game.resume)
   ui = (await uiFile['../ui/hud.ts']?.())?.createUi(root, game, dial)
   if (ui) parts.push(ui)
   music = (await musicFile['../audio/music.ts']?.())?.createMusic(game)

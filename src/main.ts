@@ -23,14 +23,22 @@ function flatDial(game: Game): Dial {
 }
 
 const loading = document.querySelector<HTMLElement>('#loading')!
+let gone = 0
+/** Заставка. Убранная не висит невидимой: её стрелка тикала бы и будила кадры. */
+function curtain(on: boolean) {
+  clearTimeout(gone)
+  if (on) document.body.append(loading)
+  loading.classList.toggle('done', !on)
+  if (!on) gone = window.setTimeout(() => loading.remove(), 600)
+}
 /** Заставка уходит, когда стол уже нарисован: иначе он проступал бы кусками. */
 async function ready() {
   await document.querySelector<HTMLImageElement>('.menu-table')?.decode().catch(() => {})
-  loading.classList.add('done')
-  window.setTimeout(() => loading.remove(), 600)
+  curtain(false)
 }
 function broken(e: unknown) {
   console.error(e)
+  curtain(true)
   loading.classList.add('broken')
   loading.querySelector('p')!.textContent = 'Часы не завелись. Обнови страницу, а если не поможет, открой игру в другом браузере.'
 }
@@ -51,7 +59,7 @@ if (import.meta.env.MODE === 'work' && query.has('demo')) {
 } else {
   try {
     const { start } = await import('./app/start.ts')
-    await start(stage(), root)
+    await start(stage(), root, { curtain, broken })
     await ready()
   } catch (e) { broken(e) }
 }

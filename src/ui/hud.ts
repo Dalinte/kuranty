@@ -13,7 +13,7 @@ import { over, pin, pop, rectOf, refusal, seatOf, send } from './fly.ts'
 import { buildingTip, signTip } from './info.ts'
 import { createQuest, openFailed } from './lesson.ts'
 import { createKey, createShaft, createSpring, createStand, createTools, createTray } from './instruments.ts'
-import { chimeText, icon, kick, preload, preloadBench, signed } from './kit.ts'
+import { chimeText, icon, kick, preloadBench, signed } from './kit.ts'
 import { openNovelty } from './novelty.ts'
 import { createRound } from './round.ts'
 import { Screens } from './screens.ts'
@@ -195,7 +195,6 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   }
   let failing: HTMLElement | null = null
   game.on(change)
-  preload()
 
   // ── клавиши ──
   const finished = () => game.view.run?.phase === 'won' || game.view.run?.phase === 'lost'
