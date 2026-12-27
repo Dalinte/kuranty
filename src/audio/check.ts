@@ -14,7 +14,6 @@ import { core } from '../core/index.ts'
 import { makeRng, shuffle } from '../core/rng.ts'
 import type { Log, RunState } from '../core/types.ts'
 import { town, type Plot } from '../../tests/kit.ts'
-import { pace } from '../content/rules.ts'
 import { open } from '../../tools/browser.ts'
 import type { HandSound } from './hands.ts'
 import type { Heard, Job } from './offline.ts'
@@ -35,6 +34,9 @@ async function live() {
   process.env.WHO ??= 'sound'
   const s = await open({ page: '?play&seed=1', size: [1280, 720] }), run = (code: string) => s.page.evaluate(code) as Promise<never>
   try {
+    // Без подсказок новичку: ни урока, где место каждого дома задано, ни карточек, под которыми показ замирает.
+    await run(`localStorage.setItem('kuranty.settings', '{"hints":false,"labels":true}')`)
+    await s.page.reload()
     await s.page.waitForFunction('window.game?.music && window.game.game.view.run', undefined, { timeout: 20000 })
     await run(`(() => {
       window.notes = []
@@ -43,22 +45,27 @@ async function live() {
     })()`)
     await s.page.mouse.click(5, 5)
     await s.page.waitForTimeout(300)
-    await run('(() => { const g = window.game.game; g.pick(0); g.clickCell({ ring: 0, sector: 3 }) })()')
+    const build = '(() => { const g = window.game.game; g.pick(0); if (!g.view.allowed.length) { g.drop(); g.pick(1) } g.clickCell(g.view.allowed[0]) })()'
+    await run(build)
     await s.page.waitForTimeout(400)
     console.log(rule((await run('window.notes.length')) > 0, 'дом поёт свою ноту, когда встаёт на место'))
-    // Доля известна из настроек темпа: маленький город играет на самой медленной.
-    const plays: number[][] = [], unit = pace.beat.slowest / 8
+    // Длину доли каждого хода говорит ядро: на обычной скорости город побольше уже торопится.
+    const plays: number[][] = [], units: number[] = []
     // Обычная скорость и быстрая: у первой время сцены идёт медленнее и у каждого дома больше долей.
     for (const [speed, tempo] of [[1, 0.75], [2, 1]] as const) {
+      const turn = core.apply(JSON.parse(await run('JSON.stringify(window.game.game.view.run)')), speed === 1 ? { type: 'launch', slow: true } : { type: 'launch' })
+      units.push(turn.ok ? turn.log.beat / 8 : 1)
       await run(`(() => { window.notes.length = 0; Object.assign(window.game.settings, { speed: ${speed} }); window.game.stage.speed = ${tempo}; window.game.game.launch() })()`)
       await s.page.waitForFunction('!window.game.game.view.playing', undefined, { timeout: 30000 })
       const got: { now: number; when: number }[] = await run('window.notes'), late = got.filter((n) => n.when <= n.now).length
+      // Ход без постройки заводят вторым нажатием, поэтому перед каждым следующим ставим дом.
+      await run(build)
       plays.push([...new Set(got.map((n) => n.when * tempo))].sort((a, b) => a - b))
       console.log(rule(got.length > 8 && late === 0, `скорость «${speed === 1 ? 'обычно' : 'быстро'}»: нот ${got.length}, опоздавших ${late}`))
     }
-    // Долей на дом у скоростей разное число, но сетка одна: промежутки до конца хода кратны восьмой доле.
+    // Промежутки до конца хода кратны восьмой доле. Часы звука подтягиваются к картинке на полтора процента, это не ошибка: см. PULL в music.ts.
     plays.forEach((t, k) => {
-      const worst = Math.max(...t.slice(1, 11).map((x, i) => x - t[i]!).map((g) => Math.abs(g - Math.round(g / unit) * unit) * 1000))
+      const unit = units[k]!, worst = Math.max(...t.slice(1, 11).map((x, i) => x - t[i]!).map((g) => Math.max(0, Math.abs(g - Math.round(g / unit) * unit) - g * 0.016) * 1000))
       console.log(rule(worst < 10, `${k ? 'быстро' : 'обычно'}: промежутки между нотами лежат в сетке, худшее отклонение ${say(worst)} мс`))
     })
     await run(`(() => { Object.assign(window.game.settings, { speed: 2 }); window.game.stage.speed = 1; window.game.game.launch() })()`)
