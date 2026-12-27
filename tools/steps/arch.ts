@@ -1,5 +1,5 @@
 // Арка: покой, наведение, клавиши, перетаскивание, бонус на секторе, показ хода, вокзал, глава справочника, цена кадра.
-//   WHO=arch CITY=hall SHOW=rest,hover,low,tip,keys,drag,spun,build,tab,play,book,fog,fps npm run shot -- --size 1366x768 --steps tools/steps/arch.ts
+//   WHO=arch CITY=hall SHOW=rest,house,hover,low,tip,keys,drag,spun,build,tab,play,book,fog,fps npm run shot -- --size 1366x768 --steps tools/steps/arch.ts
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 import { signsAt, town, type Plot } from '../../tests/kit.ts'
@@ -38,6 +38,12 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   k.say(JSON.stringify(await stops()))
   if (show.includes('rest')) await snap('rest')
   const list = await stops(), best = [...list].sort((a, b) => b.diff - a.diff)[0]!
+  if (show.includes('house')) {
+    // Мышь на самом доме: карточка должна говорить то же число, что его табличка.
+    const p = await k.get<{ x: number; y: number; uid: number }>(`(() => { const b = v.run.rings.map((r) => r[${best.sector}]).find(Boolean); return { ...G.dial.place({ building: b.uid }), uid: b.uid } })()`)
+    await page.mouse.move(p.x, p.y + 16, { steps: 3 }); await k.wait(900); await snap('house')
+    k.say('примерка', JSON.stringify(await k.get('v.aim')), 'дому обещано', await k.get(`v.preview?.forecast.byBuilding[${p.uid}]?.coins ?? null`), '| карточка:', (await page.locator('.tips.on').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(-90)); await page.mouse.move(20, 400); await k.wait(300)
+  }
   if (show.includes('hover')) { await over(best.sector); await snap('hover'); await page.mouse.move(20, 400); await k.wait(300) }
   const low = list.find((x) => list.some((y) => y.sector === x.sector && y.side !== x.side))
   if (show.includes('low') && low) { await over(low.sector, 14); await snap('low'); k.say('низ, мышь справа:', JSON.stringify(await k.get('v.aim'))); await page.mouse.move(20, 400); await k.wait(300) }

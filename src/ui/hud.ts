@@ -97,9 +97,11 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     hideTip(dial)
     if (c !== muted) muted = null
     if (!c || !run || view.tool || view.playing || view.chain || muted || (screens.open && !screens.top!.classList.contains('aside'))) return
-    const b = run.rings[c.ring]?.[c.sector], sign = run.signs[c.sector] ?? null
-    if (!b && !sign) return
-    wait = window.setTimeout(() => { const at = dial.place({ cell: c }); if (at) showTip(b ? buildingTip(b, view, sign) : signTip(sign!), at, dial) }, 220)
+    const b = run.rings[c.ring]?.[c.sector], sign = run.signs[c.sector] ?? null, turn = view.aim && view.preview?.ok ? view.preview.forecast : null
+    // Когда мышь примеряет поворот, знак рассказывает о себе только сам, со своего медальона: иначе он закрывал бы город на каждом участке.
+    if (!b && (!sign || view.aim)) return
+    // На карточке то же число, что на табличке дома: с поворотом, который сейчас примеряют.
+    wait = window.setTimeout(() => { const at = dial.place({ cell: c }); if (at) showTip(b ? buildingTip(b, turn ? { ...view, forecast: turn } : view, sign) : signTip(sign!), at, dial) }, 220)
   }
 
   /** Спасённый раунд: табличка под полосой, которая уходит сама. */
