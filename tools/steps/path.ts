@@ -14,9 +14,11 @@ export function before(level: number): Profile {
   p = { ...p, seen: { ...p.seen, buildings: [...new Set(school.flatMap((r) => r.turns.flatMap((t) => t.offers)).concat('market'))] }, hints: school.flatMap((r) => r.turns.flatMap((t) => t.notes.map((x) => x.id))) }
   for (let i = 2; i < level; i++) {
     const { open } = unlocked(p), tower = nextTower(p), s = core.start({ seed: 'путь', tower, hand: 'hour', guilds: ['bakers', 'ringers'], step: 0, open }).state, hours = s.road.length
+    /** Бонусы арки, которые игрок успел увидеть. */
+    const kinds = [...(open.bonuses ?? []), ...(open.laterBonuses ?? []).filter((l) => l.hour <= hours).map((l) => l.bonus)]
     const all = [...open.systems, ...(open.later ?? []).map((l) => l.system)]
     p = finishRun({ ...p, seen: { ...p.seen, buildings: [...p.seen.buildings, ...(open.queue ?? []).slice(0, hours)] } }, won({ ...s, setup: { ...s.setup, open: { ...s.setup.open, systems: all } } }, hours)).profile
-    p = { ...p, hints: [...p.hints, 'new-tower-' + tower, 'speed', ...all.flatMap((x) => ['new-' + x, 'first-' + x])] }
+    p = { ...p, ...(kinds.length && { bonuses: kinds }), hints: [...p.hints, 'new-tower-' + tower, 'speed', ...all.flatMap((x) => ['new-' + x, 'first-' + x]), ...kinds.map((x) => 'new-bonus-' + x)] }
   }
   return p
 }
@@ -75,6 +77,14 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
       await page.mouse.move(p.x, p.y, { steps: 3 }); await wait(300)
       if (note || t === 1) await shot(`${name}-try${t + 1}`)
       await page.mouse.click(p.x, p.y); await wait(500)
+    }
+    // Город под аркой поворачиваем щелчком туда, где прибавка больше. У нижнего сектора бонус выбирает половина, по которой щёлкнули.
+    const turn = await get<{ sector: number; side: string; diff: number | null; low: boolean } | null>(`(() => { const x = [...v.stops].sort((a, b) => b.diff - a.diff)[0]; return x ? { ...x, low: v.stops.some((y) => y.sector === x.sector && y.side !== x.side) } : null })()`)
+    if (turn?.diff && turn.diff > 0) {
+      const was = await get<number>('v.forecast.coins'), p = (await page.evaluate(`window.game.dial.place({ cell: { ring: ${(await get<number>('v.run.rings.length')) - 1}, sector: ${turn.sector} } })`)) as { x: number; y: number }
+      await page.mouse.move(p.x + (turn.low ? (turn.side === 'left' ? -14 : 14) : 0), p.y, { steps: 3 }); await wait(300); await page.mouse.down(); await page.mouse.up(); await wait(1100)
+      const now = await get<number>('v.forecast.coins')
+      console.log(`  ${round}: сектор ${turn.sector + 1} под арку, обещано +${turn.diff}, вышло ${now - was >= 0 ? '+' : ''}${now - was}${now - was === turn.diff ? '' : ' НЕ СОВПАЛО'}`)
     }
     console.log(`  ${round}: новое ${news || 'нет'}, зданий ${await get('v.run.rings.flat().filter(Boolean).length')}, ход принесёт ${await get('v.forecast?.coins')}, есть ${await get('v.run.coins')} из ${await get('v.run.plan.payment')}`)
     if (t < 2 || (await get('v.run.turn')) === 3) await shot(`${name}-built${t + 1}`)
