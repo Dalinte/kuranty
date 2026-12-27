@@ -118,17 +118,17 @@ export function deeds(id: BuildingId, level: Level, k: Known, prices: Prices = {
   const rows = rowsOf(id, level, k.growth), tags: Tags = { prices, told: new Set() }
   return rows.length ? h('div', { class: 'deeds' }, rows.map((r) => h('div', { class: 'deed' }, h('div', { class: 'deed-rows' }, split(r.row).map((x) => rowEl(x, tags, undefined, r.spelled))), r.max && most(r.max)))) : null
 }
-/** Та же мысль одной фразой. */
-export const phrase = (id: BuildingId, level: Level, k: Known, found?: Set<string>) => h('p', { class: 'card-text' }, rich([buildingText(id, level), k.growth && growthText(id, level)].filter(Boolean).join(' '), found))
+/** Та же мысль одной фразой. Без found слова рядом не лежат, и термин объясняет себя сам. */
+export const phrase = (id: BuildingId, level: Level, k: Known, found?: Set<string>) => h('p', { class: 'card-text' }, rich([buildingText(id, level), k.growth && growthText(id, level)].filter(Boolean).join(' '), found, !found))
 
 // ── куда ставить ──
 const JOINT = { way: toward, near: () => icon('link'), across: () => face(-90, 90), day: () => null, night: () => null, any: () => null } as const
-/** Место в городе: само здание светится, рядом те, с кем ему стоять. Кто помогает всему городу, от того расходятся круги. */
-export function whereTo(id: BuildingId) {
+/** Место в городе: само здание светится, рядом те, с кем ему стоять. Кто помогает всему городу, от того расходятся круги. named: строка с заголовком. */
+export function whereTo(id: BuildingId, named = false) {
   const w = buildingDef(id).where
   if (!w) return null
   const one = (x: string) => x === 'self' ? h('span', { class: 'self' }, w.by === 'any' && aura(), thumb(id)) : x === 'empty' ? icon('empty') : buildings.some((b) => b.id === x) ? thumb(x) : icon(`kind-${x}`)
-  return h('div', { class: `where by-${w.by}` }, h('span', { class: 'where-row' }, (w.by === 'day' || w.by === 'night') && half(w.by), w.row.flatMap((x, i) => [i > 0 && JOINT[w.by](), one(x)])), h('p', null, w.text))
+  return h('div', { class: `where by-${w.by}` }, h('span', { class: 'where-row' }, (w.by === 'day' || w.by === 'night') && half(w.by), w.row.flatMap((x, i) => [i > 0 && JOINT[w.by](), one(x)])), h('p', null, named && h('b', null, 'Куда ставить'), w.text))
 }
 
 // ── улучшение ──

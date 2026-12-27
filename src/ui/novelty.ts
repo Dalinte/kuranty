@@ -1,7 +1,9 @@
 // Новинка: стол темнеет, посередине карточка. Живая сценка показывает, что было и что стало, потом предмет улетает на своё место.
-import type { Novelty } from '../app/contract.ts'
+import type { Novelty, View } from '../app/contract.ts'
 import { settings } from '../app/settings.ts'
 import { towers } from '../content/towers.ts'
+import type { BuildingId } from '../core/types.ts'
+import { deeds, knownTo, phrase, whereTo } from './card.ts'
 import { cog } from './cog.ts'
 import { h } from './dom.ts'
 import { over, rectOf } from './fly.ts'
@@ -102,21 +104,40 @@ function perform(stage: HTMLElement, cast: Actor[]) {
 
 // ── карточка ──
 const draw = (p: Novelty['picture']) => ('icon' in p ? icon(p.icon) : 'building' in p ? thumb(p.building) : gearEl(p.gear))
+/** Предмет летит дугой на своё место. */
+function fly(thing: Element, from: Place, to: Place, time: number): Promise<unknown> {
+  const el = h('span', { class: 'novelty-pic flying' }, thing), dx = to.x + (to.w ?? 0) / 2 - from.x - from.w! / 2, dy = to.y + (to.h ?? 0) / 2 - from.y - from.h! / 2
+  // Большое здание по дороге сжимается до размера своих часов, маленький значок почти не меняется.
+  const end = Math.min(0.8, (to.w ?? from.w!) / from.w!)
+  Object.assign(el.style, { left: `${from.x}px`, top: `${from.y}px`, width: `${from.w}px`, height: `${from.h}px` })
+  over.append(el)
+  return el.animate([{ transform: 'none' }, { transform: `scale(${end < 0.5 ? 1.06 : 1.35})`, offset: 0.22 }, { transform: `translate(${dx * 0.5}px,${dy * 0.5 - innerHeight * 0.08}px) scale(${end < 0.5 ? 0.7 : 1.2})`, offset: 0.6 }, { transform: `translate(${dx}px,${dy}px) scale(${end})`, opacity: 1, offset: 0.96 }, { transform: `translate(${dx}px,${dy}px) scale(${end * 0.9})`, opacity: 0 }], { duration: time, easing: 'cubic-bezier(.4,0,.5,1)' })
+    .finished.catch(() => {}).finally(() => el.remove())
+}
+const understood = (close: () => void) => h('button', { class: 'brass big', 'data-sound': 'reward', onclick: close }, h('span', null, 'Понятно ', h('kbd', null, 'Пробел')))
+/** Щелчок, которым игрок торопил прошлый экран, не должен закрыть этот непрочитанным. */
+const HEED = 450
+
+/** Новое здание: само оно крупно, что делает и куда его ставить, теми же частями, что на карточке часов. */
+function stranger(n: Novelty, id: BuildingId, v: View, pic: Element, close: () => void) {
+  const k = knownTo(v)
+  return h('div', { class: 'framed novelty-card stranger' }, h('span', { class: 'tape' }, 'Новое здание'),
+    h('div', { class: 'velvet stranger-stage' }, pic), h('div', { class: 'stranger-side' }, h('h2', null, n.title), deeds(id, 1, k, v.run?.prices), phrase(id, 1, k)), whereTo(id, true), understood(close))
+}
 /** Показать новинку. where: куда предмету лететь. Обещание исполняется, когда он долетел. */
-export function openNovelty(screens: Screens, n: Novelty, where: () => Place | null): Promise<void> {
+export function openNovelty(screens: Screens, n: Novelty, view: View, where: () => Place | null): Promise<void> {
   return new Promise((done) => {
-    const pic = h('span', { class: 'novelty-pic' }, draw(n.picture)), stage = h('div', { class: 'stage' })
-    const close = () => screens.close(node), node = h('div', { class: 'novelty' }, h('div', { class: 'framed novelty-card' }, h('span', { class: 'tape' }, 'Новое'),
-      h('div', { class: 'novelty-head' }, pic, h('h2', { class: n.title.length > 16 && 'long' }, n.title)), h('div', { class: 'velvet novelty-stage' }, stage), h('p', null, rich(n.text)), h('button', { class: 'brass big', 'data-sound': 'reward', onclick: close }, h('span', null, 'Понятно ', h('kbd', null, 'Пробел'))), h('small', null, n.from)))
+    const { about } = n, pic = h('span', { class: about ? 'stranger-pic' : 'novelty-pic' }, draw(n.picture)), stage = h('div', { class: 'stage' }), born = performance.now()
+    const close = () => screens.close(node)
+    // Новое здание приходит каждый раунд, поэтому его карточку закрывает щелчок в любом месте.
+    const node = h('div', { class: `novelty ${about ? 'anywhere' : ''}`, onclick: about && (() => { if (performance.now() - born > HEED) close() }) }, about ? stranger(n, about, view, pic, close) : h('div', { class: 'framed novelty-card' }, h('span', { class: 'tape' }, 'Новое'),
+      h('div', { class: 'novelty-head' }, pic, h('h2', { class: n.title.length > 16 && 'long' }, n.title)), h('div', { class: 'velvet novelty-stage' }, stage), h('p', null, rich(n.text)), understood(close), h('small', null, n.from)))
     screens.show(node, { enter: close, onClose: () => {
       const from = rectOf(pic), to = where()
-      if (!to || settings.calm) { done(); return }
-      const el = h('span', { class: 'novelty-pic flying' }, draw(n.picture)), dx = to.x + (to.w ?? 0) / 2 - from.x - from.w! / 2, dy = to.y + (to.h ?? 0) / 2 - from.y - from.h! / 2
-      Object.assign(el.style, { left: `${from.x}px`, top: `${from.y}px`, width: `${from.w}px`, height: `${from.h}px` })
-      over.append(el)
-      el.animate([{ transform: 'none' }, { transform: 'scale(1.35)', offset: 0.22 }, { transform: `translate(${dx * 0.5}px,${dy * 0.5 - innerHeight * 0.08}px) scale(1.2)`, offset: 0.6 }, { transform: `translate(${dx}px,${dy}px) scale(.8)`, opacity: 1, offset: 0.96 }, { transform: `translate(${dx}px,${dy}px) scale(.7)`, opacity: 0 }], { duration: 760, easing: 'cubic-bezier(.4,0,.5,1)' })
-        .finished.finally(() => { el.remove(); done() }).catch(() => {})
+      if (!to || settings.calm) done()
+      else void fly(draw(n.picture), from, to, about ? 620 : 760).then(() => done())
     } })
+    if (about) return
     // Башню узнаём по картинке, гильдию и систему по имени новинки.
     const place = 'building' in n.picture && /^tower-(.+)$/.exec(n.picture.building)?.[1]
     perform(stage, place ? tower(place) : n.id.startsWith('guild-') ? guild(n.id.slice(6), draw(n.picture)) : scenes[n.id]?.() ?? [[draw(n.picture), 88, ...pop(0.05, 0, 0)]])

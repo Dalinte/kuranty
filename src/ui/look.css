@@ -73,7 +73,7 @@ h1,h2,h3{margin:0;font:400 var(--xl)/1.1 var(--title)}
 .tip{max-width:25rem;padding:1rem 1.5rem 1.05rem;color:var(--ink);font-size:var(--m)}
 .tip-title{font:400 max(19px,1.65rem)/1.1 var(--title);margin-bottom:.3rem}
 .tip-foot{color:#7b5a2a;font-size:var(--s);opacity:1;border-top:.06rem solid #b9925077;padding-top:.3rem}
-.term{color:#a5461a}
+.term{color:#a5461a}.term.live{cursor:help}
 .tip-term{max-width:18rem;padding:.6rem .9rem;color:var(--enamel);background:linear-gradient(165deg,#26307a,#141b4d);border:.16rem solid #a87b2c;border-image:none;border-radius:.7rem;font-size:var(--s)}
 .tip-term .tip-title{font-size:max(16px,1.3rem);color:var(--brass-l)}
 .traits,.facts{display:flex;flex-wrap:wrap;gap:.1rem .9rem;margin:.05rem 0 .35rem;font-size:var(--s);color:#5b4a2c}

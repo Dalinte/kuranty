@@ -5,11 +5,12 @@ import { school } from '../content/guide.ts'
 import type { Level, StandItem } from '../core/types.ts'
 import { svg } from './cog.ts'
 import { h } from './dom.ts'
+import { rectOf } from './fly.ts'
 import { glyphRow } from './glyph.ts'
 import { knownTo, offerTip, type Known } from './card.ts'
 import { gearTip } from './info.ts'
 import { buildingDef, coilsText, cost, gearDef, gearEl, guildDef, icon, kick, picture, thumb } from './kit.ts'
-import { hideTip, tip } from './tip.ts'
+import { hideTip, tip, type Place } from './tip.ts'
 
 /** Показать на пружине, сколько витков потратит действие под мышью. */
 export type Spend = (coils: number) => void
@@ -152,6 +153,7 @@ export function createTray(game: Game) {
     return levels.length ? (Math.max(...levels) as Level) : null
   }
   const full = () => run().built >= game.view.rules!.builds
+  const holder = (id: string) => list[run().offers.findIndex((o) => o?.id === id)]?.el ?? null
   const pocketWatch = watch(() => {
     const tool = game.view.tool
     // Здание в руке кладётся в пустой карман, полный карман отдаёт своё.
@@ -162,6 +164,9 @@ export function createTray(game: Game) {
   el.append(pocketWatch.el, row)
   return {
     el, row, silver: () => list.find((_, i) => run().offers[i]?.sector != null)?.el ?? null,
+    /** Часы, в которых ждёт это здание: туда летит его карточка. */
+    nest: (id: string): Place | null => { const el = holder(id)?.querySelector('.inside'); return el ? rectOf(el) : null },
+    caught(id: string) { const el = holder(id); if (el) kick(el, 'caught') },
     /** Пришли новые часы: крышки открываются по очереди. */
     deal() { for (const [i, w] of list.entries()) { w.el.style.setProperty('--i', String(i)); kick(w.el, 'deal') } },
     sync(v: View) {

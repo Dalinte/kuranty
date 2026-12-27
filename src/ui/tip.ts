@@ -24,14 +24,16 @@ export function defineTerms(list: Record<string, { title: string; text: string }
 
 /** Текст без скобок терминов. */
 export const plain = (text: string) => text.replace(/\[\[([^\]|]+)\|?([^\]]*)\]\]/g, (_, a: string, b: string) => b || a)
-/** Текст с терминами в узлы. found собирает встреченные термины. */
-export function rich(text: string, found?: Set<string>): Node[] {
+/** Текст с терминами в узлы. found собирает встреченные термины. live: термин сам отвечает на наведение. */
+export function rich(text: string, found?: Set<string>, live = false): Node[] {
   return text.split(/(\[\[[^\]]+\]\])/).filter(Boolean).map((part) => {
     if (!part.startsWith('[[')) return document.createTextNode(part)
     const [key, shown] = part.slice(2, -2).split('|') as [string, string?]
     if (terms.has(key)) found?.add(key)
     else console.warn(`Нет термина «${key}» в словаре`)
-    return h('b', { class: 'term' }, shown ?? key)
+    const el = h('b', { class: `term ${live ? 'live' : ''}` }, shown ?? key)
+    if (live) tip(el, () => ({ terms: `[[${key}]]` }))
+    return el
   })
 }
 

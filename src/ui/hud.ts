@@ -294,8 +294,11 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     // Посреди экрана одно дело за раз: сначала новый раунд садится в лоток.
     await Promise.resolve()
     while (round.opening) await round.landed()
-    await openNovelty(screens, n, () => (n.to ? meet(n.to) : null))
-    if (n.to) light(n.to)
+    const { about } = n
+    await openNovelty(screens, n, game.view, () => (about ? tray.nest(about) : n.to ? meet(n.to) : null))
+    // Часы нового здания и так стоят в лучах.
+    if (about) tray.caught(about)
+    else if (n.to) light(n.to)
   }
 
   return {
