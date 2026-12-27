@@ -12,7 +12,7 @@ export const smugglers: readonly BuildingDef[] = [
     ] },
   // Товар, который лавка не взяла, каждый полдень платит за хранение на полном звоне.
   { id: 'cache', name: 'Тайник', guild: 'smugglers', kind: 'house', rarity: 'copper', note: 0,
-    text: 'В полдень прячет до {1.amount:goodGen} до следующего оборота и приносит {0.amount.per:coin} за каждый.',
+    text: 'Сохраняет на следующий ход до {1.amount:goodGen} и приносит {0.amount.per:coin} за каждый.',
     master: 'И даёт {2.amount:coil}.',
     effects: [
       { when: 'noon', do: { type: 'coins', amount: { per: 3, count: { of: 'goods' }, max: [9, 18, 27] } } },
@@ -52,7 +52,7 @@ export const smugglers: readonly BuildingDef[] = [
     ] },
   // Свой сектор целиком: дорогое место, зато два срабатывания без помощников.
   { id: 'lighthouse', name: 'Маяк', guild: 'smugglers', kind: 'house', rarity: 'silver', note: 11,
-    text: 'Приносит {0.amount:coin}. Если он один в секторе, раз за оборот [[запуск|запускает]] сам себя.',
+    text: 'Приносит {0.amount:coin}. Если он один в секторе, раз за ход [[запуск|запускает]] сам себя.',
     master: '[[запуск|Запускает]] здание напротив.',
     effects: [
       { when: 'activate', do: { type: 'coins', amount: [7, 14, 21] } },

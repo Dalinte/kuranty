@@ -2,7 +2,7 @@ import type { SignDef } from '../core/types.ts'
 
 const third: readonly SignDef[] = [
   { id: 'magnet', name: 'Магнитный знак',
-    text: 'Стрелка раз за оборот задерживается здесь: сектор срабатывает снова.',
+    text: 'Стрелка раз за ход задерживается здесь: сектор срабатывает снова.',
     effects: [{ when: 'activate', by: 'hand', limit: 1, do: { type: 'hand', move: 'stay' } }] },
   { id: 'trade', name: 'Торговый знак',
     text: 'Лавка здесь срабатывает дважды и добавляет {1.amount:chime}.',
@@ -41,7 +41,7 @@ export const signs: readonly SignDef[] = [
     text: 'Лавка здесь продаёт каждый товар на {0.amount.per:coin} дороже.',
     effects: [{ when: 'sell', do: { type: 'coins', amount: { per: 3, count: { of: 'event' } } } }] },
   { id: 'rusty', name: 'Ржавый знак',
-    text: 'В чётный оборот стрелка проходит мимо. В нечётный здания здесь срабатывают трижды.',
+    text: 'В чётный ход стрелка проходит мимо. В нечётный здания здесь срабатывают трижды.',
     effects: [
       { when: 'sector', if: [{ count: { of: 'revolution' }, multiple: 2 }], do: { type: 'hand', move: 'pass' } },
       { when: 'activate', by: 'hand', to: { area: 'source' }, do: { type: 'launch', times: 2 } },
@@ -53,13 +53,13 @@ export const signs: readonly SignDef[] = [
     text: 'Когда здание кладёт здесь товар, ложится ещё {0.amount} таких же.',
     effects: [{ when: 'put', do: { type: 'put', good: 'same', amount: 2 } }] },
   { id: 'winding', name: 'Заводной знак',
-    text: 'Если сектор застроен целиком, раз за оборот даёт {0.amount:coil}.',
+    text: 'Если сектор застроен целиком, раз за ход даёт {0.amount:coil}.',
     effects: [{ when: 'sector', limit: 1, if: [{ count: { of: 'empty', in: 'sector' }, max: 0 }], do: { type: 'coils', amount: 1 } }] },
   { id: 'desert', name: 'Пустынный знак',
     text: 'Пока сектор пуст, добавляет {0.amount:chime}.',
     effects: [{ when: 'sector', if: [{ count: { of: 'buildings', in: { area: 'sector' } }, max: 0 }], do: { type: 'chime', amount: 1 } }] },
   { id: 'blooming', name: 'Цветущий знак',
-    text: 'В полдень сады здесь [[рост|растут]] ещё на {0.amount}.',
+    text: 'В конце хода сады здесь [[рост|растут]] ещё на {0.amount}.',
     effects: [{ when: 'noon', to: { area: 'sector', kind: 'garden' }, do: { type: 'grow', amount: 2 } }] },
   { id: 'mirrored', name: 'Зеркальный знак',
     text: 'Первое здание, которое сработало здесь, [[запуск|запускает]] здание напротив.',

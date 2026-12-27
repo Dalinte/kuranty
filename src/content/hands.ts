@@ -20,7 +20,7 @@ export const hands: readonly HandDef[] = [
     effects: [{ when: 'activate', by: 'hand', from: { area: 'all' }, to: { area: 'source' }, do: { type: 'launch', times: 2 } }] },
   // Город должен читаться в обе стороны.
   { id: 'reverse', name: 'Обратная', path: 'swing',
-    text: 'Один оборот идёт вперёд, другой назад. На развороте сохраняет корзину и [[звон]].' },
+    text: 'Один ход идёт вперёд, другой назад. На развороте сохраняет корзину и [[звон]].' },
   { id: 'generous', name: 'Щедрая', path: 'round',
     text: 'Каждый ход даёт поставить два здания из трёх. Плата вдвое выше.',
     mods: { builds: { add: 1 }, payFactor: { times: 2 } } },

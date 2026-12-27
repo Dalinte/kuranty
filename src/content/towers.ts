@@ -2,7 +2,7 @@ import type { StepDef, TowerDef } from '../core/types.ts'
 
 // Порядок здесь меняется сам: внутреннее кольцо догоняет стрелку, внешнее бежит навстречу. Ставь здание туда, где оно окажется завтра.
 const astro: TowerDef = { id: 'astro', name: 'Астрономические часы', sectors: 12, rings: 3,
-  text: 'Каждый полдень внутреннее кольцо поворачивается вперёд, а внешнее назад. Десять плат.',
+  text: 'Каждый ход внутреннее кольцо поворачивается вперёд, а внешнее назад. Десять плат.',
   payments: [20, 70, 185, 460, 1040, 2200, 4150, 7150, 13200, 22500], special: [5, 10], signs: 5,
   start: [{ ring: 0, sector: 1 }, { ring: 1, sector: 2 }, { ring: 1, sector: 7 }],
   rubies: { hour: 1, special: 1, win: 12 },
@@ -43,7 +43,7 @@ export const steps: readonly StepDef[] = [
   { step: 2, text: 'Шестерни на витрине дороже на 1 виток.', mods: { standExtra: { add: 1 } } },
   { step: 3, text: 'Пружина хранит 7 витков вместо 10.', mods: { coilsMax: { set: 7 } } },
   { step: 4, text: 'Плата выше ещё на 25%.', mods: { payFactor: { times: 1.25 } } },
-  { step: 5, text: 'В последнем часу действуют сразу два правила.', twoRulesAtEnd: true },
+  { step: 5, text: 'В последнем раунде действуют сразу два правила.', twoRulesAtEnd: true },
   { step: 6, text: 'На витрине лежит на одну шестерню меньше.', mods: { standSize: { add: -1 } } },
   { step: 7, text: 'Первое обновление каждый ход стоит 2 витка.', mods: { refreshCost: { set: 2 } } },
   { step: 8, text: 'Плата выше ещё на 20%.', mods: { payFactor: { times: 1.2 } } },

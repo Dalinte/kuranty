@@ -20,7 +20,7 @@ const second: readonly HourRuleDef[] = [
 export const hourRules: readonly HourRuleDef[] = [
   // Не складывай всё в одно здание.
   { id: 'cuckoo', name: 'Кукушка',
-    text: 'Прячет одно случайное здание до конца часа.',
+    text: 'Прячет одно случайное здание до конца раунда.',
     effects: [{ when: 'hour', to: { area: 'all', order: 'random', take: 1 }, do: { type: 'hide' } }] },
   // Поверни кольца так, чтобы на пропуск пришлись слабые.
   { id: 'lagging', name: 'Отстающие часы',
@@ -28,11 +28,11 @@ export const hourRules: readonly HourRuleDef[] = [
     mods: { skipEvery: { set: 4 }, payFactor: { times: 0.75 } } },
   // Помни порядок сам.
   { id: 'fog', name: 'Туман',
-    text: 'Туман скрывает прогноз оборота.',
+    text: 'Туман скрывает прогноз хода.',
     mods: { noForecast: { set: 1 } } },
   // Держи витки или строй город, которому всё равно.
   { id: 'gust', name: 'Сквозняк',
-    text: 'После каждого оборота все кольца поворачиваются на один сектор вперёд.',
+    text: 'После каждого хода все кольца поворачиваются на один сектор вперёд.',
     effects: [{ when: 'noon', do: { type: 'rotate', by: 1 } }],
     mods: { payFactor: { times: 0.85 } } },
   // Нужны монеты, а не только множитель.
@@ -45,11 +45,11 @@ export const hourRules: readonly HourRuleDef[] = [
     effects: [{ when: 'sector', do: { type: 'lose', amount: 1 } }] },
   // Повторы больше не спасают.
   { id: 'tight', name: 'Тугая пружина',
-    text: 'Каждое здание срабатывает за оборот не больше двух раз.',
+    text: 'Каждое здание срабатывает за ход не больше двух раз.',
     mods: { runsMax: { set: 2 }, payFactor: { times: 0.8 } } },
   // Копи монеты заранее.
   { id: 'short', name: 'Короткий час',
-    text: 'До платы остаётся на один оборот меньше.',
+    text: 'До платы остаётся на один ход меньше.',
     mods: { turnsPerHour: { add: -1 }, payFactor: { times: 0.8 } } },
   ...second,
 ]

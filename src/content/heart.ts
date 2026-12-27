@@ -17,7 +17,7 @@ const second: readonly WheelDef[] = [
   { id: 'smugglers', name: 'Контрабандисты', cost: 14, parent: 'lunatics', angle: 80, teeth: 24, needs: 'guilds', opens: { guilds: ['smugglers'] },
     text: 'Открывает гильдию контрабандистов: они любят пустые улицы.' },
   { id: 'astro', name: 'Астрономические часы', cost: 20, parent: 'station', angle: 25, teeth: 30, needsWin: 'station', opens: { towers: ['astro'] },
-    text: 'Открывает башню, где кольца каждый полдень поворачиваются сами.' },
+    text: 'Открывает башню, где кольца каждый ход поворачиваются сами.' },
   { id: 'moon', name: 'Лунная стрелка', cost: 12, parent: 'reverse', angle: 85, teeth: 18, needs: 'gears', opens: { hands: ['moon'] },
     text: 'Открывает стрелку, которая дважды проходит [[ночь|ночную]] половину.' },
   { id: 'nightbox', name: 'Ночной ящик', cost: 10, parent: 'toolbox', angle: 215, teeth: 18, needs: 'gears', opens: { gears: ['moonstone', 'sunbeam', 'emptypocket', 'lockpick'] },
@@ -50,7 +50,7 @@ export const wheels: readonly WheelDef[] = [
 
   // гильдии
   { id: 'gardeners', name: 'Садовники', cost: 6, parent: 'mainspring', angle: 165, teeth: 24, needs: 'guilds', opens: { guilds: ['gardeners'] },
-    text: 'Открывает гильдию садовников: их сады растут каждый полдень.' },
+    text: 'Открывает гильдию садовников: их сады растут каждый ход.' },
   { id: 'clockmakers', name: 'Часовщики', cost: 10, parent: 'gardeners', angle: 135, teeth: 24, needs: 'guilds', opens: { guilds: ['clockmakers'] },
     text: 'Открывает гильдию часовщиков: они управляют стрелкой.' },
 
@@ -96,7 +96,7 @@ export const wheels: readonly WheelDef[] = [
   { id: 'pocket', name: 'Карман', cost: 8, parent: 'fairground', angle: 342, teeth: 20, needs: 'silver', opens: { feature: 'pocket' },
     text: 'Одно здание можно отложить. В кармане часы стоят, и потом оно встанет в любой сектор.' },
   { id: 'freelook', name: 'Щедрый мастер', cost: 7, parent: 'pocket', angle: 300, teeth: 16, needs: 'silver', opens: { feature: 'freeLook' },
-    text: 'На первом ходу каждого часа одно обновление бесплатное.' },
+    text: 'На первом ходу каждого раунда одно обновление бесплатное.' },
 
   // знаки
   { id: 'signs', name: 'Новые знаки', cost: 6, parent: 'townhall', angle: 155, teeth: 18, needs: 'signs', opens: { signs: ['rusty', 'winding', 'mirrored', 'lucky'] },

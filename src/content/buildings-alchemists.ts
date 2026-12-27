@@ -53,7 +53,7 @@ export const alchemists: readonly BuildingDef[] = [
     ] },
   // Ставка на весь забег: через десять оборотов эликсир стоит как пирог.
   { id: 'academy', name: 'Академия', guild: 'alchemists', kind: 'house', rarity: 'silver', note: 8,
-    text: 'Каждый полдень эликсиры дорожают на {0.amount:coin}.',
+    text: 'Каждый ход эликсиры дорожают на {0.amount:coin}.',
     master: 'И слитки золота дорожают на {1.amount:coin}.',
     effects: [
       { when: 'noon', do: { type: 'price', good: 'elixir', amount: [1, 2, 3] } },
@@ -77,7 +77,7 @@ export const alchemists: readonly BuildingDef[] = [
     ] },
   { id: 'philosopher', name: 'Философский камень', guild: 'alchemists', kind: 'workshop', rarity: 'gold', note: 2,
     text: 'Превращает до {0.amount:goodGen} в слитки золота, начиная с самых дорогих.',
-    master: 'Каждый полдень слитки золота дорожают на {1.amount:coin}.',
+    master: 'Каждый ход слитки золота дорожают на {1.amount:coin}.',
     effects: [
       { when: 'activate', do: { type: 'convert', goods: ['grain', 'flour', 'bread', 'pie', 'fish', 'apple', 'honey', 'watch', 'dream', 'herb', 'elixir'], into: 'gold', amount: [4, 7, 10] } },
       { master: true, when: 'noon', do: { type: 'price', good: 'gold', amount: 2 } },

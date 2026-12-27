@@ -10,7 +10,7 @@ const third: readonly GearDef[] = [
     text: 'Каждое здание второго уровня приносит ещё {0.amount:coin}.',
     effects: [{ when: 'activate', from: { area: 'all', minLevel: 2, maxLevel: 2 }, do: { type: 'coins', amount: 3 } }] },
   { id: 'seal', name: 'Сургучная печать', rarity: 'silver',
-    text: 'В начале каждого часа поднимает уровень одного случайного здания.',
+    text: 'В начале каждого раунда поднимает уровень одного случайного здания.',
     effects: [{ when: 'hour', to: { area: 'all', maxLevel: 2, order: 'random', take: 1 }, do: { type: 'level' } }] },
   { id: 'awning', name: 'Второй навес', rarity: 'silver',
     text: 'Каждая вторая лавка срабатывает дважды.',
@@ -31,14 +31,14 @@ const second: readonly GearDef[] = [
     effects: [{ when: 'activate', from: { area: 'all', maxLevel: 1 }, do: { type: 'coins', amount: 1 } }] },
   // Для тех, кто платит досрочно.
   { id: 'ledger', name: 'Расписка', rarity: 'copper',
-    text: 'Досрочная плата приносит ещё 4 [[виток|витка]] за каждый оборот.',
+    text: 'Досрочная плата приносит ещё 4 [[виток|витка]] за каждый ход.',
     mods: { earlyCoils: { add: 4 } } },
   // Собирать товар выгодно на правой половине, до шести часов.
   { id: 'sunbeam', name: 'Солнечный зайчик', rarity: 'silver',
     text: 'Днём здание, которое кладёт товар, кладёт ещё {0.amount} такой же.',
     effects: [{ when: 'put', if: [{ time: 'day' }], do: { type: 'put', good: 'same', amount: 1 } }] },
   { id: 'emptypocket', name: 'Дырявый карман', rarity: 'silver',
-    text: 'В начале оборота добавляет {0.amount.per:chime} за каждые {0.amount.step} пустых участка города.',
+    text: 'Когда стрелка трогается, добавляет {0.amount.per:chime} за каждые {0.amount.step} пустых участка города.',
     effects: [{ when: 'start', do: { type: 'chime', amount: { per: 0.1, step: 3, count: { of: 'empty', in: 'all' } } } }] },
   // Серебро и золото перестают спорить с порядком.
   { id: 'lockpick', name: 'Отмычка', rarity: 'silver',
@@ -52,7 +52,7 @@ const second: readonly GearDef[] = [
     text: 'Пружина хранит на 6 [[виток|витков]] больше и каждый ход получает ещё 1.',
     mods: { coilsMax: { add: 6 }, coilsPerTurn: { add: 1 } } },
   { id: 'temper', name: 'Закалённая сталь', rarity: 'gold',
-    text: 'За оборот каждое здание может сработать на один раз больше.',
+    text: 'За ход каждое здание может сработать на один раз больше.',
     mods: { runsMax: { add: 1 } } },
   // Город, которому не нужны колокола: каждая продажа ещё и ставит здания на ноги.
   { id: 'dynamo', name: 'Динамо', rarity: 'gold',
@@ -70,7 +70,7 @@ export const gears: readonly GearDef[] = [
     mods: { coilsPerTurn: { add: 1 } } },
   // простая
   { id: 'fork', name: 'Камертон', rarity: 'copper',
-    text: 'Каждый оборот начинается со [[звон|звоном]] на 0,5 выше.',
+    text: 'Каждый ход начинается со [[звон|звоном]] на 0,5 выше.',
     mods: { chimeStart: { add: 0.5 } } },
   // простая
   { id: 'loupe', name: 'Лупа', rarity: 'copper',
@@ -90,7 +90,7 @@ export const gears: readonly GearDef[] = [
     effects: [{ when: 'put', limit: 1, do: { type: 'put', good: 'same', amount: 2 } }] },
   // Город без лавок: полная корзина к полудню, и весь звон уже собран.
   { id: 'broom', name: 'Метёлка', rarity: 'copper',
-    text: 'В полдень каждый непроданный товар приносит {0.amount.per:coin}.',
+    text: 'В конце хода каждый непроданный товар приносит {0.amount.per:coin}.',
     effects: [{ when: 'noon', do: { type: 'coins', amount: { per: 1, count: { of: 'goods' } } } }] },
   // Чем больше запусков и возвратов стрелки, тем чаще трещит.
   { id: 'rattle', name: 'Трещотка', rarity: 'copper',
@@ -120,7 +120,7 @@ export const gears: readonly GearDef[] = [
     effects: [{ when: 'activate', from: { area: 'all', kind: 'bell' }, do: { type: 'chime', amount: 0.1 } }] },
   // простая
   { id: 'can', name: 'Лейка', rarity: 'silver',
-    text: 'В полдень сады [[рост|растут]] ещё на 1.',
+    text: 'В конце хода сады [[рост|растут]] ещё на 1.',
     mods: { growth: { add: 1 } } },
   // Длинная цепочка пекарей: на каждой ступени товара становится больше.
   { id: 'plane', name: 'Рубанок', rarity: 'silver',
@@ -132,7 +132,7 @@ export const gears: readonly GearDef[] = [
     effects: [{ when: 'activate', if: [{ count: { of: 'runs' }, min: 2 }], do: { type: 'coins', amount: 3 } }] },
   // Полный запас витков даёт целую единицу звона: копить или тратить?
   { id: 'moneybox', name: 'Копилка', rarity: 'silver',
-    text: 'В начале оборота добавляет {0.amount.per:chime} за каждый виток в запасе.',
+    text: 'Когда стрелка трогается, добавляет {0.amount.per:chime} за каждый виток в запасе.',
     effects: [{ when: 'start', do: { type: 'chime', amount: { per: 0.1, count: { of: 'coils' } } } }] },
   // Город домов.
   { id: 'knocker', name: 'Дверной молоток', rarity: 'silver',
@@ -156,11 +156,11 @@ export const gears: readonly GearDef[] = [
     mods: { rareFactor: { times: 2 } } },
   // Маленький сильный город: можно ничего не строить и всё равно расти.
   { id: 'mug', name: 'Кружка чая', rarity: 'silver',
-    text: 'Если в этот ход ты ничего не построил, оборот начинается со [[звон|звоном]] на {0.amount} выше.',
+    text: 'Если ты ничего не построил, ход начинается со [[звон|звоном]] на {0.amount} выше.',
     effects: [{ when: 'start', if: [{ count: { of: 'built' }, max: 0 }], do: { type: 'chime', amount: 1.5 } }] },
   // Товар, положенный после лавок, работает на следующий оборот.
   { id: 'bottom', name: 'Двойное дно', rarity: 'silver',
-    text: 'В полдень прячет {0.amount} самых дорогих товаров до следующего оборота.',
+    text: 'Сохраняет на следующий ход {0.amount} самых дорогих из непроданных товаров.',
     effects: [{ when: 'noon', do: { type: 'keep', amount: 5 } }] },
 
   // ── золото ──
@@ -168,19 +168,19 @@ export const gears: readonly GearDef[] = [
     text: 'Делает то же, что шестерня слева от него.',
     copies: 'left' },
   { id: 'flywheel', name: 'Маховик', rarity: 'gold',
-    text: 'Четверть накопленного [[звон|звона]] переходит в следующий оборот.',
+    text: 'Четверть накопленного [[звон|звона]] переходит в следующий ход.',
     mods: { chimeCarry: { add: 0.25 } } },
   { id: 'crown', name: 'Корона', rarity: 'gold',
     text: 'Здания третьего уровня срабатывают дважды.',
     effects: [{ when: 'activate', by: 'hand', from: { area: 'all', minLevel: 3 }, do: { type: 'launch' } }] },
   { id: 'cookbook', name: 'Книга рецептов', rarity: 'gold',
-    text: 'Каждый полдень самый дорогой из проданных товаров дорожает на {0.amount:coin}.',
+    text: 'Каждый ход самый дорогой из проданных товаров дорожает на {0.amount:coin}.',
     effects: [{ when: 'noon', do: { type: 'price', good: 'dearestSold', amount: 1 } }] },
   { id: 'fuse', name: 'Запасная пружина', rarity: 'gold',
-    text: 'Если на плату не хватило монет, даёт ещё один оборот и ломается.',
+    text: 'Если на плату не хватило монет, даёт ещё один ход и ломается.',
     effects: [{ when: 'short', once: true, do: { type: 'delay' } }] },
   { id: 'chisel', name: 'Резец', rarity: 'gold',
-    text: 'В начале каждого часа поднимает уровень первого здания на пути стрелки.',
+    text: 'В начале каждого раунда поднимает уровень первого здания на пути стрелки.',
     effects: [{ when: 'hour', to: { area: 'first', maxLevel: 2 }, do: { type: 'level' } }] },
   ...second,
   ...third,

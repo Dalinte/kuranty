@@ -5,7 +5,7 @@ export const gardeners: readonly BuildingDef[] = [
   // Посаженный в первом часу к шестому приносит как шесть домов.
   { id: 'bed', name: 'Огород', guild: 'gardeners', kind: 'garden', rarity: 'copper', note: 1,
     text: 'Приносит {0.amount.base:coin} и ещё {0.amount.per} за каждые {0.amount.step} единицы [[рост|роста]].',
-    master: 'В полдень растёт ещё на {1.amount}.',
+    master: 'В конце хода растёт ещё на {1.amount}.',
     effects: [
       { when: 'activate', do: { type: 'coins', amount: { base: [3, 6, 9], per: [1, 2, 3], step: 3, count: { of: 'growth', in: { area: 'self' } } } } },
       { master: true, when: 'noon', do: { type: 'grow', amount: 1 } },
@@ -21,14 +21,14 @@ export const gardeners: readonly BuildingDef[] = [
   // Сразу сильна среди садов: четыре соседа дают 16 монет без ожидания. Поля тоже считаются.
   { id: 'apiary', name: 'Пасека', guild: 'gardeners', kind: 'house', rarity: 'copper', note: 5,
     text: 'Кладёт {0.amount.per:honey} за каждый [[сосед|соседний]] сад.',
-    master: 'В полдень соседние сады [[рост|растут]] ещё на {1.amount}.',
+    master: 'В конце хода соседние сады [[рост|растут]] ещё на {1.amount}.',
     effects: [
       { when: 'activate', do: { type: 'put', good: 'honey', amount: { per: [1, 2, 3], count: { of: 'buildings', in: { area: 'near', kind: 'garden' } } } } },
       { master: true, when: 'noon', to: { area: 'near', kind: 'garden' }, do: { type: 'grow', amount: 1 } },
     ] },
   // Чем раньше поставлена, тем больше успеет налить. С повторами стрелки поливает по два раза.
   { id: 'watertower', name: 'Водокачка', guild: 'gardeners', kind: 'house', rarity: 'copper', note: 4,
-    text: 'Раз за оборот поливает [[сосед|соседние]] сады: они [[рост|растут]] на {0.amount}.',
+    text: 'Раз за ход поливает [[сосед|соседние]] сады: они [[рост|растут]] на {0.amount}.',
     master: 'Поливает и остальные сады своего кольца.',
     effects: [
       { when: 'activate', limit: 1, to: { area: 'near', kind: 'garden' }, do: { type: 'grow', amount: [1, 2, 3] } },
@@ -36,7 +36,7 @@ export const gardeners: readonly BuildingDef[] = [
     ] },
   // Город, который кладёт больше, чем продаёт: лишнее не пропадает.
   { id: 'compost', name: 'Компост', guild: 'gardeners', kind: 'house', rarity: 'copper', note: 2,
-    text: 'В полдень съедает до {1.pay.amount:goodGen}. За каждые {1.amount.step} [[сосед|соседние]] сады [[рост|растут]] на {1.amount.per}.',
+    text: 'В конце хода съедает до {1.pay.amount:goodGen}. За каждые {1.amount.step} [[сосед|соседние]] сады [[рост|растут]] на {1.amount.per}.',
     master: 'Сначала приносит {0.amount.per:coin} за каждый непроданный товар.',
     effects: [
       { master: true, when: 'noon', do: { type: 'coins', amount: { per: 1, count: { of: 'goods' } } } },
@@ -70,7 +70,7 @@ export const gardeners: readonly BuildingDef[] = [
     ] },
   // Трамплин, хромая стрелка, отстающие часы: сады под паром догоняют остальных.
   { id: 'scarecrow', name: 'Пугало', guild: 'gardeners', kind: 'house', rarity: 'silver', note: 7,
-    text: 'В полдень сады, которые не сработали за оборот, [[рост|растут]] ещё на {1.amount}.',
+    text: 'Если сад не сработал за ход, в конце он [[рост|растёт]] ещё на {1.amount}.',
     master: 'И каждый такой сад приносит {0.amount.per:coin}.',
     effects: [
       { master: true, when: 'noon', do: { type: 'coins', amount: { per: 5, count: { of: 'buildings', in: { area: 'all', kind: 'garden', idle: true } } } } },

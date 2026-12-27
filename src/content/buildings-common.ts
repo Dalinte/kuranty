@@ -61,7 +61,7 @@ export const common: readonly BuildingDef[] = [
     ] },
   // Поставленный рано, окупается шестернями: лишний виток каждый ход это шестерня в два часа.
   { id: 'keymaker', name: 'Ключник', guild: null, kind: 'house', rarity: 'copper', note: 7,
-    text: 'Приносит {0.amount:coin} и раз за оборот даёт {1.amount:coil}.',
+    text: 'Приносит {0.amount:coin} и раз за ход даёт {1.amount:coil}.',
     master: 'Приносит ещё {2.amount.per:coin} за каждый виток в запасе.',
     effects: [
       { when: 'activate', do: { type: 'coins', amount: [2, 4, 6] } },
@@ -87,8 +87,8 @@ export const common: readonly BuildingDef[] = [
     ] },
   // Закваска: оставь непроданной пару пирогов, и завтра их будет вдвое больше.
   { id: 'warehouse', name: 'Склад', guild: null, kind: 'house', rarity: 'silver', note: 3,
-    text: 'В полдень прячет до {1.amount:goodGen}, а в начале оборота возвращает вдвое больше.',
-    master: 'В полдень приносит {0.amount.per:coin} за каждый непроданный товар.',
+    text: 'В конце хода прячет до {1.amount:goodGen}, а в начале следующего возвращает вдвое больше.',
+    master: 'В конце хода приносит {0.amount.per:coin} за каждый непроданный товар.',
     effects: [
       { master: true, when: 'noon', do: { type: 'coins', amount: { per: 2, count: { of: 'goods' } } } },
       { when: 'noon', do: { type: 'keep', amount: [2, 4, 6], times: 2 } },

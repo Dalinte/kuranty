@@ -29,7 +29,7 @@ export const bakers: readonly BuildingDef[] = [
   // Между полями и мельницей: чем больше полей уже сработало, тем больше он добавит.
   { id: 'barn', name: 'Амбар', guild: 'bakers', kind: 'house', rarity: 'copper', note: 1,
     text: 'Кладёт {0.amount.base:grain} и ещё столько, сколько зерна уже в корзине, всего до {0.amount.max}.',
-    master: 'В полдень прячет непроданное зерно до следующего оборота.',
+    master: 'Сохраняет непроданное зерно на следующий ход.',
     effects: [
       { when: 'activate', do: { type: 'put', good: 'grain', amount: { base: [2, 4, 6], per: 1, count: { of: 'goods', goods: 'grain' }, max: [6, 12, 18] } } },
       { master: true, when: 'noon', do: { type: 'keep', goods: 'grain', amount: 12 } },
@@ -80,7 +80,7 @@ export const bakers: readonly BuildingDef[] = [
   // Вся цепочка в одном здании. С возвратами стрелки зерно доходит до пирога за три прохода.
   { id: 'oven', name: 'Большая печь', guild: 'bakers', kind: 'workshop', rarity: 'gold', note: 4,
     text: 'Поднимает до {0.amount:goodGen} на ступень: зерно в муку, муку в хлеб, хлеб в пирог.',
-    master: 'Раз за оборот [[запуск|запускает]] сама себя.',
+    master: 'Раз за ход [[запуск|запускает]] сама себя.',
     effects: [
       { when: 'activate', do: { type: 'convert', goods: ['grain', 'flour', 'bread'], into: 'next', amount: [6, 12, 18] } },
       { master: true, when: 'activate', limit: 1, do: { type: 'launch' } },

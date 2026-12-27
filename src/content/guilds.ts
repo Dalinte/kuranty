@@ -22,7 +22,7 @@ export const guilds: readonly GuildDef[] = [
   { id: 'clockmakers', name: 'Часовщики', starter: 'metronome', colors: { main: '#1F8A84', accent: '#E3B24A' },
     text: 'Управляют стрелкой: задерживают её, отводят назад и перебрасывают через секторы.' },
   { id: 'gardeners', name: 'Садовники', starter: 'bed', colors: { main: '#6FA53A', accent: '#F29BB2' },
-    text: 'Сажают сады. Сады [[рост|растут]] каждый полдень и к концу забега обгоняют всех.' },
+    text: 'Сажают сады. Сады [[рост|растут]] каждый ход и к концу забега обгоняют всех.' },
   ...second,
   ...third,
 ]

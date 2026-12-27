@@ -4,15 +4,15 @@ import type { BuildingDef } from '../core/types.ts'
 export const clockmakers: readonly BuildingDef[] = [
   // Сектор, через который стрелка проходит снова и снова: 3, 6, 9, 12 монет.
   { id: 'metronome', name: 'Метроном', guild: 'clockmakers', kind: 'device', rarity: 'copper', note: 7,
-    text: 'Приносит {0.amount.per:coin}, а с каждым следующим срабатыванием за оборот на {0.amount.per} больше.',
-    master: 'Раз за оборот [[запуск|запускает]] сам себя.',
+    text: 'Приносит {0.amount.per:coin}, а с каждым следующим срабатыванием за ход на {0.amount.per} больше.',
+    master: 'Раз за ход [[запуск|запускает]] сам себя.',
     effects: [
       { when: 'activate', do: { type: 'coins', amount: { per: [3, 6, 9], count: { of: 'runs' } } } },
       { master: true, when: 'activate', limit: 1, do: { type: 'launch' } },
     ] },
   // Дешёвый повтор одного сектора: два сильных соседа по сектору работают вдвое.
   { id: 'anchor', name: 'Анкер', guild: 'clockmakers', kind: 'device', rarity: 'copper', note: 3,
-    text: '{0.limit:once} за оборот задерживает стрелку: его сектор срабатывает снова.',
+    text: '{0.limit:once} за ход задерживает стрелку: его сектор срабатывает снова.',
     master: 'Каждая задержка добавляет {1.amount:chime}.',
     effects: [
       { when: 'activate', limit: [1, 2, 2], do: { type: 'hand', move: 'stay' } },
@@ -21,7 +21,7 @@ export const clockmakers: readonly BuildingDef[] = [
   // Перед пустыми секторами или перед садами и певчими, которым стрелка не нужна.
   { id: 'springboard', name: 'Трамплин', guild: 'clockmakers', kind: 'device', rarity: 'copper', note: 9,
     text: 'Перебрасывает стрелку через {0.sectors:sector}. Каждый пропущенный участок добавляет {1.amount.per:chime}.',
-    master: 'Раз за оборот даёт {2.amount:coil}.',
+    master: 'Раз за ход даёт {2.amount:coil}.',
     effects: [
       { when: 'activate', do: { type: 'hand', move: 'jump', sectors: 2 } },
       { when: 'hand', do: { type: 'chime', amount: { per: [0.1, 0.2, 0.3], count: { of: 'event' } } } },
@@ -30,7 +30,7 @@ export const clockmakers: readonly BuildingDef[] = [
   // Дорогой товар без цепочки: каждый повтор сектора кладёт ещё один брегет.
   { id: 'atelier', name: 'Мастерская', guild: 'clockmakers', kind: 'workshop', rarity: 'copper', note: 5,
     text: 'Кладёт {0.amount:watch}.',
-    master: 'Каждый полдень брегеты дорожают на {1.amount:coin}.',
+    master: 'Каждый ход брегеты дорожают на {1.amount:coin}.',
     effects: [
       { when: 'activate', do: { type: 'put', good: 'watch', amount: [1, 2, 3] } },
       { master: true, when: 'noon', do: { type: 'price', good: 'watch', amount: 1 } },
@@ -45,7 +45,7 @@ export const clockmakers: readonly BuildingDef[] = [
     ] },
   // Два соседних сектора, набитых сильными зданиями.
   { id: 'lever', name: 'Рычаг', guild: 'clockmakers', kind: 'device', rarity: 'silver', note: 2,
-    text: '{0.limit:once} за оборот отводит стрелку на сектор назад.',
+    text: '{0.limit:once} за ход отводит стрелку на сектор назад.',
     master: 'Отводит сразу на {0.sectors:sector}.',
     effects: [
       { when: 'activate', limit: [1, 2, 2], do: { type: 'hand', move: 'back', sectors: [1, 1, 2] } },
@@ -60,8 +60,8 @@ export const clockmakers: readonly BuildingDef[] = [
     ] },
   // Витки, которые некуда деть: повороты туда и обратно превращаются в звон ещё до первого сектора.
   { id: 'turntable', name: 'Поворотный круг', guild: 'clockmakers', kind: 'device', rarity: 'copper', note: 4,
-    text: 'В начале оборота добавляет {0.amount.per:chime} за каждый поворот колец в этот ход.',
-    master: 'Раз за оборот даёт {1.amount:coil}.',
+    text: 'Когда стрелка трогается, добавляет {0.amount.per:chime} за каждый поворот колец в этот ход.',
+    master: 'Раз за ход даёт {1.amount:coil}.',
     effects: [
       { when: 'start', do: { type: 'chime', amount: { per: [0.4, 0.6, 0.8], count: { of: 'rotations' } } } },
       { master: true, when: 'activate', limit: 1, do: { type: 'coils', amount: 1 } },
@@ -77,8 +77,8 @@ export const clockmakers: readonly BuildingDef[] = [
     ] },
   // Конец самой плотной четверти круга.
   { id: 'pendulum', name: 'Маятник', guild: 'clockmakers', kind: 'device', rarity: 'gold', note: 0,
-    text: 'Раз за оборот отводит стрелку на {0.sectors:sector} назад.',
-    master: 'Качается дважды за оборот.',
+    text: 'Раз за ход отводит стрелку на {0.sectors:sector} назад.',
+    master: 'Качается дважды за ход.',
     effects: [
       { when: 'activate', limit: [1, 1, 2], do: { type: 'hand', move: 'back', sectors: [3, 4, 4] } },
     ] },

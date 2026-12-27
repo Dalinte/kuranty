@@ -29,7 +29,7 @@ export const ghosts: readonly BuildingDef[] = [
   // Сносить рядом с ним выгоднее взрослые здания: растёт сразу на весь уровень.
   { id: 'ruin', name: 'Заброшенный дом', guild: 'ghosts', kind: 'house', rarity: 'copper', note: 5,
     text: 'Приносит {0.amount.base:coin} и ещё {0.amount.per} за каждую единицу [[рост|роста]]. Растёт на {1.amount}, когда сносят здание.',
-    master: 'Растёт на 1 и каждый полдень.',
+    master: 'Каждый ход растёт ещё на 1.',
     effects: [
       { when: 'activate', do: { type: 'coins', amount: { base: [2, 4, 6], per: [1, 2, 3], count: { of: 'growth', in: { area: 'self' } } } } },
       { when: 'demolish', from: { area: 'all' }, do: { type: 'grow', amount: 2 } },
