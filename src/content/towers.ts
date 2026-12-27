@@ -13,7 +13,7 @@ const astro: TowerDef = { id: 'astro', name: 'Астрономические ч�
 export const towers: readonly TowerDef[] = [
   { id: 'kitchen', name: 'Кухонные часы', sectors: 8, rings: 2,
     text: 'Маленький циферблат на стене кухни. Четыре платы, около пяти минут.',
-    payments: [15, 70, 210, 550], special: [4], signs: 2,
+    payments: [15, 70, 210, 580], special: [4], signs: 2,
     start: [{ ring: 0, sector: 1 }, { ring: 1, sector: 2 }, { ring: 0, sector: 5 }],
     rubies: { hour: 1, special: 1, win: 4 },
     mods: { gearSlots: { set: 3 } } },

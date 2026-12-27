@@ -154,7 +154,7 @@ test('цены: повороты, обновления, шестерни, лиш
 test('плата, досрочная плата, награда, развилка, новый час', () => {
   const s = core.start(setup()).state
   assert.equal(s.plan.reward, 'blueprint')
-  const early = run({ ...s, turn: 2, revolution: 2, coins: 25, coils: 9 }, { type: 'payEarly' })
+  const early = run({ ...s, turn: 2, revolution: 2, coins: s.plan.payment, coils: 9 }, { type: 'payEarly' })
   assert.equal(early.coils, 9 + 12)
   assert.deepEqual(early.choices.map((c) => c.type), ['blueprint', 'fork'])
   const fork = run(early, { type: 'choose', option: 0, at: { ring: 2, sector: 0 } })
@@ -201,7 +201,8 @@ test('дорога: постоянные особые часы известны 
     assert.notEqual(a!.rules[0], b!.rules[0])
     assert.equal(new Set(c!.rules).size, 2)
     assert.equal(state.road.filter((h) => h).length, 4)
-    assert.equal(state.road[0]!.payment, 36)
+    // Две надбавки к плате из пяти первых ступеней: 15% и 25%.
+    assert.equal(state.road[0]!.payment, Math.round(towers.find((t) => t.id === 'station')!.payments[0]! * 1.15 * 1.25))
     assert.equal(state.signs.filter(Boolean).length, 8)
     assert.equal(core.rules(state).coilsMax, 7)
   }
