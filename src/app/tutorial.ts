@@ -118,10 +118,12 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
   /** Показать самую раннюю новинку, которой пришло время. Больше одной за ход не бывает. */
   function introduce(view: View): boolean {
     if (showing || view.playing || !guide.enabled) return showing
-    const now = view.run ? `${view.run.setup.seed} ${view.run.revolution} ${view.run.phase}` : 'меню', next = now === last ? null : newcomer(view) ?? stranger(view) ?? system(view)
+    const now = view.run ? `${view.run.setup.seed} ${view.run.revolution} ${view.run.phase}` : 'меню', guest = stranger(view), due = system(view)
+    // Серебряное здание не понять без серебряных часов: сперва рассказываем о часах, сразу следом о нём.
+    const watch = due?.id === 'silver' && guest ? due : null, next = now === last ? null : newcomer(view) ?? watch ?? guest ?? due
     if (!next) return false
     // Запоминаем до показа: перезагрузка второй раз его не начнёт.
-    last = now
+    last = next === watch ? '' : now
     showing = true
     if (!next.about) guide.know('new-' + next.id)
     sound('reward')
