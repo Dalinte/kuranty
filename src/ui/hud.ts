@@ -128,7 +128,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
         wink(e.source)
         const at = placeOf(e.source), slot = round.live()
         pop('+' + num(e.amount), at, '', undefined, e.amount >= 100)
-        if (slot) send('coin', at, seatOf(slot), Math.min(5, 1 + Math.floor(Math.log2(e.amount + 1) / 2)), () => { if (game.view.playing) round.earned(e.total) })
+        if (slot) send('coin', at, seatOf(slot), Math.min(5, 1 + Math.floor(Math.log2(e.amount + 1) / 2)), () => { if (round.live() === slot) round.earned(e.total) })
         break
       }
       case 'chime': {

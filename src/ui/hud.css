@@ -158,6 +158,7 @@
 .watch.held{transform:translateY(-1.3rem) scale(1.06);filter:drop-shadow(0 0 1.1rem #ffd873) brightness(1.1)}
 .watch[aria-disabled=true]{filter:brightness(.62) saturate(.7)}
 .watch.empty .watch-name{opacity:.6}
+.hud:has(.ribbon.on) .watches,.hud:has(.ribbon.on) .pocket{visibility:hidden}
 .watch.deal{animation:deal .42s calc(var(--i,0)*.07s) backwards cubic-bezier(.3,1.4,.5,1)}
 @keyframes deal{0%{transform:translateY(5rem) scale(.8);opacity:0}}
 [data-n="4"]{gap:.2rem}[data-n="4"] .watch{width:9rem}

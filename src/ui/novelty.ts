@@ -65,7 +65,7 @@ function guild(id: string, home: Element): Actor[] {
   const list = crafts[id]?.() ?? [], step = 42, x0 = 58 - ((list.length - 1) * step) / 2
   // Часовщики крутят саму стрелку: туда, назад и ещё раз.
   if (id === 'clockmakers') return [[home, 84, stand(-58, 0)], [toward(), 20, ...pop(0.24, -4, 0)], [icon('medallion'), 80, stand(56, 0)], [finger(), 40, [0, 56, 0], [0.3, 56, 0], [0.5, 56, 0, 1, 1, 130], [0.6, 56, 0, 1, 1, 130], [0.74, 56, 0, 1, 1, 40], [0.9, 56, 0, 1, 1, 210]]]
-  return [[home, 84, stand(-58, 0)], [toward(), 20, ...pop(0.24, -4, 0)], ...list.map(([el, wide], i): Actor => [el, wide, ...pop(0.36 + i * 0.16, x0 + i * step, 0)])]
+  return [[home, 84, stand(-58, 0)], [toward(), 20, ...pop(0.24, list.length > 2 ? -13 : -4, 0)], ...list.map(([el, wide], i): Actor => [el, wide, ...pop(0.36 + i * 0.16, x0 + i * step, 0)])]
 }
 function at(angle: number): [number, number] { const a = (angle * Math.PI) / 180; return [Math.sin(a) * RING, LOW - Math.cos(a) * RING] }
 /** Указатель: стрелка с этих же часов. */
