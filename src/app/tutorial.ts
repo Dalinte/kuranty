@@ -1,24 +1,44 @@
-// Обучение первого забега и подсказки к новым системам. Тексты лежат в src/content/guide.ts.
-import { crankHint, earlyHint, ghostHint, lessons, masterHint, openings, towerHint, towers, wheels } from '../content/index.ts'
+// Путь новичка на экране: записки учебного забега, показ новинок по одной и подсказки тем, кому они нужны.
+// Что говорить, решает src/content/guide.ts, здесь решаем когда.
+import { goods, hints, openings, school, towers, wheels } from '../content/index.ts'
+import { buildingDef, goodSet } from '../core/defs.ts'
+import { core } from '../core/index.ts'
 import { canBuy } from '../core/profile.ts'
-import type { Anchor, LessonDef, RunState, System } from '../core/types.ts'
+import type { Anchor, Cell, LessonDef, RunState, System } from '../core/types.ts'
 import { Guide } from '../ui/guide.ts'
 import type { Place } from '../ui/tip.ts'
 import type { Dial, Ui, UiSound, View } from './contract.ts'
 import type { GameHost } from './game.ts'
+import { notesOf } from './lesson.ts'
 
-/** Где стоит подсказка о новой системе. */
-const SPOTS: Record<System, Anchor> = { heart: 'heart', silver: 'silver', gears: 'stand', forks: 'doors', signs: 'sign', special: 'road', steps: 'steps' }
-
-/** Рычаг досрочной платы в учебном забеге появляется с этого хода: раньше игроку хватает нового. */
-const EARLY = 6
+/** Предметы, которые появляются вместе со своей системой. Пока её нет, их нет и на экране. */
+const PARTS: Partial<Record<System, readonly Anchor[]>> = { coils: ['spring', 'refresh', 'demolish', 'early'], spin: ['ring'] }
+/** Когда новинку пора показать и куда улетает её предмет. null: ещё не время. */
+const MOMENT: Record<System, (v: View) => { to?: Anchor } | null> = {
+  gifts: ({ choice }) => (choice?.type === 'blueprint' ? {} : null),
+  heart: ({ run }) => (run ? null : { to: 'heart' }),
+  coils: ({ run }) => (run?.phase === 'build' ? { to: 'spring' } : null),
+  spin: ({ run }) => (run?.phase === 'build' ? { to: 'ring' } : null),
+  gears: ({ run, choice }) => (choice?.type === 'gear' || (run?.phase === 'build' && run.stand.length) ? { to: 'shaft' } : null),
+  guilds: ({ run }) => (run?.phase === 'build' ? {} : null),
+  silver: ({ run }) => (run?.phase === 'build' && run.offers.some((o) => o && o.sector !== null) ? { to: 'silver' } : null),
+  forks: ({ choice }) => (choice?.type === 'fork' ? { to: 'doors' } : null),
+  signs: ({ run }) => (run?.phase === 'build' && run.signs.some(Boolean) ? { to: 'sign' } : null),
+  special: ({ run }) => (run?.phase === 'build' && run.road.some((h) => h?.rules.length) ? { to: 'road' } : null),
+  steps: ({ run }) => (run ? null : {}),
+}
 
 export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: UiSound) => void) {
   const { game } = host
   const guide = new Guide([...game.view.profile.hints], (seen) => host.hints(seen))
+  /** Новинка на экране: записки ждут, пока игрок её рассмотрит. */
+  let showing = false
+  /** Сколько раз подряд не собрана плата этого учебного раунда. После второго раза записка показывает лучшее место. */
+  let fails = 0
 
   function at(name: Anchor): Place | null {
     const { run, playing, allowed } = game.view
+    if (showing) return null
     if (name !== 'hand' && name !== 'cell' && name !== 'ring' && name !== 'sign') return ui.anchor(name)
     // Записка о городе ждёт, если город закрыт экраном или показ ещё не дошёл до стройки. Записка о стрелке, наоборот, живёт во время показа.
     if (!run || !ui.anchor('coins') || (name === 'hand' ? !playing : playing || run.phase !== 'build')) return null
@@ -26,88 +46,112 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
       case 'hand': return dial.place({ hand: true })
       case 'ring': return dial.place({ ring: 0 })
       case 'sign': { const sector = run.signs.findIndex(Boolean); return sector < 0 ? null : dial.place({ sector }) }
-      case 'cell': {
-        // Мельница первого хода: участок между полем и рынком. Дальше середина разрешённых мест.
-        const cell = run.revolution === 1 ? { ring: 0, sector: 3 } : allowed[Math.floor(allowed.length / 2)]
-        return cell ? dial.place({ cell }) : null
-      }
+      case 'cell': { const cell = fails > 1 ? best() : allowed[Math.floor(allowed.length / 2)]; return cell ? dial.place({ cell }) : null }
     }
   }
+  /** Участок, где здание в руке принесёт больше всего. */
+  function best(): Cell | undefined {
+    const { run, tool, allowed } = game.view
+    if (!run || tool?.type !== 'build') return
+    const worth = (cell: Cell) => { const p = core.preview(run, [{ type: 'build', offer: tool.offer, at: cell }]); return p.ok ? p.forecast.coins : -1 }
+    return [...allowed].sort((a, b) => worth(b) - worth(a))[0]
+  }
+
   /** На экране только то, о чём уже рассказано. Прибор въезжает, когда до его записки дошла очередь. */
   let veiled = new Set<Anchor>()
   function veil(run: RunState | null = game.view.run) {
     const hidden = new Set<Anchor>()
-    if (run?.setup.script && guide.enabled) {
-      for (const l of lessons) if (l.arrives && !guide.has(l.id) && (l.turn > turn || guide.waits(l.id))) hidden.add(l.at)
-      if (run.revolution < EARLY) hidden.add('early')
+    if (run) {
+      for (const [system, parts] of Object.entries(PARTS)) if (!run.setup.open.systems.includes(system as System)) for (const p of parts) hidden.add(p)
+      if (run.setup.script) {
+        hidden.add('book')
+        const now = run.revolution - 1
+        for (const [turn, { notes }] of school.flatMap((r) => r.turns).entries()) for (const l of notes) if (l.arrives && !guide.has(l.id) && (turn > now || guide.waits(l.id))) hidden.add(l.at)
+      }
     }
     // Прибор въезжает со щелчком шестерни: игрок повернётся к нему раньше, чем прочтёт записку. Кольца стоят на месте, им щёлкать нечем.
-    if (run?.setup.script && guide.enabled && [...veiled].some((p) => p !== 'ring' && !hidden.has(p))) sound('gear')
+    if (run && guide.enabled && [...veiled].some((p) => p !== 'ring' && !hidden.has(p))) sound('gear')
     veiled = hidden
     host.lock(hidden)
     ui.veil(hidden)
   }
-  const step = (l: LessonDef) => ({ id: l.id, text: l.text, at: () => at(l.at), until: l.until })
+  const note = (l: LessonDef) => ({ id: l.id, text: l.text, at: () => at(l.at), until: l.until })
 
-  const turnOf = new Map(lessons.map((l) => [l.id, l.turn]))
+  /** Показать самую раннюю новинку, которой пришло время. Больше одной за раз не бывает. */
+  function introduce(view: View): boolean {
+    if (showing || view.playing || !guide.enabled) return showing
+    const next = openings.find((o) => view.profile.systems.includes(o.system) && !guide.has('new-' + o.system) && MOMENT[o.system](view))
+    if (!next) return false
+    // Показ займёт экран, поэтому решаем до него, а запоминаем сразу: перезагрузка второй раз его не начнёт.
+    const { to } = MOMENT[next.system](view)!
+    showing = true
+    guide.know('new-' + next.system)
+    void ui.present({ id: next.system, title: next.title, text: next.text, from: 'За пройденный забег', picture: { icon: next.icon }, ...(to ? { to } : {}) }).then(() => { showing = false; veil(); look(game.view) })
+    return true
+  }
+
+  /** Товар пропадает, а на подносе лежит тот, кто пустит его в дело. */
+  function wasted({ run, forecast }: View): string | null {
+    const [good] = Object.entries(forecast?.wasted ?? {}).filter(([, n]) => n! > 2).sort((a, b) => b[1]! - a[1]!)[0] ?? []
+    if (!run || !good || forecast?.hidden) return null
+    const i = goods.findIndex((g) => g.id === good)
+    const helper = run.offers.find((o) => o && buildingDef(o.id).effects.some(({ do: e, when }) => when === 'activate' && (e.type === 'convert' || e.type === 'sell') && goodSet(e.goods)[i]))
+    return helper ? hints.wasted(goods[i]!.name, buildingDef(helper.id).name.toLowerCase()) : null
+  }
+
   let turn = 0
   function look(view: View) {
-    const run = view.run
-    if (view.playing) return
-    // За столом часовщика и после конца забега рассказы о городе не нужны. Вернётся игрок в забег, вернутся и они.
+    const { run } = view
+    if (view.playing || introduce(view)) return
     if (!run || run.phase === 'won' || run.phase === 'lost') {
       if (!run) turn = 0
       guide.forget()
-      if (!run && view.profile.systems.includes('heart')) {
-        // Ступени лежат на верстаке: записка дождётся, пока игрок откроет сбор забега.
-        if (view.profile.systems.includes('steps')) open('steps')
-        const next = wheels.find((w) => w.opens.towers?.length && canBuy(view.profile, w.id) === 'yes'), id = next?.opens.towers![0]
-        if (id) guide.add({ id: 'tower-' + id, text: towerHint(towers.find((t) => t.id === id)!.name), at: () => at('heart'), until: 'heart', button: true })
-        // Сначала что такое сердце башни, потом что в нём купить: последний рассказ ложится сверху.
-        open('heart', 'heart')
-      }
+      const next = run ? undefined : wheels.find((w) => w.opens.towers?.length && canBuy(view.profile, w.id) === 'yes')
+      if (next && view.profile.systems.includes('heart')) guide.add({ id: 'tower-' + towers.find((t) => t.id === next.opens.towers![0])!.id, text: hints.tower, at: () => at('heart'), until: 'heart', button: true })
       return
     }
     if (run.phase === 'build') {
-      if (run.setup.script && run.revolution !== turn) {
+      if (run.revolution !== turn) {
         turn = run.revolution
-        // Рассказ живёт свой ход и следующий, потом уступает место новым.
-        guide.forget((id) => (turnOf.get(id) ?? turn) < turn - 1)
-        guide.add(...lessons.filter((l) => l.turn === turn).map(step))
+        // Рассказ живёт один ход: дальше у игрока другие дела.
+        guide.forget()
+        guide.add(...notesOf(run).map(note))
+        if (run.setup.script && fails > 1) guide.add({ id: `best-${turn}-${fails}`, text: 'Попробуй сюда.', at: () => at('cell'), until: 'placed' })
       }
-      const systems = run.setup.open.systems
-      const fee = view.rules?.masterCost ?? 0
-      if (view.canPayEarly && run.revolution >= EARLY) guide.add({ id: 'early', text: earlyHint, at: () => at('early') })
-      if (ui.anchor('crank') && !view.forecast?.hidden) guide.add({ id: 'crank', text: crankHint, at: () => at('crank') })
-      if (fee && run.coils >= fee) guide.add({ id: 'master', text: masterHint, at: () => at('master') })
-      if (run.setup.guilds.includes('ghosts') && run.revolution > 2) guide.add({ id: 'ghosts', text: ghostHint, at: () => at('demolish') })
-      if (systems.includes('gears')) open('gears')
-      if (run.signs.some(Boolean)) open('signs')
-      if (run.offers.some((o) => o && o.sector !== null)) open('silver')
-      if (run.road.some((h) => h?.rules.length)) open('special')
+      const tell = (id: string, text: string, where: Anchor, button = false) => guide.add({ id, text, at: () => at(where), button })
+      const fee = view.rules?.masterCost ?? 0, free = run.rings.flat().filter((b) => !b).length, helped = run.setup.script ? null : wasted(view)
+      if (helped) tell('wasted-' + helped, helped, 'offers')
+      else if (view.canPayEarly) tell('early', hints.early, 'early')
+      else if (ui.anchor('crank') && !view.forecast?.hidden) tell('crank', hints.crank, 'crank')
+      else if (fee && run.coils >= fee) tell('master', hints.master, 'master')
+      else if (free < 2) tell('demolish', hints.demolish, 'demolish')
+      else if (run.setup.guilds.includes('ghosts') && run.revolution > 2) tell('ghosts', hints.ghosts, 'demolish')
     }
-    if (view.choice?.type === 'fork') open('forks')
     veil(run)
-  }
-  /** until: действие, которое закрывает записку вместо кнопки. */
-  function open(system: System, until?: string) {
-    const o = openings.find((x) => x.system === system)
-    if (o) guide.add({ id: 'open-' + system, text: o.hint, at: () => at(SPOTS[system]), until, button: true })
   }
 
   // Рубины объяснять уже не нужно тому, кто сам открыл сердце башни.
   addEventListener('mood', (e) => { if ((e as CustomEvent<string>).detail === 'heart') guide.did('heart') })
   guide.onChange = () => veil()
+  /** Раунд, который не собрался: повтор начнёт его записки заново. */
+  let round = 0
   game.on((view, change) => {
-    if (change === 'tool' && view.tool?.type === 'build') guide.did('picked')
-    if (change === 'playing' && view.playing) guide.did('launched')
+    if (change === 'tool' && view.tool?.type === 'build') { guide.did('picked'); game.showChain(false) }
+    if (change === 'playing' && view.playing) { guide.did('launched'); game.showChain(false) }
+    if (view.run && view.run.hour !== round) { round = view.run.hour; fails = 0 }
+    if (change === 'state' && view.failed) fails++
+    if (change === 'run') turn = 0
     if (change === 'run' || change === 'state' || change === 'playing') look(view)
   })
   return {
     guide, veil,
     /** События журнала закрывают шаги, которые ждут действия. */
     heard(type: string, byPlayer: boolean) {
-      if ((type === 'built' || type === 'leveled') && byPlayer) guide.did('placed')
+      if ((type === 'built' || type === 'leveled') && byPlayer) {
+        guide.did('placed')
+        // В уроке про порядок построенное сразу показывает путь товара: этого не прочтёшь в записке.
+        if (game.view.lesson?.goal.kind === 'order') game.showChain(true)
+      }
       if (type === 'rotated' && byPlayer) guide.did('rotated')
       if (type === 'noon' || type === 'paid') guide.did(type)
     },

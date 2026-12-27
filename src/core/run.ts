@@ -207,6 +207,8 @@ export function perform(d: Draft, c: Command, tape: Tape | null, trial = false):
       const offer = c.offer === 'pocket' ? d.pocket && { id: d.pocket, sector: null } : d.offers[c.offer]
       if (!offer) return 'noOffer'
       if (d.built >= rules(d).builds) return 'noBuildsLeft'
+      const lit = d.setup.script?.turns[d.revolution - 1]?.cells
+      if (lit && !lit.some((x) => x.ring === c.at.ring && x.sector === c.at.sector)) return 'notHere'
       const done = put(d, offer.id, c.at, offer.sector, tape)
       if (typeof done === 'string') return done
       d.built++
@@ -337,9 +339,8 @@ export function start(setup: RunSetup): { state: RunState; log: Log } {
   d.signs.forEach((sign, sector) => { if (sign) tape.push({ type: 'signPlaced', sector, sign }) })
   // Первые здания стояли до знаков, поэтому знаки на них не откликаются. В первом забеге гильдия одна и здание тоже одно.
   const [a, b] = setup.guilds, first = [guildDef(a).starter, a === b ? null : guildDef(b).starter, 'market']
-  tower.start.forEach(({ ring, sector }, i) => {
-    const id = first[i]
-    if (!id) return
+  const standing = setup.script?.start ?? tower.start.flatMap((at, i) => (first[i] ? [{ id: first[i], at }] : []))
+  standing.forEach(({ id, at: { ring, sector } }) => {
     const building: Building = { uid: d.nextUid++, id, level: 1, growth: isGarden(buildingDef(id)) ? 1 : 0 }
     d.rings[ring]![sector] = building
     tape.push({ type: 'built', building, at: { ring, sector }, source: player })

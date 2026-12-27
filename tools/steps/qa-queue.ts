@@ -4,7 +4,7 @@ import { kit, type Shot } from './qa-kit.ts'
 export const second = async (k: ReturnType<typeof kit>, shot: Shot, polite: boolean) => {
   const { page, wait, say } = k; let last = ''
   const read = async (where: string) => { for (let i = 0; i < 5; i++) { const h = await k.hint(); if (!h) return; if (h !== last) { last = h; say(where, 'ЗАПИСКА', JSON.stringify(h)); await shot('hint-' + where.replace(/\W+/g, '-') + '-' + i) } if (!polite || !(await k.click('.hint.on .hint-ok'))) return; await wait(420) } }
-  await page.evaluate((v) => { localStorage.clear(); localStorage.setItem('kuranty.profile', v) }, readFileSync('tools/steps/qa-profile1.json', 'utf8')); await page.reload(); await k.ready(); await wait(1800); await read('menu')
+  await page.evaluate((v) => { localStorage.clear(); localStorage.setItem('kuranty.2.profile', v) }, readFileSync('tools/steps/qa-profile1.json', 'utf8')); await page.reload(); await k.ready(); await wait(1800); await read('menu')
   for (const n of [2, 3]) {
     await k.text('Новый забег'); await wait(900); await read(`setup${n}`); await k.click('.brass.big, .setup .brass'); await wait(1500)
     if (!(await k.state()).phase) { await k.text('Завести часы'); await wait(1500) }
@@ -16,6 +16,6 @@ export const second = async (k: ReturnType<typeof kit>, shot: Shot, polite: bool
       await k.click('.key'); await wait(150); await page.keyboard.press('Space')
     }
   }
-  say('в профиле', await page.evaluate(`(() => { const d = JSON.parse(localStorage['kuranty.profile']).data; return JSON.stringify([d.hints, d.systems]) })()`))
+  say('в профиле', await page.evaluate(`(() => { const d = JSON.parse(localStorage['kuranty.2.profile']).data; return JSON.stringify([d.hints, d.systems]) })()`))
 }
 export default (k: ReturnType<typeof kit>, shot: Shot) => second(k, shot, true)

@@ -6,7 +6,7 @@
 // Во время показа view.run уже новый, а на экране старое меняется событиями. После показа приходит sync.
 // Сами они состояние не меняют и правил не считают: зовут методы Game и рисуют то, что в view.
 import type {
-  Anchor, BuildingId, Cell, Choice, Forecast, GameEvent, GearId, Log, Preview, Profile, Refusal, Rules, RunSetup, RunState, SignId, WheelId,
+  Anchor, BuildingId, Cell, Goal, Choice, Forecast, GameEvent, GearId, Log, Preview, Profile, Refusal, Rules, RunSetup, RunState, SignId, WheelId,
 } from '../core/types.ts'
 import type { Place } from '../ui/tip.ts'
 
@@ -47,7 +47,26 @@ export interface View {
   canPayEarly: boolean
   /** Награда или развилка, которую ждёт игра. */
   choice: Choice | null
+  /** Учебный раунд: его имя и цель картинками. done: звено уже работает как надо. null в обычном забеге. */
+  lesson: { title: string; goal: Omit<Goal, 'items'> & { items: readonly { id: BuildingId; done: boolean }[] } } | null
+  /** Учебный раунд не собрал плату: вместо конца забега его проходят ещё раз. again: что сказать игроку. */
+  failed: { again: string } | null
+  /** Здания, которые игрок видит в этот ход впервые: на их часах лента «Новое». */
+  fresh: ReadonlySet<BuildingId>
   profile: Profile
+}
+
+/** Новинка: предмет показывают крупно посреди экрана, потом он улетает на своё место. За раз приходит одна. */
+export interface Novelty {
+  id: string
+  title: string
+  /** До восьми слов. */
+  text: string
+  /** Откуда взялась: «За пройденный забег». Игрок должен понимать, за что получил новое. */
+  from: string
+  picture: { icon: string } | { building: BuildingId } | { gear: GearId }
+  /** Куда предмет улетает. Без места он просто гаснет. */
+  to?: Anchor
 }
 
 /** Что игрок выбрал на сборе забега. */
@@ -105,6 +124,10 @@ export interface Game {
   signLayouts(setup: RunChoice): { seed: string; layouts: readonly (readonly (SignId | null)[])[] } | null
   newRun(setup: RunChoice & { seed?: string; signs?: readonly (SignId | null)[] }): void
   resume(): void
+  /** Пройти проваленный учебный раунд ещё раз, с того же города. */
+  retry(): void
+  /** Стереть прогресс и начать путь новичка с учебного забега. */
+  restart(): void
   surrender(): void
   /** Закрыть итог забега и вернуться в меню. */
   leave(): void
@@ -136,6 +159,8 @@ export interface Ui extends Performer {
   veil(parts: ReadonlySet<Anchor>): void
   /** Действие не прошло: показать фразу у руки. */
   refuse(why: Refusal): void
+  /** Показать новинку. Обещание исполняется, когда игрок её закрыл и предмет долетел. */
+  present(n: Novelty): Promise<void>
   /** Открыть главное меню. */
   menu(): void
 }

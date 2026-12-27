@@ -1,5 +1,5 @@
 // Прокачка между забегами: колёса, рубины, победы и постепенное открытие систем.
-import { buildings, firstRunOffers, firstRunPool, hourRules, openings, startOpen, steps, wheels } from '../content/index.ts'
+import { buildings, hourRules, openings, school, schoolStart, startOpen, steps, wheels } from '../content/index.ts'
 import { rubies } from './run.ts'
 import type { BuildingId, GearId, GuildId, HandId, HourRuleId, Opens, Profile, RunSetup, RunState, SignId, System, TowerId, WheelId } from './types.ts'
 
@@ -39,18 +39,23 @@ export function canBuy(p: Profile, id: WheelId): 'yes' | 'owned' | 'rubies' | 'p
 export const buyWheel = (p: Profile, id: WheelId): Profile =>
   canBuy(p, id) === 'yes' ? { ...p, rubies: p.rubies - wheels.find((w) => w.id === id)!.cost, wheels: [...p.wheels, id] } : p
 
-/** Первый забег обучения: кухня, пекари, заданные предложения. Гильдия одна, поэтому названа дважды. */
-export const firstRun = (seed: string): RunSetup => ({
-  seed, tower: 'kitchen', hand: 'hour', guilds: ['bakers', 'bakers'], step: 0, script: firstRunOffers,
-  open: { buildings: firstRunPool, gears: [], signs: [], hourRules: [], systems: [], features: [] },
-})
+/** Учебный забег: кухня, пекари, всё задано заранее. Гильдия одна, поэтому названа дважды. */
+export const firstRun = (seed: string): RunSetup => {
+  const turns = school.flatMap((r) => r.turns.map(({ notes: _, ...turn }) => turn))
+  return {
+    seed, tower: 'kitchen', hand: 'hour', guilds: ['bakers', 'bakers'], step: 0,
+    script: { start: schoolStart, payments: school.map((r) => r.payment), turns },
+    open: { buildings: [...new Set(turns.flatMap((t) => t.offers))], gears: [], signs: [], hourRules: [], systems: [], features: [] },
+  }
+}
 
 export function finishRun(p: Profile, run: RunState): { profile: Profile; rubies: number; opened: System[] } {
   const { tower, step } = run.setup, gain = rubies(run), won = run.phase === 'won', turns = run.revolution - 1
-  // Обучение оборвалось раньше, чем рассказало о главном: следующий забег снова учебный, а этот в счёт не идёт.
-  const cut = !!run.setup.script && !won && run.stats.hoursPaid < 2, runs = p.runs + (cut ? 0 : 1)
+  // Обучение проходят до конца: брошенный учебный забег в счёт не идёт, следующий снова учебный.
+  const cut = !!run.setup.script && !won, runs = p.runs + (cut ? 0 : 1)
   const wins = won ? { ...p.wins, [tower]: Math.max(p.wins[tower] ?? 0, step) } : p.wins
-  const opened = cut ? [] : openings.filter((o) => !p.systems.includes(o.system) && ('runs' in o.after ? runs >= o.after.runs : wins[o.after.win] !== undefined)).map((o) => o.system)
+  // Одна новинка за забег: больше за раз не запомнить.
+  const next = cut ? undefined : openings.find((o) => !p.systems.includes(o.system) && (!o.needsWin || wins[o.needsWin] !== undefined)), opened = next ? [next.system] : []
   const { records: r } = p, { stats: s } = run
   return {
     rubies: gain, opened,

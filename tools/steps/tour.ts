@@ -2,7 +2,7 @@
 import type { Page } from 'playwright-core'
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
   await page.evaluate(() => {
-    localStorage.setItem('kuranty.profile', JSON.stringify({ v: 1, data: {
+    localStorage.setItem('kuranty.2.profile', JSON.stringify({ v: 1, data: {
       rubies: 24, wheels: ['mainspring', 'gardeners', 'townhall', 'copperbox', 'fairground', 'minute'], runs: 7, wins: { kitchen: 1 },
       seen: { buildings: ['field', 'mill', 'bakery', 'market', 'house', 'chapel', 'oak', 'bed', 'tavern', 'belfry'], gears: ['scales', 'fork'], signs: ['double'], hourRules: ['fog'] },
       hints: ['open-heart', 'open-silver', 'open-gears', 'open-forks', 'open-signs', 'open-special', 'open-steps'], systems: ['heart', 'silver', 'gears', 'forks', 'signs', 'special', 'steps'],

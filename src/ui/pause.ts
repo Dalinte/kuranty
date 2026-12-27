@@ -2,6 +2,7 @@
 import type { Game } from '../app/contract.ts'
 import { set, settings, type Settings } from '../app/settings.ts'
 import { advice } from '../content/advice.ts'
+import { openings } from '../content/guide.ts'
 import type { RunState, System } from '../core/types.ts'
 import { h, num, plural } from './dom.ts'
 import { brass, buildingDef, chimeText, hourDef, icon, thumb, towerDef } from './kit.ts'
@@ -39,12 +40,6 @@ export function openPause(game: Game, screens: Screens, o: { book(): void; confi
   screens.show(node)
 }
 
-/** Что появилось в игре после этого забега: картинка, имя и одна фраза. */
-const NEW: Record<System, [string, string, string]> = {
-  heart: ['ruby', 'Сердце башни', 'Рубины открывают в игре новое.'], silver: ['watch', 'Серебро и золото', 'Такие часы ставят здание в свой сектор.'], gears: ['reward-gear', 'Шестерни', 'Они работают до конца забега.'],
-  forks: ['lantern', 'Развилки', 'После платы ты выбираешь следующий час.'], signs: ['sign-golden', 'Знаки секторов', 'Каждый меняет свой сектор.'], special: ['hour-cuckoo', 'Особые часы', 'Они мешают, зато награда лучше.'], steps: ['step-1', 'Ступени', 'Башню можно пройти сложнее.'],
-}
-
 /** Итог: праздник или снег, рубины, рекорды и то, что открылось. */
 export function openResult(game: Game, screens: Screens, run: RunState, o: { rubies: number; fresh: readonly System[]; gaveUp: boolean }, again: () => void) {
   const { rubies, fresh } = o, won = run.phase === 'won', f = game.view.forecast, s = run.stats, best = s.bestBuilding, rule = run.plan.rules[0], lack = Math.max(0, run.plan.payment - run.coins)
@@ -61,7 +56,7 @@ export function openResult(game: Game, screens: Screens, run: RunState, o: { rub
         fact(icon('coin'), 'Лучший оборот', num(s.bestRevolution)), fact(icon('chime'), 'Самый громкий звон', chimeText(s.bestChime)),
         best && fact(thumb(best.id), 'Лучшее здание', `${buildingDef(best.id).name}, ${num(best.coins)}`),
         fact(icon('done'), 'Оплачено часов', `${s.hoursPaid} из ${run.road.length}`)),
-      fresh.length > 0 && h('div', { class: 'result-new' }, h('span', null, 'Открылось:'), fresh.map((id) => { const [pic, name, text] = NEW[id]; return h('span', { class: 'plate' }, icon(pic), h('b', null, name), h('small', null, text)) })),
+      fresh.length > 0 && h('div', { class: 'result-new' }, h('span', null, 'Открылось:'), fresh.map((id) => { const { icon: pic, title: name, text } = openings.find((o) => o.system === id)!; return h('span', { class: 'plate' }, icon(pic), h('b', null, name), h('small', null, text)) })),
       h('div', { class: 'result-foot' }, brass('К столу часовщика', leave(), 'big', 'close'), brass('Ещё забег', leave(again), 'big', 'key')),
       h('small', { class: 'seed' }, `Зерно забега: ${run.setup.seed}`)))
   screens.show(node, { closable: false })

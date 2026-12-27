@@ -9,7 +9,7 @@ import { open } from '../browser.ts'
 type Choose = Extract<Command, { type: 'choose' }>
 const cells = JSON.parse(readFileSync('.shots/cells-townhall-1366.json', 'utf8')) as [number, number][][]
 const s = await open({ url: process.argv[2] ?? 'https://dalinte.github.io/kuranty/', size: [1366, 768] }), { page } = s, wait = (ms: number) => page.waitForTimeout(ms)
-const state = async () => (await page.evaluate(`JSON.parse(localStorage.getItem('kuranty.run') ?? 'null')?.data ?? null`)) as RunState | null
+const state = async () => (await page.evaluate(`JSON.parse(localStorage.getItem('kuranty.2.run') ?? 'null')?.data ?? null`)) as RunState | null
 const text = (css: string) => page.evaluate((c) => [...document.querySelectorAll(c)].filter((e) => e.checkVisibility()).map((e) => (e as HTMLElement).innerText.replace(/\s+/g, ' ')).join(' | '), css)
 const click = async (css: string, n = 0) => { const b = await page.locator(css).locator('visible=true').nth(n).boundingBox({ timeout: 900 }).catch(() => null); if (b) { await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 3 }); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2) } return !!b }
 const point = async ({ ring, sector }: Cell) => { const [x, y] = cells[ring]![sector]!; await page.mouse.move(x, y, { steps: 4 }); await wait(90) }
@@ -27,7 +27,7 @@ async function hand(act: () => Promise<unknown>, pause = 350) { const was = JSON
 try {
   await page.waitForSelector('.thing.at-clock', { timeout: 30000 })
   const profile = readFileSync('tools/steps/tour.ts', 'utf8').match(/JSON\.stringify\((\{ v: 1, data: \{[\s\S]*?\} \} \})\)/)![1]!
-  await page.evaluate(`localStorage.clear(); localStorage.setItem('kuranty.profile', JSON.stringify(${profile}))`); await page.reload(); await page.waitForSelector('.thing.at-clock', { timeout: 30000 }); await wait(1200)
+  await page.evaluate(`localStorage.clear(); localStorage.setItem('kuranty.2.profile', JSON.stringify(${profile}))`); await page.reload(); await page.waitForSelector('.thing.at-clock', { timeout: 30000 }); await wait(1200)
   await click('.thing.at-clock .thing-name'); await wait(1300)
   await click('.pick.tower[data-id=townhall]'); await wait(900); log('верстак:', (await text('.pick.tower, .pick.guild')).slice(0, 160))
   await page.getByText('Завести часы', { exact: true }).locator('visible=true').click(); await wait(1800)

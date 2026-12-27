@@ -16,7 +16,7 @@ export const kit = (page: Page) => {
   const best = () => get<{ offer: number; ring: number; sector: number; diff: number } | null>(`(() => { let b = null; v.run.offers.forEach((o, i) => { if (!o) return; g.pick(i); for (const c of v.allowed) { g.hoverCell(c); const p = v.preview; if (p && p.ok && (!b || p.diff > b.diff)) b = { offer: i, ring: c.ring, sector: c.sector, diff: p.diff } } g.drop() }); g.hoverCell(null); return b })()`)
   const seasoned = async (over = '{}') => {
     const p = readFileSync('tools/steps/tour.ts', 'utf8').match(/JSON\.stringify\((\{ v: 1, data: \{[\s\S]*?\} \} \})\)/)![1]!
-    await page.evaluate(`(() => { const p = ${p}; Object.assign(p.data, ${over}); localStorage.clear(); localStorage.setItem('kuranty.profile', JSON.stringify(p)) })()`)
+    await page.evaluate(`(() => { const p = ${p}; Object.assign(p.data, ${over}); localStorage.clear(); localStorage.setItem('kuranty.2.profile', JSON.stringify(p)) })()`)
     await page.reload(); await ready(); await wait(1500)
   }
   const idle = () => page.waitForFunction('!window.game.game.view.playing', undefined, { timeout: 40000 })

@@ -18,35 +18,23 @@ function table(o: { run?: RunState; profile?: Profile } = {}) {
   const run = memory<RunState>(o.run), profile = memory<Profile>(o.profile), refused: Refusal[] = []
   let done: () => void = () => {}
   const host = createGame({
-    core, profiles, signLayouts: core.signLayouts, slots: { run, profile }, play: () => new Promise((ok) => { done = ok }), skip: () => done(), still() {},
+    core, profiles, signLayouts: core.signLayouts, slots: { run, profile, round: memory<RunState>() }, play: () => new Promise((ok) => { done = ok }), skip: () => done(), still() {},
     emit() {}, sync() {}, refuse: (w) => refused.push(w), sound() {}, seed: () => 'проверка', later: (f) => setTimeout(f, 0),
   })
   return { ...host, run, profile, refused, finish: async () => { done(); await new Promise((r) => setImmediate(r)) } }
 }
-const seasoned: Profile = { ...profiles.fresh(), runs: 5, systems: ['heart', 'silver', 'gears', 'forks', 'signs', 'special'] }
+const seasoned: Profile = { ...profiles.fresh(), runs: 9, systems: ['gifts', 'heart', 'coils', 'spin', 'gears', 'guilds', 'silver', 'forks', 'signs', 'special'] }
 const choice = { tower: 'kitchen', hand: 'hour', guilds: ['bakers', 'ringers'], step: 0 } as const
 
 test('первый забег учит, а отказ от обучения открывает всё', () => {
   const a = table()
   a.game.newRun(choice)
-  assert.deepEqual(a.game.view.run!.offers.map((o) => o?.id), ['mill'])
+  assert.deepEqual(a.game.view.run!.offers.map((o) => o?.id), ['field'])
   const b = table()
-  b.skipLessons(['heart', 'silver', 'gears', 'forks', 'signs', 'special', 'steps'])
+  b.skipLessons(['gifts', 'heart', 'coils', 'spin', 'gears', 'guilds', 'silver', 'forks', 'signs', 'special', 'steps'])
   b.game.newRun(choice)
   assert.equal(b.game.view.run!.offers.length, 3)
   assert.equal(b.game.view.run!.stand.length, 3)
-})
-
-test('первый ход обучения не уходит без мельницы', () => {
-  const { game, refused } = table()
-  game.newRun(choice)
-  game.launch()
-  game.refresh()
-  assert.deepEqual([refused, game.view.run!.revolution, game.view.run!.offers[0]?.id], [['millFirst', 'millFirst'], 1, 'mill'])
-  game.pick(0)
-  game.clickCell({ ring: 0, sector: 3 })
-  game.launch()
-  assert.equal(game.view.run!.revolution, 2)
 })
 
 test('поворот клавишами: примерка, два нажатия подряд одним движением, Esc возвращает', async () => {
@@ -89,8 +77,8 @@ test('мастер за витки поднимает уровень и доро
 })
 
 test('взять, примерить, поставить, отменить', () => {
-  const { game, refused } = table()
-  game.newRun(choice)
+  const s = core.start(setup({ tower: 'kitchen' })).state, { game, refused } = table({ run: { ...s, offers: [{ id: 'mill', sector: null }, null, null], rings: s.rings.map((r, ring) => r.map((b, i) => (ring === 0 && (i === 1 || i === 5) ? { uid: i, id: i === 1 ? 'field' : 'market', level: 1 as const, growth: i === 1 ? 1 : 0 } : null))) }, profile: seasoned })
+  game.resume()
   game.pick(0)
   assert.equal(game.view.tool?.type, 'build')
   assert.equal(game.view.allowed.length, 14)
@@ -177,12 +165,12 @@ test('конец забега: рубины приходят ровно один
     t.game.newRun({ ...choice, seed })
     await toEnd(t)
     const { profile } = t.game.view
-    assert.equal(profile.runs, 6)
+    assert.equal(profile.runs, 10)
     assert.equal(profile.rubies, t.game.view.run!.stats.hoursPaid + t.game.view.run!.stats.specialPaid + (t.game.view.run!.phase === 'won' ? 4 : 0))
     assert.equal(t.run.value, null)
     t.game.leave()
     assert.equal(t.game.view.run, null)
-    assert.equal(t.game.view.profile.runs, 6)
+    assert.equal(t.game.view.profile.runs, 10)
   }
 })
 
@@ -192,7 +180,7 @@ test('страницу закрыли на последнем обороте: р
   await toEnd(t)
   const ended = t.game.view.run!, again = table({ run: ended, profile: seasoned })
   assert.equal(again.game.saved, null)
-  assert.equal(again.game.view.profile.runs, 6)
+  assert.equal(again.game.view.profile.runs, 10)
 })
 
 test('выход в меню и продолжение возвращают тот же ход', async () => {

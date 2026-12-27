@@ -9,7 +9,7 @@ const exists = (list: readonly string[], id: string, where: string) => assert.ok
 const holders = [...c.buildings, ...c.gears, ...c.signs, ...c.hourRules, ...c.hands]
 
 test('имена не повторяются', () => {
-  for (const list of [c.buildings, c.gears, c.signs, c.hourRules, c.hands, c.towers, c.guilds, c.wheels, c.goods, c.rewards, c.lessons]) assert.equal(new Set(ids(list)).size, list.length)
+  for (const list of [c.buildings, c.gears, c.signs, c.hourRules, c.hands, c.towers, c.guilds, c.wheels, c.goods, c.rewards, c.school.flatMap((r) => r.turns.flatMap((t) => t.notes))]) assert.equal(new Set(ids(list)).size, list.length)
 })
 
 test('все ссылки ведут на существующее', () => {
@@ -27,8 +27,8 @@ test('все ссылки ведут на существующее', () => {
     assert.equal(new Set(t.start.map((x) => `${x.ring}:${x.sector}`)).size, 3)
   }
   for (const w of c.wheels) { if (w.parent) exists(ids(c.wheels), w.parent, w.id); if (w.needsWin) exists(known.towers, w.needsWin, w.id) }
-  for (const offer of c.firstRunOffers) { assert.equal(new Set(offer).size, offer.length); for (const id of offer) exists(c.firstRunPool, id, 'первый забег') }
-  for (const id of c.firstRunPool) { exists(known.buildings, id, 'первый забег'); assert.equal(c.buildings.find((b) => b.id === id)!.rarity, 'copper', id) }
+  for (const { goal, turns } of c.school) { for (const id of goal.items) exists(known.buildings, id, 'урок'); for (const { offers } of turns) { assert.equal(new Set(offers).size, offers.length); for (const id of offers) assert.equal(c.buildings.find((b) => b.id === id)?.rarity, 'copper', id) } }
+  for (const id of c.acquaintance) exists(known.buildings, id, 'знакомство')
 })
 
 test('колёса открывают каждую шестерню, знак, общее здание, гильдию, башню и стрелку ровно один раз', () => {

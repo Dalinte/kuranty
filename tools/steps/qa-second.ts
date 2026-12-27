@@ -28,14 +28,14 @@ export const run = async (k: K, shot: Shot, tag: string, limit = 40) => {
 export default async (k: K, shot: Shot) => {
   const { page, wait, say } = k
   const p = JSON.parse(readFileSync('tools/steps/qa-profile1.json', 'utf8'))
-  await page.evaluate((v) => { localStorage.clear(); localStorage.setItem('kuranty.profile', v) }, JSON.stringify(p))
+  await page.evaluate((v) => { localStorage.clear(); localStorage.setItem('kuranty.2.profile', v) }, JSON.stringify(p))
   await page.reload(); await k.ready(); await wait(2000); await shot('menu'); say('меню', await k.hint())
   await k.text('Сердце башни'); await wait(1200); await shot('heart'); say('сердце', await k.hint())
   const wheels = await page.evaluate(`[...document.querySelectorAll('.wheel')].map((w) => [w.dataset.id, w.className, w.getAttribute('aria-label')])`) as string[][]
   say('колёса', JSON.stringify(wheels))
   const n = wheels.findIndex((w) => /can|open|ready|avail/.test(w[1]!)); const at = await page.locator('.wheel').nth(Math.max(0, n)).boundingBox()
   if (at) { await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2); await wait(500); await shot('heart-hover'); await page.mouse.down(); await wait(1500); await page.mouse.up(); await wait(900); await shot('heart-bought') }
-  say('рубины', await k.get('v.profile?.rubies ?? localStorage["kuranty.profile"].slice(0, 160)'))
+  say('рубины', await k.get('v.profile?.rubies ?? localStorage["kuranty.2.profile"].slice(0, 160)'))
   await page.keyboard.press('Escape'); await wait(500); await k.click('.thing.at-clock .thing-name'); await wait(1200); await shot('setup'); say('сбор', JSON.stringify(await page.evaluate('document.body.innerText')))
   const s = await k.state(); if (!s.phase) { await k.click('.brass'); await wait(900) }
   await run(k, shot, 'run2')

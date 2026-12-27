@@ -29,7 +29,7 @@ async function scene(page: Page, shot: (name: string) => Promise<void>, fix: str
   before.offers = [{ id: 'belfry', sector: null }, { id: twin, sector: null }, { id: 'theatre', sector: 4 }]
   // Игра должна сперва загрузиться, иначе новый забег затрёт подложенное сохранение.
   await page.waitForFunction('window.game && window.game.game.view', undefined, { timeout: 30000 })
-  await page.evaluate((data) => { localStorage.setItem('kuranty.run', JSON.stringify({ v: 1, data })); localStorage.setItem('settings', JSON.stringify({ hints: false })) }, before)
+  await page.evaluate((data) => { localStorage.setItem('kuranty.2.run', JSON.stringify({ v: 1, data })); localStorage.setItem('settings', JSON.stringify({ hints: false })) }, before)
   await page.reload({ waitUntil: 'load' })
   await page.waitForFunction('window.game', undefined, { timeout: 20000 })
   await page.evaluate('window.game.game.view.run || window.game.game.resume()')

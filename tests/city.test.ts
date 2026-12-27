@@ -104,7 +104,7 @@ test('полдень: сначала эффекты, потом рост, тов
 test('спрятанное здание не срабатывает и никем не считается, но растёт', () => {
   const s = town([['house', 1, 1], ['house', 1, 2], ['bed', 1, 4]])
   const rings = s.rings.map((r) => r.map((b) => (b && b.uid !== 1 ? { ...b, hidden: true as const } : b)))
-  assert.deepEqual(core.forecast({ ...s, rings }).coins, 3)
+  assert.deepEqual(core.forecast({ ...s, rings }).coins, 2)
   assert.equal(run({ ...s, rings }, { type: 'launch' }).rings[0]![3]!.growth, 2)
 })
 

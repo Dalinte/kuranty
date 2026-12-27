@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { buildings, gears, towers, wheels } from '../src/content/index.ts'
+import { buildings, gears, openings, towers, wheels } from '../src/content/index.ts'
 import { core, signLayouts } from '../src/core/index.ts'
 import { buyWheel, canBuy, finishRun, firstRun, fresh, remember, unlocked } from '../src/core/profile.ts'
 import { int, makeRng, pick, type RngState } from '../src/core/rng.ts'
@@ -183,10 +183,10 @@ test('награды ставятся в город, примерка черте
   assert.deepEqual(core.preview(blueprint, [{ type: 'choose', option: 1, at }]), { ok: false, why: 'cellTaken' })
   assert.equal(run(blueprint, { type: 'choose', option: 1, at: { ring: 1, sector: 5 } }).rings[1]![5]!.id, 'fountain')
   const master = wait({ type: 'master' }), up = core.preview(master, [{ type: 'choose', option: 0, at }])
-  assert.ok(up.ok && up.diff === 3)
+  assert.ok(up.ok && up.diff === 2)
   assert.equal(run(master, { type: 'choose', option: 0, at }).rings[0]![0]!.level, 2)
   const sign = wait({ type: 'sign', options: ['double'] }), twice = core.preview(sign, [{ type: 'choose', option: 0, sector: 0 }])
-  assert.ok(twice.ok && twice.diff === 3)
+  assert.ok(twice.ok && twice.diff === 2)
   assert.equal(run(sign, { type: 'choose', option: 0, sector: 0 }).signs[0], 'double')
   assert.equal(run(sign, { type: 'choose', option: -1 }).hour, 2)
 })
@@ -223,23 +223,12 @@ test('подаренная шестерня не повторяет витрин
   }
 })
 
-test('первый забег: одно поле, заданные часы, награда чертёж из меди', () => {
-  const first = core.start(firstRun('x')).state
-  assert.deepEqual(first.rings.flat().flatMap((b) => (b ? [b.id] : [])), ['field', 'market'])
-  assert.deepEqual(first.offers, [{ id: 'mill', sector: null }])
-  let s = run(rich({ ...first, turn: 3, revolution: 3 }), { type: 'launch' })
-  assert.equal(s.choices.length, 1)
-  assert.ok(s.choices[0]!.type === 'blueprint' && s.choices[0]!.options.every((id) => def(id).rarity === 'copper'))
-  s = run(s, { type: 'choose', option: -1 })
-  assert.deepEqual(s.offers.map((o) => o!.id), ['barn', 'pier', 'house'])
-})
-
 test('подкрутить пружину можно только на последнем обороте часа, и звона хватает на один оборот', () => {
   const s = town([['house', 1, 1]], {}, { hour: 5, turn: 3, coils: 2 }), refuse = (x: typeof s) => { const r = core.apply(x, { type: 'crank' }); return r.ok ? 'прошло' : r.why }
   assert.equal(refuse({ ...s, turn: 2 }), 'notNow')
   assert.equal(refuse({ ...s, coils: 0 }), 'noCoils')
   const up = run(run(s, { type: 'crank' }), { type: 'crank' })
-  assert.deepEqual([up.coils, up.carried, core.forecast(up).coins, core.forecast(s).coins], [0, 0.8, 5, 3])
+  assert.deepEqual([up.coils, up.carried, core.forecast(up).coins, core.forecast(s).coins], [0, 0.8, 3, 2])
   assert.equal(run({ ...up, coins: 1e6 }, { type: 'launch' }).carried, 0)
 })
 
@@ -253,19 +242,21 @@ test('профиль: рубины, покупки, открытия', () => {
   const start = core.start(firstRun('x')).state, won = { ...start, phase: 'won' as const, revolution: 12, stats: { ...start.stats, hoursPaid: 4 } }
   const end = finishRun(p, won)
   assert.equal(end.rubies, 8)
-  assert.deepEqual(end.opened, ['heart', 'gears', 'steps'])
-  assert.deepEqual(finishRun(end.profile, won).opened, ['silver', 'forks'])
-  // Обучение оборвалось до второй платы: забег не засчитан, ничего не открылось, рубин остался.
+  // Каждый забег открывает одну новинку, пока они не кончатся.
+  const row: string[][] = []
+  for (let x = p, i = 0; i < 12; i++) { const r = finishRun(x, won); row.push(r.opened); x = r.profile }
+  assert.deepEqual(row, [...openings.map((o) => [o.system]), []])
+  // Учебный забег бросили: он не засчитан и ничего не открыл.
   const cut = finishRun(p, { ...start, phase: 'lost', revolution: 5, stats: { ...start.stats, hoursPaid: 1 } })
   assert.deepEqual([cut.profile.runs, cut.profile.rubies, cut.opened], [0, 1, []])
   p = end.profile
-  assert.deepEqual([p.runs, p.rubies, p.wins, p.records.fastestWin, unlocked(p).topStep], [1, 8, { kitchen: 0 }, { kitchen: 11 }, { kitchen: 1 }])
+  assert.deepEqual([p.runs, p.rubies, p.wins, p.records.fastestWin, unlocked(p).topStep], [1, 8, { kitchen: 0 }, { kitchen: 11 }, { kitchen: 0 }])
   const bought = buyWheel(p, 'gardeners')
   assert.equal(bought.rubies, 2)
   assert.ok(unlocked(bought).open.buildings.includes('oak') && !unlocked(p).open.buildings.includes('oak'))
   assert.equal(buyWheel(bought, 'clockmakers'), bought)
   const seen = remember(p, start)
-  assert.deepEqual(seen.seen.buildings, ['field', 'market', 'mill'])
+  assert.deepEqual(seen.seen.buildings, ['market', 'field'])
   assert.equal(remember(seen, start), seen)
   const all: RunSetup['open'] = unlocked({ ...p, wheels: wheels.map((w) => w.id) }).open
   assert.equal(all.gears.length, gears.length)

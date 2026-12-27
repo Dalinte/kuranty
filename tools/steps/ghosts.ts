@@ -5,7 +5,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   open.wheels = (await page.evaluate('[]')) as string[]
   await page.waitForFunction('window.game', undefined, { timeout: 25000 })
   const all = ['mainspring', 'gardeners', 'clockmakers', 'lunatics', 'smugglers', 'alchemists', 'ghosts', 'townhall', 'station', 'astro', 'minute', 'heavy', 'generous', 'reverse', 'lame', 'moon', 'copperbox', 'silverbox', 'toolbox', 'goldbox', 'secretbox', 'widestand', 'fairground', 'suburb', 'pocket', 'signs', 'nightbox', 'paperbox', 'steelbox', 'moresigns', 'craftbox']
-  await page.evaluate((p) => { localStorage.clear(); localStorage.setItem('kuranty.profile', JSON.stringify({ v: 1, data: p })) }, { ...open, wheels: all })
+  await page.evaluate((p) => { localStorage.clear(); localStorage.setItem('kuranty.2.profile', JSON.stringify({ v: 1, data: p })) }, { ...open, wheels: all })
   await page.reload(); await page.waitForFunction('window.game', undefined, { timeout: 25000 }); await page.waitForTimeout(1200)
   await page.getByText('Новый забег', { exact: true }).first().click(); await page.waitForTimeout(1200)
   await shot('all-setup')

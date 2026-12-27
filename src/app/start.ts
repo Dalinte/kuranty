@@ -1,5 +1,5 @@
 // Сборка настоящей игры: ядро, управление, сцена, интерфейс, звук, обучение.
-import { lessons, openings } from '../content/guide.ts'
+import { openings, school } from '../content/guide.ts'
 import * as core from '../core/index.ts'
 import * as profiles from '../core/profile.ts'
 import type { Profile, RunState } from '../core/types.ts'
@@ -26,7 +26,8 @@ export async function start(stage: Stage, root: HTMLElement) {
   function hush(on: boolean) { frozen = on; stage.speed = on ? 0 : settings.speed }
   const host = createGame({
     core, profiles, sound, signLayouts: core.signLayouts,
-    slots: { run: slot<RunState>('kuranty.run', 1), profile: slot<Profile>('kuranty.profile', 1) },
+    // Путь новичка переделан целиком, поэтому прогресс начинается заново. Записи первой версии лежат под старыми именами нетронутыми.
+    slots: { run: slot<RunState>('kuranty.2.run', 1), profile: slot<Profile>('kuranty.2.profile', 1), round: slot<RunState>('kuranty.2.round', 1) },
     play: (log) => { music?.prepare(log, host.game.view); return show.play(log) },
     skip: () => { hush(false); show.skip() },
     still: hush,
@@ -64,7 +65,7 @@ export async function start(stage: Stage, root: HTMLElement) {
   // Кнопки интерфейса говорят, каким звуком откликаться: data-sound="page".
   addEventListener('click', (e) => { const el = (e.target as Element | null)?.closest<HTMLElement>('[data-sound]'); if (el) sound(el.dataset.sound as UiSound) }, true)
 
-  if (import.meta.env.MODE === 'work') (window as { game?: unknown }).game = { game, host, stage, dial, ui, music, settings, lessons }
+  if (import.meta.env.MODE === 'work') (window as { game?: unknown }).game = { game, host, stage, dial, ui, music, settings, school }
   if (query.has('play') && game.saved === null) game.newRun({ tower: 'kitchen', hand: 'hour', guilds: ['bakers', 'ringers'], step: 0 })
   else if (ui) ui.menu()
   else if (game.saved) game.resume()

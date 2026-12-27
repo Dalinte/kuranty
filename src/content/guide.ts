@@ -1,68 +1,101 @@
-import type { BuildingId, LessonDef, OpeningDef } from '../core/types.ts'
+import type { BuildingId, Cell, OpeningDef, SchoolRound } from '../core/types.ts'
 
-// Первый забег: кухонные часы, только пекари и общие медные здания. Поле и рынок уже стоят в секторах 2 и 6 внутреннего кольца.
-// Город можно построить и иначе: первые предложения заданы, а выбор и место остаются за игроком.
+// Путь новичка. Одна мысль за раунд, одна новая система за забег, в записке не больше восьми слов.
+// Учим делом: плата учебного раунда не собирается, пока игрок не поймёт, чему раунд учит.
 
-/** Предложения первых ходов. Дальше работает обычная случайность из открытых зданий. */
-export const firstRunOffers: readonly (readonly BuildingId[])[] = [
-  ['mill'],
-  ['bakery', 'house', 'square'],
-  ['chapel', 'field', 'tavern'],
-  ['barn', 'pier', 'house'],
-  ['field', 'bakery', 'market'],
-  ['keymaker', 'post', 'pier'],
-  ['house', 'chapel', 'bakeshop'],
+const at = (ring: number, ...sectors: number[]): Cell[] => sectors.map((sector) => ({ ring, sector }))
+
+/** В начале стоит один рынок: всю цепочку игрок строит сам и видит, как зерно, мука и хлеб втрое дорожают. */
+export const schoolStart: readonly { id: BuildingId; at: Cell }[] = [{ id: 'market', at: { ring: 0, sector: 5 } }]
+
+export const school: readonly SchoolRound[] = [
+  // Зерно приносит 3 монеты, мука 12, хлеб 38. Пекарня до мельницы даёт за раунд 33, поэтому плата 45.
+  { title: 'Порядок', payment: 45, goal: { kind: 'order', items: ['field', 'mill', 'bakery', 'market'] },
+    again: 'Сначала мука, потом хлеб: пекарню ставь после мельницы.',
+    turns: [
+      { offers: ['field'], cells: at(0, 1), notes: [
+        { id: 'take', at: 'offer1', until: 'picked', text: 'Возьми поле.' },
+        { id: 'place', at: 'cell', until: 'placed', text: 'Поставь его перед рынком.' },
+        { id: 'wind', at: 'key', until: 'launched', text: 'Поверни ключ.' },
+        { id: 'ride', at: 'hand', until: 'noon', text: 'Стрелка везёт зерно на рынок.' },
+      ] },
+      { offers: ['mill'], cells: at(0, 2, 3), notes: [
+        { id: 'mill', at: 'offer1', until: 'picked', text: 'Мельница смелет зерно в муку.' },
+        { id: 'between', at: 'cell', until: 'placed', text: 'Поставь её между полем и рынком.' },
+        { id: 'forecast', at: 'forecast', arrives: true, text: 'Столько монет принесёт оборот.' },
+      ] },
+      // Первое решение игрока: места есть и до мельницы, и после рынка.
+      { offers: ['bakery'], cells: at(0, 0, 2, 3, 4, 6), notes: [
+        { id: 'bakery', at: 'offer1', until: 'picked', text: 'Пекарня печёт из муки хлеб.' },
+        { id: 'where', at: 'cell', until: 'placed', text: 'Подумай, куда её поставить.' },
+      ] },
+    ] },
+  // Дома врозь дают за раунд 126, поэтому плата 130.
+  { title: 'Соседи', payment: 130, goal: { kind: 'near', items: ['house', 'house'] },
+    again: 'Ставь дома вплотную: каждый сосед приносит монеты.',
+    turns: [
+      { offers: ['house'], cells: [...at(0, 6, 7), ...at(1, 6, 7)], notes: [
+        { id: 'house', at: 'offer1', until: 'picked', text: 'Дом сам приносит монеты.' },
+        { id: 'undo', at: 'undo', arrives: true, text: 'Передумал? Отмени ход.' },
+      ] },
+      { offers: ['house'], notes: [
+        { id: 'near', at: 'offer1', until: 'picked', text: 'Соседние дома приносят больше.' },
+        { id: 'beside', at: 'cell', until: 'placed', text: 'Поставь второй дом вплотную к первому.' },
+      ] },
+      { offers: ['house', 'field'], notes: [{ id: 'choose', at: 'offers', until: 'picked', text: 'Теперь выбирай сам.' }] },
+    ] },
+  // Часовня после рынка даёт за раунд 178, поэтому плата 250.
+  { title: 'Звон', payment: 250, goal: { kind: 'order', items: ['chapel', 'market'] },
+    again: 'Звон помогает только тем, кто стоит после часовни.',
+    turns: [
+      { offers: ['chapel'], cells: [...at(0, 0, 6, 7), ...at(1, 0, 6, 7)], notes: [
+        { id: 'chime', at: 'chime', arrives: true, text: 'Звон умножает монеты, которые придут позже.' },
+        { id: 'early-bell', at: 'cell', until: 'placed', text: 'Поставь часовню в начало круга.' },
+      ] },
+      { offers: ['chapel', 'house'], notes: [] },
+      { offers: ['chapel', 'house', 'field'], notes: [{ id: 'speed', at: 'speed', arrives: true, text: 'Показ можно ускорить.' }] },
+    ] },
+  // Без второго уровня раунд даёт 444, поэтому плата 480.
+  { title: 'Уровни', payment: 480, goal: { kind: 'level', items: ['market'] },
+    again: 'Поставь такое же здание поверх старого.',
+    turns: [
+      { offers: ['market'], cells: at(0, 5), notes: [
+        { id: 'level', at: 'offer1', until: 'picked', text: 'Рынок не успевает продать весь хлеб.' },
+        { id: 'over', at: 'cell', until: 'placed', text: 'Поставь новый рынок поверх старого.' },
+      ] },
+      { offers: ['field', 'chapel', 'house'], notes: [] },
+      { offers: ['bakery', 'chapel', 'house'], notes: [] },
+    ] },
 ]
-/** Что ещё может выпасть в первом забеге. */
-export const firstRunPool: readonly BuildingId[] = ['house', 'market', 'pier', 'chapel', 'tavern', 'post', 'square', 'keymaker', 'field', 'mill', 'bakery', 'barn', 'bakeshop', 'weighhouse']
 
-/**
- * Шаги обучения. Следующий шаг хода появляется после прошлого. Шаг, для которого нет повода, пропускается.
- * На первом экране только город, часы с мельницей, ключ и плата. Остальные приборы въезжают со своей запиской (arrives).
- */
-export const lessons: readonly LessonDef[] = [
-  { id: 'take', turn: 1, at: 'offer1', until: 'picked', text: 'В карманных часах лежит мельница. Возьми её.' },
-  { id: 'place', turn: 1, at: 'cell', until: 'placed', text: 'Поставь мельницу между полем и рынком. Стрелка запускает здания по порядку.' },
-  { id: 'forecast', turn: 1, at: 'forecast', arrives: true, text: 'Здесь видно, сколько монет принесёт оборот.' },
-  { id: 'wind', turn: 1, at: 'key', until: 'launched', text: 'Поверни ключ, и стрелка пойдёт по кругу.' },
-  { id: 'basket', turn: 1, at: 'hand', until: 'noon', text: 'Стрелка везёт корзину. Поле кладёт зерно, мельница мелет муку, рынок её продаёт.' },
-
-  { id: 'choose', turn: 2, at: 'offers', until: 'picked', text: 'Теперь выбери одно здание из трёх.' },
-  { id: 'try', turn: 2, at: 'cell', until: 'placed', text: 'Веди здание по участкам: число покажет, как изменится доход.' },
-  { id: 'moon', turn: 2, at: 'moon', arrives: true, text: 'Луна показывает, сколько оборотов осталось. Не соберёшь плату к сроку, и часы остановятся.' },
-
-  { id: 'chime', turn: 3, at: 'chime', arrives: true, text: 'Часовня добавляет [[звон]]. Он умножает монеты, которые придут позже, поэтому ставь колокол до рынка.' },
-  { id: 'undo', turn: 3, at: 'undo', arrives: true, text: 'Передумал? Щёлкни сюда, и последнее действие хода отменится.' },
-  { id: 'paid', turn: 4, at: 'coins', text: 'Башня забрала плату. В новом часу счёт начинается с нуля, а плата выше.' },
-  { id: 'rotate', turn: 4, at: 'ring', until: 'rotated', arrives: true, text: 'Потяни кольцо, и порядок зданий изменится. Первый поворот за ход бесплатный.' },
-  { id: 'spring', turn: 5, at: 'spring', arrives: true, text: 'Второй поворот за ход стоит 1 [[виток]]. Пружина получает 3 витка за ход и хранит не больше 10.' },
-  { id: 'level', turn: 5, at: 'offers', until: 'placed', text: 'Такое же здание можно поставить поверх старого. Оно получит второй уровень.' },
-  { id: 'refresh', turn: 6, at: 'refresh', arrives: true, text: 'Если ничего не подходит, обнови часы за [[виток]].' },
-  { id: 'near', turn: 7, at: 'cell', text: 'Некоторым зданиям важны [[сосед|соседи]]. Линии показывают, кто с кем связан.' },
-  { id: 'demolish', turn: 8, at: 'demolish', arrives: true, text: 'Молоток сносит лишнее здание за 1 [[виток]], и участок снова свободен.' },
-  { id: 'speed', turn: 9, at: 'speed', arrives: true, text: 'Показ можно ускорить: выбери ×2 или ×4.' },
-  { id: 'book', turn: 10, at: 'book', arrives: true, text: 'Справочник помнит всё, что ты уже видел в городе.' },
+/** Порядок знакомства со зданиями. Незнакомое приходит по одному в раунд, первым же ходом. */
+export const acquaintance: readonly BuildingId[] = [
+  'tavern', 'barn', 'square', 'pier', 'bakeshop', 'weighhouse', 'post', 'keymaker', 'canteen', 'confectionery', 'apprentice', 'fountain', 'watchtower', 'oven',
 ]
 
-/** Плата собрана раньше срока. */
-export const earlyHint = 'Монет на плату уже хватает. Потяни рычаг, и вместо оставшихся оборотов получишь [[виток|витки]].'
-
-/** С четвёртого часа лишние витки можно отдать мастеру. */
-export const masterHint = 'Лишние [[виток|витки]] отдай мастеру: он поднимет уровень любого здания.'
-/** Обратная сторона досрочной платы: там монеты дают витки, здесь витки дают монеты. */
-export const crankHint = 'Монет на плату не хватит. Подкрути пружину: каждый [[виток]] добавит [[звон|звона]] этому обороту.'
-/** Побеждённая башня скучнеет, поэтому следующую игра зовёт открыть сама. */
-export const towerHint = (name: string) => `Рубинов хватает на новую башню «${name}». Открой сердце башни и купи её колесо.`
-/** До призраков игра учила только строить. */
-export const ghostHint = 'Призракам выгоден снос. Молоток стоит 1 [[виток]], а склеп потом платит за каждое снесённое здание.'
-
-/** Новые системы приходят между забегами, не больше двух за раз. Подсказка показывается один раз, когда игрок видит систему впервые. */
+/** Законченный забег открывает следующую систему, но не больше одной. Порядок: от того, что чаще всего нужно, к тому, что усложняет. */
 export const openings: readonly OpeningDef[] = [
-  { system: 'heart', after: { runs: 1 }, hint: 'Рубины заводят сердце башни. Купи колесо, и в игре откроется новое.' },
-  { system: 'gears', after: { runs: 1 }, hint: 'На витрине лежат шестерни. За них платят [[виток|витками]], и они работают до конца забега.' },
-  { system: 'silver', after: { runs: 2 }, hint: 'У серебряных часов есть стрелка. Она показывает сектор, в который встанет здание. Потом его можно увезти поворотом кольца.' },
-  { system: 'forks', after: { runs: 2 }, hint: 'После платы выбери следующий час. На створке написано, какая награда ждёт в конце.' },
-  { system: 'signs', after: { runs: 3 }, hint: 'Знак меняет свой сектор. Кольца крутятся над знаками, подведи под них лучшие здания.' },
-  { system: 'special', after: { runs: 3 }, hint: 'Особый час мешает по-своему, зато награда лучше. Его правило видно заранее.' },
-  { system: 'steps', after: { win: 'kitchen' }, hint: 'Башня покорена. Теперь можно взять ступень сложнее.' },
+  { system: 'gifts', title: 'Подарок башни', text: 'За каждый раунд башня дарит здание.', icon: 'reward-blueprint' },
+  { system: 'heart', title: 'Сердце башни', text: 'Рубины открывают новое.', icon: 'ruby' },
+  { system: 'coils', title: 'Пружина', text: 'За виток часы покажут другие здания.', icon: 'coil' },
+  { system: 'spin', title: 'Кручение', text: 'Кольца города можно повернуть.', icon: 'seat' },
+  { system: 'gears', title: 'Шестерни', text: 'Шестерня помогает до конца забега.', icon: 'reward-gear' },
+  { system: 'guilds', title: 'Вторая гильдия', text: 'В забег идут сразу две гильдии.', icon: 'guild-ringers' },
+  { system: 'silver', title: 'Серебряные часы', text: 'Стрелка на них показывает сектор здания.', icon: 'watch' },
+  { system: 'forks', title: 'Развилка', text: 'Следующий раунд ты выбираешь сам.', icon: 'lantern' },
+  { system: 'signs', title: 'Знаки', text: 'Знак меняет свой сектор.', icon: 'sign-golden' },
+  { system: 'special', title: 'Особые раунды', text: 'Они мешают, зато награда лучше.', icon: 'hour-cuckoo' },
+  { system: 'steps', title: 'Ступени', text: 'Покорённую башню можно усложнить.', icon: 'step-1', needsWin: 'kitchen' },
 ]
+
+/** Подсказки по делу: приходят только тому, кому нужны, и не больше одной за ход. */
+export const hints = {
+  early: 'Плата собрана. Рычаг обменяет оставшиеся обороты на витки.',
+  master: 'Лишние витки отдай мастеру: он улучшит здание.',
+  crank: 'Монет не хватит. Подкрути пружину за витки.',
+  demolish: 'Места мало. Молоток снесёт лишнее здание.',
+  ghosts: 'Призракам выгоден снос. Возьми молоток.',
+  tower: 'Рубинов хватает на новую башню.',
+  /** Товар пропадает, а на подносе лежит тот, кто пустит его в дело. */
+  wasted: (good: string, building: string) => `${good} пропадает. Поможет ${building}.`,
+}

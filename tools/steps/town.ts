@@ -3,7 +3,7 @@ import type { Page } from 'playwright-core'
 import { readFileSync } from 'node:fs'
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const seasoned = readFileSync('tools/steps/tour.ts', 'utf8').match(/JSON\.stringify\((\{ v: 1, data: \{[\s\S]*?\} \} \})\)/)![1]!
-  await page.evaluate(`localStorage.clear(); localStorage.setItem('kuranty.profile', JSON.stringify(${seasoned}))`)
+  await page.evaluate(`localStorage.clear(); localStorage.setItem('kuranty.2.profile', JSON.stringify(${seasoned}))`)
   await page.reload()
   await page.waitForFunction('window.game', undefined, { timeout: 20000 })
   await page.waitForTimeout(1200)

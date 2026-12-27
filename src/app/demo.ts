@@ -58,7 +58,7 @@ export function demoGame(kind: string, choice: string | null): Game {
   run.rings[0]!.forEach((_, s) => run.rings.forEach((ring) => { const b = ring[s]; if (b) { n++; (forecast.steps as { uid: number; by: 'hand'; coins: number; chime: number }[]).push({ uid: b.uid, by: 'hand', coins: (n * 7) % 40, chime: 0 }) } }))
   const view: View = {
     run, rules: { ...base, gearSlots: kind === 'early' ? 3 : 5 }, forecast, tool: null, hover: null, hoverRing: null, allowed: [], preview: null,
-    playing: false, chain: false, canUndo: true, canPayEarly: kind !== 'early', choice: choice ? demoChoices[choice] ?? null : null, profile,
+    playing: false, chain: false, canUndo: true, canPayEarly: kind !== 'early', choice: choice ? demoChoices[choice] ?? null : null, lesson: null, failed: null, fresh: new Set(), profile,
   }
   const listeners = new Set<(v: View, c: Change) => void>()
   const tell = (c: Change) => { for (const l of listeners) l(view, c) }
@@ -90,7 +90,7 @@ export function demoGame(kind: string, choice: string | null): Game {
     rotate: todo('поворот'), refresh: todo('обновить'), stash: todo('карман'), buyGear: todo('купить'), dropGear: todo('снять'), moveGear: todo('переставить'),
     undo: todo('отмена'), launch: todo('ключ'), payEarly: todo('досрочно'), still() {}, choose: todo('выбор'),
     showChain(on) { view.chain = on; tell('chain') },
-    signLayouts: () => null, newRun: todo('новый забег'), resume: todo('продолжить'), surrender: todo('сдаться'), leave: todo('в меню'),
+    signLayouts: () => null, newRun: todo('новый забег'), resume: todo('продолжить'), retry: todo('ещё раз'), restart: todo('сначала'), surrender: todo('сдаться'), leave: todo('в меню'),
     buyWheel(id) { console.log('demo: колесо', id); return true },
   }
 }

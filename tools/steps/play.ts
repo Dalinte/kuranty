@@ -21,7 +21,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   await page.evaluate('localStorage.clear()')
   if (mode !== 'first') {
     const seasoned = readFileSync('tools/steps/tour.ts', 'utf8').match(/JSON\.stringify\((\{ v: 1, data: \{[\s\S]*?\} \} \})\)/)![1]!
-    await page.evaluate(`localStorage.setItem('kuranty.profile', JSON.stringify(${seasoned}))`)
+    await page.evaluate(`localStorage.setItem('kuranty.2.profile', JSON.stringify(${seasoned}))`)
   }
   await page.reload(); await ready(); await wait(1500)
   await shot(`${name}-menu`)

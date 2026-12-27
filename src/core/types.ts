@@ -268,6 +268,12 @@ export interface BuildingDef {
   token?: true
 }
 
+/**
+ * Кусочек строки значков на карточке: что здание делает, без слов. icon: картинка из public/ui/icons, n: число при ней.
+ * into: превращается в. each: за каждый. near, next, prev, opposite, all: сосед, следующее, предыдущее, напротив, весь город.
+ */
+export type Glyph = { icon: string; n?: string } | { sign: 'into' | 'plus' | 'each' | 'near' | 'next' | 'prev' | 'opposite' | 'all' }
+
 export interface GearDef {
   id: GearId
   name: string
@@ -348,6 +354,8 @@ export interface WheelDef {
   teeth: number
   /** Без этой победы купить нельзя. */
   needsWin?: TowerId
+  /** Пока система не открыта, колеса в сердце башни не видно: рано говорить о том, чего в игре ещё нет. */
+  needs?: System
   opens: Opens
 }
 export interface Opens {
@@ -365,30 +373,51 @@ export interface Opens {
  */
 export type Feature = 'pocket' | 'wideStand' | 'signPick' | 'firstGear' | 'freeLook'
 
-/** Система, которая появляется у новичка со временем. */
-export type System = 'heart' | 'silver' | 'gears' | 'forks' | 'signs' | 'special' | 'steps'
+/**
+ * Система, которая появляется у новичка со временем.
+ * gifts: подарок после раунда. coils: пружина с витками, обновление часов и молоток. spin: кручение. guilds: вторая гильдия в забеге.
+ */
+export type System = 'gifts' | 'heart' | 'coils' | 'spin' | 'gears' | 'guilds' | 'silver' | 'forks' | 'signs' | 'special' | 'steps'
+/** Порядок в списке это порядок появления. Законченный забег открывает следующую систему, но не больше одной. */
 export interface OpeningDef {
   system: System
-  /** После скольких законченных забегов или после первой победы. */
-  after: { runs: number } | { win: TowerId }
-  hint: string
+  /** Имя новинки: «Подарок башни». */
+  title: string
+  /** Что она даёт, до восьми слов. */
+  text: string
+  /** Картинка из public/ui/icons без расширения. */
+  icon: string
+  /** Раньше этой победы система не открывается. Очередь при этом идёт дальше. */
+  needsWin?: TowerId
 }
 
 /** Шаг обучения. at это имя предмета на экране, until это действие игрока; без until есть кнопка «Понятно». */
 export interface LessonDef {
   id: string
-  /** Ход первого забега, на котором шаг появляется. */
-  turn: number
+  /** До восьми слов. */
   text: string
   at: Anchor
   until?: LessonAction
   /** До этого шага предмета нет на экране: он въезжает вместе со своей запиской. */
   arrives?: true
 }
-/** cell, hand, ring и sign показывает сцена, остальное интерфейс. silver: часы с серебряным зданием. heart и steps лежат в меню и на сборе забега. */
+/** Чему учит раунд. order: стрелка проходит здания в этом порядке. near: они стоят рядом. level: здание второго уровня. */
+export interface Goal { kind: 'order' | 'near' | 'level'; items: readonly BuildingId[] }
+/** Раунд учебного забега: одна мысль, цель картинками и короткие записки на каждый ход. */
+export interface SchoolRound {
+  /** Чему учит: «Порядок», «Соседи», «Звон», «Уровни». */
+  title: string
+  /** Плата подобрана так, что без мысли раунда её не собрать. */
+  payment: number
+  goal: Goal
+  turns: readonly (ScriptTurn & { notes: readonly LessonDef[] })[]
+  /** Что сказать, когда плата не собралась. */
+  again: string
+}
+/** cell, hand, ring и sign показывает сцена, остальное интерфейс. turns: три ключа раунда. silver: часы с серебряным зданием. heart и steps лежат в меню и на сборе забега. */
 export type Anchor =
   | 'cell' | 'hand' | 'ring' | 'sign'
-  | 'offers' | 'offer1' | 'silver' | 'forecast' | 'key' | 'moon' | 'road' | 'spring' | 'refresh' | 'demolish' | 'master' | 'undo' | 'speed' | 'book' | 'coins' | 'early' | 'crank' | 'chime' | 'stand' | 'shaft' | 'doors' | 'heart' | 'steps'
+  | 'offers' | 'offer1' | 'silver' | 'forecast' | 'key' | 'turns' | 'goal' | 'road' | 'spring' | 'refresh' | 'demolish' | 'master' | 'undo' | 'speed' | 'book' | 'coins' | 'early' | 'crank' | 'chime' | 'stand' | 'shaft' | 'doors' | 'heart' | 'steps'
 export type LessonAction = 'picked' | 'placed' | 'launched' | 'noon' | 'rotated' | 'refreshed' | 'leveled' | 'paid'
 
 // ── 4. Состояние забега ──────────────────────────────────────────────────────────────────────────────────
@@ -402,6 +431,15 @@ export type RngState = [number, number, number, number]
 /** Отдельный поток на каждую цель: лишнее обновление не меняет витрину и развилки. */
 export type Stream = 'offers' | 'stand' | 'fork' | 'signs' | 'reward' | 'hour'
 
+/** Ход учебного забега: что лежит в часах и куда это можно поставить. */
+export interface ScriptTurn {
+  offers: readonly BuildingId[]
+  /** Нет списка: куда угодно. Улучшать в уроке тоже можно только эти участки. */
+  cells?: readonly Cell[]
+}
+/** Учебный забег задан целиком: что стоит в начале, плата каждого раунда и все ходы. Случайности, наград и развилок в нём нет. */
+export interface Script { start: readonly { id: BuildingId; at: Cell }[]; payments: readonly number[]; turns: readonly ScriptTurn[] }
+
 export interface RunSetup {
   seed: string
   tower: TowerId
@@ -410,9 +448,12 @@ export interface RunSetup {
   /** 0 без ступени. */
   step: number
   /** Что открыто на начало забега. Покупки в сердце башни текущий забег не меняют. */
-  open: { buildings: readonly BuildingId[]; gears: readonly GearId[]; signs: readonly SignId[]; hourRules: readonly HourRuleId[]; systems: readonly System[]; features: readonly Feature[] }
-  /** Первый забег: предложения по ходам заданы заранее. */
-  script?: readonly (readonly BuildingId[])[]
+  open: {
+    buildings: readonly BuildingId[]; gears: readonly GearId[]; signs: readonly SignId[]; hourRules: readonly HourRuleId[]; systems: readonly System[]; features: readonly Feature[]
+    /** Здания, которых игрок ещё не видел. Каждый раунд добавляет к выпадающим одно следующее, и оно приходит первым ходом раунда. */
+    queue?: readonly BuildingId[]
+  }
+  script?: Script
   /** Раскладка знаков, если игрок выбирал её сам. */
   signs?: readonly (SignId | null)[]
 }
@@ -537,7 +578,7 @@ export type Command =
 /** Почему команда не прошла. Интерфейс показывает готовую фразу из src/content/words.ts. */
 export type Refusal =
   | 'notNow' | 'noCoils' | 'noOffer' | 'cellTaken' | 'wrongTime' | 'cellEmpty' | 'topLevel' | 'onlyOne'
-  | 'noBuildsLeft' | 'shaftFull' | 'pocketFull' | 'noCoins' | 'badTarget' | 'millFirst'
+  | 'noBuildsLeft' | 'shaftFull' | 'pocketFull' | 'noCoins' | 'badTarget' | 'buildFirst' | 'notHere'
 
 export type Result = { ok: true; state: RunState; log: Log } | { ok: false; why: Refusal }
 

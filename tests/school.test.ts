@@ -1,0 +1,84 @@
+// Учебный забег: каждая плата требует понять мысль раунда, и ни один раунд не заводит в тупик.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { createGame } from '../src/app/game.ts'
+import { reached } from '../src/app/lesson.ts'
+import type { Slot } from '../src/app/save.ts'
+import { school } from '../src/content/index.ts'
+import * as core from '../src/core/index.ts'
+import * as profiles from '../src/core/profile.ts'
+import { int, makeRng } from '../src/core/rng.ts'
+import type { Cell, Profile, RunState } from '../src/core/types.ts'
+
+type Step = [offer: number, ring: number, sector: number]
+const put = (s: RunState, [offer, ring, sector]: Step) => core.core.apply(s, { type: 'build', offer, at: { ring, sector } })
+const wind = (s: RunState) => { const r = core.apply(s, { type: 'launch' }); assert.ok(r.ok); return r.state }
+const first = () => core.start(profiles.firstRun('школа')).state
+/** Сыграть ходы подряд. Останавливается на проваленном раунде. */
+function play(steps: Step[], s = first()): RunState {
+  for (const step of steps) { if (s.phase !== 'build') break; const r = put(s, step); assert.ok(r.ok, `${step}`); s = wind(r.state) }
+  return s
+}
+const cells = (s: RunState): Cell[] => s.rings.flatMap((r, ring) => r.map((_, sector) => ({ ring, sector })))
+const ways = (s: RunState) => s.offers.flatMap((_, offer) => cells(s).flatMap((at) => { const r = core.apply(s, { type: 'build', offer, at }); return r.ok ? [r.state] : [] }))
+
+const chain: Step[] = [[0, 0, 1], [0, 0, 2], [0, 0, 3]], homes: Step[] = [[0, 1, 6], [0, 1, 7], [0, 0, 6]], bells: Step[] = [[0, 0, 0], [0, 1, 0], [1, 0, 7]]
+
+test('урок: кто делает как сказано, проходит четыре раунда', () => {
+  const s = play([...chain, ...homes, ...bells, [0, 0, 5], [0, 0, 1], [1, 0, 0]])
+  assert.equal(s.phase, 'won')
+  assert.deepEqual(s.road.map((h) => [h!.payment, h!.reward]), school.map((r) => [r.payment, null]))
+})
+
+test('урок: кто не понял мысль раунда, платы не соберёт', () => {
+  const failed = (steps: Step[], hour: number) => { const s = play(steps); assert.deepEqual([s.phase, s.hour], ['lost', hour], `${steps}`) }
+  failed([[0, 0, 1], [0, 0, 3], [0, 0, 2]], 1)
+  failed([[0, 0, 1], [0, 0, 2], [0, 0, 6]], 1)
+  failed([...chain, [0, 1, 7], [0, 1, 5], [0, 1, 2]], 2)
+  failed([...chain, ...homes, [0, 0, 7], [1, 1, 5], [1, 1, 4]], 3)
+})
+
+test('урок: из любого пройденного раунда следующий проходит тот, кто берёт лучшее число', () => {
+  const r = makeRng('тупик', 'offers'), at: RunState[][] = [[first()], [], [], []]
+  // Как попало, но с пройденной платой: так собираем города, с которыми игрок входит в каждый раунд.
+  for (let hour = 1; hour < 4; hour++) for (let i = 0; i < 400 && at[hour]!.length < 40; i++) {
+    let s = at[hour - 1]![int(r, 0, at[hour - 1]!.length - 1)]!
+    while (s.phase === 'build' && s.hour === hour) { const all = ways(s); s = wind(all[int(r, 0, all.length - 1)]!) }
+    if (s.hour === hour + 1) at[hour]!.push(s)
+  }
+  for (const [i, list] of at.entries()) {
+    assert.ok(list.length, `раунд ${i + 1} никто не прошёл`)
+    for (let s of list) {
+      while (s.phase === 'build' && s.hour === i + 1) s = wind(ways(s).sort((a, b) => core.core.forecast(b).coins - core.core.forecast(a).coins)[0]!)
+      assert.notEqual(s.phase, 'lost', `раунд ${i + 1}`)
+    }
+  }
+})
+
+test('цель урока загорается по звеньям', () => {
+  const done = (s: RunState, round: number) => reached(school[round]!.goal, s, core.core.forecast(s)).items.map((x) => x.done)
+  assert.deepEqual(done(first(), 0), [false, false, false, true])
+  assert.deepEqual(done(play(chain.slice(0, 2)), 0), [true, true, false, true])
+  assert.deepEqual(done(play([[0, 0, 1], [0, 0, 3], [0, 0, 2]].slice(0, 2) as Step[]), 0), [true, true, false, true])
+  assert.deepEqual(done(play(chain.slice(0, 3)), 0), [true, true, true, true])
+  assert.deepEqual([done(play([...chain, ...homes.slice(0, 1)]), 1), done(play([...chain, ...homes.slice(0, 2)]), 1)], [[true, false], [true, true]])
+})
+
+test('проваленный раунд проходят ещё раз с того же города, профиль не страдает', async () => {
+  const memory = <T>(value: T | null = null): Slot<T> & { value: T | null } => ({ value, load() { return this.value && (JSON.parse(JSON.stringify(this.value)) as T) }, save(v) { this.value = JSON.parse(JSON.stringify(v)) as T }, clear() { this.value = null } })
+  const slots = { run: memory<RunState>(), profile: memory<Profile>(), round: memory<RunState>() }
+  const make = () => createGame({ core: core.core, profiles, signLayouts: core.signLayouts, slots, play: () => Promise.resolve(), skip() {}, still() {}, emit() {}, sync() {}, refuse() {}, sound() {}, seed: () => 'x', later: (f) => setTimeout(f, 0) }).game
+  const game = make(), rest = () => new Promise((ok) => setImmediate(ok))
+  game.newRun({ tower: 'kitchen', hand: 'hour', guilds: ['bakers', 'ringers'], step: 0 })
+  assert.deepEqual([...game.view.fresh], ['field'])
+  assert.equal(game.view.lesson?.title, 'Порядок')
+  game.launch()
+  assert.equal(game.view.run!.revolution, 1, 'ключ без постройки не заводится')
+  for (const sector of [1, 3, 2]) { game.pick(0); game.clickCell({ ring: 0, sector }); game.launch(); await rest() }
+  assert.equal(game.view.failed?.again, school[0]!.again)
+  assert.equal(slots.profile.value?.runs ?? 0, 0)
+  // Страницу закрыли на проваленном раунде: игра предлагает продолжить с его начала.
+  assert.equal(make().saved?.revolution, 1)
+  game.retry()
+  assert.deepEqual([game.view.failed, game.view.run!.revolution, game.view.run!.rings.flat().filter(Boolean).length], [null, 1, 1])
+})

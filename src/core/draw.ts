@@ -22,7 +22,7 @@ function pool(d: Draft): BuildingDef[] {
 
 export function drawOffers(d: Draft, rules: Rules): Offer[] {
   const r = d.rng.offers, all = pool(d), out: string[] = []
-  const script = d.refreshes ? undefined : d.setup.script?.[d.revolution - 1]
+  const script = d.setup.script?.turns[d.revolution - 1]?.offers
   if (script) out.push(...script)
   else while (out.length < rules.offers && out.length < all.length) {
     const rest = all.filter((b) => !out.includes(b.id))
@@ -81,6 +81,7 @@ export function drawRoad(setup: RunSetup, r: RngState): (HourPlan | null)[] {
   const tower = towerDef(setup.tower), count = tower.payments.length, open = setup.open.hourRules
   const forks = has(setup, 'forks'), special = has(setup, 'special') && open.length > 0, both = setup.step >= 5
   let before: readonly HourRuleId[] = []
+  if (setup.script) return setup.script.payments.map((_, i) => plan(setup, i + 1, [], null))
   return tower.payments.map((_, i) => {
     const hour = i + 1
     if (special && tower.special.includes(hour)) {

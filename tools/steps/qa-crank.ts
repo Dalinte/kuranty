@@ -10,7 +10,7 @@ export default async (k0: ReturnType<typeof kit>, shot: Shot) => {
   for (const [hour, part] of [[4, 0.3], [6, 0.05], [7, 0.4], [8, 0.0]] as const) {
     const { k } = await load(page, 'townhall-rg', (s) => s.hour === hour && s.turn === 3 && s.phase === 'build')
     const pay = all.find((s) => s.hour === hour && s.turn === 3)!.plan.payment
-    await page.evaluate(`(() => { const r = JSON.parse(localStorage['kuranty.run']); r.data.coins = Math.round(${pay} * ${part}); r.data.coils = 8; localStorage['kuranty.run'] = JSON.stringify(r) })()`); await page.reload(); await k.ready(); await k.wait(700); await page.evaluate(`window.game.game.resume(); document.querySelectorAll('.screen').forEach((e) => e.remove())`); await k.wait(1300)
+    await page.evaluate(`(() => { const r = JSON.parse(localStorage['kuranty.2.run']); r.data.coins = Math.round(${pay} * ${part}); r.data.coils = 8; localStorage['kuranty.2.run'] = JSON.stringify(r) })()`); await page.reload(); await k.ready(); await k.wait(700); await page.evaluate(`window.game.game.resume(); document.querySelectorAll('.screen').forEach((e) => e.remove())`); await k.wait(1300)
     const on = () => page.locator('.crank.on').count(), f = () => k.get<number>('v.forecast.coins'), lack = pay - await k.get<number>('v.run.coins')
     const before = await on(); const b = await k.best(); if (b) { await page.keyboard.press(`Digit${b.offer + 1}`); const p = await k.place(b.ring, b.sector); await page.mouse.move(p.x, p.y); await k.wait(100); await page.mouse.click(p.x, p.y); await k.wait(700) }
     say('час', hour, 'нужно', lack, 'прогноз', await f(), '| рычаг до стройки', before, 'после', await on(), '| записка', JSON.stringify(await k.hint())); await shot(`hour-${hour}`)

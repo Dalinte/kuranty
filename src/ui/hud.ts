@@ -239,7 +239,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   const box = (el: Element | null | undefined): Place | null => { if (!el?.isConnected || !(el as HTMLElement).offsetParent) return null; const r = rectOf(el); return r.w ? r : null }
   /** Приборы, которые обучение выводит на экран по одному. */
   const parts: Partial<Record<Anchor, HTMLElement>> = {
-    forecast: key.board, moon: moon.el, chime: counter.bell, early: counter.early, spring: spring.el, refresh: tools.refresh, demolish: tools.hammer, undo: tools.undo, speed: key.pace, book: key.book,
+    forecast: key.board, chime: counter.bell, early: counter.early, spring: spring.el, refresh: tools.refresh, demolish: tools.hammer, undo: tools.undo, speed: key.pace, book: key.book,
   }
   let veiled: ReadonlySet<Anchor> = new Set()
   function veil(next: ReadonlySet<Anchor>) {
@@ -256,7 +256,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   /** Рычаг, который сейчас не нужен, спрятан, но место на экране занимает. */
   const lit = (el: Element) => (el.classList.contains('on') ? el : null)
   const anchors: Partial<Record<Anchor, () => Element | null | undefined>> = {
-    offers: () => tray.row, offer1: () => tray.row.children[0], forecast: () => key.board, key: () => key.key, moon: () => moon.disk, spring: () => spring.el, refresh: () => tools.refresh, demolish: () => tools.hammer, master: () => tools.master, undo: () => tools.undo, speed: () => key.pace, book: () => key.book,
+    offers: () => tray.row, offer1: () => tray.row.children[0], forecast: () => key.board, key: () => key.key, turns: () => moon.disk, goal: () => null, spring: () => spring.el, refresh: () => tools.refresh, demolish: () => tools.hammer, master: () => tools.master, undo: () => tools.undo, speed: () => key.pace, book: () => key.book,
     coins: () => counter.sign, early: () => lit(counter.early), crank: () => lit(counter.crank), chime: () => counter.bell, stand: () => stand.el, shaft: () => shaft.el, silver: () => tray.silver(), road: () => moon.road.parentElement,
     doors: choice.doors, heart: menu.heart, steps: menu.steps,
   }
@@ -268,6 +268,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     // Примерка уже назвала причину у руки: вторая такая же надпись не нужна, встряхивается первая.
     refuse(why) { if (label.classList.contains('on') && label.textContent === refusals[why]) kick(label, 'denied'); else refusal(refusals[why], mouse) },
     veil,
+    present: () => Promise.resolve(),
     menu: menu.open,
   }
 }

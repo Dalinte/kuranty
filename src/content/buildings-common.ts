@@ -3,12 +3,12 @@ import type { BuildingDef } from '../core/types.ts'
 // Общие здания: 14. Выпадают в любом забеге и дают городу основу: товар, продажу, монеты, звон, витки, запуск.
 // Строка над зданием отвечает на вопрос «когда оно лучшее». Если боты её не подтвердят, здание надо чинить.
 export const common: readonly BuildingDef[] = [
-  // Квартал: среди трёх домов приносит 6 монет, и ни один товар ему не нужен.
+  // Квартал: одинокий дом даёт 2 монеты, а среди трёх соседей 8. На нём игрок узнаёт, что такое соседи.
   { id: 'house', name: 'Доходный дом', guild: null, kind: 'house', rarity: 'copper', note: 2,
     text: 'Приносит {0.amount.base:coin} и ещё {0.amount.per} за каждый [[сосед|соседний]] дом.',
     master: 'Соседние лавки продают каждый товар на {1.amount.per:coin} дороже.',
     effects: [
-      { when: 'activate', do: { type: 'coins', amount: { base: [3, 6, 9], per: [1, 2, 3], count: { of: 'buildings', in: { area: 'near', kind: 'house' } } } } },
+      { when: 'activate', do: { type: 'coins', amount: { base: [2, 4, 6], per: [2, 4, 6], count: { of: 'buildings', in: { area: 'near', kind: 'house' } } } } },
       { master: true, when: 'sell', from: { area: 'near' }, do: { type: 'coins', amount: { per: 1, count: { of: 'event' } } } },
     ] },
   // Конец любой цепочки товара. Чем позже стоит, тем больше звона собрал город.

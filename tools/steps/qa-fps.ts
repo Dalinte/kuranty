@@ -7,8 +7,8 @@ import type { RunState } from '../../src/core/types.ts'
 export default async (page: Page) => {
   const run = (JSON.parse(readFileSync('.shots/states/station-gl.json', 'utf8')) as RunState[]).find((s) => s.hour === 12 && s.phase === 'build')!
   const profile = readFileSync('tools/steps/tour.ts', 'utf8').match(/JSON\.stringify\((\{ v: 1, data: \{[\s\S]*?\} \} \})\)/)![1]!
-  await page.evaluate(`localStorage.setItem('kuranty.profile', JSON.stringify(${profile}))`)
-  await page.evaluate((x: RunState) => localStorage.setItem('kuranty.run', JSON.stringify({ v: 1, data: x })), run)
+  await page.evaluate(`localStorage.setItem('kuranty.2.profile', JSON.stringify(${profile}))`)
+  await page.evaluate((x: RunState) => localStorage.setItem('kuranty.2.run', JSON.stringify({ v: 1, data: x })), run)
   await page.reload()
   await page.locator('.thing.at-clock .thing-name').click({ timeout: 25000 })
   await page.waitForTimeout(1500)
