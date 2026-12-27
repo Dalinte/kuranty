@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { FIRST } from './layout.ts'
 import { splitDay } from './night.ts'
 
 const loader = new GLTFLoader()
@@ -32,18 +33,49 @@ export function skin(o: THREE.MeshStandardMaterialParameters = {}): Skin {
   const flash = new THREE.Vector4(1, 0.8, 0.4, 0), tint = new THREE.Vector4(1, 0.8, 0.4, 0), lamp = { value: 1 }
   material.onBeforeCompile = (s) => {
     s.uniforms.uFlash = { value: flash }; s.uniforms.uTint = { value: tint }; s.uniforms.uLamp = lamp
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 surface;\nvarying vec3 vSurface;\nvarying vec3 vShape;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurface = surface; vShape = position;')
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+      attribute vec3 surface;
+      varying vec3 vSurface;
+      varying vec3 vShape;
+      #ifdef CROWD
+        uniform highp sampler2D uCrowd;
+        flat varying vec4 vFlash;
+        flat varying vec4 vWindow;
+        flat varying float vLamp;
+      #endif`).replace('#include <begin_vertex>', `#include <begin_vertex>
+      vSurface = surface; vShape = position;
+      #ifdef CROWD
+        int row = int(getIndirectIndex(gl_DrawID));
+        vFlash = texelFetch(uCrowd, ivec2(0, row), 0); vWindow = texelFetch(uCrowd, ivec2(1, row), 0); vLamp = texelFetch(uCrowd, ivec2(2, row), 0).x;
+      #endif`)
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSurface;\nvarying vec3 vShape;\nuniform vec4 uFlash;\nuniform vec4 uTint;\nuniform float uLamp;')
+      .replace('#include <common>', `#include <common>
+        varying vec3 vSurface;
+        varying vec3 vShape;
+        // В пачке у каждого дома свои числа, а материал один на всех.
+        #ifdef CROWD
+          flat varying vec4 vFlash;
+          flat varying vec4 vWindow;
+          flat varying float vLamp;
+          #define uFlash vFlash
+          #define uTint vWindow
+          #define uLamp vLamp
+        #else
+          uniform vec4 uFlash;
+          uniform vec4 uTint;
+          uniform float uLamp;
+        #endif`)
       .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 lampColor = mix(diffuseColor.rgb, uTint.rgb, uTint.a);\ndiffuseColor.rgb *= 1.0 - 0.75 * vSurface.z;')
       .replace('#include <roughnessmap_fragment>', `
         // Металл потёртый: пятна чуть темнее и глаже, иначе большие плоскости стрелки выглядят крашеным картоном.
-        float wear = sin(vShape.x * 47.0 + sin(vShape.z * 21.0) * 2.4) * sin(vShape.z * 33.0 + sin(vShape.x * 17.0 + vShape.y * 29.0) * 2.0) * vSurface.x;
+        float wear = 0.0;
+        if (vSurface.x > 0.0) wear = sin(vShape.x * 47.0 + sin(vShape.z * 21.0) * 2.4) * sin(vShape.z * 33.0 + sin(vShape.x * 17.0 + vShape.y * 29.0) * 2.0) * vSurface.x;
         diffuseColor.rgb *= 1.0 + 0.16 * wear;
         float roughnessFactor = clamp(vSurface.y + 0.14 * wear, 0.05, 1.0);`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vSurface.x;')
       .replace('#include <emissivemap_fragment>', `
-        float edge = pow(1.0 - saturate(dot(normal, normalize(vViewPosition))), 3.0);
+        float edge = 1.0 - saturate(dot(normal, normalize(vViewPosition)));
+        edge *= edge * edge;
         totalEmissiveRadiance += lampColor * vSurface.z * uLamp + uFlash.rgb * uFlash.a * (0.35 + edge) * (diffuseColor.rgb + 0.25);`)
     splitDay(s)
   }
@@ -97,6 +129,18 @@ function weld(node: THREE.Object3D): THREE.BufferGeometry {
   return out
 }
 
+/** Форма из кода в том же сжатом виде, что модели из Blender: иначе в общую пачку её не положить. */
+export function dense(g: THREE.BufferGeometry): THREE.BufferGeometry {
+  const out = new THREE.BufferGeometry(), n = g.attributes.position!.count
+  out.setAttribute('position', g.attributes.position!)
+  for (const [name, to, most] of [['normal', new Int8Array(n * 4), 127], ['color', new Uint8Array(n * 4), 255], ['surface', new Uint8Array(n * 4), 255]] as const) {
+    const from = g.attributes[name]!
+    for (let i = 0; i < n; i++) for (let k = 0; k < from.itemSize; k++) to[i * 4 + k] = Math.round(from.getComponent(i, k) * most)
+    out.setAttribute(name, new THREE.BufferAttribute(to, 4, true))
+  }
+  return out.setIndex(g.index)
+}
+
 /** Наборы моделей: один .glb содержит много именованных узлов, каждый узел это модель. */
 export class Models {
   private readonly shapes = new Map<string, THREE.BufferGeometry>()
@@ -144,7 +188,7 @@ export class Models {
 
   /** Модель вместе с подвижными частями. Геометрия общая. Части лежат дочерними узлами, описание в userData.part. */
   make(name: string, material: THREE.Material = toy.material): THREE.Object3D {
-    const add = (n: string) => { const m = new THREE.Mesh(this.shapes.get(n), material); m.name = n; m.castShadow = m.receiveShadow = true; return m }
+    const add = (n: string) => { const m = new THREE.Mesh(this.shapes.get(n), material); m.name = n; m.castShadow = m.receiveShadow = true; m.renderOrder = FIRST.models; return m }
     if (this.shapes.has(name)) {
       const body = add(name)
       for (const p of this.parts[name] ?? []) { const m = add(p.part); m.position.fromArray(p.at); m.userData.part = p; body.add(m) }

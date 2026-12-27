@@ -92,7 +92,8 @@ export const brass = (text: string, onclick: () => void, cls = '', sound = 'page
 
 /** Перезапускает CSS-анимацию по имени класса. */
 export function kick(el: Element, cls: string) {
+  if (!el.classList.contains(cls)) { el.classList.add(cls); return }
+  // Класс возвращается через кадр: анимация начнётся заново, а браузеру не надо посреди показа пересчитывать всю страницу.
   el.classList.remove(cls)
-  void (el as HTMLElement).offsetWidth
-  el.classList.add(cls)
+  requestAnimationFrame(() => el.classList.add(cls))
 }

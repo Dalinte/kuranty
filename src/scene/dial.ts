@@ -9,6 +9,7 @@ import { Load } from './basket.ts'
 import { createCamera } from './camera.ts'
 import { City } from './city.ts'
 import { buildClock } from './clock.ts'
+import { Crowd } from './crowd.ts'
 import { Fx } from './fx.ts'
 import { buildGround, lampSpots } from './ground.ts'
 import { Hand } from './hand.ts'
@@ -25,7 +26,7 @@ import type { Stage } from './stage.ts'
 
 /** Циферблат с городом. Собирает части по договору: земля, дома, стрелка с корзиной, показ журнала, мышь. */
 export async function createDial(stage: Stage, game: Game): Promise<Dial> {
-  const models = new Models(), world = new THREE.Group(), board = new THREE.Group(), fx = new Fx(stage), light = createLight(stage), clock = buildClock(), camera = createCamera(stage), podium = new Podium(stage)
+  const models = new Models(), world = new THREE.Group(), board = new THREE.Group(), fx = new Fx(stage), light = createLight(stage), clock = buildClock(), camera = createCamera(stage), podium = new Podium(stage), crowd = new Crowd()
   const { table } = clock
   stage.onResize((w, h) => { podium.reseat(); table.fit(w / h) })
   await Promise.all([
@@ -33,8 +34,11 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
     loadAtlas(() => fx.redraw()),
   ])
   // Корпус и бархат одни на всю игру, а board собирается заново под каждую башню.
-  world.add(clock.root, board, fx.group)
+  world.add(clock.root, board, crowd.mesh, fx.group)
   stage.scene.add(world)
+  // Места всех узлов и камера к этому времени уже посчитаны.
+  stage.scene.onBeforeRender = (renderer, scene, camera) => { if (cast && world.visible) { clock.backdrop.draw(renderer, scene, camera); crowd.gather(cast.city.houses.values(), cast.tower.node) } }
+  stage.canvas.addEventListener('webglcontextrestored', () => { clock.backdrop.forget(); stage.invalidate() })
   let cast: Cast | null = null, play: Play | null = null, probe: Probe | null = null, key = '', seed = '', gardens = false
 
   // ── кадр: идёт, пока что-нибудь движется ──
@@ -42,7 +46,7 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
   /** Дома поменялись без движения: тень надо пересчитать один раз. */
   let moved = true
   /** Сколько секунд ещё нужны все кадры. Потом, пока игрок ничего не делает, хватает каждого второго. */
-  let brisk = 0, late = 0, count = 0
+  let brisk = 0, late = 0, count = 0, shade = 0
   /** Движется одна тень часовщика: она мягкая и медленная, ей хватает двенадцати кадров в секунду. */
   let lonely = false
   light.set(0)
@@ -65,10 +69,13 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
     const own = [moving, load.update(dt), signs.update(dt), probe!.update(dt), podium.update(dt), camera.update(dt), tick > 0, mood !== want].some(Boolean), walks = table.update(dt / (stage.speed || 1)), busy = own || walks
     lonely = walks && !own
     light.set(mood, table.dusk)
-    if (moving || moved) { light.shadows(); moved = false }
+    // Мягкой тени хватает каждого второго кадра: дома на показе прыгают, а тень под ними размыта.
+    if (moving) moved = true
+    if (moved && !(moving && ++shade % 2)) { light.shadows(); moved = false }
     fx.redraw()
-    awake = busy
-    return busy
+    // Последний сдвиг тоже должен дойти до тени.
+    awake = busy || moved
+    return awake
   }
   /** Разбудить кадр. seconds: сколько времени движение должно быть плавным. */
   function wake(seconds = 0.8) { brisk = Math.max(brisk, seconds); if (!awake && cast) { awake = true; late = 0; stage.animate(frame) } }

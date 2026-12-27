@@ -2,6 +2,13 @@ import * as THREE from 'three'
 import { Bloom } from './bloom.ts'
 import type { Stage } from './stage.ts'
 
+// Мягкая тень берёт пять проб вокруг точки. three.js для каждой заново считает синус и косинус, хотя поворот у всех один:
+// считаем его раз, а места проб известны заранее. Если текст three.js изменится, замена не сработает и тень останется прежней.
+const probes = Array.from({ length: 5 }, (_, i) => { const r = Math.sqrt((i + 0.5) / 5), a = i * 2.399963229728653; return `( turn * vec2( ${(Math.cos(a) * r).toFixed(8)}, ${(Math.sin(a) * r).toFixed(8)} ) )` })
+THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(
+  /(float phi = interleavedGradientNoise\( gl_FragCoord\.xy \) \* PI2;)((?:(?!\* 0\.2;)[^])*?vogelDiskSample\( 4, 5, phi \))/,
+  (_, phi: string, five: string) => `${phi} mat2 turn = mat2( cos( phi ), sin( phi ), - sin( phi ), cos( phi ) );${five.replace(/vogelDiskSample\( (\d), 5, phi \)/g, (_, i: string) => probes[Number(i)]!)}`)
+
 /** Комната часовщика для отражений: темно, сверху слева тёплая лампа, справа холодное окно, вокруг огоньки. В латуни и стекле видны именно они. */
 function room(): THREE.Scene {
   const s = new THREE.Scene(), add = (g: THREE.BufferGeometry, color: string, power: number, at: [number, number, number]) => {

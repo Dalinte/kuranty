@@ -15,6 +15,9 @@ export function splitDay(s: Shader) {
     #ifdef USE_INSTANCING
       dayAt = instanceMatrix * dayAt;
     #endif
+    #ifdef USE_BATCHING
+      dayAt = batchingMatrix * dayAt;
+    #endif
     vEast = (modelMatrix * dayAt).x;`)
   s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vEast;\nuniform float uNight;')
     .replace('vec3 outgoingLight = totalDiffuse + totalSpecular + totalEmissiveRadiance;', `

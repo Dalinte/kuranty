@@ -7,7 +7,7 @@ import { Stage } from './stage.ts'
 const query = new URLSearchParams(location.search)
 const canvas = document.querySelector<HTMLCanvasElement>('#scene')!
 const thumbs = query.has('thumbs')
-const stage = new Stage(canvas, { background: thumbs ? null : '#8f97a3', sun: { area: 14 } })
+const stage = new Stage(canvas, { antialias: true, background: thumbs ? null : '#8f97a3', sun: { area: 14 } })
 const models = new Models()
 const files = Object.keys(import.meta.glob('/public/models/*.glb', { query: '?url' })).map((p) => p.replace('/public/', './'))
 await models.load(files.filter((f) => !query.get('set') || f.includes(query.get('set')!)))

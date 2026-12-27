@@ -1,9 +1,10 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { BEZEL, polar, type Layout } from './layout.ts'
+import { BEZEL, FIRST, polar, type Layout } from './layout.ts'
 import { toy } from './models.ts'
 import { dayAndNight, splitDay } from './night.ts'
+import { slim } from './shapes.ts'
 
 // Земля циферблата: лужайки колец, каменные дорожки, площадь и эмалевый обод с цифрами. Строится один раз на башню.
 export const brass = new THREE.MeshStandardMaterial({ color: '#c3913e', metalness: 1, roughness: 0.32 })
@@ -75,8 +76,12 @@ export function plots(l: Layout, ring: number, marks: Marks, tints: Marks): THRE
   material.customProgramCacheKey = () => 'plots' + l.sectors
   const mesh = new THREE.Mesh(shape, material)
   mesh.receiveShadow = true
+  mesh.renderOrder = FIRST.plots
   return mesh
 }
+
+/** Камень без низа: он утоплен в почву, а камней больше восьмисот. */
+const stone = () => slim(new RoundedBoxGeometry(1, 0.1, 1, 1, 0.03), (k, g) => g.attributes.position!.getY(k) < -0.015)
 
 /** Брусчатка: круговые дорожки, спицы и площадь у башни. */
 function paths(l: Layout): THREE.InstancedMesh {
@@ -86,13 +91,14 @@ function paths(l: Layout): THREE.InstancedMesh {
   const m = Math.round((l.outer - l.inner) / 0.21)
   for (let s = 0; s < l.sectors; s++) for (let i = 1; i < m; i++) { const a = s * l.step, p = polar(l.inner + (i / m) * (l.outer - l.inner), a); spots.push([p.x, p.z, -a + Math.PI / 2, 0.185, 0.13]) }
   for (let r = l.inner - 0.2, i = 0; r > 0.3; r -= 0.2, i++) circle(r, 0.24 + noise(i) * 0.07, 0.175)
-  const mesh = new THREE.InstancedMesh(new RoundedBoxGeometry(1, 0.1, 1, 1, 0.03), dayAndNight(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.92 })), spots.length), at = new THREE.Object3D(), c = new THREE.Color()
+  const mesh = new THREE.InstancedMesh(stone(), dayAndNight(new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.92 })), spots.length), at = new THREE.Object3D(), c = new THREE.Color()
   spots.forEach(([x, z, a, long, wide], i) => {
     const j = noise(i), k = noise(i + 0.5)
     at.position.set(x, -0.012 + j * 0.018, z); at.rotation.set((k - 0.5) * 0.05, a + (j - 0.5) * 0.07, (j - 0.5) * 0.05); at.scale.set(long * (0.93 + k * 0.07), 1, wide * (0.9 + j * 0.12)); at.updateMatrix()
     mesh.setMatrixAt(i, at.matrix); mesh.setColorAt(i, c.set(k > 0.8 ? '#a79a82' : k < 0.18 ? '#8d8f98' : '#a6a090').multiplyScalar(0.62 + j * 0.42))
   })
   mesh.receiveShadow = true
+  mesh.renderOrder = FIRST.paths
   return mesh
 }
 
@@ -178,7 +184,7 @@ export function lampSpots(l: Layout): THREE.Vector3[] {
 export function buildGround(l: Layout, split: boolean, lamp?: THREE.BufferGeometry): THREE.Group {
   const g = new THREE.Group()
   const soil = new THREE.Mesh(new THREE.CircleGeometry(4.95, 96).rotateX(-Math.PI / 2), dayAndNight(new THREE.MeshStandardMaterial({ color: '#5a564c', roughness: 1 })))
-  soil.position.y = 0.012; soil.receiveShadow = true
+  soil.position.y = 0.012; soil.receiveShadow = true; soil.renderOrder = FIRST.soil
   // Эмаль чуть выпуклая, поэтому по ней идёт длинный блик.
   const picture = enamel(l, split)
   picture.userData.own = true
@@ -189,7 +195,7 @@ export function buildGround(l: Layout, split: boolean, lamp?: THREE.BufferGeomet
   if (lamp) {
     const spots = lampSpots(l), m = new THREE.InstancedMesh(lamp, toy.material, spots.length), at = new THREE.Object3D()
     spots.forEach((p, i) => { at.position.copy(p); at.scale.setScalar(1.15); at.updateMatrix(); m.setMatrixAt(i, at.matrix) })
-    m.castShadow = true
+    m.castShadow = true; m.renderOrder = FIRST.models
     g.add(m)
   }
   g.add(soil, face, paths(l), lathe(roll(4.88, 5, 0.03, 0.08), brass), lathe(roll(5.72, 5.8, 0.06, 0.05), brass))

@@ -4,7 +4,7 @@ import { buildings } from '../content/buildings.ts'
 import type { Building, BuildingDef, Cell, RunState } from '../core/types.ts'
 import type { Fx } from './fx.ts'
 import { brass, marksOf, noise, plots, type Marks } from './ground.ts'
-import { angleOf, fitOf, polar, radiusOf, type Layout } from './layout.ts'
+import { angleOf, FIRST, fitOf, polar, radiusOf, type Layout } from './layout.ts'
 import { shared, skin, toy, type Models, type Part, type Skin } from './models.ts'
 import { ease } from './motion.ts'
 import { night } from './night.ts'
@@ -75,7 +75,7 @@ function yard(l: Layout, ring: number, models: Models, group: THREE.Group) {
     if (!shape || !spots.length) return
     const m = new THREE.InstancedMesh(shape, toy.material, spots.length)
     spots.forEach((x, i) => m.setMatrixAt(i, x))
-    m.castShadow = m.receiveShadow = true
+    m.castShadow = m.receiveShadow = true; m.renderOrder = FIRST.models
     group.add(m)
   })
 }
@@ -98,7 +98,7 @@ export class City {
     this.l = l; this.models = models; this.tints = marksOf(l.sectors)
     for (let r = 0; r < l.rings; r++) {
       const group = new THREE.Group(), marks = marksOf(l.sectors), buttons = new THREE.InstancedMesh(button, brass, l.sectors)
-      buttons.castShadow = buttons.receiveShadow = true
+      buttons.castShadow = buttons.receiveShadow = true; buttons.renderOrder = FIRST.models
       group.add(plots(l, r, marks, this.tints), buttons)
       yard(l, r, models, group)
       this.root.add(group)

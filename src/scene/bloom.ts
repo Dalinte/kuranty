@@ -52,15 +52,17 @@ export class Bloom implements Finish {
   render(renderer: THREE.WebGLRenderer, read: THREE.WebGLRenderTarget) {
     const { steps, first, other, last } = this
     const draw = (quad: FullScreenQuad, to: THREE.WebGLRenderTarget | null) => { renderer.setRenderTarget(to); quad.render(renderer) }
+    const { autoClear } = renderer, up = (this.up.material as THREE.ShaderMaterial)
+    // Каждый шаг закрашивает своё место целиком, стирать его заранее незачем.
+    renderer.autoClear = false
     first.map.value = read.texture; first.uPixel.value.set(1 / read.width, 1 / read.height); first.uFrom.value = this.threshold
     draw(this.start, steps[0]!)
     for (let i = 1; i < steps.length; i++) { const from = steps[i - 1]!; other.map.value = from.texture; other.uPixel.value.set(1 / from.width, 1 / from.height); draw(this.down, steps[i]!) }
-    const { autoClear } = renderer, up = (this.up.material as THREE.ShaderMaterial)
     // Обратно ступени складываются: узкий яркий ореол поверх широкого слабого.
-    renderer.autoClear = false; up.blending = THREE.AdditiveBlending; up.transparent = true
+    up.blending = THREE.AdditiveBlending; up.transparent = true
     for (let i = steps.length - 1; i > 0; i--) { const from = steps[i]!; other.map.value = from.texture; other.uPixel.value.set(0.5 / from.width, 0.5 / from.height); draw(this.up, steps[i - 1]!) }
-    renderer.autoClear = autoClear
     last.map.value = read.texture; last.uGlow.value = steps[0]!.texture; last.uPower.value = this.strength / steps.length; last.uEdge.value = this.edge
     draw(this.mix, null)
+    renderer.autoClear = autoClear
   }
 }

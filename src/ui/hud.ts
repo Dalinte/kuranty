@@ -9,7 +9,7 @@ import { h, num } from './dom.ts'
 import { openHeart } from './heart.ts'
 import { createMenu } from './menu.ts'
 import { openPause, openResult } from './pause.ts'
-import { over, pin, pop, rectOf, refusal, send } from './fly.ts'
+import { over, pin, pop, rectOf, refusal, seatOf, send } from './fly.ts'
 import { buildingTip, hourText, signTip } from './info.ts'
 import { createCounter, createKey, createMoon, createShaft, createSpring, createStand, createTools, createTray } from './instruments.ts'
 import { chimeText, hourDef, icon, kick, preload, preloadBench, signed } from './kit.ts'
@@ -111,7 +111,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   const placeOf = (s: Source): Place | null => {
     if ('building' in s) return dial.place({ building: s.building })
     if ('sign' in s) return dial.place({ sector: s.sign })
-    if ('gear' in s) { const el = shaft.gear(s.gear); return el && rectOf(el) }
+    if ('gear' in s) { const el = shaft.gear(s.gear); return el && seatOf(el) }
     if ('hand' in s) return dial.place({ hand: true })
     return dial.place({ tower: true })
   }
@@ -130,7 +130,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
         const at = placeOf(e.source)
         pop('+' + num(e.amount), at, '', undefined, e.amount >= 100)
         key.earned(e.total, now.chime)
-        send('coin', at, rectOf(counter.sign.querySelector('.counter-row')!), Math.min(5, 1 + Math.floor(Math.log2(e.amount + 1) / 2)), () => { if (game.view.playing && shown > counter.value) counter.coins(shown) })
+        send('coin', at, seatOf(counter.sign.querySelector('.counter-row')!), Math.min(5, 1 + Math.floor(Math.log2(e.amount + 1) / 2)), () => { if (game.view.playing && shown > counter.value) counter.coins(shown) })
         break
       }
       case 'chime': {
@@ -146,7 +146,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
         if (quiet) { spring.coils(e.total); break }
         wink(e.source)
         if ('player' in e.source) spring.coils(e.total)
-        else { const at = placeOf(e.source), n = e.total; pop('+' + e.amount, at, 'coil', 'coil'); send('coil', at, rectOf(spring.el), 1, () => spring.coils(n)) }
+        else { const at = placeOf(e.source), n = e.total; pop('+' + e.amount, at, 'coil', 'coil'); send('coil', at, seatOf(spring.el), 1, () => spring.coils(n)) }
         break
       case 'grow': if (!quiet) { wink(e.source); pop('+' + e.amount, dial.place({ building: e.uid }), 'growth', 'growth') } break
       case 'react': if (!quiet) wink(e.source); break
@@ -159,7 +159,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
         counter.coins(e.total); counter.chime(1)
         if (!quiet) { kick(counter.sign, 'swing'); moon.turns(Math.max(0, left - 1)) }
         break
-      case 'paid': counter.coins(e.early ? 0 : Math.max(0, now.coins - e.payment)); if (!quiet) { kick(counter.sign, 'swing'); send('coin', rectOf(counter.sign), dial.place({ tower: true }) ?? rectOf(counter.sign), 7, () => {}) } break
+      case 'paid': counter.coins(e.early ? 0 : Math.max(0, now.coins - e.payment)); if (!quiet) { kick(counter.sign, 'swing'); send('coin', seatOf(counter.sign), dial.place({ tower: true }) ?? seatOf(counter.sign), 7, () => {}) } break
       case 'won': case 'lost': gain = e.rubies; known = [...game.view.profile.systems]; break
       case 'hour': {
         const rule = e.plan.rules[0], pay = h('span', { class: 'news-pay' }, 'Плата ', icon('coin'), num(e.plan.payment), '.')

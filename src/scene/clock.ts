@@ -1,6 +1,7 @@
 import * as THREE from 'three'
+import { Backdrop } from './backdrop.ts'
 import { brass, lathe, noise, painted, roll } from './ground.ts'
-import { FLOOR } from './layout.ts'
+import { FIRST, FLOOR } from './layout.ts'
 import { gearShape } from './shapes.ts'
 import { SHADE, SPOTS, Table } from './table.ts'
 
@@ -59,6 +60,8 @@ function velvet(shade: THREE.Vector3): THREE.Mesh {
   g.computeVertexNormals()
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: { uShade: { value: shade } },
+    // Ряды сетки идут от дальнего края к ближнему, поэтому складки ложатся верно и без глубины.
+    depthWrite: false, depthTest: false,
     // Свет считается по вершинам: складки плавные, а бархат занимает половину экрана.
     vertexShader: `
       varying vec3 vC; uniform vec3 uShade;
@@ -74,8 +77,6 @@ function velvet(shade: THREE.Vector3): THREE.Mesh {
     fragmentShader: 'varying vec3 vC; void main() { gl_FragColor = vec4(vC, 1.0); }',
   }))
   m.position.y = FLOOR
-  // Рисуется после часов: закрытое ими не считается.
-  m.renderOrder = 1
   return m
 }
 
@@ -105,15 +106,17 @@ const glare = () => painted(512, (g, s) => {
   for (const [x, w, a] of [[60, 70, 0.42], [150, 22, 0.3], [330, 110, 0.2], [455, 16, 0.34]] as const) { g.save(); g.transform(1, 0, -0.28, 1, 40, 0); const f = g.createLinearGradient(x, 0, x + w, 0); f.addColorStop(0, 'rgba(205,220,255,0)'); f.addColorStop(0.5, `rgba(215,226,255,${a})`); f.addColorStop(1, 'rgba(205,220,255,0)'); g.fillStyle = f; g.fillRect(x, 0, w, s); g.restore() }
 })
 
-export interface Clock { root: THREE.Group; works: Works; table: Table }
+export interface Clock { root: THREE.Group; works: Works; table: Table; backdrop: Backdrop }
 export function buildClock(): Clock {
-  const root = new THREE.Group(), works = new Works(), table = new Table()
+  const root = new THREE.Group(), works = new Works(), table = new Table(), backdrop = new Backdrop(velvet(table.shade), table.shade)
   const wood = new THREE.MeshStandardMaterial({ map: painted(512, (g, s) => {
     g.fillStyle = '#48200f'; g.fillRect(0, 0, s, s)
     for (let i = 0; i < 260; i++) { const y = noise(i) * s; g.strokeStyle = i % 3 ? `rgba(26,8,4,${0.14 + noise(i + 5) * 0.26})` : `rgba(150,84,46,${0.08 + noise(i + 9) * 0.16})`; g.lineWidth = 1 + noise(i + 2) * 3; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(s * 0.3, y + noise(i + 12) * 26 - 13, s * 0.7, y + noise(i + 14) * 26 - 13, s, y); g.stroke() }
   }), roughness: 0.3 })
   wood.map!.repeat.set(10, 1)
   const inside = new THREE.Mesh(new THREE.CylinderGeometry(TOP.r - 0.5, LOW.r - 0.55, TOP.y - LOW.y + 0.1, 96, 1, true).translate(0, (TOP.y + LOW.y) / 2, 0), new THREE.MeshStandardMaterial({ color: '#1c2560', roughness: 0.7, emissive: '#1a2470', emissiveIntensity: 0.35 }))
+  // Шестерни закрывают половину стенки, поэтому она рисуется после них.
+  inside.renderOrder = FIRST.soil
   const pane = new THREE.CylinderGeometry(TOP.r, LOW.r, TOP.y - LOW.y, 128, 1, true).translate(0, (TOP.y + LOW.y) / 2, 0), shine = glare()
   shine.repeat.set(12, 1)
   const glass = new THREE.Mesh(pane, new THREE.MeshBasicMaterial({ map: shine, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }))
@@ -121,10 +124,10 @@ export function buildClock(): Clock {
   const bars = new THREE.InstancedMesh(new THREE.BoxGeometry(0.09, 0.07, slant + 0.06), brass, 24), at = new THREE.Object3D()
   for (let i = 0; i < 24; i++) { const a = ((i + 0.5) / 24) * TAU, r = (TOP.r + LOW.r) / 2; at.position.set(Math.sin(a) * r, (TOP.y + LOW.y) / 2, Math.cos(a) * r); at.rotation.set(0, a, 0); at.rotateX(Math.PI / 2 - lean); at.updateMatrix(); bars.setMatrixAt(i, at.matrix) }
   root.add(
-    velvet(table.shade), bokeh(), table.root, inside, works.group, glass, bars,
+    backdrop.mesh, bokeh(), table.root, inside, works.group, glass, bars,
     lathe([...roll(5.78, 6.08, 0.02, 0.15, 14), [6.13, -0.04], [6.16, -0.12], [6.1, -0.2], [6.02, -0.24]], brass),
     lathe([[LOW.r - 0.08, LOW.y + 0.06], [LOW.r + 0.02, LOW.y + 0.05], ...roll(LOW.r + 0.02, LOW.r + 0.2, LOW.y, 0.08, 8), [LOW.r + 0.2, LOW.y - 0.06]], brass),
     lathe([[LOW.r + 0.1, LOW.y - 0.02], [LOW.r + 0.24, LOW.y - 0.05], [LOW.r + 0.34, LOW.y - 0.16], [LOW.r + 0.36, LOW.y - 0.3], [LOW.r + 0.46, LOW.y - 0.36], [LOW.r + 0.52, LOW.y - 0.5], [LOW.r + 0.5, LOW.y - 0.7], [LOW.r + 0.3, FLOOR]], wood),
   )
-  return { root, works, table }
+  return { root, works, table, backdrop }
 }

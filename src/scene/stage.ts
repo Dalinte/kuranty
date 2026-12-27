@@ -8,6 +8,8 @@ export interface StageOptions {
   sun?: { color?: THREE.ColorRepresentation; intensity?: number; position?: [number, number, number]; area?: number; mapSize?: number }
   exposure?: number
   fov?: number
+  /** Сглаживать сам холст. Нужно только без последнего прохода: с ним сцена сглажена в своём буфере, а на холст ложится готовая картинка. */
+  antialias?: boolean
 }
 
 export type Task = (dt: number, time: number) => boolean | void | 'still'
@@ -41,7 +43,7 @@ export class Stage {
 
   constructor(canvas: HTMLCanvasElement, o: StageOptions = {}) {
     this.canvas = canvas
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: o.background === null, powerPreference: 'high-performance' })
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: o.antialias ?? false, depth: o.antialias ?? false, alpha: o.background === null, powerPreference: 'high-performance' })
     this.renderer.outputColorSpace = THREE.SRGBColorSpace
     this.renderer.toneMapping = THREE.NeutralToneMapping
     this.renderer.toneMappingExposure = o.exposure ?? 1

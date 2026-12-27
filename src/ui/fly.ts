@@ -9,6 +9,16 @@ const calm = () => settings.calm
 const middle = (p: Place) => ({ x: p.x + (p.w ?? 0) / 2, y: p.y + (p.h ?? 0) / 2 })
 export const rectOf = (el: Element): Place => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } }
 
+const seats = new WeakMap<Element, { until: number; place: Place }>()
+/** Место прибора, к которому летят монеты. За оборот его спрашивают десятки раз, а приборы стоят: секунду помним. */
+export function seatOf(el: Element): Place {
+  const now = performance.now(), old = seats.get(el)
+  if (old && now < old.until) return old.place
+  const place = rectOf(el)
+  seats.set(el, { until: now + 1000, place })
+  return place
+}
+
 /** Одно место получает несколько чисел подряд: каждое следующее встаёт выше, пока прошлое не улетело. */
 const busy = new Map<string, number>()
 
@@ -18,13 +28,15 @@ export function pop(text: string, at: Place | null, kind: string, sign?: string,
   busy.set(key, row + 1)
   const el = h('div', { class: `fly ${kind} ${big ? 'big' : ''}` }, text, sign && icon(sign))
   over.append(el)
-  const x = p.x - el.offsetWidth / 2, y = p.y - el.offsetHeight - row * el.offsetHeight * 0.85, time = 950 / Math.sqrt(settings.speed), rise = calm() ? 0 : innerHeight * 0.045
+  // Размер числа спрашивать дорого: браузер пересчитал бы страницу. Поэтому сдвиг в долях самого числа.
+  const time = 950 / Math.sqrt(settings.speed), rise = calm() ? 0 : innerHeight * 0.045
+  const where = (up: number, size: number) => `translate(${p.x}px,${p.y - up}px) translate(-50%,${-100 - row * 85}%) scale(${size})`
   const go = el.animate([
-    { transform: `translate(${x}px,${y + 12}px) scale(${calm() ? 1 : 0.4})`, opacity: 0 },
-    { transform: `translate(${x}px,${y}px) scale(${calm() ? 1 : 1.25})`, opacity: 1, offset: 0.16 },
-    { transform: `translate(${x}px,${y - rise * 0.3}px) scale(1)`, opacity: 1, offset: 0.3 },
-    { transform: `translate(${x}px,${y - rise}px) scale(1)`, opacity: 1, offset: 0.75 },
-    { transform: `translate(${x}px,${y - rise * 1.3}px) scale(.95)`, opacity: 0 },
+    { transform: where(-12, calm() ? 1 : 0.4), opacity: 0 },
+    { transform: where(0, calm() ? 1 : 1.25), opacity: 1, offset: 0.16 },
+    { transform: where(rise * 0.3, 1), opacity: 1, offset: 0.3 },
+    { transform: where(rise, 1), opacity: 1, offset: 0.75 },
+    { transform: where(rise * 1.3, 0.95), opacity: 0 },
   ], { duration: time, easing: 'ease-out' })
   go.onfinish = () => { el.remove(); const left = (busy.get(key) ?? 1) - 1; if (left > 0) busy.set(key, left); else busy.delete(key) }
 }
@@ -34,7 +46,7 @@ export function send(sign: string, from: Place | null, to: Place, count: number,
   if (!from || calm() || over.childElementCount > 60) { arrive(); return }
   const a = middle(from), b = middle(to), time = 520 / Math.sqrt(settings.speed)
   for (let i = 0; i < count; i++) {
-    const el = icon(sign, 'mote'), spread = (i - (count - 1) / 2) * 16, half = el.offsetWidth / 2 || 14
+    const el = icon(sign, 'mote'), spread = (i - (count - 1) / 2) * 16, half = 14
     over.append(el)
     const cx = (a.x + b.x) / 2 + spread * 3, cy = Math.min(a.y, b.y) - innerHeight * 0.06 + spread
     const frames = Array.from({ length: 13 }, (_, k) => {

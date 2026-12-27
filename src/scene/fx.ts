@@ -127,7 +127,9 @@ export class Fx {
         gl_FragColor = vec4(vTint.rgb * a * (1.0 + core * cut * 0.8), a * core * cut * 0.35);
         #include <colorspace_fragment>
       }`)
-    this.rings = new Batch(quad, [['aSpot', 4], ['aTint', 4], ['aBand', 3]], 480, {}, `
+    // Не квадрат: в его углах видеокарта считала бы пустые точки, а кругов под городом больше полусотни.
+    const disc = new THREE.CircleGeometry(0.5 / Math.cos(Math.PI / 14), 14)
+    this.rings = new Batch(disc, [['aSpot', 4], ['aTint', 4], ['aBand', 3]], 480, {}, `
       varying vec2 vAt; varying vec2 vPlace; varying vec4 vTint; varying vec3 vBand;
       void main() {
         vec4 p = vec4(aSpot.xyz + vec3(position.x, 0.0, -position.y) * 2.0 * aSpot.w, 1.0);
