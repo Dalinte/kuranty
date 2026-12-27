@@ -119,6 +119,9 @@ test('на вокзале под аркой помещаются два узки
   assert.deepEqual(stops(x), [{ sector: 18, side: 'left' }, { sector: 2, side: 'right' }])
   const y = run(x, { type: 'spin', sector: 3, side: 'right' })
   assert.deepEqual([y.arch!.under, y.arch!.lit, y.arch!.used], [2, [{ sector: 2, bonus: 'again' }, { sector: 3, bonus: 'again' }], [2, 3]])
+  // Звон вырастает один раз на двоих, а не в каждом узком секторе, и во втором, если первый пуст.
+  const chime = (right: BonusId, ...plots: Plot[]) => { const c = town(plots, { tower: 'station' }); return core.forecast(run({ ...c, arch: { ...c.arch!, left: 'coins', right } }, { type: 'spin', sector: 2, side: 'right' })).chime }
+  assert.deepEqual([chime('chime', ['chapel', 1, 3], ['chapel', 1, 4]), chime('chime', ['chapel', 1, 4])], [2.5, 2])
 })
 
 test('журнал: поворот, новый уровень и новые бонусы', () => {
