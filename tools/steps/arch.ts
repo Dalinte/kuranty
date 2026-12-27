@@ -23,7 +23,9 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     await page.evaluate(`(() => { localStorage.clear(); localStorage.setItem('kuranty.2.profile', JSON.stringify(${profile})); localStorage.setItem('kuranty.settings', JSON.stringify({ hints: false, speed: 1 })) })()`)
     await page.evaluate((x: RunState) => localStorage.setItem('kuranty.2.run', JSON.stringify({ v: 1, data: x })), run)
     await page.reload(); await k.ready(); await k.wait(700)
-    await page.evaluate(`window.game.game.resume(); document.querySelectorAll('.screen').forEach((e) => e.remove())`); await k.wait(1500)
+    await page.evaluate('window.game.game.resume()'); await k.wait(1300)
+    // Карточку новинки закрываем как игрок: спрятанная, она держала бы клавиши.
+    for (let i = 0; i < 5 && (await page.locator('.screen.on').count()); i++) { k.say('экран:', (await page.locator('.screen.on').first().innerText()).replace(/\s+/g, ' ').slice(0, 90)); await page.keyboard.press('Space'); await k.wait(700) }
     await page.mouse.move(20, 400); await k.wait(250)
   }
   const stops = () => k.get<{ sector: number; side: string; diff: number }[]>('v.stops')

@@ -39,6 +39,7 @@ ${[
   ...c.guilds.map((g) => buildings(g.name, g.id)),
   section('Шестерни', ['Шестерня', 'id', 'Металл', 'Что делает'], c.gears.map((g) => [g.name, `\`${g.id}\``, metal[g.rarity], text(g.text, g.effects)])),
   section('Знаки', ['Знак', 'id', 'Что делает'], c.signs.map((s) => [s.name, `\`${s.id}\``, text(s.text, s.effects)])),
+  section('Бонусы арки', ['Бонус', 'id', 'На медальоне', 'Что даёт сектору'], c.bonuses.map((b) => [b.name, `\`${b.id}\``, b.badge, text(b.text, b.effects)])),
   section('Стрелки', ['Стрелка', 'id', 'Правило', 'Плата'], c.hands.map((h) => [h.name, `\`${h.id}\``, text(h.text, h.effects), pay(h.mods)])),
   section('Особые раунды', ['Раунд', 'id', 'Правило', 'Плата'], c.hourRules.map((h) => [h.name, `\`${h.id}\``, text(h.text, h.effects), pay(h.mods)])),
   section('Башни', ['Башня', 'Секторы × кольца', 'Плата по раундам', 'Особые раунды', 'Знаков'], c.towers.map((t) => [t.name, `${t.sectors} × ${t.rings}`, t.payments.join(', '), t.special.join(', '), t.signs])),

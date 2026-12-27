@@ -345,6 +345,7 @@
 .stage-rod{display:block;height:9cqh!important;border-radius:5cqh;background:linear-gradient(#fff0b8,#c6973f 40%,#6b461a)}
 .stage-wedge{display:block;aspect-ratio:1;border-radius:50%;scale:.8;background:conic-gradient(from var(--from),#ffcf5ae0 var(--wide),#0000 0)}
 .stage-dial{border-radius:50%}
+.stage-arch{display:block;height:30cqh!important;border:4.6cqh solid #d9a443;border-bottom:0;border-radius:50% 50% 0 0/100% 100% 0 0;box-shadow:inset 0 .9cqh 0 #7a4d17,inset 0 0 0 .5cqh #fff0b855}
 .finger{rotate:100deg}
 .flying{position:absolute;filter:drop-shadow(0 .4rem .6rem #000a) drop-shadow(0 0 1rem #ffd873)}
 

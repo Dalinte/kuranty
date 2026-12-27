@@ -74,21 +74,17 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
       if (await get<number>('v.run.built') === 0) say('здание не встало, ход', s.rev, JSON.stringify(plan))
     }
     await understood()
-    if (!tried && s.rev >= 4 && s.coils >= 2) {
-      // Кольцо: клавиша, отмена, потом перетаскивание мышью.
+    if (!tried && s.rev >= 4 && await get<number>('v.stops.length')) {
+      // Город: клавиша, отмена, потом щелчок по сектору.
       tried = true
-      const before = await get<string>('JSON.stringify(v.run.rings.map((r) => r.map((b) => b?.id ?? 0)))')
-      const p = (await get<Point>(`G.dial.place({ cell: { ring: 0, sector: 0 } })`))
-      await page.mouse.move(p.x, p.y, { steps: 3 }); await wait(150)
-      await page.keyboard.press('KeyE'); await wait(400)
-      say('поворот клавишей', before !== await get<string>('JSON.stringify(v.run.rings.map((r) => r.map((b) => b?.id ?? 0)))'))
-      await page.keyboard.press('KeyZ'); await wait(300)
-      say('отмена вернула кольцо', before === await get<string>('JSON.stringify(v.run.rings.map((r) => r.map((b) => b?.id ?? 0)))'))
-      const q = await get<Point>(`G.dial.place({ cell: { ring: 0, sector: 1 } })`)
-      await page.mouse.move(p.x, p.y); await page.mouse.down(); await page.mouse.move((p.x + q.x) / 2, (p.y + q.y) / 2, { steps: 6 }); await page.mouse.move(q.x, q.y, { steps: 8 }); await wait(200)
-      await shot(`${name}-drag`)
-      await page.mouse.up(); await wait(500)
-      say('перетаскивание повернуло кольцо', before !== await get<string>('JSON.stringify(v.run.rings.map((r) => r.map((b) => b?.id ?? 0)))'))
+      const under = () => get<number | null>('v.run.arch.under'), before = await under()
+      await page.keyboard.press('KeyE'); await wait(1300)
+      say('поворот клавишей', before !== await under())
+      await page.keyboard.press('KeyZ'); await wait(700)
+      say('отмена вернула город', before === await under())
+      const p = await get<Point>('G.dial.place({ cell: { ring: v.run.rings.length - 1, sector: v.stops[0].sector } })')
+      await page.mouse.move(p.x, p.y, { steps: 3 }); await wait(200); await shot(`${name}-turn`); await page.mouse.click(p.x, p.y); await wait(900)
+      say('щелчок повернул город', before !== await under())
       await understood()
       await page.keyboard.down('Tab'); await wait(500); await shot(`${name}-chain`); await page.keyboard.up('Tab')
     }
