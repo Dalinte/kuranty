@@ -29,7 +29,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   if (n === 3) {
     await page.click('.thing.at-box .thing-name'); await wait(1500); await shot(`path-${n}-heart`)
     await page.locator('.wheel:not(.owned)').first().click({ timeout: 3000 }).catch(() => console.log('  колесо не щёлкается')); await wait(700)
-    const buy = page.getByRole('button', { name: /Купить|Завести/ }).first(); if (await buy.isVisible().catch(() => false)) await buy.click()
+    const buy = page.getByRole('button', { name: /Поставить/ }).first(); if (await buy.isVisible().catch(() => false)) await buy.click()
     await wait(1200); console.log('  колёса:', await get('v.profile.wheels.join()'), 'рубины', await get('v.profile.rubies')); await shot(`path-${n}-bought`)
     await page.getByRole('button', { name: 'Вернуться к столу' }).click().catch(() => {}); await wait(900)
   }

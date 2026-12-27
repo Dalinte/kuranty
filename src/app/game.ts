@@ -231,7 +231,11 @@ export function createGame(d: Deps): GameHost {
     return Array.from({ length: Math.abs(steps) }, () => ({ type: 'rotate', ring, by }))
   }
 
-  const complete = (c: RunChoice, seed: string, signs?: RunSetup['signs']): RunSetup => ({ tower: c.tower, hand: c.hand, guilds: c.guilds, step: c.step, seed, open: profiles.unlocked(view.profile).open, ...(signs ? { signs } : {}) })
+  /** Первый забег на новой башне начинается спокойно: сперва игрок осматривается, незнакомые часы приходят потом. */
+  const complete = (c: RunChoice, seed: string, signs?: RunSetup['signs']): RunSetup => {
+    const { open } = profiles.unlocked(view.profile), calm = c.tower !== 'kitchen' && !view.profile.hints.includes('new-tower-' + c.tower)
+    return { tower: c.tower, hand: c.hand, guilds: c.guilds, step: c.step, seed, open: calm ? { ...open, calm } : open, ...(signs ? { signs } : {}) }
+  }
 
   const game: Game = {
     view,
