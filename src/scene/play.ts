@@ -113,8 +113,8 @@ export class Play {
     const { fx } = this.c, items = Math.min(6, n > 3 && !o.gap ? 2 + Math.ceil(n / 3) : n), life = o.life ?? 0.46, big = o.gap ? 50 : 41, a = new THREE.Vector3()
     let left = n
     if (settings.calm) {
-      // Без движения: значок проявляется над местом, а число в корзине просто меняется.
-      fx.play(life, (k) => fx.icon(id, from(), { y: 26, size: 40, alpha: Math.min(1, (1 - k) * 2.5), top: true }), o.delay, () => o.land?.(n))
+      // Без движения: значок проявляется над местом, а число в корзине просто меняется. В рассказе всё уже сказала табличка.
+      fx.play(life, (k) => { if (!o.gap) fx.icon(id, from(), { y: 26, size: 40, alpha: Math.min(1, (1 - k) * 2.5), top: true }) }, o.delay, () => o.land?.(n))
       return
     }
     for (let i = 0; i < items; i++) {

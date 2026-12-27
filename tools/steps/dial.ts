@@ -19,7 +19,7 @@ const cities: Record<string, () => RunState> = {
   zero: () => town([['field', 1, 1], ['bakery', 1, 2], ['mill', 1, 4], ['market', 1, 6]], plain, { ...fresh, offers: offers('house', 'chapel', 'field') }),
   up: () => town([['field', 1, 1], ['mill', 1, 3], ['bakery', 1, 4], ['market', 1, 6], ['market', 2, 7, 2], ['house', 2, 2], ['chapel', 2, 5]], plain, { ...fresh, offers: offers('market', 'field', 'post') }),
   /** Весовая и трактир откликаются на чужую работу, почта запускает соседа, рынок не успевает. */
-  react: () => town([['field', 1, 1, 3], ['weighhouse', 2, 8], ['mill', 1, 2, 2], ['bakery', 1, 3], ['tavern', 1, 4], ['post', 2, 6], ['market', 1, 6], ['chapel', 1, 7]], plain, { ...fresh, offers: offers('house', 'field', 'mill') }),
+  react: () => town([['field', 1, 1, 3], ['weighhouse', 2, 8], ['mill', 1, 2, 2], ['bakery', 1, 3], ['tavern', 1, 4], ['post', 2, 6], ['market', 1, 6], ['chapel', 1, 7]], plain, { ...fresh, built: 1, offers: offers('house', 'field', 'mill') }),
   late: () => town(crowd(), { tower: 'station', guilds: ['bakers', 'clockmakers'] }, { ...fresh, hour: 11, offers: offers('mill', 'chapel', 'theatre') }),
 }
 export default async (page: Page, shot: (name: string) => Promise<void>) => {

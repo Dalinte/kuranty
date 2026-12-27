@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import type { Dial, Game, View } from '../app/contract.ts'
-import { settings } from '../app/settings.ts'
+import { onSettings, settings } from '../app/settings.ts'
 import { terms } from '../content/words.ts'
 import type { GameEvent, RunState } from '../core/types.ts'
 import { signTip } from '../ui/info.ts'
@@ -158,6 +158,9 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
     if (cast && change === 'run' && view.run) { play!.open(); probe!.labels.hold(1); wake() }
     if (cast && (change === 'hover' || change === 'tool' || change === 'state' || change === 'playing' || change === 'chain')) { probe!.sync(view, podium.shown); if (view.chain) { hideTip(world); told = null } wake() }
   })
+
+  // Числа над домами включают и выключают в настройках, поверх открытого города.
+  onSettings(() => { if (cast && game.view.run) { probe!.sync(game.view, podium.shown); wake() } })
 
   /** Привести всё к состоянию сразу. */
   function sync(view: View) {
