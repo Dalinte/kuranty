@@ -1,4 +1,4 @@
-// Подсказки: что делает здание, шестерня, знак, особый час. Числа в текст подставляет describe из содержимого.
+// Подсказки: что делает здание, шестерня, знак, особый раунд. Числа в текст подставляет describe из содержимого.
 import { describe } from '../content/describe.ts'
 import { goods } from '../content/goods.ts'
 import type { Building, BuildingId, Forecast, GearId, GoodId, Level, SignId } from '../core/types.ts'
@@ -56,7 +56,7 @@ export function offerTip(id: BuildingId, o: { have?: Level | null; sector?: numb
 /** Фраза продолжает другую, поэтому начинается со строчной, даже если первое слово термин: [[запуск|Запускает]]. */
 const lower = (s: string) => s.replace(/^(\[\[[^\]|]+\|)?[А-ЯЁ]/, (c) => c.slice(0, -1) + c.slice(-1).toLowerCase())
 
-/** Здание на циферблате: уровень, рост и вклад за оборот. */
+/** Здание на циферблате: уровень, рост и вклад за ход. */
 export function buildingTip(b: Building, forecast: Forecast | null, sign: SignId | null, prices?: Prices): Tip {
   const part = forecast && !forecast.hidden ? forecast.byBuilding[b.uid] : undefined
   return {
@@ -67,7 +67,7 @@ export function buildingTip(b: Building, forecast: Forecast | null, sign: SignId
       b.growth > 0 && h('span', null, icon('growth'), num(b.growth)),
       part && part.coins > 0 && h('span', null, icon('coin'), '+' + num(part.coins)),
       part && part.chime > 0 && h('span', null, icon('chime'), '+' + chimeText(part.chime).slice(1))), goodsLine(b.id, prices)),
-    text: [buildingText(b.id, b.level), b.level === 3 && masterText(b.id), b.hidden && 'Спрятано до конца часа.', sign && `${signDef(sign).name}: ${lower(signText(sign))}`].filter(Boolean).join('\n'),
+    text: [buildingText(b.id, b.level), b.level === 3 && masterText(b.id), b.hidden && 'Спрятано до конца раунда.', sign && `${signDef(sign).name}: ${lower(signText(sign))}`].filter(Boolean).join('\n'),
   }
 }
 export const signTip = (id: SignId, foot?: string): Tip => ({ title: signDef(id).name, body: () => h('div', { class: 'traits' }, h('span', null, icon(`sign-${id}`), 'Знак сектора')), text: signText(id), foot })

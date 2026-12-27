@@ -27,7 +27,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   const screens = new Screens(root)
   const spring = createSpring(), spend = spring.spend
   const round = createRound(game), quest = createQuest(), tools = createTools(game, spend), tray = createTray(game), stand = createStand(game, spend), shaft = createShaft(game, spend)
-  const book = () => openBook(game, screens), pause = () => openPause(game, screens, { book, confirm: (...a) => menu.confirm(...a) })
+  const book = () => openBook(game, screens), pause = () => openPause(game, screens, { book, fresh: () => menu.fresh(), confirm: (...a) => menu.confirm(...a) })
   /** Ключ после показа отдыхает: лишний щелчок, которым пропускали показ, не должен заводить следующий ход. */
   const REST = 600
   let rest = 0
@@ -246,7 +246,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   const lit = (el: Element) => (el.classList.contains('on') ? el : null)
   const anchors: Partial<Record<Anchor, () => Element | null | undefined>> = {
     offers: () => tray.row, offer1: () => tray.row.children[0], forecast: () => round.live(), key: () => key.key, turns: () => round.turns, goal: () => (quest.el.classList.contains('on') ? quest.el : null), spring: () => spring.el, refresh: () => tools.refresh, demolish: () => tools.hammer, master: () => tools.master, undo: () => tools.undo, speed: () => key.pace, book: () => key.book,
-    coins: () => round.goal, early: () => lit(round.early), crank: () => lit(round.crank), chime: () => round.bell, stand: () => stand.el, shaft: () => shaft.el, silver: () => tray.silver(), road: () => round.ahead,
+    coins: () => round.goal, early: () => lit(round.early), crank: () => lit(round.crank), chime: () => round.bell, stand: () => (stand.el.classList.contains('away') ? null : stand.el), shaft: () => shaft.el, silver: () => tray.silver(), road: () => round.ahead,
     doors: choice.doors, heart: menu.heart, steps: menu.steps,
   }
   /** Под открытым экраном приборы не видны, а предметы самого экрана видны. */

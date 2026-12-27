@@ -21,9 +21,9 @@ function toggle(name: 'calm' | 'hints', label: string, note: string) {
   return b
 }
 
-export function openPause(game: Game, screens: Screens, o: { book(): void; confirm(title: string, text: string, yes: () => void): void }) {
-  const run = game.view.run, going = run && run.phase !== 'won' && run.phase !== 'lost'
-  /** Посреди показа оборот сначала доигрывается разом: иначе его события придут уже на пустой стол. */
+export function openPause(game: Game, screens: Screens, o: { book(): void; fresh(): void; confirm(title: string, text: string, yes: () => void): void }) {
+  const run = game.view.run, going = run && run.phase !== 'won' && run.phase !== 'lost', { profile } = game.view
+  /** Посреди показа ход сначала доигрывается разом: иначе его события придут уже на пустой стол. */
   const quit = (then: () => void) => { screens.close(node); if (game.view.playing) game.launch(); window.setTimeout(then) }
   const speed = h('div', { class: 'speeds' }, ([1, 2, 4] as const).map((n) => h('button', { class: `speed ${settings.speed === n ? 'on' : ''}`, 'data-sound': 'page', onclick: (e: Event) => { set({ speed: n }); for (const b of speed.children) b.classList.toggle('on', b === e.currentTarget) } }, `×${n}`)))
   const node: HTMLElement = h('div', { class: 'pause' }, h('h2', { class: 'logo-plate' }, run ? 'Пауза' : 'Настройки'), h('div', { class: 'velvet pause-box' },
@@ -31,10 +31,13 @@ export function openPause(game: Game, screens: Screens, o: { book(): void; confi
     h('div', { class: 'rail' }, icon('tool-speed'), h('span', null, 'Скорость показа'), speed),
     toggle('calm', 'Меньше движения', 'Предметы появляются на месте и не летают.'), toggle('hints', 'Подсказки новичку', 'Часовщик объясняет новое, когда оно появляется.'),
     h('div', { class: 'pause-row' },
-      run && brass('Справочник', o.book, '', 'open'),
+      // Урок не проигрывают, из него просто выходят. Справочник в нём ещё пуст.
+      run && !run.setup.script && brass('Справочник', o.book, '', 'open'),
       // Решённый забег отсюда не бросить: рубины за него приходят в конце показа.
       going && brass('Выйти в меню', () => quit(game.leave), '', 'close'),
-      going && brass('Сдаться', () => o.confirm('Сдать часы?', 'Забег закончится. Рубины за оплаченные часы останутся у тебя.', () => quit(game.surrender)))),
+      going && !run.setup.script && brass('Сдаться', () => o.confirm('Сдаться?', `Забег закончится.${run.setup.open.systems.includes('heart') ? ' Рубины за пройденные раунды останутся у тебя.' : ''}`, () => quit(game.surrender))),
+      // Стереть есть что, если игрок уже видел хотя бы одно здание.
+      !run && profile.seen.buildings.length > 0 && brass('Начать путь заново', () => o.confirm('Прогресс сотрётся', 'Начать с первого урока?', () => { screens.close(node); game.restart(); o.fresh() }))),
     run && h('small', { class: 'seed' }, `Зерно забега: ${run.setup.seed}`)),
   brass(run ? 'Продолжить' : 'Готово', () => screens.close(node), 'big', 'close'))
   screens.show(node)
