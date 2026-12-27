@@ -9,6 +9,7 @@ import * as core from '../src/core/index.ts'
 import * as profiles from '../src/core/profile.ts'
 import { int, makeRng } from '../src/core/rng.ts'
 import type { Cell, Profile, RunState } from '../src/core/types.ts'
+import { check } from '../tools/school.ts'
 
 type Step = [offer: number, ring: number, sector: number]
 const put = (s: RunState, [offer, ring, sector]: Step) => core.core.apply(s, { type: 'build', offer, at: { ring, sector } })
@@ -53,6 +54,11 @@ test('урок: из любого пройденного раунда следу
       assert.notEqual(s.phase, 'lost', `раунд ${i + 1}`)
     }
   }
+})
+
+test('урок: из города любого раунда плату ещё можно собрать', () => {
+  // Второй раунд целиком, третий и четвёртый выборкой. Все города перебирает tools/school.ts.
+  for (const [round, of] of [[2, 1], [3, 8], [4, 477]] as const) { const { cities, dead } = check(round, 0, of); assert.ok(cities > 0); assert.deepEqual(dead, [], `раунд ${round}`) }
 })
 
 test('цель урока загорается по звеньям', () => {
