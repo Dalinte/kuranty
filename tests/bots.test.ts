@@ -11,9 +11,13 @@ test('восемь забегов подряд: не больше одной н�
     const { path } = playRun(job({ bot, tower: 'townhall', seed: `путь ${i}`, journey: 8 }))
     assert.equal(path.length, 8)
     assert.ok(path[0]!.win, 'урок проходят до конца')
+    const guilds = new Set<string>(['bakers'])
     for (const [k, step] of path.entries()) {
+      // Незнакомую гильдию показывает её первое здание, оно стоит в городе. Выбрал сразу две, увидишь два.
+      const both = step.guilds.every((g) => !guilds.has(g))
+      step.guilds.forEach((g) => guilds.add(g))
       assert.ok(step.opened.length <= 1, `забег ${k + 1}: открылось ${step.opened}`)
-      if (k) assert.ok(step.most <= 1, `забег ${k + 1}: новых зданий за раунд ${step.most}`)
+      if (k) assert.ok(step.most <= (both ? 2 : 1), `забег ${k + 1}: новых зданий за раунд ${step.most}`)
       assert.ok(step.gears <= (step.tower === 'kitchen' ? 5 : 11), `забег ${k + 1}: шестерён ${step.gears}`)
     }
     assert.deepEqual(path.flatMap((s) => s.opened), openings.slice(0, 8).map((o) => o.system))

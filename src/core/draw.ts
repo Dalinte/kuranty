@@ -12,15 +12,19 @@ function roll(r: RngState, odds: { silver: { first: number; perHour: number }; g
   return x < gold ? 'gold' : x < gold + (odds.silver.first + odds.silver.perHour * (hour - 1)) * factor ? 'silver' : 'copper'
 }
 
-/** Незнакомые здания этого забега по порядку знакомства, по одному на раунд. Первыми идут те, с кого начинаются гильдии. */
-export function strangers({ guilds, open }: RunSetup): BuildingId[] {
+/**
+ * Незнакомые здания забега, по одному на раунд. Первое здание незнакомой гильдии уже стоит в городе: оно и есть новое в первом раунде,
+ * а с двумя незнакомыми гильдиями заняты два раунда. standing: кто стоит, coming: кого каждый раунд приносят часы, null у занятого раунда.
+ */
+export function strangers({ guilds, open }: RunSetup): { standing: BuildingId[]; coming: (BuildingId | null)[] } {
   const own = (open.queue ?? []).filter((id) => { const { guild } = buildingDef(id); return !guild || guilds.includes(guild) })
-  return [...new Set([...guilds.map((g) => guildDef(g).starter).filter((id) => own.includes(id)), ...own])]
+  const standing = own.filter((id) => guilds.some((g) => guildDef(g).starter === id))
+  return { standing, coming: [...standing.map(() => null), ...own.filter((id) => !standing.includes(id))] }
 }
 
 /** Что вообще может выпасть: знакомое, своих гильдий, без побегов и без золота, которое уже выросло до предела. */
 function pool(d: Draft): BuildingDef[] {
-  const { open, guilds } = d.setup, known = new Set([...open.buildings, ...strangers(d.setup).slice(0, d.hour)]), grown = new Set(d.rings.flat().filter((b) => b?.level === 3).map((b) => b!.id))
+  const { open, guilds } = d.setup, { standing, coming } = strangers(d.setup), known = new Set([...open.buildings, ...standing, ...coming.slice(0, d.hour)]), grown = new Set(d.rings.flat().filter((b) => b?.level === 3).map((b) => b!.id))
   return buildings.filter((b) => !b.token && known.has(b.id) && (!b.guild || guilds.includes(b.guild)) &&
     comes(b, open.systems) && !(b.rarity === 'gold' && grown.has(b.id)))
 }
@@ -28,7 +32,8 @@ function pool(d: Draft): BuildingDef[] {
 export function drawOffers(d: Draft, rules: Rules): Offer[] {
   const r = d.rng.offers, all = pool(d), out: string[] = []
   const script = d.setup.script?.turns[d.revolution - 1]?.offers
-  if (!script && d.turn === 1 && !d.refreshes) out.push(...strangers(d.setup).slice(d.hour - 1, d.hour))
+  const news = !script && d.turn === 1 && !d.refreshes && strangers(d.setup).coming[d.hour - 1]
+  if (news) out.push(news)
   if (script) out.push(...script)
   else while (out.length < rules.offers && out.length < all.length) {
     const rest = all.filter((b) => !out.includes(b.id))

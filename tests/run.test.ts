@@ -3,7 +3,6 @@ import { test } from 'node:test'
 import { buildings, gears, openings, towers, wheels } from '../src/content/index.ts'
 import { core, signLayouts } from '../src/core/index.ts'
 import { buyWheel, canBuy, finishRun, firstRun, fresh, remember, unlocked } from '../src/core/profile.ts'
-import { strangers } from '../src/core/draw.ts'
 import { rubies } from '../src/core/run.ts'
 import { int, makeRng, pick, type RngState } from '../src/core/rng.ts'
 import type { Basket, Choice, Command, Log, RunSetup, RunState } from '../src/core/types.ts'
@@ -331,12 +330,21 @@ test('незнакомые здания приходят по одному в р
   }
 })
 
-test('первое здание незнакомой гильдии приходит в часах, а чужая очередь не мешает', () => {
+test('первое здание незнакомой гильдии стоит в городе и занимает раунд, а чужая очередь не мешает', () => {
   const open = unlocked({ ...fresh(), runs: 6, systems, wheels: ['mainspring', 'gardeners'] }).open
-  const s = core.start(setup({ guilds: ['ringers', 'gardeners'], open })).state
-  assert.deepEqual([s.rings.flat().flatMap((b) => (b ? [b.id] : [])), s.offers[0]!.id], [['market'], 'belfry'])
-  assert.deepEqual(strangers(s.setup).slice(0, 3), ['belfry', 'bed', 'tavern'])
-  assert.ok(!strangers(s.setup).includes('barn'))
+  const play = (...guilds: RunSetup['guilds']) => {
+    let s = core.start(setup({ guilds, open })).state
+    const city = s.rings.flat().flatMap((b) => (b ? [b.id] : [])), met = new Set([...open.buildings, ...city]), news: string[][] = []
+    for (; s.hour < 5; s = run(rich(s), { type: 'launch' })) {
+      while (s.phase === 'choice') s = run(s, { type: 'choose', option: s.choices[0]!.type === 'fork' ? 0 : -1 })
+      if (s.hour > news.length) news.push([])
+      s.offers.forEach((o, i) => { if (o && !met.has(o.id)) { met.add(o.id); news.at(-1)!.push(o.id); assert.deepEqual([i, s.turn], [0, 1]) } })
+    }
+    return { city: city.sort(), news: news.slice(0, 4) }
+  }
+  assert.deepEqual(play('bakers', 'ringers'), { city: ['belfry', 'field', 'market'], news: [[], ['tavern'], ['barn'], ['square']] })
+  // Незнакомы обе гильдии: стоят оба здания, часы приносят новое с третьего раунда. Амбар чужой, его в очереди нет.
+  assert.deepEqual(play('ringers', 'gardeners'), { city: ['bed', 'belfry', 'market'], news: [[], [], ['tavern'], ['square']] })
 })
 
 test('ходы раунда: видно, сколько принёс каждый, новый раунд начинает с пустых мест', () => {

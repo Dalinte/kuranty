@@ -2,7 +2,7 @@
 import { gearPrice, rubiesPerStep, springCoils, startCoils } from '../content/index.ts'
 import { City } from './city.ts'
 import { cents, buildingDef, type Draft, draft, gearDef, guildDef, has, inside, isGarden, towerDef, wound } from './defs.ts'
-import { drawFork, drawOffers, drawReward, drawRoad, drawStand, firstGear, layout, strangers } from './draw.ts'
+import { drawFork, drawOffers, drawReward, drawRoad, drawStand, firstGear, layout } from './draw.ts'
 import { makeRng } from './rng.ts'
 import { rules } from './rules.ts'
 import { beatFor, calm, eighths, Tape } from './tape.ts'
@@ -350,8 +350,7 @@ export function start(wish: RunSetup): { state: RunState; log: Log } {
   }
   d.signs.forEach((sign, sector) => { if (sign) tape.push({ type: 'signPlaced', sector, sign }) })
   // Первые здания стояли до знаков, поэтому знаки на них не откликаются. В первом забеге гильдия одна и здание тоже одно.
-  // Незнакомое здание само не появляется: оно придёт в часах с лентой «Новое».
-  const [a, b] = setup.guilds, news = strangers(setup), first = [guildDef(a).starter, a === b ? null : guildDef(b).starter, 'market'].map((id) => (id && news.includes(id) ? null : id))
+  const [a, b] = setup.guilds, first = [guildDef(a).starter, a === b ? null : guildDef(b).starter, 'market']
   const standing = setup.script?.start ?? tower.start.flatMap((at, i) => (first[i] ? [{ id: first[i], at }] : []))
   standing.forEach(({ id, at: { ring, sector } }) => {
     const building: Building = { uid: d.nextUid++, id, level: 1, growth: isGarden(buildingDef(id)) ? 1 : 0 }
