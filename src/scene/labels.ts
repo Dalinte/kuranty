@@ -133,7 +133,7 @@ export class Labels {
     }
     const { fx, l } = this
     out.forEach((x, i) => {
-      x.size = x.minor ? 15 : this.crowded ? (i < 3 ? 23 : 18) : l.sectors > 12 ? 19 : l.sectors > 8 ? 22 : 25
+      x.size = x.minor ? 14 : this.crowded ? (i < 3 ? 20 : 16) : l.sectors > 12 ? 17 : l.sectors > 8 ? 19 : 21
       // Число изменилось: стрелка рядом говорит то же, что цвет.
       if (x.tone) x.marks = [{ icon: 'arrow', spin: x.tone > 0 ? Math.PI / 2 : -Math.PI / 2, color: x.tone > 0 ? UP : DOWN, small: true }, ...x.marks.map((m) => ({ ...m, dull: undefined, color: x.tone > 0 ? UP : DOWN }))]
       x.w = Math.max(widthOf(fx, x.marks, x.size), x.short.length ? widthOf(fx, x.short, x.size * 0.78) : 0)

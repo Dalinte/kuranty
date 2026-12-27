@@ -13,7 +13,7 @@
   --brass-d:#7a5520;--brass:#c6973f;--brass-l:#f0cb73;--wood:#3a1d18;--wood-l:#5a2e22;
   --light:#ffc766;--coin:#ffc83d;--chime:#8fd3ff;--coil:#e58b4a;--growth:#a6d65a;--ruby:#c21f4b;
   --title:Oranienbaum,Georgia,serif;
-  --s:max(14px,1.13rem);--m:max(15px,1.25rem);--l:max(17px,1.5rem);--xl:max(22px,2.1rem);
+  --s:max(14px,1.05rem);--m:max(14px,1.15rem);--l:max(16px,1.36rem);--xl:max(20px,1.9rem);
 }
 body{background:var(--night);color:var(--enamel);font-family:'Alegreya Sans',system-ui,sans-serif;font-size:var(--m);line-height:1.28}
 h1,h2,h3{margin:0;font:400 var(--xl)/1.1 var(--title)}
@@ -35,7 +35,7 @@ h1,h2,h3{margin:0;font:400 var(--xl)/1.1 var(--title)}
 .goods{display:inline-flex;gap:.5em}.goods span{display:inline-flex;align-items:center;font-weight:700}
 
 /* Лента «Новое»: одна на карточке новинки и на крышке часов. */
-.tape{position:relative;display:inline-block;padding:.18em 1.25em .28em;font:400 max(20px,2.1rem)/1.1 var(--title);color:#fff1d6;text-shadow:0 .08em .1em #5d0a22;background:linear-gradient(#e0405f,#c21f4b 45%,#9a1238);box-shadow:0 .25rem .5rem #0007,inset 0 .1rem 0 #ff9bb088,inset 0 -.1rem 0 #6e0c28}
+.tape{position:relative;display:inline-block;padding:.18em 1.25em .28em;font:400 max(17px,1.7rem)/1.1 var(--title);color:#fff1d6;text-shadow:0 .08em .1em #5d0a22;background:linear-gradient(#e0405f,#c21f4b 45%,#9a1238);box-shadow:0 .25rem .5rem #0007,inset 0 .1rem 0 #ff9bb088,inset 0 -.1rem 0 #6e0c28}
 .tape::before,.tape::after{content:"";position:absolute;z-index:-1;top:.32em;width:1.1em;height:100%;background:linear-gradient(#a3163c,#7c0d2c)}
 .tape::before{right:calc(100% - .5em);clip-path:polygon(0 0,100% 0,100% 100%,0 100%,38% 50%)}
 .tape::after{left:calc(100% - .5em);clip-path:polygon(0 0,100% 0,62% 50%,100% 100%,0 100%)}
@@ -83,9 +83,9 @@ h1,h2,h3{margin:0;font:400 var(--xl)/1.1 var(--title)}
 .copper{--mt:#c07a4b}.silver{--mt:#c9d1da}.gold{--mt:#f2c14e}
 
 /* Обучение: записка часовщика и указатель вместо хвостика. */
-.hint{display:flex;align-items:center;gap:1.3rem;max-width:38rem;padding:.95rem 2rem 1.05rem;color:#33260f;box-shadow:0 0 2.2rem #ffc76699,0 .6rem 1.6rem #000a;font-size:max(18px,1.75rem);line-height:1.18;font-weight:500;text-align:center;text-wrap:balance}
+.hint{display:flex;align-items:center;gap:1rem;max-width:29.26rem;padding:.73rem 1.54rem .81rem;color:#33260f;box-shadow:0 0 1.69rem #ffc76699,0 .46rem 1.23rem #000a;font-size:max(16px,1.35rem);line-height:1.18;font-weight:500;text-align:center;text-wrap:balance}
 .hint::after{display:none}
-.pointer{position:fixed;left:0;top:0;z-index:81;width:4.2rem;height:5.4rem;margin:-2.7rem -2.1rem;opacity:0;pointer-events:none;transition:opacity .2s}
+.pointer{position:fixed;left:0;top:0;z-index:81;width:3.36rem;height:4.32rem;margin:-2.16rem -1.68rem;opacity:0;pointer-events:none;transition:opacity .2s}
 .pointer.on{opacity:1}
 .pointer img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 .3rem .3rem #000b) drop-shadow(0 0 .5rem #ffd87399)}
 /* Постукивает вдоль своей оси, куда бы ни смотрел. */

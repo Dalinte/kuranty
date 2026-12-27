@@ -25,7 +25,7 @@ const UP = new THREE.Vector3(0, 1, 0)
 /** У кого самая высокая точка модели это труба. */
 const SMOKY = new Set(['bakery', 'house', 'tavern', 'apprentice', 'foundry', 'oven', 'burrow', 'gallery'])
 /** Высота цифр рассказа. Короче этого времени рассказ не прочесть, и здание работает как на быстрой скорости. */
-const SAY = 27, SHORT = 0.34
+const SAY = 22, SHORT = 0.34
 /** Сколько висит число интерфейса: src/ui/fly.ts. */
 const POP = 0.8
 
@@ -64,7 +64,7 @@ export class Play {
   private readonly rows = new Map<number, number>()
   private count(h: House | undefined) { if (h) this.rows.set(h.uid, this.hang(h.uid, 0, POP)) }
   /** На сколько пикселей макета поднять число интерфейса, чтобы оно не легло на таблички дома. */
-  lift(uid: number) { return (this.rows.get(uid) ?? 0) * 60 }
+  lift(uid: number) { return (this.rows.get(uid) ?? 0) * 48 }
   /** Табличка над крышей: вырастает, держится и гаснет. Под полосу раундов не заходит. */
   private say(h: House, marks: Mark[], from: number, to: number) {
     const { fx, city } = this.c, life = to - from, high = highOf(SAY), up = this.hang(h.uid, from, to) * high

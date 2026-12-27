@@ -1,67 +1,67 @@
 /* Карточка здания. Каждая часть своего цвета, чтобы её видели отдельно: дело на светлой вставке, место на бархате, улучшение в зелёной рамке, этот ход в оранжевой. */
-.card{--art:4rem;max-width:none;width:31rem;padding:1.4rem 1.75rem 1.35rem;display:grid;grid-template-columns:minmax(0,1fr);gap:.85rem}
-.card-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.2rem 1rem}
-.card .tip-title{display:flex;align-items:center;gap:.6rem;margin:0;font-size:max(22px,2.1rem);line-height:1}
-.card .tip-title .ic{width:2.5rem;height:2.5rem;margin:-.3rem 0}
+.card{--art:3.28rem;max-width:none;width:25.42rem;padding:1.15rem 1.43rem 1.11rem;display:grid;grid-template-columns:minmax(0,1fr);gap:.7rem}
+.card-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.2rem .82rem}
+.card .tip-title{display:flex;align-items:center;gap:.49rem;margin:0;font-size:max(19px,1.72rem);line-height:1}
+.card .tip-title .ic{width:2.05rem;height:2.05rem;margin:-.25rem 0}
 .card .traits{margin:0}
-.card-text{padding:0 .15rem;font-size:max(15px,1.4rem);line-height:1.24}
-.card-note{display:flex;align-items:center;gap:.5rem;padding:0 .15rem;font-size:var(--s);color:#5b4a2c}.card-note .ic{width:2.1rem;height:2.1rem}
-.card .tip-foot{margin:0;padding-top:.4rem}
+.card-text{padding:0 .15rem;font-size:max(14px,1.15rem);line-height:1.24}
+.card-note{display:flex;align-items:center;gap:.41rem;padding:0 .15rem;font-size:var(--s);color:#5b4a2c}.card-note .ic{width:1.72rem;height:1.72rem}
+.card .tip-foot{margin:0;padding-top:.33rem}
 
 /* ── дело ── */
-.deeds{display:grid;border-radius:.9rem;background:linear-gradient(#fffaf0,#f3e4c0);box-shadow:inset 0 0 0 .13rem #d9bd86;color:var(--ink)}
-.deed{display:flex;align-items:center;justify-content:space-between;gap:.8rem;padding:.7rem .85rem .6rem}
+.deeds{display:grid;border-radius:.74rem;background:linear-gradient(#fffaf0,#f3e4c0);box-shadow:inset 0 0 0 .13rem #d9bd86;color:var(--ink)}
+.deed{display:flex;align-items:center;justify-content:space-between;gap:.66rem;padding:.57rem .7rem .49rem}
 .deed+.deed{border-top:.12rem solid #d9bd8699}
-.deed-rows{display:grid;gap:.45rem;min-width:0;flex:1}
-.deed-row{display:flex;align-items:flex-start;gap:.55rem}
-.deed-row>.toward{width:1.9rem;height:var(--art)}
+.deed-rows{display:grid;gap:.37rem;min-width:0;flex:1}
+.deed-row{display:flex;align-items:flex-start;gap:.45rem}
+.deed-row>.toward{width:1.56rem;height:var(--art)}
 .bit{display:grid;justify-items:center;flex:none}
 .bit-top{display:flex;align-items:center;gap:.15rem}
 .bit b{font:400 calc(var(--art)*.74)/1 var(--title);white-space:nowrap}
 .bit-top>.ic{width:var(--art);height:var(--art)}
-.bit small{display:flex;align-items:center;gap:.22rem;font:500 max(14px,1.2rem)/1.15 'Alegreya Sans',sans-serif;color:#6b5530;white-space:nowrap}.bit small:empty{display:none}
-.bit small .ic{width:1.5rem;height:1.5rem}
+.bit small{display:flex;align-items:center;gap:.22rem;font:500 max(14px,.98rem)/1.15 'Alegreya Sans',sans-serif;color:#6b5530;white-space:nowrap}.bit small:empty{display:none}
+.bit small .ic{width:1.23rem;height:1.23rem}
 .when .ic{width:calc(var(--art)*.8)!important}
-.deed-words{align-self:center;flex:1;min-width:0;font-size:max(14px,1.3rem);line-height:1.14;color:#5b4a2c;text-wrap:balance}
+.deed-words{align-self:center;flex:1;min-width:0;font-size:max(14px,1.07rem);line-height:1.14;color:#5b4a2c;text-wrap:balance}
 .deed-sight{align-self:center;flex:none;display:grid}.deed-sight .ic,.deed-sight .glyph-face{width:calc(var(--art)*.82);height:calc(var(--art)*.82)}.deed-sight .wide{width:calc(var(--art)*1.45)}
 /* Длинная лесенка товара: картинки мельче, строка по-прежнему одна. */
-.crowd{--art:2.7rem;gap:.25rem}.crowd>.toward{width:1.2rem}
+.crowd{--art:2.21rem;gap:.25rem}.crowd>.toward{width:.98rem}
 /* Предел назван и выделен: «до 6 зёрен» понимали двояко. */
-.deed-max{flex:none;display:grid;justify-items:center;padding:.4rem .8rem .55rem;border-radius:.75rem;color:#fff1d6;background:linear-gradient(#a8472a,#7a2c17);box-shadow:0 .15rem .35rem #0005}
-.deed-max small{font-size:max(14px,1.08rem);line-height:1.1}
-.deed-max b{display:flex;align-items:center;gap:.15rem;font:400 2.35rem/1 var(--title)}.deed-max .ic{width:1.9rem;height:1.9rem}
+.deed-max{flex:none;display:grid;justify-items:center;padding:.33rem .66rem .45rem;border-radius:.61rem;color:#fff1d6;background:linear-gradient(#a8472a,#7a2c17);box-shadow:0 .15rem .29rem #0005}
+.deed-max small{font-size:max(14px,.89rem);line-height:1.1}
+.deed-max b{display:flex;align-items:center;gap:.15rem;font:400 1.93rem/1 var(--title)}.deed-max .ic{width:1.56rem;height:1.56rem}
 
 /* ── куда ставить ── */
-.where{display:flex;align-items:center;gap:.85rem;padding:.5rem .85rem;border-radius:.8rem;color:var(--enamel);background:linear-gradient(#2d3b8c,#141b4d);box-shadow:inset 0 .1rem .3rem #0006}
-.where p{font-size:max(14px,1.27rem);line-height:1.15;text-wrap:balance}
+.where{display:flex;align-items:center;gap:.7rem;padding:.41rem .7rem;border-radius:.66rem;color:var(--enamel);background:linear-gradient(#2d3b8c,#141b4d);box-shadow:inset 0 .1rem .25rem #0006}
+.where p{font-size:max(14px,1.04rem);line-height:1.15;text-wrap:balance}
 .where-row{display:flex;align-items:center;gap:.1rem;flex:none}
-.where-row>.thumb,.where-row>.ic{width:2.9rem;height:2.9rem;object-fit:contain;filter:saturate(.75) brightness(.88)}
-.where-row>.toward{width:.85rem;height:1rem;fill:#f0cb73;stroke:none}
-.by-near>.ic[src*="/link"]{width:1.5rem;height:1.5rem;margin:0 -.2rem;filter:none}
-.gap{width:3.4rem;height:0;margin:0 .4rem;border-bottom:.22rem dotted #a9b2dd}
-.where-row .glyph-face{width:2rem;height:2rem;margin:0 .1rem}
+.where-row>.thumb,.where-row>.ic{width:2.38rem;height:2.38rem;object-fit:contain;filter:saturate(.75) brightness(.88)}
+.where-row>.toward{width:.7rem;height:.82rem;fill:#f0cb73;stroke:none}
+.by-near>.ic[src*="/link"]{width:1.23rem;height:1.23rem;margin:0 -.2rem;filter:none}
+.gap{width:2.79rem;height:0;margin:0 .33rem;border-bottom:.22rem dotted #a9b2dd}
+.where-row .glyph-face{width:1.64rem;height:1.64rem;margin:0 .1rem}
 .self{position:relative;display:grid;place-items:center}
-.self .thumb{position:relative;width:3.7rem;height:3.7rem;object-fit:contain;filter:drop-shadow(0 0 .45rem #ffd873)}
-.aura{position:absolute;width:6.2rem;height:6.2rem;fill:none;stroke:#8fd3ff;stroke-width:1.7}.aura circle:nth-child(1){fill:#ffd87340;stroke:#ffd873}.aura circle:nth-child(2){opacity:.75}.aura circle:nth-child(3){opacity:.4}
-.by-any .self{width:5.8rem;height:4.7rem}
+.self .thumb{position:relative;width:3.03rem;height:3.03rem;object-fit:contain;filter:drop-shadow(0 0 .37rem #ffd873)}
+.aura{position:absolute;width:5.08rem;height:5.08rem;fill:none;stroke:#8fd3ff;stroke-width:1.7}.aura circle:nth-child(1){fill:#ffd87340;stroke:#ffd873}.aura circle:nth-child(2){opacity:.75}.aura circle:nth-child(3){opacity:.4}
+.by-any .self{width:4.76rem;height:3.85rem}
 /* Крест и галочка одинаковы во всех сравнениях. */
-.verdict-good,.verdict-bad{flex:none;width:3.4rem;height:3.4rem;stroke:#fff;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round;fill:none;filter:drop-shadow(0 .15rem .2rem #0008)}
+.verdict-good,.verdict-bad{flex:none;width:2.79rem;height:2.79rem;stroke:#fff;stroke-width:3.6;stroke-linecap:round;stroke-linejoin:round;fill:none;filter:drop-shadow(0 .15rem .2rem #0008)}
 .verdict-good circle{fill:#4f9a22;stroke:#d8f3b4;stroke-width:1.8}.verdict-bad circle{fill:#b01a42;stroke:#ffc9d3;stroke-width:1.8}
 
 /* ── улучшение ── */
-.better{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:.35rem .8rem;padding:.6rem .85rem .7rem;border-radius:.8rem;background:#eef6d8;box-shadow:inset 0 0 0 .2rem #6fa53a}
-.better>.ic{width:2.9rem;height:2.9rem}
-.better>div{display:grid;gap:.15rem;--art:1.7rem}
-.better-name{font:400 1.65rem/1 var(--title);color:#3f6d16}
-.better .deed-row{align-items:center;gap:.5rem}.better .bit-top{gap:.4rem}.better .toward{width:1rem!important;height:1.2rem!important;fill:#6fa53a;stroke:none}
-.better .deed-row b,.better .bit b{font:400 1.75rem/1.1 var(--title)}.better .new{color:#3a7d12}
+.better{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:.29rem .66rem;padding:.49rem .7rem .57rem;border-radius:.66rem;background:#eef6d8;box-shadow:inset 0 0 0 .2rem #6fa53a}
+.better>.ic{width:2.38rem;height:2.38rem}
+.better>div{display:grid;gap:.15rem;--art:1.39rem}
+.better-name{font:400 1.35rem/1 var(--title);color:#3f6d16}
+.better .deed-row{align-items:center;gap:.41rem}.better .bit-top{gap:.33rem}.better .toward{width:.82rem!important;height:.98rem!important;fill:#6fa53a;stroke:none}
+.better .deed-row b,.better .bit b{font:400 1.43rem/1.1 var(--title)}.better .new{color:#3a7d12}
 .better .bit small{display:none}
-.better .deed-row>.ic{width:1.8rem;height:1.8rem}.better .deed-words{flex:0 1 auto;color:var(--ink)}.better .deed-sight{display:none}
-.better-master{grid-column:1/-1;padding-top:.35rem;border-top:.1rem solid #6fa53a66}
+.better .deed-row>.ic{width:1.48rem;height:1.48rem}.better .deed-words{flex:0 1 auto;color:var(--ink)}.better .deed-sight{display:none}
+.better-master{grid-column:1/-1;padding-top:.29rem;border-top:.1rem solid #6fa53a66}
 
 /* ── в этот ход ── */
-.today{display:grid;gap:.1rem;padding:.55rem .85rem .6rem;border-radius:.8rem;background:#fff6e2;box-shadow:inset 0 0 0 .14rem #e0962a;font-size:max(14px,1.3rem);line-height:1.2}
-.today b{font:400 1.9rem/1 var(--title)}.today .ic{width:2.1rem;height:2.1rem;vertical-align:-.5rem;margin-left:.1rem}
-.gain-chip{display:inline-block;margin:0 .35rem;white-space:nowrap}
+.today{display:grid;gap:.1rem;padding:.45rem .7rem .49rem;border-radius:.66rem;background:#fff6e2;box-shadow:inset 0 0 0 .14rem #e0962a;font-size:max(14px,1.07rem);line-height:1.2}
+.today b{font:400 1.56rem/1 var(--title)}.today .ic{width:1.72rem;height:1.72rem;vertical-align:-.41rem;margin-left:.1rem}
+.gain-chip{display:inline-block;margin:0 .29rem;white-space:nowrap}
 .today .over{color:#b5381a}
 .idle{color:#6b5530;box-shadow:inset 0 0 0 .14rem #b9a888;background:#f3ead6}

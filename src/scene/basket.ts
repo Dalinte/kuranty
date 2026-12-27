@@ -10,7 +10,7 @@ import { tag, widthOf, type Mark } from './tag.ts'
 const ORDER = goods.map((g) => g.id)
 
 /** Высота цифр у корзины. */
-const SIZE = 23
+const SIZE = 20
 
 /** Что лежит в корзине: горка товара и табличка с числами. Число меняется, когда товар долетел, а не когда его положили. */
 export class Load {

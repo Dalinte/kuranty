@@ -146,7 +146,7 @@ export function createRound(game: Game) {
       coin.animate([{ scale: 0 }, { scale: 0, offset: 0.75 }, { scale: 1.45, offset: 0.88 }, { scale: 1 }], { duration: 560 })
     }
     const hold = (list.length ? READ : HOLD) / Math.sqrt(settings.speed), come = calm ? 10 : 260, sit = calm ? 10 : 420, wait = first ? 500 : 180, all = wait + come + hold + sit
-    const big = `translate(${innerWidth / 2 - to.x - to.w! / 2}px,${innerHeight * 0.4 - to.y - to.h! / 2}px) scale(${Math.min(2.1, (innerWidth * 0.72) / to.w!)})`, t = (ms: number) => ms / all
+    const big = `translate(${innerWidth / 2 - to.x - to.w! / 2}px,${innerHeight * 0.4 - to.y - to.h! / 2}px) scale(${Math.min(1.5, (innerWidth * 0.5) / to.w!)})`, t = (ms: number) => ms / all
     flight = now.animate([
       { transform: `${big} scale(.6)`, opacity: 0 }, { transform: `${big} scale(.6)`, opacity: 0, offset: t(wait), easing: 'cubic-bezier(.2,1.4,.4,1)' },
       { transform: big, opacity: 1, offset: t(wait + come) }, { transform: big, opacity: 1, offset: t(wait + come + hold), easing: 'cubic-bezier(.5,0,.3,1)' }, { transform: 'none', opacity: 1 },
