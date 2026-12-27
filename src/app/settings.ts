@@ -1,7 +1,8 @@
 // Настройки игрока. Меняются через set(), подписчики узнают сразу, значение переживает перезагрузку.
 export interface Settings { music: number; sfx: number; speed: 1 | 2 | 4; calm: boolean; hints: boolean }
 
-const KEY = 'settings'
+/** Имя своё: на одном адресе живут несколько игр, и общие настройки выключали бы обучение сразу во всех. */
+const KEY = 'kuranty.settings'
 const defaults: Settings = { music: 0.5, sfx: 0.8, speed: 1, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, hints: true }
 const listeners = new Set<(s: Settings) => void>()
 

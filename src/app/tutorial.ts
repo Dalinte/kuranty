@@ -10,6 +10,7 @@ import type { Place } from '../ui/tip.ts'
 import type { Dial, Novelty, Ui, UiSound, View } from './contract.ts'
 import type { GameHost } from './game.ts'
 import { notesOf } from './lesson.ts'
+import { set, settings } from './settings.ts'
 
 /** Предметы, которые появляются вместе со своей системой. Пока её нет, их нет и на экране. */
 const PARTS: Partial<Record<System, readonly Anchor[]>> = { coils: ['spring', 'refresh', 'demolish', 'early'], spin: ['ring'] }
@@ -163,6 +164,12 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
   /** Раунд, который не собрался: повтор начнёт его записки заново. */
   let round = 0
   game.on((view, change) => {
+    // Путь начали заново: всё, что рассказано, снова не рассказано. Кто выключал подсказки, на уроке без них не поймёт ничего.
+    if (change === 'profile' && !view.profile.runs && !view.profile.hints.length) {
+      guide.forget(); guide.reset()
+      last = ''; round = fails = turn = 0
+      if (!settings.hints) set({ hints: true })
+    }
     if (change === 'tool' && view.tool?.type === 'build') { guide.did('picked'); game.showChain(false) }
     if (change === 'playing' && view.playing) { guide.did('launched'); game.showChain(false) }
     if (view.run && view.run.hour !== round) { round = view.run.hour; fails = 0 }
