@@ -84,9 +84,9 @@ export const wheels: readonly WheelDef[] = [
   { id: 'secretbox', name: 'Потайной ящик', cost: 12, parent: 'goldbox', angle: 215, teeth: 20, needs: 'gears', opens: { gears: ['flywheel', 'fuse', 'chisel'] },
     text: 'Добавляет на витрину золото: Маховик, Запасную пружину и Резец.' },
   { id: 'widestand', name: 'Широкая витрина', cost: 8, parent: 'copperbox', angle: 280, teeth: 16, needs: 'gears', opens: { feature: 'wideStand' },
-    text: 'На витрине лежат четыре шестерни вместо трёх.' },
+    text: 'На витрине лежат три шестерни вместо двух.' },
   { id: 'firstgear', name: 'Подарок часовщика', cost: 12, parent: 'widestand', angle: 255, teeth: 20, needs: 'gears', opens: { feature: 'firstGear' },
-    text: 'Забег начинается с выбора одной медной шестерни из трёх.' },
+    text: 'Забег начинается с выбора одной медной шестерни из двух.' },
 
   // город
   { id: 'fairground', name: 'Площадь', cost: 5, parent: 'mainspring', angle: 305, teeth: 18, needs: 'silver', opens: { buildings: ['fair', 'theatre'] },

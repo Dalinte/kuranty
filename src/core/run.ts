@@ -74,8 +74,10 @@ function beginTurn(d: Draft, tape: Tape | null, first = false) {
   tape?.push({ type: 'offers', offers: [...d.offers], refreshed: false })
 }
 function newStand(d: Draft, tape: Tape | null) {
+  const had = d.stand.length
   d.stand = drawStand(d, rules(d))
-  if (d.stand.length) tape?.push({ type: 'stand', items: [...d.stand] })
+  // Пустая витрина тоже событие: она уезжает до следующего чётного раунда.
+  if (had || d.stand.length) tape?.push({ type: 'stand', items: [...d.stand] })
 }
 function nextHour(d: Draft, tape: Tape | null) {
   d.plan = d.road[d.hour]!
@@ -358,7 +360,6 @@ export function start(wish: RunSetup): { state: RunState; log: Log } {
   })
   tape.wait(pause)
   tape.push({ type: 'hour', hour: 1, plan: d.plan })
-  newStand(d, tape)
   beginTurn(d, tape, true)
   const gift = setup.open.features.includes('firstGear') && has(setup, 'gears') ? firstGear(d) : null
   if (gift) d.choices.push(gift)

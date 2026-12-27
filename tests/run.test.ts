@@ -235,12 +235,27 @@ test('закрытая система молчит', () => {
   assert.deepEqual([rubies({ ...none, stats: { ...none.stats, hoursPaid: 3 } }), rubies({ ...play('heart'), stats: { ...none.stats, hoursPaid: 3 } })], [0, 3])
 })
 
-test('подаренная шестерня не повторяет витрину', () => {
-  for (let i = 0; i < 60; i++) {
-    const s = core.start(setup({ seed: `f${i}`, open: { ...everything, features: ['firstGear'] } })).state, gift = s.choices[0]
-    assert.ok(s.phase === 'choice' && gift?.type === 'gear' && gift.options.length === 3)
-    assert.ok(gift.options.every((id) => !s.stand.some((x) => x.id === id)))
-    assert.deepEqual([run(s, { type: 'choose', option: 0 }).hour, run(s, { type: 'choose', option: 0 }).phase], [1, 'build'])
+test('шестерни приходят парами: витрина по чётным раундам, невзятая возвращается рядом с новой', () => {
+  for (let i = 0; i < 40; i++) {
+    let s = core.start(setup({ seed: `f${i}`, tower: pick(makeRng(`${i}`), towers).id, open: { ...everything, features: ['firstGear'] } })).state
+    const met: Set<string> = new Set(), pair = (ids: readonly string[], stand = false) => {
+      const news = ids.filter((id) => !met.has(id)), waits = [...met].some((id) => !s.shaft.some((g) => g.id === id))
+      assert.ok(ids.length === 2 && new Set(ids).size === 2 && !ids.some((id) => s.shaft.some((g) => g.id === id)))
+      if (stand) assert.equal(news.length, waits ? 1 : 2, `${ids}`)
+      news.forEach((id) => met.add(id))
+    }
+    assert.deepEqual([s.phase, s.choices[0]?.type], ['choice', 'gear'])
+    while (s.phase !== 'won') {
+      if (s.phase === 'choice') {
+        const c = s.choices[0]!
+        if (c.type === 'gear') pair(c.options)
+        if (c.type === 'sign' || c.type === 'blueprint') assert.equal(c.options.length, 2)
+        s = c.type === 'gear' && s.shaft.length < core.rules(s).gearSlots ? run(s, { type: 'choose', option: 0 }) : run(s, { type: 'choose', option: c.type === 'fork' ? 0 : -1 })
+        continue
+      }
+      if (s.turn === 1) { assert.equal(s.stand.length, s.hour % 2 ? 0 : 2); if (s.stand.length) pair(s.stand.map((x) => x.id), true) }
+      s = run(rich(s), { type: 'launch' })
+    }
   }
 })
 

@@ -18,7 +18,7 @@ export const base: Rules = {
   idleCoils: 1,
   earlyCoils: 6,
   gearSlots: 5,
-  standSize: 3,
+  standSize: 2,
   standExtra: 0,
   rareFactor: 1,
   runsMax: 3,
@@ -48,6 +48,11 @@ export const draw = {
   /** С этого часа всегда: в большом городе новое медное здание почти ничего не прибавляет, а уровень прибавляет. */
   copyFrom: 5,
 }
+
+/** Витрина открывается в каждый такой раунд: во второй, четвёртый и дальше. */
+export const standEvery = 2
+/** Из скольких предметов выбирают подарок: шестерню, здание или знак. */
+export const giftSize = 2
 
 /** Как шестерни попадают на витрину и в награды. Повторов с валом и между собой нет. */
 export const gearDraw = {

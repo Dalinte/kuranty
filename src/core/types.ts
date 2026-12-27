@@ -368,7 +368,7 @@ export interface Opens {
   feature?: Feature
 }
 /**
- * pocket: карман для одного отложенного здания. wideStand: четвёртая шестерня на витрине.
+ * pocket: карман для одного отложенного здания. wideStand: третья шестерня на витрине.
  * signPick: выбор раскладки знаков из двух. firstGear: медная шестерня в начале забега. freeLook: первое обновление часа бесплатное.
  */
 export type Feature = 'pocket' | 'wideStand' | 'signPick' | 'firstGear' | 'freeLook'
@@ -524,6 +524,8 @@ export interface RunState {
   /** Отложенное здание, если открыт карман. В кармане часы стоят: такое здание можно поставить в любой сектор. */
   pocket: BuildingId | null
   stand: readonly StandItem[]
+  /** Шестерни, которые в этом забеге уже показывали. Невзятая приходит ещё раз рядом с новой: читать каждый раз надо одну. */
+  shown?: readonly GearId[]
   /** Слева направо: в этом порядке шестерни откликаются. */
   shaft: readonly Gear[]
   /** Знак каждого сектора. */

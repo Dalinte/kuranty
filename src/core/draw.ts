@@ -1,5 +1,5 @@
 // Всё случайное между оборотами: предложения, витрина, знаки, дорога, награды. У каждой цели свой поток.
-import { buildings, draw, gearDraw, gearPrice, gears, rewards } from '../content/index.ts'
+import { buildings, draw, gearDraw, gearPrice, gears, giftSize, rewards, standEvery } from '../content/index.ts'
 import { buildingDef, comes, type Draft, guildDef, has, towerDef } from './defs.ts'
 import { chance, int, makeRng, pick, rand, shuffle, weighted, weightedMany } from './rng.ts'
 import { payment } from './rules.ts'
@@ -45,20 +45,27 @@ export function drawOffers(d: Draft, rules: Rules): Offer[] {
   return out.map((id) => ({ id, sector: buildingDef(id).rarity === 'copper' ? null : int(r, 0, sectors - 1) }))
 }
 
-/** Разные открытые шестерни не с вала. Нет подходящего металла: берём любую из разрешённых. */
-function drawGears(d: Draft, r: RngState, count: number, metals: readonly Rarity[], taken: readonly GearId[] = []): GearId[] {
-  const out: GearId[] = []
-  const rest = () => gears.filter((g) => d.setup.open.gears.includes(g.id) && metals.includes(g.rarity) && !out.includes(g.id) && !taken.includes(g.id) && !d.shaft.some((x) => x.id === g.id))
+/**
+ * Разные открытые шестерни не с вала. Первой, если есть, идёт одна из уже показанных и не взятых, остальные новые.
+ * Нет подходящего металла: берём любую из разрешённых.
+ */
+function drawGears(d: Draft, r: RngState, count: number, metals: readonly Rarity[]): GearId[] {
+  const out: GearId[] = [], shown = d.shown ?? []
+  const rest = () => gears.filter((g) => d.setup.open.gears.includes(g.id) && metals.includes(g.rarity) && !out.includes(g.id) && !d.shaft.some((x) => x.id === g.id))
+  const again = rest().filter((g) => shown.includes(g.id))
+  if (again.length) out.push(pick(r, again).id)
   for (let list = rest(); out.length < count && list.length; list = rest()) {
+    const news = list.filter((g) => !shown.includes(g.id)), from = news.length ? news : list
     let rarity: Rarity | null = roll(r, gearDraw, d.hour), found: typeof list = []
-    for (; rarity && !found.length; rarity = lower[rarity]) found = list.filter((g) => g.rarity === rarity)
-    out.push(pick(r, found.length ? found : list).id)
+    for (; rarity && !found.length; rarity = lower[rarity]) found = from.filter((g) => g.rarity === rarity)
+    out.push(pick(r, found.length ? found : from).id)
   }
+  d.shown = [...new Set([...shown, ...out])]
   return out
 }
 const gearRarity = Object.fromEntries(gears.map((g) => [g.id, g.rarity]))
 export const drawStand = (d: Draft, rules: Rules): StandItem[] =>
-  has(d.setup, 'gears') ? drawGears(d, d.rng.stand, rules.standSize, ['copper', 'silver', 'gold']).map((id) => ({ id, price: gearPrice[gearRarity[id]!] + rules.standExtra })) : []
+  has(d.setup, 'gears') && d.hour % standEvery === 0 ? drawGears(d, d.rng.stand, rules.standSize, ['copper', 'silver', 'gold']).map((id) => ({ id, price: gearPrice[gearRarity[id]!] + rules.standExtra })) : []
 
 /** Две раскладки знаков для колеса «Гравёр». Первая та же, что выпадет без выбора. */
 export function signLayouts(setup: RunSetup): [(SignId | null)[], (SignId | null)[]] {
@@ -116,22 +123,23 @@ export function drawReward(d: Draft, id: RewardId): Choice | null {
   const r = d.rng.reward
   switch (id) {
     case 'gear': case 'goldGear': {
-      const options = drawGears(d, r, 3, id === 'gear' ? ['copper', 'silver'] : ['silver', 'gold'])
+      const options = drawGears(d, r, giftSize, id === 'gear' ? ['copper', 'silver'] : ['silver', 'gold'])
       return options.length ? { type: 'gear', options } : null
     }
     case 'blueprint': {
-      const all = pool(d), rare = all.filter((b) => b.rarity !== 'copper')
-      const options = shuffle(r, rare.length ? rare : all).slice(0, 3).map((b) => b.id)
+      // Сначала серебро и золото, медь только если редких не хватает.
+      const all = shuffle(r, pool(d)), rare = all.filter((b) => b.rarity !== 'copper')
+      const options = [...new Set([...rare, ...all])].slice(0, giftSize).map((b) => b.id)
       return options.length ? { type: 'blueprint', options } : null
     }
     case 'master': return d.rings.some((ring) => ring.some((b) => b && b.level < 3 && !buildingDef(b.id).token)) ? { type: 'master' } : null
-    case 'sign': return { type: 'sign', options: shuffle(r, d.setup.open.signs).slice(0, 3) }
+    case 'sign': return { type: 'sign', options: shuffle(r, d.setup.open.signs).slice(0, giftSize) }
     case 'spring': case 'tooth': return null
   }
 }
 
-/** Подарок приходит, когда витрина уже лежит, поэтому её шестерни не повторяет. */
+/** Колесо «Подарок часовщика»: медная шестерня перед первым ходом. */
 export const firstGear = (d: Draft): Choice | null => {
-  const options = drawGears(d, d.rng.reward, 3, ['copper'], d.stand.map((x) => x.id))
+  const options = drawGears(d, d.rng.reward, giftSize, ['copper'])
   return options.length ? { type: 'gear', options } : null
 }

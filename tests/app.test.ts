@@ -34,7 +34,7 @@ test('первый забег учит, а отказ от обучения от
   b.skipLessons(['gifts', 'heart', 'coils', 'spin', 'gears', 'guilds', 'silver', 'forks', 'signs', 'special', 'steps'])
   b.game.newRun(choice)
   assert.equal(b.game.view.run!.offers.length, 3)
-  assert.equal(b.game.view.run!.stand.length, 3)
+  assert.equal(b.game.view.run!.stand.length, 0)
 })
 
 test('поворот клавишами: примерка, два нажатия подряд одним движением, Esc возвращает', async () => {
