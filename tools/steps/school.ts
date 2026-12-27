@@ -12,7 +12,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const name = process.env.NAME ?? 'school', upto = Number(process.env.UPTO ?? 12), wait = (ms: number) => page.waitForTimeout(ms)
   const spot = async (ring: number, sector: number) => (await page.evaluate(`window.game.dial.place({ cell: { ring: ${ring}, sector: ${sector} } })`)) as { x: number; y: number }
   await page.waitForSelector('.thing.at-clock', { timeout: 30000 })
-  await page.evaluate(`localStorage.clear(); localStorage.setItem('kuranty.settings', '{"speed":4}')`); await page.reload(); await page.waitForSelector('.thing.at-clock', { timeout: 30000 }); await wait(700)
+  await page.evaluate(`localStorage.clear(); localStorage.setItem('kuranty.settings', '{"speed":${Number(process.env.SPEED ?? 2)}}')`); await page.reload(); await page.waitForSelector('.thing.at-clock', { timeout: 30000 }); await wait(700)
   await page.click('.thing.at-clock'); await wait(1500)
   const seen: string[] = []
   const read = async () => { const t = await note(); if (t && seen.at(-1) !== t) { seen.push(t); console.log(`    «${t.replace(/Понятно$/, '')}»`) } }
@@ -30,8 +30,8 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     if (i === 0) await shot(`${name}-01-play`)
     // Второй пробел пропускает показ: первый ход смотрим целиком.
     if (i) { await wait(300); await page.keyboard.press('Space') }
-    await page.waitForFunction('!window.game.game.view.playing', undefined, { timeout: 20000 }); await wait(900)
-    if (await get('!!v.failed')) { console.log('    карточка:', await get('v.failed.again')); await wait(500); await shot(`${name}-failed`); await page.getByRole('button', { name: /Ещё раз/ }).click(); await wait(2600); await read() }
+    await page.waitForFunction('!window.game.game.view.playing', undefined, { timeout: 40000 }); await wait(900)
+    if (await get('!!v.failed')) { console.log('    карточка:', await get('v.failed.again')); await wait(500); await shot(`${name}-failed`); await page.getByRole('button', { name: /Переиграть/ }).click(); await wait(2600); await read() }
     console.log(`    ход принёс ${hope}, в сундуке ${await get<number>('v.run.coins')} из ${await get<number>('v.run.plan.payment')}, раунд ${await get<number>('v.run.hour')}, ${await get<string>('v.run.phase')}`)
   }
   await shot(`${name}-end`)
