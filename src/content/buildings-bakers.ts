@@ -42,7 +42,7 @@ export const bakers: readonly BuildingDef[] = [
   // Рынок пекарей: с хлебом заменяет три рынка, без хлеба торгует как обычный.
   { id: 'bakeshop', name: 'Булочная', guild: 'bakers', kind: 'shop', rarity: 'copper', note: 6,
     text: 'Продаёт весь хлеб и все пироги на {0.extra:coin} дороже, потом остальной товар.',
-    where: { text: 'Ставь прямо перед рынком.', by: 'way', row: ['bakery', 'self', 'market'] },
+    where: { text: 'Ставь после рынка: продаст хлеб, который остался.', by: 'way', row: ['bakery', 'market', 'self'] },
     master: 'Добавляет {2.amount.per:chime} за каждую проданную штуку.',
     effects: [
       { when: 'activate', do: { type: 'sell', goods: ['bread', 'pie'], extra: [1, 2, 3] } },

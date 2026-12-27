@@ -179,7 +179,8 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
         guide.forget()
         guide.add(...notesOf(run).map(note))
       }
-      const tell = (id: string, text: string, where: Anchor, button = false) => guide.add({ id, text, at: () => at(where), button })
+      // Пока в руке здание, важнее совет, куда его ставить.
+      const tell = (id: string, text: string, where: Anchor, button = false) => guide.add({ id, text, at: () => (game.view.tool ? null : at(where)), button })
       const holds = (id: BuildingId) => { const { tool } = game.view; return tool?.type === 'build' && tool.id === id }
       // Незнакомое здание взяли в руку: записка показывает лучший участок и говорит, почему он лучший.
       if (!run.setup.script) for (const id of view.fresh) { const { where } = buildingDef(id); if (where) guide.add({ id: 'where-' + id, text: where.text, at: () => (holds(id) ? at('cell') : null), until: 'placed' }) }
@@ -195,13 +196,17 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
           else { guide.add({ id, text, at: () => (game.view.tool ? null : at(where)), until, button: true }); untried = true }
         } else guide.forget((x) => x === id)
       }
-      const fee = view.rules?.masterCost ?? 0, helped = run.setup.script ? null : wasted(view)
+      // Здание уже поставлено: советы, какое взять, до следующего хода ни к чему.
+      const done = run.built >= (view.rules?.builds ?? 1)
+      if (done) guide.forget((x) => x === 'refresh' || x.startsWith('wasted-'))
+      const fee = view.rules?.masterCost ?? 0, helped = run.setup.script || done ? null : wasted(view)
       if (untried) guide.forget((x) => x === 'speed' || x.startsWith('wasted-'))
       else if (helped) tell('wasted-' + helped.text, helped.text, helped.at)
       else if (view.canPayEarly) tell('early', hints.early, 'early')
       else if (ui.anchor('crank') && !view.forecast?.hidden) tell('crank', hints.crank, 'crank')
       else if (!guide.has('speed') && !veiled.has('speed') && !run.setup.script) tell('speed', hints.speed, 'speed')
-      else if (!guide.has('refresh') && guide.has('first-coils') && dull(view)) tell('refresh', hints.refresh, 'refresh')
+      // Незнакомое здание только что представили: сказать следом, что оно не поможет, было бы странно.
+      else if (!guide.has('refresh') && guide.has('first-coils') && !view.fresh.size && dull(view)) tell('refresh', hints.refresh, 'refresh')
       else if (fee && run.coils >= fee) tell('master', hints.master, 'master')
       else if (crowded(run) && run.setup.open.systems.includes('coils')) tell('demolish', hints.demolish, 'demolish')
       else if (run.setup.guilds.includes('ghosts') && run.revolution > 2) tell('ghosts', hints.ghosts, 'demolish')
