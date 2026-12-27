@@ -1,5 +1,5 @@
-// Арка: покой, наведение, клавиши, перетаскивание, бонус на секторе, показ хода, вокзал.
-//   WHO=arch CITY=hall SHOW=rest,hover,low,keys,drag,spun,build,play npm run shot -- --size 1366x768 --steps tools/steps/arch.ts
+// Арка: покой, наведение, клавиши, перетаскивание, бонус на секторе, показ хода, вокзал, глава справочника, цена кадра.
+//   WHO=arch CITY=hall SHOW=rest,hover,low,tip,keys,drag,spun,build,tab,play,book,fog,fps npm run shot -- --size 1366x768 --steps tools/steps/arch.ts
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 import { signsAt, town, type Plot } from '../../tests/kit.ts'
@@ -19,6 +19,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const show = SHOW.split(','), k = kit(page), before = cities[CITY]!(), snap = (name: string) => shot(`arch${TAG}-${CITY}-${name}`)
   // LAST=12345: последний ход раунда с такой целью, полоса говорит, хватит ли монет.
   if (LAST) Object.assign(before, { turn: 3, taken: [40, 60], coins: 100, plan: { ...before.plan, payment: +LAST } })
+  if (SHOW.includes('fog')) before.plan = { ...before.plan, rules: ['fog'] }
   before.arch = { ...before.arch!, left: LEFT as BonusId, right: RIGHT as BonusId }
   const profile = readFileSync('tools/steps/tour.ts', 'utf8').match(/JSON\.stringify\((\{ v: 1, data: \{[\s\S]*?\} \} \})\)/)![1]!
   const open = async (run: RunState) => {
@@ -51,5 +52,18 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   if (show.includes('build')) { await k.get('g.pick(0)'); await over((best.sector + 1) % (await k.get<number>('v.run.rings[0].length'))); await snap('build'); await k.get('g.drop()'); await page.mouse.move(20, 400) }
   if (show.includes('tab')) { await k.get('g.showChain(true)'); await k.wait(700); await snap('tab'); await k.get('g.showChain(false)') }
   if (show.includes('play')) { await page.keyboard.press('Space'); await k.wait(700); if (!(await k.get('v.playing'))) await page.keyboard.press('Space'); for (const i of [0, 1, 2, 3]) { await k.wait(900); await snap('play-' + i) } await k.idle(); await k.wait(700); await snap('next') }
+  if (show.includes('book')) { await page.keyboard.press('KeyH'); await k.wait(700); await page.getByText('Бонусы арки').first().click(); await k.wait(600); await snap('book'); await page.keyboard.press('Escape'); await k.wait(400) }
+  if (show.includes('fps')) {
+    // Кадр с краской края и светящимися секторами против того же кадра без них. Замеры чередуются, берём медиану.
+    const cost = await page.evaluate(`(async () => {
+      const { stage, game } = window.game, gl = stage.renderer.getContext(), px = new Uint8Array(4), mid = (v) => v.sort((a, b) => a - b)[v.length >> 1].toFixed(2)
+      let rim = null; stage.scene.traverse((o) => { if (o.renderOrder === 3 && o.isMesh) rim = o })
+      const run = (n) => { const t = performance.now(); for (let i = 0; i < n; i++) { stage.step(1 / 60); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px) } return (performance.now() - t) / n }, on = [], off = []
+      for (let i = 0; i < 8; i++) for (const show of i % 2 ? [true, false] : [false, true]) { rim.parent.visible = show; game.pick(1); game.drop(); stage.speed = 0; run(10); (show ? on : off).push(run(30)); stage.speed = 1 }
+      rim.parent.visible = true
+      return 'с краской края ' + mid(on) + ', без неё ' + mid(off)
+    })()`)
+    k.say('кадр, мс:', cost)
+  }
   if (k.errors.length) throw new Error(k.errors.join('; '))
 }

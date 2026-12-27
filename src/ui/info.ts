@@ -15,5 +15,6 @@ export const signText = (id: SignId) => describe(signDef(id).text, signDef(id).e
 export const hourText = (id: string) => describe(hourDef(id).text, hourDef(id).effects ?? [], 1)
 
 export const signTip = (id: SignId, foot?: string): Tip => ({ title: signDef(id).name, body: () => h('div', { class: 'traits' }, h('span', null, icon(`sign-${id}`), 'Знак сектора')), text: signText(id), foot })
-export const bonusTip = (id: BonusId): Tip => { const b = bonuses.find((x) => x.id === id)!; return { title: b.name, body: () => h('div', { class: 'traits' }, h('span', null, icon(b.icon), `Бонус арки ${b.badge}`)), text: b.level ? b.text : `${b.text} Держится до конца раунда.` } }
+export const bonusText = (id: BonusId) => { const b = bonuses.find((x) => x.id === id)!; return b.level ? b.text : `${b.text} Держится до конца раунда.` }
+export const bonusTip = (id: BonusId): Tip => { const b = bonuses.find((x) => x.id === id)!; return { title: b.name, body: () => h('div', { class: 'traits' }, h('span', null, icon(b.icon), `Бонус арки ${b.badge}`)), text: bonusText(id) } }
 export const gearTip = (id: GearId, foot?: string): Tip => ({ title: gearDef(id).name, body: () => h('div', { class: 'traits' }, h('span', { class: `metal ${gearDef(id).rarity}` }, metalName[gearDef(id).rarity])), text: gearText(id), foot })

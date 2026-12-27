@@ -6,7 +6,7 @@ import * as content from '../content/index.ts'
 import type { GuildId } from '../core/types.ts'
 import { h, plural } from './dom.ts'
 import { deeds, knownTo, levels, phrase, traits, whereTo } from './card.ts'
-import { buildingText, gearText, hourText, masterText, signText } from './info.ts'
+import { bonusText, buildingText, gearText, hourText, masterText, signText } from './info.ts'
 import { gearEl, goodsRow, icon, metalName, thumb } from './kit.ts'
 import type { Screens } from './screens.ts'
 import { rich, tip } from './tip.ts'
@@ -29,7 +29,7 @@ export function openBook(game: Game, screens: Screens) {
       id: g.id, name: g.name, group: metalName[metal], seen: seen.gears.includes(g.id), shape: () => icon(`gear-${g.id}`), pic: () => gearEl(g.id), page: () => [h('div', { class: 'traits' }, h('span', { class: `metal ${metal}` }, metalName[metal])), para(gearText(g.id))],
     }))) },
     { name: 'Знаки', pic: 'sign-double', list: content.signs.map((s) => ({ id: s.id, name: s.name, seen: seen.signs.includes(s.id), pic: () => icon(`sign-${s.id}`), page: () => [para(signText(s.id))] })) },
-    { name: 'Бонусы арки', pic: 'launch', list: content.bonuses.map((b) => ({ id: b.id, name: b.name, seen: bonuses?.includes(b.id) ?? systems.includes('spin'), pic: () => icon(b.icon), page: () => [para(b.text)] })) },
+    { name: 'Бонусы арки', pic: 'launch', list: content.bonuses.map((b) => ({ id: b.id, name: b.name, seen: bonuses?.includes(b.id) ?? systems.includes('spin'), pic: () => icon(b.icon), page: () => [para(bonusText(b.id))] })) },
     { name: 'Особые раунды', pic: 'hour-cuckoo', list: content.hourRules.map((r) => ({ id: r.id, name: r.name, seen: seen.hourRules.includes(r.id), pic: () => icon(`hour-${r.id}`), page: () => [para(hourText(r.id))] })) },
     { name: 'Товары', pic: 'basket-full', list: content.goods.map((g) => ({ id: g.id, name: g.name, seen: met.has(g.id), pic: () => icon(g.id), page: () => [h('div', { class: 'facts' }, h('span', null, icon('coin'), `${g.price} за штуку`)), g.next && met.has(g.next) ? h('div', { class: 'facts' }, h('span', null, 'На ступень выше: ', goodsRow({ [g.next]: 1 }))) : false, g.raw ? para('Это сырьё: растёт, ловится или собирается.') : false] })) },
     { name: 'Слова', pic: 'chime', list: Object.entries(content.terms).map(([word, t]) => ({ id: t.title, name: t.title, seen: told.includes(`[[${word}`), pic: () => icon({ 'Звон': 'chime', 'Запуск': 'launch', 'Соседи': 'link', 'Рост': 'growth', 'Манёвр': 'guild-clockmakers', 'Витки': 'coil', 'Корзина': 'basket', 'Ночь': 'moon-new', 'Привидение': 'guild-ghosts' }[t.title] ?? 'medallion'), page: () => [para(t.text)] })) },
