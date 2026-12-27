@@ -261,3 +261,11 @@ test('профиль: рубины, покупки, открытия', () => {
   const all: RunSetup['open'] = unlocked({ ...p, wheels: wheels.map((w) => w.id) }).open
   assert.equal(all.gears.length, gears.length)
 })
+
+test('ходы раунда: видно, сколько принёс каждый, новый раунд начинает с пустых мест', () => {
+  const s = core.start(setup({ tower: 'kitchen' })).state, one = run(s, { type: 'launch' }), two = run(one, { type: 'launch' })
+  assert.deepEqual([s.taken, one.taken, two.taken], [[], [core.forecast(s).coins], [core.forecast(s).coins, core.forecast(one).coins]])
+  let next = run({ ...two, coins: 1e6 }, { type: 'launch' })
+  while (next.phase === 'choice') next = run(next, { type: 'choose', option: next.choices[0]!.type === 'fork' ? 0 : -1 })
+  assert.deepEqual([next.hour, next.taken], [2, []])
+})

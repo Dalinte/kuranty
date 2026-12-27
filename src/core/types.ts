@@ -506,6 +506,8 @@ export interface RunState {
   revolution: number
   /** Монеты в башне. */
   coins: number
+  /** Сколько принёс каждый сыгранный ход этого раунда. */
+  taken: readonly number[]
   coils: number
   /** Счётчики текущего хода: от них зависят цены и число построек. */
   built: number

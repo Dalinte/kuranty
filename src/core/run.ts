@@ -80,6 +80,7 @@ function nextHour(d: Draft, tape: Tape | null) {
   d.plan = d.road[d.hour]!
   d.hour++
   d.turn = 1
+  d.taken = []
   d.phase = 'build'
   tape?.wait(pause)
   tape?.push({ type: 'hour', hour: d.hour, plan: d.plan })
@@ -135,6 +136,7 @@ function lose(d: Draft, tape: Tape | null) {
 function launch(d: Draft, tape: Tape | null): number {
   const city = new City(d, tape).revolve(), last = d.turn >= city.rules.turnsPerHour
   city.saveRevolution(d)
+  d.taken.push(city.coins)
   const length = tape?.now ?? 0
   tape?.wait(pause)
   if (!last) { d.turn++; beginTurn(d, tape) } else if (d.coins >= d.plan.payment) pay(d, false, tape)
@@ -330,7 +332,7 @@ export function start(setup: RunSetup): { state: RunState; log: Log } {
   const rng = { offers: makeRng(seed, 'offers'), stand: makeRng(seed, 'stand'), fork: makeRng(seed, 'fork'), signs: makeRng(seed, 'signs'), reward: makeRng(seed, 'reward'), hour: makeRng(seed, 'hour') }
   const road = drawRoad(setup, rng.hour)
   const d: Draft = {
-    setup, rng, phase: 'build', choices: [], hour: 1, turn: 1, revolution: 1, coins: 0, coils: startCoils, built: 0, rotations: 0, refreshes: 0, demolished: 0,
+    setup, rng, phase: 'build', choices: [], hour: 1, turn: 1, revolution: 1, coins: 0, taken: [], coils: startCoils, built: 0, rotations: 0, refreshes: 0, demolished: 0,
     rings: Array.from({ length: tower.rings }, () => Array(tower.sectors).fill(null)),
     offers: [], pocket: null, stand: [], shaft: [], signs: setup.signs ? [...setup.signs] : layout(setup, rng.signs), plan: road[0]!, road,
     prices: {}, kept: {}, carried: 0, extraSlots: 0, nextUid: 1,

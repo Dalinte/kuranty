@@ -17,7 +17,7 @@ const open = { buildings: [], gears: [], signs: [], hourRules: [], systems: ['he
 
 const early: RunState = {
   setup: { seed: 'demo', tower: 'kitchen', hand: 'hour', guilds: ['bakers', 'ringers'], step: 0, open }, rng, phase: 'build', choices: [],
-  hour: 1, turn: 2, revolution: 2, coins: 9, coils: 5, built: 0, rotations: 0, refreshes: 0, demolished: 0,
+  hour: 1, turn: 2, revolution: 2, coins: 9, taken: [9], coils: 5, built: 0, rotations: 0, refreshes: 0, demolished: 0,
   rings: city(2, 8, [['field', 1, 2, 1, 2], ['mill', 1, 3], ['market', 1, 6]]),
   offers: [{ id: 'bakery', sector: null }, { id: 'house', sector: null }, { id: 'carillon', sector: 3 }], pocket: null,
   stand: [{ id: 'scales', price: 4 }, { id: 'clapper', price: 6 }, { id: 'butterfly', price: 4 }], shaft: [], signs: Array(8).fill(null),
@@ -25,7 +25,7 @@ const early: RunState = {
   prices: {}, kept: {}, carried: 0, extraSlots: 0, nextUid: 9, stats,
 }
 const late: RunState = {
-  ...early, setup: { ...early.setup, tower: 'townhall', guilds: ['bakers', 'gardeners'] }, hour: 6, turn: 2, revolution: 17, coins: 1240, coils: 8,
+  ...early, setup: { ...early.setup, tower: 'townhall', guilds: ['bakers', 'gardeners'] }, hour: 6, turn: 2, revolution: 17, coins: 1240, taken: [1240], coils: 8,
   rings: city(3, 12, [
     ['oak', 1, 1, 2, 14], ['greenhouse', 1, 2], ['mill', 1, 4, 3], ['watchtower', 1, 5], ['canteen', 1, 7, 2], ['tavern', 1, 9], ['market', 1, 11, 2],
     ['chapel', 2, 1, 3], ['field', 2, 2, 3, 16], ['barn', 2, 3, 2], ['bakery', 2, 5, 2], ['confectionery', 2, 7], ['booth', 2, 8], ['bakeshop', 2, 10, 2], ['fountain', 2, 12],

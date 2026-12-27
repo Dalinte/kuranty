@@ -49,7 +49,7 @@ export function draft(s: RunState): Draft {
   return {
     ...s,
     rng: { offers: [...offers], stand: [...stand], fork: [...fork], signs: [...signs], reward: [...reward], hour: [...hour] },
-    choices: [...s.choices], rings: s.rings.map((r) => [...r]), offers: [...s.offers], stand: [...s.stand], shaft: [...s.shaft],
+    choices: [...s.choices], taken: [...s.taken], rings: s.rings.map((r) => [...r]), offers: [...s.offers], stand: [...s.stand], shaft: [...s.shaft],
     signs: [...s.signs], road: [...s.road], prices: { ...s.prices }, kept: { ...s.kept }, stats: { ...s.stats },
   }
 }
