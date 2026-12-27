@@ -235,11 +235,15 @@ export class Arch {
   under(fx: Fx, x: number, y: number): { id: BonusId; key: string; x: number; y: number } | null {
     if (!this.on) return null
     for (const side of SIDES) { const id = this.have[side], at = this.spot(fx, side); if (id && Math.hypot(at.x - x, at.y - y) < MEDAL / 2) return { id, key: side, ...at } }
-    for (const [sector, { bonus, wedge }] of this.lit) if (wedge.to) { const at = fx.at(this.badge(sector)); if (Math.hypot(at.x - x, at.y - y) < 30) return { id: bonus, key: 'lit' + sector, ...at } }
+    for (const [sector, { bonus, wedge }] of this.lit) if (wedge.to) { const at = this.token(fx, sector); if (Math.hypot(at.x - x, at.y - y) < 30) return { id: bonus, key: 'lit' + sector, x: at.x, y: at.y } }
     return null
   }
-  /** Точка на ободе, где лежит значок сектора: если место занято знаком, рядом с ним. */
-  badge(sector: number) { const q = polar(RAIL, this.angle(sector) + (this.wide === 1 && this.signed(sector) ? 0.92 / RAIL : 0)); return new THREE.Vector3(q.x, 0.2, q.z) }
+  /** Медальон на краю своего сектора: если место занято знаком, рядом с ним. up: сдвиг вверх, чтобы внизу его не закрывали часы подноса. */
+  token(fx: Fx, sector: number) {
+    const q = polar(RAIL, this.angle(sector) + (this.wide === 1 && this.signed(sector) ? 0.92 / RAIL : 0)), p = new THREE.Vector3(q.x, 0.2, q.z), { x, y } = fx.at(p)
+    const up = Math.abs(x - fx.wide / 2) < TRAY.half ? Math.max(0, -TRAY.top + TOKEN / 2 + 4 - y) : 0
+    return { p, up, x, y: y + up }
+  }
 
   /** power меньше единицы: сейчас бонус не взять. */
   private medal(fx: Fx, p: THREE.Vector3, id: BonusId, o: { x?: number; y?: number; size: number; alpha: number; power?: number }) {
@@ -252,7 +256,7 @@ export class Arch {
   draw(fx: Fx) {
     if (this.show < 0.02) return
     // Секторы, которые держат бонус: медальон остался на краю.
-    for (const [sector, { bonus, wedge }] of this.lit) if (wedge.power > 0.02) this.medal(fx, this.badge(sector), bonus, { size: TOKEN, alpha: Math.min(1, wedge.power / LIT) })
+    for (const [sector, { bonus, wedge }] of this.lit) if (wedge.power > 0.02) { const { p, up } = this.token(fx, sector); this.medal(fx, p, bonus, { y: up, size: TOKEN, alpha: Math.min(1, wedge.power / LIT) }) }
     if (this.aim && this.road && this.tags > 0.02) this.arrows(fx, this.aim)
     for (const side of SIDES) {
       const id = this.have[side]
@@ -276,7 +280,7 @@ export class Arch {
     if (!this.on) return []
     return [
       ...SIDES.filter((s) => this.have[s]).map((s) => ({ ...this.spot(fx, s), w: MEDAL, h: MEDAL })),
-      ...[...this.lit].filter(([, x]) => x.wedge.to).map(([sector]) => ({ ...fx.at(this.badge(sector)), w: TOKEN, h: TOKEN })),
+      ...[...this.lit].filter(([, x]) => x.wedge.to).map(([sector]) => { const { x, y } = this.token(fx, sector); return { x, y, w: TOKEN, h: TOKEN } }),
       ...(this.tagsTo ? this.seats(fx).map(({ x, y, w, h }) => ({ x, y, w, h })) : []),
     ]
   }
@@ -304,7 +308,7 @@ export class Arch {
   private fly(fx: Fx) {
     const f = this.flight
     if (!f) return
-    const { p, down } = this.hook(fx, f.side), to = this.badge(f.sector), k = Math.min(1, f.t / LAND), u = ease.inOut(k), a = fx.at(p), b = fx.at(to), lift = Math.sin(k * Math.PI) * 26
+    const { p, down } = this.hook(fx, f.side), k = Math.min(1, f.t / LAND), u = ease.inOut(k), a = fx.at(p), b = this.token(fx, f.sector), lift = Math.sin(k * Math.PI) * 26
     fx.icon('glow', p, { x: (b.x - a.x) * u, y: down + (b.y - a.y - down) * u + lift, size: MEDAL * 2, color: TINT[f.bonus], light: 1, alpha: 0.8, top: true })
     this.medal(fx, p, f.bonus, { x: (b.x - a.x) * u, y: down + (b.y - a.y - down) * u + lift, size: MEDAL + (TOKEN - MEDAL) * u + Math.sin(k * Math.PI) * 16, alpha: 1 })
   }

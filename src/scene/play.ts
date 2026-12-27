@@ -328,7 +328,7 @@ export class Play {
         // Бонус долетел: у арки искры, дома под ней вспыхивают его цветом.
         const color = TINT[e.bonus]
         fx.after(soft ? 0 : LAND, () => {
-          const p = this.medal(e.sector)
+          const { p } = this.c.arch.token(fx, e.sector)
           this.burst(p, color, 12, 70, 28, 0.6)
           fx.play(0.5, (k) => fx.ring(p, 0.4 + ease.out(k) * 0.9, { color, power: 1.4, alpha: 1 - k, band: 0.14, y: 0.13 }))
           for (const h of city.houses.values()) if (this.c.dish.first(h.sector) === e.sector && !h.hidden) { city.color(h, color); city.light(h, 0.8, 1); city.jump(h, 0.16, 0.26); this.halo(h, color) }

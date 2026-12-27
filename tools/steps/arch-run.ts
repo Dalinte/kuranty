@@ -10,7 +10,7 @@ import { kit } from './qa-kit.ts'
 
 interface Way { sector: number; side: Side; diff: number | null }
 interface Point { x: number; y: number }
-const { FROM = '1', TO = '8', SEE = '', SEED = 'арка 0', TAG = '' } = process.env, file = (hour: number) => `.shots/arch-run${TAG}-${hour}.json`
+const { FROM = '1', TO = '8', SEE = '', SEED = 'арка 1', TAG = '' } = process.env, file = (hour: number) => `.shots/arch-run${TAG}-${hour}.json`
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const k = kit(page), { get, wait, say } = k, snap = (name: string) => shot(`run${TAG}-${name}`), see = SEE.split(',').map(Number)
   await k.ready()
