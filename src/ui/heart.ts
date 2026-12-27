@@ -6,10 +6,11 @@ import * as content from '../content/index.ts'
 import { canBuy } from '../core/profile.ts'
 import type { Feature, Opens, WheelDef } from '../core/types.ts'
 import { cog, cogOver, type Metal } from './cog.ts'
-import { h, num } from './dom.ts'
+import { h, num, plural } from './dom.ts'
+import { rectOf } from './fly.ts'
 import { brass, buildingDef, gearDef, guildDef, handDef, icon, kick, signDef, thumb, towerDef } from './kit.ts'
 import type { Screens } from './screens.ts'
-import { hideTip, tip } from './tip.ts'
+import { hideTip, tip, type Place } from './tip.ts'
 
 /** Возможности, у которых нет своего предмета в игре. */
 const FEATURE: Record<Feature, string> = { pocket: 'pocket', wideStand: 'reward-goldGear', signPick: 'reward-sign', firstGear: 'reward-gear', freeLook: 'tool-refresh' }
@@ -47,22 +48,50 @@ function opened(o: Opens): [Node, string][] {
 /** На ступице лежит первое из того, что колесо открывает. */
 const face = (w: WheelDef) => opened(w.opens)[0]?.[0] ?? icon(w.opens.feature ? FEATURE[w.opens.feature] : 'coil')
 
+/** Место таблички w×hgt рядом с колесом: с той стороны, где она закроет меньше других. Пустые оси закрывать можно. */
+function beside(at: Place, w: number, hgt: number, others: readonly Place[]) {
+  const W = innerWidth, H = innerHeight, gap = W * 0.008, cx = at.x + (at.w! - w) / 2, cy = at.y + (at.h! - hgt) / 2
+  const both = (a: number, b: number, c: number, d: number) => Math.max(0, Math.min(b, d) - Math.max(a, c))
+  const hides = (p: Place) => others.reduce((sum, o) => sum + both(p.x, p.x + w, o.x, o.x + o.w!) * both(p.y, p.y + hgt, o.y, o.y + o.h!), 0)
+  const sides: Place[] = [{ x: at.x + at.w! + gap, y: cy }, { x: at.x - gap - w, y: cy }, { x: cx, y: at.y + at.h! + gap * 3 }, { x: cx, y: at.y - gap - hgt }]
+  return sides.map(({ x, y }) => ({ x: Math.max(W * 0.1, Math.min(W * 0.9 - w, x)), y: Math.max(H * 0.03, Math.min(H * 0.89 - hgt, y)) })).reduce((a, b) => (hides(b) < hides(a) - 1 ? b : a))
+}
+
 export function openHeart(game: Game, screens: Screens) {
   const seen = (id: string) => canBuy(game.view.profile, id) !== 'system', spots = layout(seen), box = [...spots.values()].filter((s) => seen(s.def.id)), wheels = new Map<string, HTMLElement>()
   const { x0, x1, y0, y1 } = span(box)
-  const rubies = h('b', null), wall = h('div', { class: 'works', style: { '--w': x1 - x0, '--h': y1 - y0 } }), found = h('div', { class: 'framed found' })
+  const rubies = h('b', null), wall = h('div', { class: 'works', style: { '--w': x1 - x0, '--h': y1 - y0 } }), found = h('div', { class: 'framed found' }), card = h('div', { class: 'framed wheel-card' })
   const node = h('div', { class: 'heart' }, wall,
     h('div', { class: 'heart-side' }, h('h2', null, 'Сердце башни'), h('div', { class: 'heart-rubies' }, icon('ruby'), rubies), h('p', null, 'Рубин приходит за каждый пройденный раунд.')),
-    found, brass('Вернуться к столу', () => screens.close(node), 'heart-back', 'close'))
+    found, card, brass('Вернуться к столу', () => screens.close(node), 'heart-back', 'close'))
 
   function state(id: string) {
     const c = canBuy(game.view.profile, id)
     return c === 'yes' ? 'ready' : c === 'owned' ? 'owned' : c === 'parent' || c === 'win' ? 'far' : 'near'
   }
-  const reason = (w: WheelDef) => {
-    const c = canBuy(game.view.profile, w.id)
-    return c === 'rubies' ? `Не хватает рубинов: нужно ${w.cost}, а есть ${game.view.profile.rubies}.` : c === 'yes' ? `Щёлкни, чтобы поставить колесо за ${w.cost}.` : ''
+
+  // ── выбор ──
+  /** Щелчок только выбирает колесо, ставит его кнопка на табличке: рубины копят долго, и случайный щелчок их не тратит. */
+  let chosen = ''
+  function choose(id: string) {
+    wheels.get(chosen)?.classList.remove('chosen')
+    chosen = id
+    card.classList.toggle('on', !!id)
+    if (!id) return
+    hideTip()
+    const el = wheels.get(id)!, s = spots.get(id)!, st = state(id), lack = s.def.cost - game.view.profile.rubies
+    el.classList.add('chosen')
+    card.replaceChildren(h('b', null, s.def.name), h('p', null, s.def.text), ...(st === 'owned' ? [h('small', null, 'Это колесо уже стоит.')] : [
+      h('button', { class: 'brass', 'aria-disabled': String(lack > 0), onclick: () => (lack > 0 ? kick(card, 'nope') : buy(s)) }, h('span', null, `Поставить за ${s.def.cost} `, icon('ruby'))),
+      ...(lack > 0 ? [h('small', null, `Не хватает ${lack} ${plural(lack, 'рубина', 'рубинов', 'рубинов')}.`)] : []),
+    ]))
+    // В долях экрана: окно можно растянуть, не закрывая таблички.
+    const at = beside(rectOf(el), card.offsetWidth, card.offsetHeight, [...node.querySelectorAll('.wheel, .heart-side')].map(rectOf))
+    card.style.left = `${(at.x / innerWidth) * 100}%`; card.style.top = `${(at.y / innerHeight) * 100}%`
   }
+  node.addEventListener('click', (e) => { if (!(e.target as Element).closest('.wheel, .wheel-card')) choose('') })
+  // Esc сначала снимает выбор и только потом уводит к столу.
+  node.addEventListener('keydown', (e) => { if (e.key === 'Escape' && chosen) { e.preventDefault(); choose('') } })
 
   /** Пустая ось: место есть, а что на нём будет, игрок узнает, когда дойдёт. */
   function axle(s: Spot) {
@@ -71,21 +100,27 @@ export function openHeart(game: Game, screens: Screens) {
     if (!el.isConnected) wall.append(el)
     wheels.set(s.def.id, el)
   }
+  /** Ценник висит с внешней стороны, прочь от родителя: внутри механизма он закрыл бы соседей. */
+  function outward(s: Spot) {
+    const p = spots.get(s.def.parent!)!, dx = s.x - p.x, dy = s.y - p.y
+    return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'at-right' : 'at-left') : dy > 0 ? 'at-below' : 'at-above'
+  }
   function place(s: Spot) {
     const st = state(s.def.id), metal: Metal = st === 'owned' ? (s.def.id === 'mainspring' ? 'gold' : 'brass') : 'copper'
     if (st === 'far') return axle(s)
     const rim = h('span', { class: 'wheel-rim' })
     rim.append(cog({ teeth: s.def.teeth, metal, spokes: s.def.teeth > 26 ? 6 : 5 }))
-    const el = h('button', { class: `wheel ${st}`, 'data-id': s.def.id, 'aria-label': s.def.name, 'aria-disabled': String(st !== 'ready'), style: { '--x': s.x - x0, '--y': s.y - y0, '--d': 2 * s.r * cogOver(s.def.teeth), '--r': s.r }, onclick: () => buy(s) },
+    const el = h('button', { class: `wheel ${st}`, 'data-id': s.def.id, 'data-sound': 'ringClick', 'aria-label': s.def.name, style: { '--x': s.x - x0, '--y': s.y - y0, '--d': 2 * s.r * cogOver(s.def.teeth), '--r': s.r }, onclick: () => choose(s.def.id) },
       h('span', { class: 'wheel-lift' }, rim, h('span', { class: 'wheel-hub' }, face(s.def))),
-      st === 'owned' ? null : h('span', { class: `plate wheel-price ${st}` }, String(s.def.cost), icon('ruby')))
+      // Имя видно у того, что можно поставить сейчас. Остальные называют себя при наведении.
+      st === 'owned' ? null : h('span', { class: `plate wheel-price ${st} ${outward(s)}` }, st === 'ready' && h('b', null, s.def.name), h('span', null, String(s.def.cost), icon('ruby'))))
     if (st === 'owned') spin(rim, s)
     else rim.style.rotate = `${s.turn}deg`
     el.addEventListener('pointerenter', () => { if (just !== s.def.id) just = '' })
     // Только что купленное колесо рассказывает о себе табличкой, вторая подсказка закрыла бы механизм.
     // Она встаёт с внешней стороны и не закрывает родителя.
     const up = s.def.parent ? spots.get(s.def.parent)! : null
-    tip(el, () => (just === s.def.id ? null : { title: s.def.name, text: [s.def.text, reason(s.def)].filter(Boolean).join('\n'), side: up && up.y < s.y ? 'below' : 'above' }))
+    tip(el, () => (chosen || just === s.def.id ? null : { title: s.def.name, text: s.def.text, side: up && up.y < s.y ? 'below' : 'above' }))
     wheels.get(s.def.id)?.replaceWith(el)
     if (!el.isConnected) wall.append(el)
     wheels.set(s.def.id, el)
@@ -99,9 +134,8 @@ export function openHeart(game: Game, screens: Screens) {
 
   let just = ''
   function buy(s: Spot) {
-    if (state(s.def.id) !== 'ready') { const el = wheels.get(s.def.id); if (el && state(s.def.id) !== 'owned') kick(el, 'nope'); return }
-    hideTip()
     if (!game.buyWheel(s.def.id)) return
+    choose('')
     just = s.def.id
     draw()
     const el = wheels.get(s.def.id)!, lift = el.querySelector<HTMLElement>('.wheel-lift')!
