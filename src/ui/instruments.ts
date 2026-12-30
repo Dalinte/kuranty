@@ -29,7 +29,7 @@ export function createSpring() {
     svg('linearGradient', { id: `coil-${id}`, gradientUnits: 'userSpaceOnUse', x1: -50, y1: -50, x2: 50, y2: 50 }, svg('stop', { offset: '.1', 'stop-color': a }), svg('stop', { offset: '.5', 'stop-color': b }), svg('stop', { offset: '.95', 'stop-color': c })))))
   const badge = h('div', { class: 'plate coil-num' }, number, of), el = h('div', { class: 'spring' }, face, badge)
   let turns: SVGElement[] = [], have = 0, max = 10, plan = 0, gears = false
-  tip(el, () => ({ title: 'Пружина', text: `В запасе ${coilsText(have)}${have > max ? `. Лишние не пропадут, а новые придут, когда останется меньше ${max}` : ` из ${max}`}. За витки ты обновляешь часы${gears ? ', сносишь здания и покупаешь шестерни' : ' и сносишь здания'}. Каждый ход прибавляются новые.` }))
+  tip(el, () => ({ title: 'Пружина', text: `В запасе ${coilsText(have)}${have > max ? `. Лишние не пропадут, а новые придут, когда останется меньше ${max}` : ` из ${max}`}. За витки ты обновляешь поднос${gears ? ', сносишь здания и покупаешь шестерни' : ' и сносишь здания'}. Каждый ход прибавляются новые.` }))
 
   /** Один виток запаса это один оборот спирали, поэтому запас можно сосчитать глазами. */
   function wind(n: number) {
@@ -62,16 +62,19 @@ export function createSpring() {
   }
 }
 
-interface Tool { name: string; icon: string; title: string; text: string; act(): void }
+/** word: имя на самой кнопке. Обновление искали и не узнали, поэтому оно подписано. */
+interface Tool { name: string; icon: string; title: string; text: string; act(): void; word?: string }
+/** Цена красная, когда витков не хватает. */
+const priced = (coils: number, have: number) => { const el = cost(coils); el.classList.toggle('dear', coils > have); return el }
 export function createTools(game: Game, spend: Spend) {
   function tool(t: Tool) {
-    const price = h('span', { class: 'tool-cost' }), el = h('button', { class: `tool ${t.name}`, onclick: () => t.act() }, icon(t.icon), price)
+    const price = h('span', { class: 'tool-cost' }), el = h('button', { class: `tool ${t.name}`, onclick: () => t.act() }, icon(t.icon), t.word ? h('span', { class: 'tool-word' }, t.word, price) : price)
     let coils = 0, why = ''
     tip(el, () => ({ title: t.title, text: why || t.text }))
     costs(el, spend, () => (el.getAttribute('aria-disabled') === 'true' ? 0 : coils))
-    return { el, set(n: number | null, reason = '') { coils = n ?? 0; why = reason; lock(el, !!reason); price.replaceChildren(...(n === null ? [] : [cost(n)])) } }
+    return { el, set(n: number | null, reason = '') { coils = n ?? 0; why = reason; lock(el, !!reason); price.replaceChildren(...(n === null ? [] : [priced(n, game.view.run!.coils)])) } }
   }
-  const refresh = tool({ name: 'refresh', icon: 'tool-refresh', title: 'Обновить часы', text: 'Все часы на подносе покажут другие здания. Каждое следующее обновление за ход дороже на 1 виток.', act: () => game.refresh() })
+  const refresh = tool({ name: 'refresh', icon: 'tool-refresh', word: 'Обновить', title: 'Обновить здания', text: 'На поднос придут другие здания. Каждое следующее обновление за ход дороже на 1 виток.', act: () => game.refresh() })
   const hammer = tool({ name: 'hammer', icon: 'tool-hammer', title: 'Снести здание', text: 'Возьми молоток и щёлкни здание. Участок сразу освободится.', act: () => game.demolishMode() })
   const master = tool({ name: 'hire', icon: 'reward-master', title: 'Позвать мастера', text: 'Щёлкни здание, и мастер поднимет его уровень. Каждый следующий мастер дороже на 1 виток, максимум 10.', act: () => game.hireMode() })
   master.el.classList.add('none')
@@ -80,7 +83,7 @@ export function createTools(game: Game, spend: Spend) {
     el: h('div', { class: 'tools' }, refresh.el, hammer.el, master.el, undo.el), refresh: refresh.el, hammer: hammer.el, master: master.el, undo: undo.el,
     sync(v: View) {
       const run = v.run!, r = v.rules!, busy = v.playing || run.phase !== 'build', price = run.refreshes < r.freeRefreshes ? 0 : r.refreshCost + run.refreshes - r.freeRefreshes
-      refresh.set(price, busy ? 'Дождись конца хода.' : run.built >= r.builds ? 'В этот ход ты уже построил, новые часы придут сами.' : price > run.coils ? `Нужно ${coilsText(price)}, а в запасе ${run.coils}.` : '')
+      refresh.set(price, busy ? 'Дождись конца хода.' : run.built >= r.builds ? 'В этот ход ты уже построил, новые здания придут сами.' : price > run.coils ? `Нужно ${coilsText(price)}, а в запасе ${run.coils}.` : '')
       hammer.set(r.demolishCost, busy ? 'Дождись конца хода.' : r.demolishCost > run.coils ? `Нужно ${coilsText(r.demolishCost)}, а в запасе ${run.coils}.` : '')
       hammer.el.classList.toggle('held', v.tool?.type === 'demolish')
       // Мастер приходит в середине забега: до этого часа кнопки нет.
@@ -89,7 +92,7 @@ export function createTools(game: Game, spend: Spend) {
       if (came) kick(master.el, 'arrives')
       master.set(fee, busy ? 'Дождись конца хода.' : fee > run.coils ? `Нужно ${coilsText(fee)}, а в запасе ${run.coils}.` : '')
       master.el.classList.toggle('held', v.tool?.type === 'master' && !v.choice)
-      undo.set(null, v.canUndo ? '' : 'Пока нечего отменять. Обновление часов и запуск стрелки отменить нельзя.')
+      undo.set(null, v.canUndo ? '' : 'Пока нечего отменять. Обновление и запуск стрелки отменить нельзя.')
     },
   }
 }
@@ -158,7 +161,7 @@ export function createTray(game: Game) {
     // Здание в руке кладётся в пустой карман, полный карман отдаёт своё.
     if (tool?.type === 'build' && tool.offer !== 'pocket' && !run().pocket) game.stash(tool.offer)
     else game.pick('pocket')
-  }, () => (run().pocket ? offerTip(run().pocket!, game.view, { have: have(run().pocket!), pocket: true, side: 'field' }) : { title: 'Карман', text: 'Возьми часы и щёлкни сюда, чтобы отложить здание. Из кармана оно встанет в любой сектор.' }), game.eye)
+  }, () => (run().pocket ? offerTip(run().pocket!, game.view, { have: have(run().pocket!), pocket: true, side: 'field' }) : { title: 'Карман', text: 'Возьми здание и щёлкни сюда, чтобы отложить его. Из кармана оно встанет в любой сектор.' }), game.eye)
   pocketWatch.el.classList.add('pocket')
   el.append(pocketWatch.el, row)
   return {
@@ -197,27 +200,38 @@ export function createTray(game: Game) {
 // ── справа: витрина с шестернями ─────────────────────────────────────────────────────────────────────────
 
 export function createStand(game: Game, spend: Spend) {
-  const el = h('div', { class: 'stand away' })
+  const wares = h('div', { class: 'wares' }), el = h('div', { class: 'stand away' }, wares), fee = h('span', { class: 'tool-cost' })
   let key = ''
+  const price = () => game.view.rules!.refreshCost + (game.view.run!.restocks ?? 0)
+  /** Та же кнопка, что у подноса, только для шестерён. */
+  const renew = h('button', { class: 'tool refresh restock', onclick: () => { hideTip(); spend(0); game.restock() } }, icon('tool-refresh'), h('span', { class: 'tool-word' }, 'Обновить', fee))
+  const barred = () => { const v = game.view, r = v.run!; return v.playing || r.phase !== 'build' ? 'Дождись конца хода.' : price() > r.coils ? `Нужно ${coilsText(price())}, а в запасе ${r.coils}.` : '' }
+  tip(renew, () => ({ title: 'Обновить шестерни', text: barred() || 'На витрину придут другие шестерни. Каждое следующее обновление за раунд дороже на 1 виток.', side: 'below' }))
+  costs(renew, spend, () => (barred() ? 0 : price()))
+  el.append(renew)
   const block = (item: StandItem) => { const v = game.view, r = v.run!; return v.playing || r.phase !== 'build' ? 'Дождись конца хода.' : r.shaft.length >= v.rules!.gearSlots ? 'На валу нет места. Сними одну шестерню.' : item.price > r.coils ? `Нужно ${coilsText(item.price)}, а в запасе ${r.coils}.` : '' }
   return {
     el,
     item: (id: string) => el.querySelector<HTMLElement>(`[data-id="${id}"] .gear`),
+    /** Пришли другие шестерни. */
+    deal() { el.querySelectorAll<HTMLElement>('.ware').forEach((w, i) => { w.style.setProperty('--i', String(i)); kick(w, 'deal') }) },
     sync(v: View) {
       // Витрина приезжает раз в два раунда. Пустую увозят вместе с тем, что на ней стояло: на экране она не опустеет.
       const run = v.run!, full = run.setup.open.systems.includes('gears') && run.stand.some((x) => !x.sold)
       el.classList.toggle('away', !full)
-      const now = JSON.stringify([run.stand, run.coils, run.shaft.length, v.playing, run.phase])
+      const now = JSON.stringify([run.stand, run.coils, run.shaft.length, v.playing, run.phase, run.restocks])
       if (!full || now === key) return
       key = now
-      el.dataset.n = String(run.stand.length)
-      el.replaceChildren(...run.stand.map((item, i) => {
+      wares.dataset.n = String(run.stand.length)
+      wares.replaceChildren(...run.stand.map((item, i) => {
         if (item.sold) return h('div', { class: 'ware sold' })
         const why = block(item), ware = h('button', { class: 'ware', 'data-id': item.id, 'aria-disabled': String(!!why), onclick: () => { hideTip(); spend(0); game.buyGear(i) } }, gearEl(item.id), h('span', { class: `price ${item.price > run.coils ? 'dear' : ''}` }, String(item.price), icon('coil')))
         tip(ware, () => gearTip(item.id, block(item) || `Щёлкни, чтобы поставить на вал за ${coilsText(item.price)}.`))
         costs(ware, spend, () => (block(item) ? 0 : item.price))
         return ware
       }))
+      fee.replaceChildren(priced(price(), run.coils))
+      lock(renew, !!barred())
     },
   }
 }

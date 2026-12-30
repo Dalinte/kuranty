@@ -87,17 +87,18 @@ export const acquaintance: readonly BuildingId[] = [
 
 /**
  * Порядок открытий. Внутри забега новое приходит раз в два раунда, поэтому между новинками есть время пожить с прошлой.
- * Ратуша учит подаркам, росту, арке, пружине и шестерням, потом открывается сердце башни, вокзал приносит вторую гильдию, серебряные часы и остальное.
+ * Ратуша учит обновлению, подаркам, арке, росту и шестерням, потом открывается сердце башни, вокзал приносит вторую гильдию, серебро и остальное.
+ * Обновление стоит первым: игрок дважды просил его, хотя оно было, но приходило в пятом раунде.
  */
 export const openings: readonly OpeningDef[] = [
-  { system: 'gifts', when: 1, title: 'Подарок башни', text: 'За каждый раунд башня дарит здание.', icon: 'reward-blueprint' },
-  { system: 'growth', when: 2, title: 'Рост', text: 'Поле растёт: каждые три хода ещё одно зерно.', icon: 'growth' },
+  { system: 'coils', when: 1, title: 'Обновить', text: 'За виток на поднос придут другие здания.', icon: 'tool-refresh' },
+  { system: 'gifts', when: 2, title: 'Подарок башни', text: 'За каждый раунд башня дарит здание.', icon: 'reward-blueprint' },
   { system: 'spin', when: 3, title: 'Арка', text: 'Поверни город: сектор под аркой получит бонус.', icon: 'coin' },
-  { system: 'coils', when: 5, title: 'Пружина', text: 'За виток часы покажут другие здания.', icon: 'coil' },
+  { system: 'growth', when: 5, title: 'Рост', text: 'Поле растёт: каждые три хода ещё одно зерно.', icon: 'growth' },
   { system: 'gears', when: 7, title: 'Шестерни', text: 'Шестерня помогает до конца забега.', icon: 'reward-gear' },
   { system: 'heart', when: 'menu', title: 'Сердце башни', text: 'За рубины здесь открывают новое.', icon: 'ruby' },
   { system: 'guilds', when: 'start', title: 'Вторая гильдия', text: 'В забег идут сразу две гильдии.', icon: 'guild-ringers' },
-  { system: 'silver', when: 2, title: 'Серебряные часы', text: 'Стрелка на них показывает сектор здания.', icon: 'watch' },
+  { system: 'silver', when: 2, title: 'Серебряные здания', text: 'Стрелка на крышке показывает их сектор.', icon: 'watch' },
   { system: 'forks', when: 4, title: 'Развилка', text: 'Следующий раунд ты выбираешь сам.', icon: 'lantern' },
   { system: 'signs', when: 6, title: 'Знаки', text: 'Знак меняет свой сектор.', icon: 'sign-golden' },
   { system: 'special', when: 9, title: 'Особые раунды', text: 'Они мешают, зато награда лучше.', icon: 'hour-cuckoo' },
@@ -133,7 +134,7 @@ export const arrivals: Readonly<Record<Exclude<TowerId, 'kitchen'>, string>> = {
  */
 export const firsts: Partial<Record<System, { text: string; at: Anchor; until: LessonAction }>> = {
   spin: { text: 'Щёлкни по сектору с числом у края.', at: 'arch', until: 'rotated' },
-  coils: { text: 'Нажми: за виток все часы сменятся.', at: 'refresh', until: 'refreshed' },
+  coils: { text: 'Нажми «Обновить»: придут другие здания.', at: 'refresh', until: 'refreshed' },
   gears: { text: 'Поставь шестерню на вал: она стоит витков.', at: 'stand', until: 'bought' },
 }
 
@@ -142,7 +143,7 @@ export const hints = {
   early: 'Цель собрана! Закончи раунд сразу и получи витки.',
   master: 'Витков накопилось много. Мастер улучшит за них здание.',
   crank: 'Монет не хватит. Подкрути пружину: звон вырастет.',
-  refresh: 'Эти здания почти не помогут. Обнови часы.',
+  refresh: 'Эти здания почти не помогут. Нажми «Обновить».',
   demolish: 'Места мало. Молоток снесёт лишнее здание.',
   ghosts: 'Призракам выгоден снос. Возьми молоток.',
   speed: 'Показ можно ускорить.',

@@ -2,7 +2,7 @@ import { stops } from './arch.ts'
 import { City } from './city.ts'
 import { type Draft, draft } from './defs.ts'
 import { rules } from './rules.ts'
-import { apply, perform, start } from './run.ts'
+import { apply, perform, rewind, start } from './run.ts'
 import { beatFor, Tape } from './tape.ts'
 import type { Command, Core, Forecast, Log, Preview, RunState, Yield } from './types.ts'
 
@@ -48,6 +48,6 @@ function preview(s: RunState, commands: readonly Command[]): Preview {
   }
 }
 
-export const core: Core = { start, apply, forecast, preview, rules, stops }
-export { apply, preview, rules, start, stops }
+export const core: Core = { start, apply, forecast, preview, rules, stops, rewind }
+export { apply, preview, rewind, rules, start, stops }
 export { signLayouts } from './draw.ts'

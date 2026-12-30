@@ -20,7 +20,8 @@ SHEETS = {
     'sheet-gears-2': 'gear-moneybox gear-knocker gear-gong gear-cam gear-mirror gear-compass gear-mug gear-bottom gear-twin gear-flywheel gear-crown gear-cookbook gear-fuse gear-chisel reward-gear gear-broken',
     'sheet-signs': 'sign-double sign-golden sign-rusty sign-booming sign-lavish sign-winding sign-desert sign-blooming sign-mirrored sign-lucky reward-blueprint reward-sign reward-spring reward-master reward-goldGear reward-tooth',
     'sheet-hours': 'hour-cuckoo hour-lagging hour-fog hour-gust hour-hush hour-leaky hour-tight hour-short step-1 step-2 step-3 step-4 step-5 moon-full moon-half moon-new',
-    'sheet-tools': 'tool-hammer tool-refresh tool-undo tool-speed tool-book tool-pause tool-drawer tag seat medallion pocket done tool-pay close tool-settings lantern',
+    # С минусом значок пропускаем: его перерисовал icons.py.
+    'sheet-tools': 'tool-hammer -tool-refresh restart tool-speed tool-book tool-pause tool-drawer tag seat medallion pocket done tool-pay close tool-settings lantern',
     'sheet-wave2': 'guild-lunatics guild-smugglers dream gear-moonstone gear-penny gear-ledger gear-sunbeam gear-emptypocket gear-lockpick gear-draft gear-bobbin gear-temper gear-dynamo hour-ice hour-miser hour-patrol',
     'sheet-wave3': 'herb elixir gold guild-alchemists guild-ghosts sign-magnet sign-trade sign-busy sign-solid sign-tailwind sign-hungry gear-maul gear-thirdeye gear-seal gear-awning gear-bellows',
 }
@@ -135,6 +136,8 @@ def sheet(name, names, side=128):
         print(f'{name}: пустые клетки {lost}')
     (OUT / 'icons').mkdir(parents=True, exist_ok=True)
     for c, ids in cell.items():
+        if names[c][0] == '-':
+            continue
         b = a.copy()
         b[..., 3] = np.where(np.isin(lab, ids), b[..., 3], 0)
         fit(Image.fromarray(b, 'RGBA'), side).save(OUT / 'icons' / f'{names[c]}.webp', quality=88, method=4)

@@ -79,6 +79,11 @@ export function gearEl(id: string, cls = '') {
 /** Латунная кнопка. sound: каким звуком игра ответит на щелчок. */
 export const brass = (text: string, onclick: () => void, cls = '', sound = 'page') => h('button', { class: `brass ${cls}`, 'data-sound': sound, onclick }, h('span', null, text))
 
+/** «Начать с первого …»: вторая по важности кнопка, у неё свой цвет и значок. На всех экранах одинаковая. */
+export const again = (text: string, onclick: () => void) => h('button', { class: 'brass again', 'data-sound': 'key', onclick }, icon('restart'), h('span', null, text))
+/** Что останется у игрока, если забег закончить прямо сейчас. */
+export const keepsText = (rubies: number) => (rubies ? ` Ты получишь ${rubies} ${plural(rubies, 'рубин', 'рубина', 'рубинов')} за пройденные раунды.` : '')
+
 /** Перезапускает CSS-анимацию по имени класса. */
 export function kick(el: Element, cls: string) {
   if (!el.classList.contains(cls)) { el.classList.add(cls); return }

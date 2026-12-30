@@ -7,10 +7,10 @@ export const second = async (k: ReturnType<typeof kit>, shot: Shot, polite: bool
   await page.evaluate((v) => { localStorage.clear(); localStorage.setItem('kuranty.2.profile', v) }, readFileSync('tools/steps/qa-profile1.json', 'utf8')); await page.reload(); await k.ready(); await wait(1800); await read('menu')
   for (const n of [2, 3]) {
     await k.text('Новый забег'); await wait(900); await read(`setup${n}`); await k.click('.brass.big, .setup .brass'); await wait(1500)
-    if (!(await k.state()).phase) { await k.text('Завести часы'); await wait(1500) }
+    if (!(await k.state()).phase) { await k.text('Начать'); await wait(1500) }
     for (let g = 0; g < 22; g++) {
       await k.idle(); await wait(180); await read(`run${n}`); const s = await k.state()
-      if (s.phase === 'won' || s.phase === 'lost') { await wait(900); await read(`end${n}`); say('забег', n, s.phase, 'час', s.hour); await k.text('К столу часовщика'); await wait(1100); await read(`menu${n}`); break }
+      if (s.phase === 'won' || s.phase === 'lost') { await wait(900); await read(`end${n}`); say('забег', n, s.phase, 'час', s.hour); await k.text('Главное меню часовщика'); await wait(1100); await read(`menu${n}`); break }
       if (s.phase === 'choice') { await wait(450); await read(`choice${n}`); await k.click(s.choice === 'fork' ? '.door' : s.choice === 'master' ? '.master .brass' : 'button.gift'); await wait(400); const c = await k.get<{ x: number; y: number } | null>(`v.allowed.length ? G.dial.place({ cell: v.allowed[0] }) : null`); if (c) { await page.mouse.click(c.x, c.y); await wait(350) } continue }
       const b = await k.best(); if (b) { await k.click('.watch', b.offer); await wait(80); const p = await k.place(b.ring, b.sector); await page.mouse.move(p.x, p.y, { steps: 2 }); await page.mouse.click(p.x, p.y); await wait(200); await read(`run${n}`) }
       await k.click('.key'); await wait(150); await page.keyboard.press('Space')

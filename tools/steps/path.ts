@@ -55,18 +55,18 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     await page.locator('.heart-back').click(); await wait(1000); await read('после покупки')
   }
   await page.click('.thing.at-clock'); await wait(1600)
-  if (!(await get('!!v.run'))) { await shot(`${name}-bench`); await page.getByRole('button', { name: 'Завести часы' }).click(); await wait(1600) }
+  if (!(await get('!!v.run'))) { await shot(`${name}-bench`); await page.getByRole('button', { name: 'Начать' }).click(); await wait(1600) }
   console.log(`  забег: ${await get('v.run.setup.tower + ", " + v.run.setup.guilds.join("+") + ", придёт: " + (v.run.setup.open.later ?? []).map((l) => l.hour + " " + l.system).join(", ")')}`)
   await wait(1800); await read('начало'); await shot(`${name}-start`)
   for (let t = 0; t < turns; t++) {
-    if (await get(`v.run.setup.open.systems.includes('coils') && v.run.coils > 0 && !v.profile.hints.includes('first-coils') && v.profile.hints.includes('new-coils')`)) { await shot(`${name}-first-coils`); await page.locator('.tool.refresh').click(); await wait(900); console.log('  обновил часы, витков', await get('v.run.coils')) }
+    if (await get(`v.run.setup.open.systems.includes('coils') && v.run.coils > 0 && !v.profile.hints.includes('first-coils') && v.profile.hints.includes('new-coils')`)) { await shot(`${name}-first-coils`); await page.locator('.tools .refresh').click(); await wait(900); console.log('  обновил часы, витков', await get('v.run.coils')) }
     // Шестерня с витрины: покупаем, пока хватает витков и места.
     const ware = page.locator('.ware:not(.sold):not([aria-disabled=true])').first()
     if (await ware.isVisible().catch(() => false)) { await shot(`${name}-stand${t + 1}`); await ware.click(); await wait(900); console.log('  купил шестерню, на валу', await get('v.run.shaft.map((x) => x.id).join()')) }
     const best = () => get<{ offer: number; ring: number; sector: number; diff: number } | null>(`(() => { let best = null; v.run.offers.forEach((o, offer) => { if (!o) return; g.pick(offer); for (const c of [...v.allowed]) { g.hoverCell(c); const d = v.preview?.ok ? v.preview.diff : -1; if (!best || d > best.diff) best = { offer, ...c, diff: d } } g.hoverCell(null); g.drop() }); return best })()`)
     let pick = await best()
     // Ничего стоящего на подносе: обновляем часы, как советует игра.
-    for (let i = 0; i < 3 && (await get<boolean>(`v.run.setup.open.systems.includes('coils') && v.run.coils > v.run.refreshes && !v.fresh.size && ${pick?.diff ?? 0} < v.forecast.coins * 0.04`)); i++) { await page.locator('.tool.refresh').click(); await wait(700); pick = await best(); console.log('  обновил часы') }
+    for (let i = 0; i < 3 && (await get<boolean>(`v.run.setup.open.systems.includes('coils') && v.run.coils > v.run.refreshes && !v.fresh.size && ${pick?.diff ?? 0} < v.forecast.coins * 0.04`)); i++) { await page.locator('.tools .refresh').click(); await wait(700); pick = await best(); console.log('  обновил часы') }
     const news = await get<string>(`[...v.fresh].join()`), round = `раунд ${await get('v.run.hour')} ход ${await get('v.run.turn')}`
     if (pick) {
       await page.locator('.watch:not(.pocket)').nth(pick.offer).hover(); await wait(500)
@@ -90,7 +90,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     if (t < 2 || (await get('v.run.turn')) === 3) await shot(`${name}-built${t + 1}`)
     await page.keyboard.press('Space'); await wait(450); await page.keyboard.press('Space')
     await page.waitForFunction('!window.game.game.view.playing', undefined, { timeout: 40000 }); await wait(900)
-    if (await get('!!v.failed')) { await wait(700); await shot(`${name}-failed`); console.log('  не хватило:', await get('v.failed.again')); await page.getByRole('button', { name: /Переиграть/ }).click(); await wait(1500); console.log('  переигровка: раунд', await get('v.run.hour'), 'ход', await get('v.run.turn')); break }
+    if (await get('!!v.failed')) { await wait(700); await shot(`${name}-failed`); console.log('  не хватило:', await get('v.failed.again')); await page.getByRole('button', { name: /с первого хода/ }).click(); await wait(1500); console.log('  переигровка: раунд', await get('v.run.hour'), 'ход', await get('v.run.turn')); break }
     await read(`после: ${round}`)
     if (await get('!!v.choice')) {
       console.log('  подарок:', await get(`v.choice.type + ' ' + (v.choice.options ?? []).map((o) => o.reward ?? o).join(' или ')`)); await shot(`${name}-gift${t + 1}`)

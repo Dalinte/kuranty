@@ -3,7 +3,7 @@
 import { arrivals, bonuses, firsts, goods, greetings, hints, ofGood, openings, school, wheels } from '../content/index.ts'
 import { buildingDef, goodSet, guildDef, towerDef } from '../core/defs.ts'
 import { core } from '../core/index.ts'
-import { canBuy } from '../core/profile.ts'
+import { canBuy, unlocked } from '../core/profile.ts'
 import type { Anchor, BuildingId, Cell, GoodId, LessonDef, RunState, System } from '../core/types.ts'
 import { Guide } from '../ui/guide.ts'
 import type { Place } from '../ui/tip.ts'
@@ -27,7 +27,7 @@ const MOMENT: Record<System, (v: View) => { to?: Anchor } | null> = {
   gifts: ({ choice }) => (choice?.type === 'blueprint' ? {} : null),
   growth: ({ run }) => (run?.phase === 'build' && run.rings.flat().some((b) => b && buildingDef(b.id).kind === 'garden') ? {} : null),
   heart: ({ run }) => (run ? null : { to: 'heart' }),
-  coils: ({ run }) => (run?.phase === 'build' ? { to: 'spring' } : null),
+  coils: ({ run }) => (run?.phase === 'build' ? { to: 'refresh' } : null),
   spin: ({ run }) => (run?.phase === 'build' && run.arch ? { to: 'arch' } : null),
   gears: ({ run, choice }) => (choice?.type === 'gear' || (run?.phase === 'build' && run.stand.length) ? { to: 'shaft' } : null),
   // Вторую гильдию представляет её собственная карточка, см. newcomer.
@@ -35,7 +35,8 @@ const MOMENT: Record<System, (v: View) => { to?: Anchor } | null> = {
   silver: ({ run }) => (run?.phase === 'build' && run.offers.some((o) => o && o.sector !== null) ? { to: 'silver' } : null),
   forks: ({ choice }) => (choice?.type === 'fork' ? { to: 'doors' } : null),
   signs: ({ run }) => (run?.phase === 'build' && run.signs.some(Boolean) ? { to: 'sign' } : null),
-  special: ({ run }) => (run?.phase === 'build' && run.road.some((h) => h?.rules.length) ? { to: 'road' } : null),
+  // Правило представляем, когда оно уже действует: до его раунда о нём молчим.
+  special: ({ run }) => (run?.phase === 'build' && run.plan.rules.length ? { to: 'rule' } : null),
   steps: ({ run }) => (run ? null : {}),
 }
 
@@ -105,13 +106,14 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
   const note = (l: LessonDef) => (fails && l.key ? { id: l.id, text: school[round - 1]!.again, at: () => at('cell'), until: 'placed' } : { id: l.id, text: l.text, at: () => at(l.at), until: l.until })
 
   /** Новая башня, потом гильдия, с которой игрок ещё не играл: её первое здание уже стоит в городе. */
-  function newcomer({ run }: View): Novelty | null {
+  function newcomer({ run, profile }: View): Novelty | null {
     const tower = run?.phase === 'build' && run.setup.tower in arrivals && !guide.has('new-tower-' + run.setup.tower) ? towerDef(run.setup.tower) : null
     if (tower) return { id: 'tower-' + tower.id, title: tower.name, text: arrivals[tower.id as keyof typeof arrivals], from: 'За победу', picture: { building: 'tower-' + tower.id } }
-    const id = run?.phase === 'build' ? run.setup.guilds.find((g) => g in greetings && !guide.has('new-guild-' + g)) : undefined
+    // Гильдию из сердца башни представляют там, где их выбирают, а вторую по счёту, которую не выбирали, уже в городе.
+    const bench = !run && !!ui.anchor('guilds'), id = (run?.phase === 'build' ? run.setup.guilds : bench ? unlocked(profile).guilds : []).find((g) => g in greetings && !guide.has('new-guild-' + g))
     if (!id) return null
     const { name, starter } = guildDef(id)
-    return { id: 'guild-' + id, title: name, text: greetings[id as keyof typeof greetings], from: id === 'ringers' ? 'За пройденный забег' : 'Из сердца башни', picture: { building: starter } }
+    return { id: 'guild-' + id, title: name, text: greetings[id as keyof typeof greetings], from: id === 'ringers' ? 'За пройденный забег' : 'Из сердца башни', picture: { building: starter }, ...(bench && { to: 'guilds' as const }) }
   }
   /** Здание, которое игрок видит впервые: что оно делает и куда его ставить. В уроке об этом говорят записки. */
   function stranger({ run, fresh }: View): Novelty | null {
@@ -129,14 +131,14 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
   const open = ({ run, profile }: View, system: System) => (run ? run.setup.open.systems : profile.systems).includes(system)
   function system(view: View): Novelty | null {
     const next = openings.find((o) => open(view, o.system) && !guide.has('new-' + o.system) && MOMENT[o.system](view))
-    return next ? { id: next.system, title: next.title, text: next.text, from: typeof next.when === 'number' ? 'За пройденный раунд' : 'За пройденный забег', picture: { icon: next.icon }, ...MOMENT[next.system](view)! } : null
+    return next ? { id: next.system, title: next.title, text: next.text, from: next.when === 1 ? 'За пройденный урок' : typeof next.when === 'number' ? 'За пройденный раунд' : 'За пройденный забег', picture: { icon: next.icon }, ...MOMENT[next.system](view)! } : null
   }
   /** Ход, на котором уже была новинка: вторая подождёт следующего. */
   let last = ''
   /** Показать самую раннюю новинку, которой пришло время. Больше одной за ход не бывает. */
   function introduce(view: View): boolean {
     if (showing || view.playing || !guide.enabled) return showing
-    const now = view.run ? `${view.run.setup.seed} ${view.run.revolution} ${view.run.phase}` : 'меню', guest = stranger(view), due = system(view)
+    const now = view.run ? `${view.run.setup.seed} ${view.run.revolution} ${view.run.phase}` : ui.anchor('guilds') ? 'верстак' : 'меню', guest = stranger(view), due = system(view)
     // Серебряное здание не понять без серебряных часов: сперва рассказываем о часах, сразу следом о нём.
     const watch = due?.id === 'silver' && guest ? due : null, next = now === last ? null : newcomer(view) ?? watch ?? guest ?? due ?? boon(view)
     if (!next) return false
@@ -229,6 +231,7 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
   // Кто сам включил быстрый показ, о нём уже знает.
   onSettings((s) => { if (s.speed === 2 && !guide.has('speed')) { guide.know('speed'); guide.forget((id) => id === 'speed') } })
   guide.onChange = () => veil()
+  ui.bench = () => { if (last === 'верстак') last = ''; look(game.view) }
   game.on((view, change) => {
     // Путь начали заново: всё, что рассказано, снова не рассказано. Кто выключал подсказки, на уроке без них не поймёт ничего.
     if (change === 'profile' && !view.profile.runs && !view.profile.hints.length) {

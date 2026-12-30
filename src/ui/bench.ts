@@ -33,11 +33,13 @@ const BELT = { r: 7.12, y: -1.5, gap: 0.18 }
 export function openBench(game: Game, screens: Screens, start: (setup: Parameters<Game['newRun']>[0], done: () => void) => void) {
   const p = game.view.profile, have = unlocked(p), signs = have.open.features.includes('signPick') && p.systems.includes('signs')
   const last = (() => { try { return JSON.parse(localStorage.getItem('kuranty.setup') ?? 'null') as RunChoice | null } catch { return null } })()
-  /** Гильдия, с которой игрок ещё не играл: покупка должна пригодиться в следующем же забеге. */
-  const novice = have.guilds.find((g) => g !== 'bakers' && !content.buildings.some((b) => b.guild === g && p.seen.buildings.includes(b.id)))
+  /** Гильдия, с которой игрок ещё не играл: на её печати лента «Новое». */
+  const novice = (g: GuildId) => g !== 'bakers' && !content.buildings.some((b) => b.guild === g && p.seen.buildings.includes(b.id))
+  /** Гильдий больше двух: игрок выбирает их сам, и прошлый выбор не подставлен. Готовая пара спрятала бы от него, что тут есть выбор. */
+  const many = have.guilds.length > 2
   const pick: { tower: TowerId; hand: HandId; guilds: GuildId[]; step: number; layout: number } = {
     tower: game.view.next, hand: last && have.hands.includes(last.hand) ? last.hand : 'hour',
-    guilds: novice ? ['bakers', novice] : last && last.guilds.every((g) => have.guilds.includes(g)) && last.guilds[0] !== last.guilds[1] ? [...last.guilds] : have.guilds.slice(0, 2), step: last?.tower === game.view.next ? last.step : 0, layout: 0,
+    guilds: many ? [] : have.guilds.slice(0, 2), step: last?.tower === game.view.next ? last.step : 0, layout: 0,
   }
   /** Пока вторая гильдия не пришла, в забег идёт одна, названная дважды. */
   const want = Math.min(2, have.guilds.length), setup = (): RunChoice => ({ tower: pick.tower, hand: pick.hand, guilds: [pick.guilds[0] ?? 'bakers', pick.guilds[1] ?? pick.guilds[0] ?? 'bakers'], step: pick.step })
@@ -45,14 +47,14 @@ export function openBench(game: Game, screens: Screens, start: (setup: Parameter
   const drawn = new Map<TowerId, ReturnType<Game['signLayouts']>>()
   const layouts = () => { if (!drawn.has(pick.tower)) drawn.set(pick.tower, signs ? game.signLayouts(setup()) : null); return drawn.get(pick.tower)! }
 
-  const rail = h('div', { class: 'rail-row' }), shelf = h('div', { class: 'shelf' }), box = h('div', { class: 'hand-box' }), sheets = h('div', { class: 'sheets' })
+  const rail = h('div', { class: 'rail-row' }), shelf = h('div', { class: 'shelf' }), call = h('div', { class: 'plate shelf-name' }), box = h('div', { class: 'hand-box' }), sheets = h('div', { class: 'sheets' })
   const body = shot(`clock-${pick.tower}`, 'body'), arm = shot(`arm-${pick.hand}`, 'arm'), homes = h('div', { class: 'homes' }), stones = h('div', { class: 'steps' }), clock = h('div', { class: 'clock' }, body, homes, arm, stones)
-  const order = h('div', { class: 'order' }), go = brass('Завести часы', () => {
+  const order = h('div', { class: 'order' }), go = brass('Начать', () => {
     const choice = setup(), l = layouts()
     try { localStorage.setItem('kuranty.setup', JSON.stringify(choice)) } catch { /* без хранилища выбор просто не запомнится */ }
     start(l ? { ...choice, seed: l.seed, signs: l.layouts[pick.layout] } : choice, () => screens.close(node))
   }, 'big', 'key')
-  const bench = h('div', { class: `bench ${signs ? 'with-sheets' : ''}` }, rail, shelf, sheets, box, clock, order)
+  const bench = h('div', { class: `bench ${signs ? 'with-sheets' : ''}` }, rail, shelf, call, sheets, box, clock, order)
   const node: HTMLElement = h('div', { class: 'setup' }, bench)
 
   // ── предметы переходят из рук в руки ──
@@ -102,13 +104,16 @@ export function openBench(game: Game, screens: Screens, start: (setup: Parameter
     }))
 
     // Полка и футляр появляются, когда в них есть из чего выбирать.
-    shelf.replaceChildren(...content.guilds.filter((x) => have.guilds.length > 2 && have.guilds.includes(x.id)).map((x) => {
+    shelf.classList.toggle('chosen', full)
+    call.classList.toggle('none', !many || full)
+    call.textContent = pick.guilds.length ? 'Выбери ещё одну гильдию' : 'Выбери две гильдии'
+    shelf.replaceChildren(...content.guilds.filter((x) => many && have.guilds.includes(x.id)).map((x) => {
       const on = pick.guilds.includes(x.id), seal = icon(`guild-${x.id}`)
-      const b = h('button', { class: `pick guild ${on ? 'on' : ''}`, 'data-id': x.id, 'data-sound': 'drop', onclick: () => {
+      const b = h('button', { class: `pick guild ${on ? 'on' : ''} ${novice(x.id) ? 'fresh' : ''}`, 'data-id': x.id, 'data-sound': 'drop', onclick: () => {
         // Третья печать вытесняет ту, что выбрана раньше.
         if (on) choose(x.id, () => { pick.guilds = pick.guilds.filter((g) => g !== x.id) })
         else choose(x.id, () => { pick.guilds = [...pick.guilds, x.id].slice(-2) }, seal, () => order.querySelector(`[data-seal="${x.id}"]`))
-      } }, seal, h('span', { class: 'plate' }, h('b', null, x.name)))
+      } }, seal, h('span', { class: 'plate' }, h('b', null, x.name)), novice(x.id) && h('span', { class: 'tape' }, 'Новое'))
       about(b, () => (on ? null : { title: x.name, text: x.text, side: 'above' }))
       return b
     }))
@@ -141,10 +146,10 @@ export function openBench(game: Game, screens: Screens, start: (setup: Parameter
       ...(have.hands.length > 1 ? [line(`${handDef(pick.hand).name} стрелка.`, handDef(pick.hand).text)] : []),
       ...pick.guilds.map((id) => h('div', { class: 'sealed' }, h('span', { class: 'wax', 'data-seal': id }, icon(`guild-${id}`)), line(`${guildDef(id).name}.`, guildDef(id).text))),
       // Гильдий ровно две: полки с печатями нет, и игрок искал бы, где их поменять.
-      ...(have.guilds.length > 2 ? [] : [h('p', { class: 'order-note' }, 'Других гильдий у тебя пока нет.')]),
-      ...(full ? [] : [h('div', { class: 'sealed' }, h('span', { class: 'wax blank' }), h('p', null, pick.guilds.length ? 'Поставь вторую печать.' : 'Поставь две печати.'))]),
+      ...(many ? [] : [h('p', { class: 'order-note' }, 'Других гильдий у тебя пока нет.')]),
+      ...(full ? [] : [h('div', { class: 'sealed' }, h('span', { class: 'wax blank' }), h('p', null, pick.guilds.length ? 'Выбери ещё одну гильдию.' : 'Выбери две гильдии.'))]),
       ...(pick.step ? [line(`Ступень ${pick.step}.`, `${content.steps[pick.step - 1]!.text}${pick.step > 1 ? ' Прошлые правила тоже действуют.' : ''}`)] : top ? [h('p', null, 'Зажги рубин на часах: забег станет сложнее, а победа принесёт больше рубинов.')] : []),
-      h('div', { class: 'order-foot' }, h('button', { class: 'link', 'data-sound': 'close', onclick: () => screens.close(node) }, 'Вернуться к столу'), go))
+      h('div', { class: 'order-foot' }, h('button', { class: 'link', 'data-sound': 'close', onclick: () => screens.close(node) }, 'Главное меню'), go))
     go.setAttribute('aria-disabled', String(!full)); go.disabled = !full
 
 // Чертёж говорит, какие знаки лягут на часы и куда.

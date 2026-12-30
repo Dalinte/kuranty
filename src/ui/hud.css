@@ -135,7 +135,16 @@
 .tool.none{display:none}.hire .ic{width:4.2rem;height:4.2rem}.tool.none+.undo{grid-column:1/-1}.undo .ic{width:3.7rem;height:3.7rem}.undo .tool-cost{display:none}
 .tool-cost .cost{padding:.05rem .55rem .1rem;border-radius:.5rem;color:var(--ink);background:linear-gradient(#f8efd9,#e6d4ab);box-shadow:0 0 0 .1rem #7a5520;font-size:var(--s)}
 .tool-cost .cost .ic{width:1.25rem;height:1.25rem}
-.refresh:active .ic{rotate:-26deg}.hammer:hover .ic{rotate:-14deg}
+/* «Обновить» подписано и стоит первым: игрок просил эту кнопку, когда она уже была, но без имени. Такая же висит под витриной. */
+.tools .refresh{grid-column:1/-1}
+.tool.refresh{width:9rem}.tool.refresh .ic{width:4.2rem;height:4.2rem;transition:rotate .3s}
+.tool-word{display:flex;align-items:center;gap:.4rem;margin-top:-.35rem;padding:.12rem .35rem .2rem .65rem;color:#33200a;font:400 max(15px,1.32rem)/1.1 var(--title);white-space:nowrap;background:linear-gradient(#f3d58b,#c6973f 55%,#a87b2c);border-radius:.55rem;box-shadow:inset 0 .08rem 0 #fff9,0 0 0 .1rem #5b3c12,0 .15rem .25rem #0007}
+.tool-word .tool-cost{min-height:0;margin:0;display:flex}.tool-word .cost .ic{width:1.25rem!important;height:1.25rem!important;rotate:0deg!important}
+.refresh:hover:not([aria-disabled=true]) .tool-word{background:linear-gradient(#ffe6a4,#d6a84c 55%,#b98a35)}
+.refresh[aria-disabled=true] .tool-word{color:#d9c9a4;background:linear-gradient(#6b5636,#4b3a20)}
+.cost.dear{color:#b01a42}
+.refresh:hover:not([aria-disabled=true])>.ic{rotate:60deg}.refresh:active>.ic{rotate:180deg!important}.hammer:hover .ic{rotate:-14deg}
+.restock{position:absolute!important;left:50%;top:calc(100% - 2.6rem);translate:-50% 0}
 .tool.held{transform:translateY(-.6rem);filter:drop-shadow(0 0 .8rem #ffc766) brightness(1.12)}
 
 /* ── поднос ── */
@@ -192,7 +201,8 @@
 .stand{position:absolute;right:1.2rem;top:17rem;width:21.5rem;aspect-ratio:720/540;display:flex;justify-content:center;align-items:center;gap:.4rem;padding:4.1rem 1.7rem 3.6rem;background:url(/ui/stand.webp) center/100% 100%;filter:drop-shadow(0 .5rem .6rem #0008);transition:translate .6s cubic-bezier(.3,1.15,.5,1),visibility .6s}
 .stand.away{translate:25rem 0;visibility:hidden;transition-timing-function:ease-in}
 .ware{--g:5rem;position:relative;display:grid;justify-items:center;gap:.25rem;flex:1;transition:transform .14s,filter .14s}
-[data-n="2"]>.ware{--g:6.4rem}
+.wares{display:contents}.wares[data-n="2"]>.ware{--g:6.4rem}
+.ware.deal{animation:deal .42s calc(var(--i,0)*.07s) backwards cubic-bezier(.3,1.4,.5,1)}
 .ware .rim{animation:turn 14s linear infinite;animation-play-state:paused}
 .ware:hover .rim{animation-play-state:running}
 .ware:hover:not([aria-disabled=true]){transform:translateY(-.3rem);filter:brightness(1.14)}

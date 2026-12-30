@@ -14,6 +14,6 @@ export default async (k: ReturnType<typeof kit>, shot: Shot) => {
     await k.click('.pick.guild.on'); await wait(700); say('снял одну: ', JSON.stringify(await order()).slice(-160)); await k.click('.brass'); await wait(400); say('завёл с одной гильдией?', (await k.state()).phase); await shot(`${name}-one`)
     await k.click('.pick.guild:not(.on)'); await wait(700)
     if (name === 'all') { for (const css of ['.pick.tower[data-id=astro]', '.pick.hand[data-id=reverse]', '.pick.layout:not(.on)', '.pick.step']) { say(css, await k.click(css)); await wait(800) } await shot('all-chosen'); say('лист', JSON.stringify(await order())) }
-    await k.text('Завести часы'); await wait(1600); say('забег пошёл', JSON.stringify(await k.get('({ t: v.run?.setup.tower, h: v.run?.setup.hand, g: v.run?.setup.guilds, s: v.run?.setup.step })')))
+    await k.text('Начать'); await wait(1600); say('забег пошёл', JSON.stringify(await k.get('({ t: v.run?.setup.tower, h: v.run?.setup.hand, g: v.run?.setup.guilds, s: v.run?.setup.step })')))
   }
 }

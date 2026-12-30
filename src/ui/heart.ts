@@ -64,7 +64,7 @@ export function openHeart(game: Game, screens: Screens) {
   const rubies = h('b', null), told = h('p', null), wall = h('div', { class: 'works' }), found = h('div', { class: 'framed found' }), card = h('div', { class: 'framed wheel-card' })
   const node = h('div', { class: 'heart' }, wall,
     h('div', { class: 'heart-side' }, h('h2', null, 'Сердце башни'), h('div', { class: 'heart-rubies' }, icon('ruby'), rubies), told),
-    found, card, brass('Вернуться к столу', () => screens.close(node), 'heart-back', 'close'))
+    found, card, brass('Главное меню', () => screens.close(node), 'heart-back', 'close'))
 
   function state(id: string) {
     const c = canBuy(game.view.profile, id)

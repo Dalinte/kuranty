@@ -16,7 +16,7 @@ export const long = async (k: ReturnType<typeof kit>, shot: Shot, tower: string,
     await k.click('.thing.at-clock .thing-name'); await wait(900); await shot('setup')
     await page.locator('.pick.tower', { hasText: tower }).first().click(); await wait(700)
     for (const g of guilds) if (!(await page.locator('.pick.guild.on', { hasText: g }).count())) { await page.locator('.pick.guild', { hasText: g }).first().click(); await wait(650) }
-    await wait(200); await shot('setup-ready'); await k.text('Завести часы'); await wait(1700)
+    await wait(200); await shot('setup-ready'); await k.text('Начать'); await wait(1700)
   }
   const speed = async (n: number) => { for (let i = 0; i < 3; i++) { if (await page.evaluate(`[...document.querySelectorAll('.hud .speed.on')].at(-1)?.innerText.includes('${n}')`)) return; await page.keyboard.press('KeyF'); await wait(60) } }
   const seen = new Set<string>(), notes = new Set<string>(), timed = new Set<string>(); let hour = 0, last = ''

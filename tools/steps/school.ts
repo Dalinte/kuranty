@@ -32,7 +32,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     // Второй пробел пропускает показ: первый ход смотрим целиком.
     if (i) { await wait(300); await page.keyboard.press('Space') }
     await page.waitForFunction('!window.game.game.view.playing', undefined, { timeout: 40000 }); await wait(900)
-    if (await get('!!v.failed')) { console.log('    карточка:', await get('v.failed.again')); await wait(500); await shot(`${name}-failed`); await page.getByRole('button', { name: /Переиграть/ }).click(); await wait(2600); await read() }
+    if (await get('!!v.failed')) { console.log('    карточка:', await get('v.failed.again')); await wait(500); await shot(`${name}-failed`); await page.getByRole('button', { name: /с первого хода/ }).click(); await wait(2600); await read() }
     console.log(`    ход принёс ${hope}, в сундуке ${await get<number>('v.run.coins')} из ${await get<number>('v.run.plan.payment')}, раунд ${await get<number>('v.run.hour')}, ${await get<string>('v.run.phase')}`)
   }
   await shot(`${name}-end`)

@@ -216,7 +216,7 @@ export function giftCard(id: BuildingId, v: View) {
 export function offerTip(id: BuildingId, v: View, o: { have?: Level | null; sector?: number | null; pocket?: boolean; foot?: string; side?: Tip['side'] } = {}): Tip {
   const k = knownTo(v)
   return { side: o.side, card: (found) => sheet(id, k, false, deeds(id, 1, k, v.run?.prices), phrase(id, 1, k, found), whereTo(id), !!o.have && o.have < 3 && upgrade(id, o.have, k),
-    o.sector != null && h('p', { class: 'card-note' }, `Встаёт только в ${o.sector + 1}-й сектор: на него смотрит стрелка часов.`), !!o.pocket && h('p', { class: 'card-note' }, 'Из кармана здание встанет в любой сектор.'),
+    o.sector != null && h('p', { class: 'card-note' }, `Встаёт только в ${o.sector + 1}-й сектор: на него смотрит стрелка на крышке.`), !!o.pocket && h('p', { class: 'card-note' }, 'Из кармана здание встанет в любой сектор.'),
     !!o.foot && h('div', { class: 'tip-foot' }, o.foot)) }
 }
 /** Здание на циферблате: то же дело на его уровне и что оно даст в этот ход. */

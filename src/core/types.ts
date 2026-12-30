@@ -472,7 +472,7 @@ export interface SchoolRound {
 /** cell, hand, ring и sign показывает сцена, остальное интерфейс. turns: три ключа раунда. silver: часы с серебряным зданием. heart и steps лежат в меню и на сборе забега. */
 export type Anchor =
   | 'cell' | 'hand' | 'arch' | 'sign'
-  | 'offers' | 'offer1' | 'offer2' | 'offer3' | 'offer4' | 'silver' | 'forecast' | 'key' | 'turns' | 'goal' | 'road' | 'spring' | 'refresh' | 'demolish' | 'master' | 'undo' | 'speed' | 'book' | 'coins' | 'early' | 'crank' | 'chime' | 'stand' | 'shaft' | 'doors' | 'heart' | 'steps'
+  | 'offers' | 'offer1' | 'offer2' | 'offer3' | 'offer4' | 'silver' | 'forecast' | 'key' | 'turns' | 'goal' | 'rule' | 'spring' | 'refresh' | 'demolish' | 'master' | 'undo' | 'speed' | 'book' | 'coins' | 'early' | 'crank' | 'chime' | 'stand' | 'shaft' | 'doors' | 'heart' | 'steps' | 'guilds'
 export type LessonAction = 'picked' | 'placed' | 'launched' | 'noon' | 'rotated' | 'refreshed' | 'bought' | 'leveled' | 'paid'
 
 // ── 4. Состояние забега ──────────────────────────────────────────────────────────────────────────────────
@@ -603,9 +603,14 @@ export interface RunState {
   rings: readonly (readonly (Building | null)[])[]
   /** null на месте выбранного здания. */
   offers: readonly (Offer | null)[]
+  /** Кого этот ход уже показал до обновления, по порядку: за виток приходят другие. */
+  passed?: readonly BuildingId[]
   /** Отложенное здание, если открыт карман. В кармане часы стоят: такое здание можно поставить в любой сектор. */
   pocket: BuildingId | null
   stand: readonly StandItem[]
+  /** Обновления витрины в этом раунде: каждое следующее дороже. И шестерни, которые она уже показала. */
+  restocks?: number
+  unsold?: readonly GearId[]
   /** Шестерни, которые в этом забеге уже показывали. Невзятая приходит ещё раз рядом с новой: читать каждый раз надо одну. */
   shown?: readonly GearId[]
   /** Слева направо: в этом порядке шестерни откликаются. */
@@ -646,7 +651,9 @@ export type Command =
   | { type: 'stash'; offer: number }
   /** Повернуть город: sector встаёт под арку со стороны side и берёт её бонус. Витков не стоит. Нижний сектор подъезжает с любой стороны. */
   | { type: 'spin'; sector: number; side: Side }
+  /** За витки поднос показывает другие здания, а витрина другие шестерни. */
   | { type: 'refresh' }
+  | { type: 'restock' }
   | { type: 'demolish'; at: Cell }
   /** Позвать мастера за витки: он поднимет уровень здания. */
   | { type: 'hire'; at: Cell }
@@ -684,6 +691,8 @@ export interface Core {
   stops(s: RunState): readonly { sector: number; side: Side }[]
   /** Действующие числа правил со всеми поправками. */
   rules(state: RunState): Rules
+  /** Раунд с первого хода: s это его первое состояние, здания придут другие. */
+  rewind(s: RunState, seed: string): RunState
 }
 
 export type Preview =
@@ -760,7 +769,8 @@ export type GameEvent = { t: number } & (
   | { type: 'bonuses'; left: BonusId | null; right: BonusId | null; fresh?: BonusId }
   | { type: 'offers'; offers: readonly (Offer | null)[]; refreshed: boolean }
   | { type: 'stashed'; building: BuildingId }
-  | { type: 'stand'; items: readonly StandItem[] }
+  /** refreshed: витрину обновили за витки. */
+  | { type: 'stand'; items: readonly StandItem[]; refreshed?: true }
   | { type: 'gearAdded'; gear: Gear; slot: number }
   | { type: 'gearRemoved'; gear: Gear; slot: number; broken: boolean }
   | { type: 'gearMoved'; from: number; to: number }

@@ -4,7 +4,7 @@ import { wheels } from '../content/heart.ts'
 import { canBuy, unlocked } from '../core/profile.ts'
 import { openBench } from './bench.ts'
 import { h, num } from './dom.ts'
-import { brass, icon, picture, towerDef } from './kit.ts'
+import { brass, icon, keepsText, picture, towerDef } from './kit.ts'
 import type { Screens } from './screens.ts'
 
 /** Контуры предметов на картинке стола, в её точках (1672×941). По ним предмет подсвечивается и ловит мышь. */
@@ -18,14 +18,14 @@ const OUTLINES = {
 } as const
 type Thing = keyof typeof OUTLINES
 
-export interface MenuParts { heart(): void; book(): void; settings(): void }
+export interface MenuParts { heart(): void; book(): void; settings(): void; /** Открылся верстак. */ bench(): void }
 
 export function createMenu(game: Game, screens: Screens, open: MenuParts) {
   let el: HTMLElement | null = null
   /** Начатый забег один: новый его стирает, поэтому сначала спрашиваем. done закрывает экран, с которого начали. */
   const start = (setup: Parameters<Game['newRun']>[0], done = () => {}) => {
     const go = () => { done(); close(); game.newRun(setup) }
-    if (game.saved) confirm('Начать заново?', 'Начатый забег пропадёт.', go)
+    if (game.saved) confirm('Начать новый забег?', `Начатый забег закончится.${keepsText(game.prize())}`, go)
     else go()
   }
   function close() { if (el) { const e = el; el = null; screens.close(e) } }
@@ -43,7 +43,7 @@ export function createMenu(game: Game, screens: Screens, open: MenuParts) {
   /** Первый забег учебный. И дальше, пока выбирать нечего, следующий уровень начинается сразу, без сбора. */
   function fresh() {
     const { profile: p, next } = game.view, have = unlocked(p)
-    if (p.runs > 0 && (have.hands.length > 1 || have.guilds.length > 2 || Object.values(have.topStep).some(Boolean))) openBench(game, screens, start)
+    if (p.runs > 0 && (have.hands.length > 1 || have.guilds.length > 2 || Object.values(have.topStep).some(Boolean))) { openBench(game, screens, start); open.bench() }
     else start({ tower: next, hand: 'hour', guilds: [have.guilds[0] ?? 'bakers', have.guilds[1] ?? have.guilds[0] ?? 'bakers'], step: 0 })
   }
 
@@ -77,5 +77,7 @@ export function createMenu(game: Game, screens: Screens, open: MenuParts) {
     close, confirm, fresh,
     heart: () => el?.querySelector('.at-box .thing-name') ?? null,
     steps: () => document.querySelector('.setup .steps'),
+    /** Печать гильдии, с которой ещё не играли, а без неё вся полка. */
+    guilds: () => document.querySelector('.shelf .fresh') ?? document.querySelector('.shelf .guild'),
   }
 }

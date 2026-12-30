@@ -1,4 +1,4 @@
-"""Значки, которых не хватило на листах codex: сундук платы, монета пройденного раунда, корона, звено, запуск, участок.
+"""Значки, которых не хватило на листах codex: сундук платы, монета пройденного раунда, корона, звено, запуск, участок, обновление, отмена.
 
     blender-queue render --factory-startup -P art/images/icons.py -- [имя …]
     python3 art/images/cut.py drawn
@@ -180,6 +180,23 @@ def launch():
     prism('gold', p, .34, bevel=.09, seg=4)
 
 
+def bow(a, b, r=.7, w=.15, head=.2, tip=36):
+    """Дуга со стрелкой на конце: углы от двенадцати по часовой, r середина полосы, w половина её ширины."""
+    at = lambda deg, rad: (math.sin(math.radians(deg)) * rad, math.cos(math.radians(deg)) * rad); n = 28; line = [a + (b - a) * i / n for i in range(n + 1)]; way = 1 if b > a else -1
+    return [at(d, r + w) for d in line] + [at(b, r + w + head), at(b + tip * way, r - .03), at(b, r - w - head)] + [at(d, r - w) for d in reversed(line)]
+
+
+def renew():
+    """Обновить: две стрелки гонятся друг за другом."""
+    for turn in (0, 180): prism('gold', bow(-62 + turn, 44 + turn), .3, bevel=.06, seg=4)
+
+
+def undo():
+    """Отменить: стрелка разворачивается назад. На круглую стрелку обновления она не похожа."""
+    x, z, r, w = .3, -.04, .46, .15; arc = lambda rad: [(x + math.sin(a) * rad, z + math.cos(a) * rad) for a in (math.pi * i / 20 for i in range(21))]
+    top = z + r; prism('brass', [(-.42, top + w)] + arc(r + w) + [(-.5, z - r - w), (-.5, z - r + w)] + list(reversed(arc(r - w))) + [(-.42, top - w), (-.42, top - w - .22), (-1.02, top), (-.42, top + w + .22)], .3, bevel=.06, seg=4)
+
+
 def pointer():
     """Указатель обучения: наконечник часовой стрелки с рубином, смотрит вниз."""
     half = [(.3, .98), (.17, .62), (.2, .18), (.34, .1), (.74, .16), (.52, -.28), (.16, -.78)]
@@ -251,7 +268,7 @@ ICONS = {
     # Сундуки сняты одной камерой: в игре крышка открывается, а сам сундук стоит на месте.
     'chest': (lambda: chest(False), (-24, 25, 2.6, (0, .1, .72))), 'chest-open': (lambda: chest(True), (-24, 25, 2.6, (0, .1, .72))),
     'passed': (passed, (-14, 8, 2.4, (0, 0, 0))), 'crown': (crown, (-10, 16, 2.4, (0, 0, .6))), 'link': (link, (0, 10, 2.5, (0, 0, 0))),
-    'launch': (launch, (-22, 10, 2.5, (0, 0, 0))), 'empty': (empty, (-28, 42, 2.6, (0, 0, .1))), 'pointer': (pointer, (-12, 8, 2.6, (0, 0, -.04))), 'opposite': (opposite, (0, 27, 4.1, (0, 0, .4))),
+    'launch': (launch, (-22, 10, 2.5, (0, 0, 0))), 'tool-refresh': (renew, (-12, 8, 2.5, (0, 0, 0))), 'tool-undo': (undo, (-12, 8, 2.5, (-.1, 0, .04))), 'empty': (empty, (-28, 42, 2.6, (0, 0, .1))), 'pointer': (pointer, (-12, 8, 2.6, (0, 0, -.04))), 'opposite': (opposite, (0, 27, 4.1, (0, 0, .4))),
 }
 os.makedirs(OUT, exist_ok=True)
 for name in sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else ICONS:

@@ -77,18 +77,35 @@ function aim(d: Draft, { id, sector }: Offer): number | null {
   }))
   return best
 }
+/** Показанное сейчас встаёт в конец списка: если других не хватит, оно вернётся последним. */
+const behind = <T>(before: readonly T[] | undefined, now: readonly T[]): T[] => [...(before ?? []).filter((x) => !now.includes(x)), ...now]
+/** Поднос нового хода: незнакомое здание раунда лежит первым. */
+function deal(d: Draft) {
+  d.passed = []
+  const offers = drawOffers(d, rules(d)), news = offers[0]
+  d.offers = news && news.sector !== null && news.id === guest(d) ? [{ ...news, sector: aim(d, news) }, ...offers.slice(1)] : offers
+}
 function beginTurn(d: Draft, tape: Tape | null, first = false) {
   d.built = d.rotations = d.refreshes = 0
   tape?.push({ type: 'turn', hour: d.hour, turn: d.turn, revolution: d.revolution })
   const r = rules(d)
   if (!first) coils(d, r.coilsPerTurn, tape)
   refill(d, tape)
-  const offers = drawOffers(d, r), news = offers[0]
-  d.offers = news && news.sector !== null && news.id === guest(d) ? [{ ...news, sector: aim(d, news) }, ...offers.slice(1)] : offers
+  deal(d)
   tape?.push({ type: 'offers', offers: [...d.offers], refreshed: false })
+}
+/** Раунд с первого хода: город, витки и шестерни прежние, а здания приходят другие. s: первое состояние раунда. В уроке здания заданы заранее. */
+export function rewind(s: RunState, seed: string): RunState {
+  if (s.setup.script) return s
+  const d = draft(s)
+  d.rng.offers = makeRng(seed, 'offers')
+  deal(d)
+  return d
 }
 function newStand(d: Draft, tape: Tape | null) {
   const had = d.stand.length
+  d.restocks = 0
+  d.unsold = []
   d.stand = drawStand(d, rules(d))
   // Пустая витрина тоже событие: она уезжает до следующего чётного раунда.
   if (had || d.stand.length) tape?.push({ type: 'stand', items: [...d.stand] })
@@ -275,6 +292,7 @@ export function perform(d: Draft, c: Command, tape: Tape | null, trial = false):
       if (price > d.coils) return 'noCoils'
       coils(d, -price, tape)
       d.refreshes++
+      d.passed = behind(d.passed, d.offers.flatMap((o) => (o ? [o.id] : [])))
       d.offers = drawOffers(d, r)
       tape?.push({ type: 'offers', offers: [...d.offers], refreshed: true })
       return null
@@ -316,6 +334,17 @@ export function perform(d: Draft, c: Command, tape: Tape | null, trial = false):
       d.stand[c.item] = { ...item, sold: true }
       coils(d, -item.price, tape)
       tape?.push({ type: 'stand', items: [...d.stand] })
+      return null
+    }
+    case 'restock': {
+      const price = rules(d).refreshCost + (d.restocks ?? 0), left = d.stand.filter((x) => !x.sold)
+      if (!left.length) return 'noOffer'
+      if (price > d.coils) return 'noCoils'
+      coils(d, -price, tape)
+      d.restocks = (d.restocks ?? 0) + 1
+      d.unsold = behind(d.unsold, left.map((x) => x.id))
+      d.stand = drawStand(d, rules(d))
+      tape?.push({ type: 'stand', items: [...d.stand], refreshed: true })
       return null
     }
     case 'dropGear': {

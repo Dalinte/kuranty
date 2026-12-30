@@ -71,13 +71,13 @@ export function createRound(game: Game) {
     return tag
   }
 
-  /** Пройденные и следующие. О следующих известно только то, что они есть; правило видно у ближайшего. */
+  /** Пройденные и следующие. О следующих известно только то, что они есть: значок особого раунда висит лишь в нём самом. */
   function row(v: View) {
-    const run = v.run!, n = run.road.length, near = run.road[run.hour]?.rules ?? []
+    const run = v.run!, n = run.road.length
     past.replaceChildren(...run.road.slice(0, run.hour - 1).map((_, i) => { const c = icon('passed'); tip(c, () => ({ title: `Раунд ${i + 1} пройден` })); return c }))
     ahead.replaceChildren(...Array.from({ length: n - run.hour }, (_, i) => {
-      const rule = i ? undefined : near[0], final = run.hour + i + 1 === n, c = h('span', { class: `later ${rule ? 'special' : ''}` }, h('b', null, String(run.hour + i + 1)), final && icon('crown', 'crown'), rule && icon(`hour-${rule}`, 'later-rule'))
-      tip(c, () => ({ title: `Раунд ${run.hour + i + 1}`, text: [rule && `${hourDef(rule).name}: ${hourText(rule)}`, final ? 'Это последний раунд: собери его цель, и башня покорена.' : 'Цель с каждым раундом растёт.'].filter(Boolean).join('\n') }))
+      const final = run.hour + i + 1 === n, c = h('span', { class: 'later' }, h('b', null, String(run.hour + i + 1)), final && icon('crown', 'crown'))
+      tip(c, () => ({ title: `Раунд ${run.hour + i + 1}`, text: final ? 'Это последний раунд: собери его цель, и башня покорена.' : 'Цель с каждым раундом растёт.' }))
       return c
     }))
     el.classList.toggle('many', n > 8)
@@ -161,7 +161,9 @@ export function createRound(game: Game) {
   }
 
   return {
-    el, lane, shade, bell, early, crank, turns, goal, ahead,
+    el, lane, shade, bell, early, crank, turns, goal,
+    /** Правило нынешнего раунда, если он особый. */
+    rule: () => rules.firstElementChild,
     /** Место нынешнего хода: сюда падают монеты и сюда же смотрит записка о прогнозе. */
     live, sync, forecast, chime, open,
     /** Новый раунд ещё стоит посреди экрана: остальное ждёт, пока он сядет в лоток. */

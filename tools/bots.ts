@@ -2,8 +2,9 @@
 //   npm run bots -- --tower townhall --bot smart --runs 10 --hand hour --step 0 [--pairs br,rc] [--from 0] [--immortal]
 //   npm run bots -- --first --bot novice --pairs br --runs 200          учебный забег
 //   npm run bots -- --journey 4 --bot pupil --runs 100  путь новичка: 4 забега подряд с одним профилем, от урока. Победа ведёт на следующую башню, поражение оставляет на той же
+// --retries 10: проигранный раунд переигрывают до десяти раз, как живой игрок. Это главная мерка трудности: первая ратуша около 98%, первый вокзал около 70%.
 // Игроки: random ставит что попало куда попало, novice примеряет пять участков, pupil берёт лучшее число и больше ничего не умеет,
-// --refresh: ученик ещё и обновляет часы, когда ни одно здание не прибавит хотя бы 4%, как советует подсказка игры.
+// --refresh: ученик ещё и обновляет поднос, когда ни одно здание не прибавит хотя бы 4%, как советует подсказка игры, и витрину, когда шестерни не помогают.
 // smart перебирает обновления, шестерни, мастера и постройку вместе с поворотом города, master ещё и заглядывает вперёд.
 // Город под аркой крутят все: наугад, по лучшему из двух чисел или по лучшему из всех. --without spin: забег без арки.
 //   npm run bots -- --tower station --pairs lg --immortal --keep .shots/states/station.json    один забег, все его ходы для проверки в браузере
@@ -14,16 +15,16 @@ import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
-import { apply, forecast, rules, start, stops } from '../src/core/index.ts'
+import { apply, forecast, rewind, rules, start, stops } from '../src/core/index.ts'
 import { buyWheel, canBuy, finishRun, firstRun, fresh, nextTower, remember, unlocked } from '../src/core/profile.ts'
 import { chance, int, makeRng, pick, type RngState, shuffle } from '../src/core/rng.ts'
 import { buildings, gears, goods, guilds, hourRules, openings, signs, towers, wheels } from '../src/content/index.ts'
 import type { Building, BuildingId, Cell, Command, GuildId, HandId, Profile, RunSetup, RunState, System, TowerId } from '../src/core/types.ts'
 
 type Bot = 'random' | 'novice' | 'pupil' | 'smart' | 'master'
-export interface Job { tower: TowerId; bot: Bot; hand: HandId; step: number; pair: [GuildId, GuildId]; seed: string; immortal: boolean; love: string[]; once: string; gift: boolean; first?: boolean; keep?: RunState[]; without: System[]; journey: number; refresh?: boolean }
+export interface Job { tower: TowerId; bot: Bot; hand: HandId; step: number; pair: [GuildId, GuildId]; seed: string; immortal: boolean; love: string[]; once: string; gift: boolean; first?: boolean; keep?: RunState[]; without: System[]; journey: number; refresh?: boolean; retries?: number }
 /** Один забег пути новичка. rounds: что нового пришло в каждом раунде, news: новых зданий, most: больше всего новых за раунд, gears: сколько шестерён пришлось прочесть, fresh: сколько из них впервые. */
-export interface Step { tower: TowerId; guilds: readonly GuildId[]; win: boolean; hour: number; rounds: { systems: System[]; buildings: string[] }[]; news: number; most: number; gears: number; fresh: number; opened: System[]; bought: string[]; sums: number[]; pays: number[] }
+export interface Step { tower: TowerId; guilds: readonly GuildId[]; win: boolean; hour: number; rounds: { systems: System[]; buildings: string[] }[]; news: number; most: number; gears: number; fresh: number; opened: System[]; bought: string[]; sums: number[]; pays: number[]; /** Проигранные раунды по порядку. */ fails: number[] }
 export interface Result { pair: string; win: boolean; hour: number; sums: number[]; pays: number[]; offered: Record<string, number>; taken: Record<string, number>; gears: Record<string, number>; rotations: number; chime: number; coins: Record<string, number>; shown: number; left: number; idle: number; turns: number; path: Step[] }
 
 const kindOf = new Map(buildings.map((b) => [b.id, b.kind])), goldBuilding = new Set(buildings.filter((b) => b.rarity === 'gold').map((b) => b.id))
@@ -249,7 +250,14 @@ function pupilTurn(s: RunState, rng: RngState, note: Note, renew: boolean): RunS
     s = x.s
   }
   s = turned(s, 'pupil')
-  for (const [item, g] of s.stand.entries()) { const r = apply(s, { type: 'buyGear', item }); if (r.ok && forecast(r.state).coins > forecast(s).coins) { note('gears', g.id); s = r.state } }
+  // С обновлением: ни одна шестерня не прибавляет, а витков вдоволь, значит, просит у витрины другие.
+  for (let guard = 0; guard < 3; guard++) {
+    let bought = false
+    for (const [item, g] of s.stand.entries()) { const r = apply(s, { type: 'buyGear', item }); if (r.ok && forecast(r.state).coins > forecast(s).coins) { note('gears', g.id); s = r.state; bought = true } }
+    const r = !bought && renew && s.coils >= 7 && s.shaft.length < rules(s).gearSlots + s.extraSlots ? apply(s, { type: 'restock' }) : null
+    if (!r?.ok) break
+    s = r.state
+  }
   return s
 }
 
@@ -325,7 +333,7 @@ function journey(j: Job): Result {
     const have = unlocked(p), tower = nextTower(p), pair = shuffle(rng, have.guilds), calm = !visited.has(tower)
     const seed = `${j.seed}-${i}`, setup = trim(i ? { seed, tower, hand: 'hour', guilds: [pair[0]!, pair[1] ?? pair[0]!], step: 0, open: { ...have.open, ...(calm && { calm }) } } : firstRun(seed), j.without)
     visited.add(tower)
-    const step: Step = { tower: setup.tower, guilds: setup.guilds, win: false, hour: 0, rounds: [], news: 0, most: 0, gears: 0, fresh: 0, opened: [], bought: [], sums: [], pays: [] }, read = new Set<string>()
+    const step: Step = { tower: setup.tower, guilds: setup.guilds, win: false, hour: 0, rounds: [], news: 0, most: 0, gears: 0, fresh: 0, opened: [], bought: [], sums: [], pays: [], fails: [] }, read = new Set<string>()
     let round = start(setup).state, end = round
     const see = (s: RunState) => {
       const old = p, now = (step.rounds[s.hour - 1] ??= { systems: [], buildings: [] })
@@ -338,7 +346,15 @@ function journey(j: Job): Result {
       if (s.phase === 'build' && s.turn === 1 && s.built === 0) round = s
     }
     res.sums = step.sums; res.pays = step.pays
-    for (let guard = 0; guard < 200; guard++) { end = play(round, j, rng, res, see); if (!setup.script || end.phase === 'won') break }
+    for (let guard = 0; guard < 200; guard++) {
+      end = play(round, j, rng, res, see)
+      if (end.phase === 'won') break
+      if (setup.script) continue
+      step.fails.push(end.hour)
+      const n = step.fails.filter((x) => x === end.hour).length
+      if (n > (j.retries ?? 0)) break
+      round = rewind(round, `${seed}-${end.hour}-${n}`)
+    }
     const done = finishRun(p, end)
     p = done.profile
     for (let guard = 0; guard < 9; guard++) { const w = wheels.filter((x) => canBuy(p, x.id) === 'yes').sort((a, b) => a.cost - b.cost)[0]; if (!w) break; p = buyWheel(p, w.id); step.bought.push(w.id) }
@@ -366,11 +382,11 @@ const PAIRS: [GuildId, GuildId][] = guilds.flatMap((a, i) => guilds.slice(i + 1)
 if (!isMainThread && workerData?.jobs) {
   for (const j of workerData.jobs as Job[]) parentPort!.postMessage(playRun(j))
 } else if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const { values: v } = parseArgs({ options: { tower: { type: 'string', default: 'townhall' }, bot: { type: 'string', default: 'smart' }, runs: { type: 'string', default: '6' }, hand: { type: 'string', default: 'hour' }, step: { type: 'string', default: '0' }, pairs: { type: 'string', default: '' }, from: { type: 'string', default: '0' }, immortal: { type: 'boolean', default: false }, full: { type: 'boolean', default: false }, love: { type: 'string', default: '' }, once: { type: 'string', default: '' }, gift: { type: 'boolean', default: false }, json: { type: 'string' }, first: { type: 'boolean', default: false }, keep: { type: 'string' }, journey: { type: 'string', default: '0' }, refresh: { type: 'boolean', default: false },
+  const { values: v } = parseArgs({ options: { tower: { type: 'string', default: 'townhall' }, bot: { type: 'string', default: 'smart' }, runs: { type: 'string', default: '6' }, hand: { type: 'string', default: 'hour' }, step: { type: 'string', default: '0' }, pairs: { type: 'string', default: '' }, from: { type: 'string', default: '0' }, immortal: { type: 'boolean', default: false }, full: { type: 'boolean', default: false }, love: { type: 'string', default: '' }, once: { type: 'string', default: '' }, gift: { type: 'boolean', default: false }, json: { type: 'string' }, first: { type: 'boolean', default: false }, keep: { type: 'string' }, journey: { type: 'string', default: '0' }, refresh: { type: 'boolean', default: false }, retries: { type: 'string', default: '0' },
     without: { type: 'string', default: '' } } })
   const pairs = +v.journey ? PAIRS.slice(0, 1) : PAIRS.filter((p) => !v.pairs || v.pairs.split(',').includes(code(p)))
   // У каждой пары своё зерно: с общим 28 пар играли бы один и тот же расклад часов, и замер был бы в 28 раз беднее.
-  const jobs = pairs.flatMap((pair) => Array.from({ length: +v.runs }, (_, i): Job => ({ tower: v.tower as TowerId, bot: v.bot as Bot, hand: v.hand as HandId, step: +v.step, pair, seed: `${v.tower}-${+v.from + i}-${code(pair)}`, immortal: v.immortal, love: v.love ? v.love.split(',') : [], once: v.once, gift: v.gift, first: v.first, without: v.without.split(',').filter(Boolean) as System[], journey: +v.journey, refresh: v.refresh })))
+  const jobs = pairs.flatMap((pair) => Array.from({ length: +v.runs }, (_, i): Job => ({ tower: v.tower as TowerId, bot: v.bot as Bot, hand: v.hand as HandId, step: +v.step, pair, seed: `${v.tower}-${+v.from + i}-${code(pair)}`, immortal: v.immortal, love: v.love ? v.love.split(',') : [], once: v.once, gift: v.gift, first: v.first, without: v.without.split(',').filter(Boolean) as System[], journey: +v.journey, refresh: v.refresh, retries: +v.retries })))
   if (v.keep) {
     const keep: RunState[] = [], done = playRun({ ...jobs[0]!, keep })
     mkdirSync(dirname(v.keep), { recursive: true })
@@ -385,7 +401,7 @@ if (!isMainThread && workerData?.jobs) {
   })))
   if (+v.journey) {
     const share = (n: number, of: number) => `${Math.round((n / Math.max(1, of)) * 100)}%`
-    console.log(`путь новичка, ${v.bot}${v.refresh ? ' с обновлением' : ''}: игроков ${out.length}, ${((performance.now() - t0) / 1000).toFixed(0)} с`)
+    console.log(`путь новичка, ${v.bot}${v.refresh ? ' с обновлением' : ''}${+v.retries ? `, до ${v.retries} повторов раунда` : ''}: игроков ${out.length}, ${((performance.now() - t0) / 1000).toFixed(0)} с`)
     for (let i = 0; i < +v.journey; i++) {
       const row = out.map((r) => r.path[i]!), avg = (f: (x: Step) => number) => (row.reduce((a, x) => a + f(x), 0) / row.length).toFixed(1)
       const where = towers.flatMap((t) => { const l = row.filter((x) => x.tower === t.id); return l.length ? [`${t.id} ${share(l.filter((x) => x.win).length, l.length)} из ${l.length}`] : [] })
@@ -394,6 +410,7 @@ if (!isMainThread && workerData?.jobs) {
       const often = (list: string[]) => { const n = new Map<string, number>(); for (const x of list) n.set(x, (n.get(x) ?? 0) + 1); return [...n].sort((a, b) => b[1] - a[1])[0] }
       for (const t of i ? towers : []) {
         const l = row.filter((x) => x.tower === t.id)
+        if (l.length && +v.retries) console.log(`      ${t.id}, проигрыши по раундам: ` + t.payments.map((_, h) => l.reduce((n, x) => n + x.fails.filter((f) => f === h + 1).length, 0)).join(' ') + `, без повторов прошли ${share(l.filter((x) => x.win && !x.fails.length).length, l.length)}`)
         if (l.length) console.log(`      ${t.id}: ` + t.payments.map((_, h) => { const at = l.flatMap((x) => (x.rounds[h] ? [x.rounds[h]] : [])), pick = [at.map((r) => r.systems.join('+')), at.map((r) => r.buildings.join('+'))].map((list) => { const top = often(list); return top && top[1] * 2 >= list.length ? top[0] : '…' }); return `${h + 1} ${pick.filter(Boolean).join(' и ') || '·'}` }).join(' | '))
       }
     }

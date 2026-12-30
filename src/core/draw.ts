@@ -43,8 +43,14 @@ function pool(d: Draft): BuildingDef[] {
 /** Новое здание этого раунда: оно приходит первым же ходом, пока часы не обновляли. */
 export const guest = (d: Draft): BuildingId | null => (d.setup.script || d.turn !== 1 || d.refreshes ? null : strangers(d.setup).coming[d.hour - 1] ?? null)
 
+/** За виток приходит другое. Прежние здания возвращаются, только когда других не хватает на поднос, и первыми те, кого показали раньше. */
+function others(d: Draft, all: readonly BuildingDef[], count: number): readonly BuildingDef[] {
+  const passed = d.passed ?? [], fresh = all.filter((b) => !passed.includes(b.id)), back = passed.flatMap((id) => all.filter((b) => b.id === id))
+  return [...fresh, ...back.slice(0, Math.max(0, count - fresh.length))]
+}
+
 export function drawOffers(d: Draft, rules: Rules): Offer[] {
-  const r = d.rng.offers, all = pool(d), out: string[] = []
+  const r = d.rng.offers, all = others(d, pool(d), rules.offers), out: string[] = []
   const script = d.setup.script?.turns[d.revolution - 1]?.offers
   const news = guest(d)
   if (news) out.push(news)
@@ -66,11 +72,12 @@ export function drawOffers(d: Draft, rules: Rules): Offer[] {
 
 /**
  * Разные открытые шестерни не с вала. Первой, если есть, идёт одна из уже показанных и не взятых, остальные новые.
- * Нет подходящего металла: берём любую из разрешённых.
+ * Нет подходящего металла: берём любую из разрешённых. Те, что витрина уже показала в этом раунде, не возвращаются, пока есть другие.
  */
-function drawGears(d: Draft, r: RngState, count: number, metals: readonly Rarity[]): GearId[] {
+function drawGears(d: Draft, r: RngState, count: number, metals: readonly Rarity[], passed: readonly GearId[] = []): GearId[] {
   const out: GearId[] = [], shown = d.shown ?? []
-  const rest = () => gears.filter((g) => d.setup.open.gears.includes(g.id) && metals.includes(g.rarity) && !out.includes(g.id) && !d.shaft.some((x) => x.id === g.id))
+  const all = () => gears.filter((g) => d.setup.open.gears.includes(g.id) && metals.includes(g.rarity) && !out.includes(g.id) && !d.shaft.some((x) => x.id === g.id))
+  const rest = () => { const list = all(), other = list.filter((g) => !passed.includes(g.id)); return other.length ? other : list }
   const again = rest().filter((g) => shown.includes(g.id))
   if (again.length) out.push(pick(r, again).id)
   for (let list = rest(); out.length < count && list.length; list = rest()) {
@@ -89,7 +96,7 @@ const standDue = ({ setup, hour }: Draft) => {
   return has(setup, 'gears') && hour >= first && (hour - first) % standEvery === 0
 }
 export const drawStand = (d: Draft, rules: Rules): StandItem[] =>
-  standDue(d) ? drawGears(d, d.rng.stand, rules.standSize, ['copper', 'silver', 'gold']).map((id) => ({ id, price: gearPrice[gearRarity[id]!] + rules.standExtra })) : []
+  standDue(d) ? drawGears(d, d.rng.stand, rules.standSize, ['copper', 'silver', 'gold'], d.unsold).map((id) => ({ id, price: gearPrice[gearRarity[id]!] + rules.standExtra })) : []
 
 /** Две раскладки знаков для колеса «Гравёр». Первая та же, что выпадет без выбора. */
 export function signLayouts(setup: RunSetup): [(SignId | null)[], (SignId | null)[]] {

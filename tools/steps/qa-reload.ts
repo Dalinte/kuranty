@@ -11,7 +11,7 @@ export default async (k: ReturnType<typeof kit>, shot: Shot) => {
   await wait(800); const c = await brief(), t = await page.evaluate('document.querySelector(".screen")?.innerText ?? ""'); await again(); await k.click('.thing.at-clock .thing-name'); await wait(1300); const t2 = await page.evaluate('document.querySelector(".screen")?.innerText ?? ""')
   say('награда', c, '=>', await brief(), 'та же', t === t2); await shot('reward')
   await page.keyboard.press('Escape'); await wait(500); await shot('reward-esc'); say('Esc на награде', await brief(), JSON.stringify((await page.evaluate('document.querySelector(".screen")?.innerText ?? ""') as string).slice(0, 160)))
-  if (await page.getByText('Выйти в меню', { exact: true }).count()) { await k.text('Выйти в меню'); await wait(1000); await shot('left'); await k.click('.thing.at-clock .thing-name'); await wait(1000); say('выход и возврат', await brief()) }
+  if (await page.getByText('Главное меню', { exact: true }).count()) { await k.text('Главное меню'); await wait(1000); await shot('left'); await k.click('.thing.at-clock .thing-name'); await wait(1000); say('выход и возврат', await brief()) }
   for (let i = 0; i < 3 && !(await page.getByText('Сдаться', { exact: true }).locator('visible=true').count()); i++) { await k.click('.pause-open, .tool[aria-label="Пауза"]'); await page.keyboard.press('Escape'); await wait(500) }
   say('сдаться видно', await k.text('Сдаться')); await wait(500); await shot('confirm'); say('вопрос', JSON.stringify((await page.evaluate('[...document.querySelectorAll(".screen")].at(-1)?.innerText ?? ""') as string).slice(0, 200)))
   await k.get(`[...document.querySelectorAll('.screen')].at(-1)?.querySelector('.brass')?.innerText`).then((x) => say('первая кнопка', x))

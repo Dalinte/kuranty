@@ -30,7 +30,7 @@ try {
   await page.evaluate(`localStorage.clear(); localStorage.setItem('kuranty.2.profile', JSON.stringify(${profile}))`); await page.reload(); await page.waitForSelector('.thing.at-clock', { timeout: 30000 }); await wait(1200)
   await click('.thing.at-clock .thing-name'); await wait(1300)
   await click('.pick.tower[data-id=townhall]'); await wait(900); log('верстак:', (await text('.pick.tower, .pick.guild')).slice(0, 160))
-  await page.getByText('Завести часы', { exact: true }).locator('visible=true').click(); await wait(1800)
+  await page.getByText('Начать', { exact: true }).locator('visible=true').click(); await wait(1800)
   let x = await state(); log('забег:', x?.setup.tower, x?.setup.guilds.join(' и '), 'зерно', x?.setup.seed)
   let hour = 0
   for (let guard = 0; guard < 90 && (x = await state()); guard++) {
@@ -63,7 +63,7 @@ try {
     await hand(async () => { await click('.key'); await wait(450); await page.keyboard.press('Space') }, 1500)
   }
   await wait(1800); await page.screenshot({ path: '.shots/qa-link-end.png' }); log('итог:', (await text('.result')).slice(0, 420))
-  await page.getByText('К столу часовщика').click(); await wait(1500); await page.reload(); await page.waitForSelector('.thing.at-clock', { timeout: 30000 }); await wait(1200); log('после перезагрузки:', (await text('.thing-name')).slice(0, 160))
+  await page.getByText('Главное меню часовщика').click(); await wait(1500); await page.reload(); await page.waitForSelector('.thing.at-clock', { timeout: 30000 }); await wait(1200); log('после перезагрузки:', (await text('.thing-name')).slice(0, 160))
 } catch (e) { log('СБОЙ', String(e).slice(0, 400)); await page.screenshot({ path: '.shots/qa-link-end.png' }) }
 log(JSON.stringify(done)); log('ошибки:', [...new Set(s.errors)].filter((e) => !e.startsWith('Не загрузилось')).join(' ; ') || 'нет')
 await s.finish()

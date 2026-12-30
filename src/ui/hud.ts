@@ -43,7 +43,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   const key = createKey(game, { pause, book, wind })
   const hud = h('div', { class: 'hud off' }, round.shade, round.el, quest.el, shaft.el, stand.el, h('div', { class: 'corner bl' }, spring.el, tools.el), tray.el, key.el)
   const choice = createChoice(game, screens, hud)
-  const menu = createMenu(game, screens, { heart: () => openHeart(game, screens), book, settings: pause })
+  const menu = createMenu(game, screens, { heart: () => openHeart(game, screens), book, settings: pause, bench: () => ui.bench?.() })
   const label = h('div', { class: 'plate try' }), news = h('div', { class: 'framed news' })
   hud.append(news)
   over.append(label)
@@ -158,6 +158,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
       // Только что поставленное здание не рассказывает о себе, пока мышь не ушла с участка.
       case 'built': case 'leveled': muted = game.view.hover; break
       case 'offers': tray.deal(); break
+      case 'stand': if (e.refreshed) requestAnimationFrame(() => stand.deal()); break
       case 'gearAdded': { const el = shaft.gear(e.gear.uid); if (el) kick(el, 'fresh'); break }
       case 'noon': round.noon(e.coins); break
       case 'paid': if (!quiet) { const goal = seatOf(round.goal); send('coin', goal, dial.place({ tower: true }) ?? goal, 7, () => {}) } break
@@ -199,7 +200,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     if (view.playing && view.run) { hideTip(); hover(view); key.turning(true); tools.sync(view); quest.sync(view); return }
     sync(view)
     // Сначала видно, сколько не хватило на шкале, потом приходит экран.
-    if (view.failed && why === 'state') window.setTimeout(() => { if (game.view.failed && !failing) failing = openFailed(game, screens, game.view) }, settings.calm ? 0 : 900)
+    if (view.failed && why === 'state') window.setTimeout(() => { if (game.view.failed && !failing) failing = openFailed(game, screens, game.view, menu.confirm) }, settings.calm ? 0 : 900)
   }
   let failing: HTMLElement | null = null
   game.on(change)
@@ -256,8 +257,8 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   const lit = (el: Element) => (el.classList.contains('on') ? el : null)
   const anchors: Partial<Record<Anchor, () => Element | null | undefined>> = {
     offers: () => tray.row, offer1: () => tray.row.children[0], offer2: () => tray.row.children[1], offer3: () => tray.row.children[2], offer4: () => tray.row.children[3], forecast: () => round.live(), key: () => key.key, turns: () => round.turns, goal: () => (quest.el.classList.contains('on') ? quest.el : null), spring: () => spring.el, refresh: () => tools.refresh, demolish: () => tools.hammer, master: () => tools.master, undo: () => tools.undo, speed: () => key.pace, book: () => key.book,
-    coins: () => round.goal, early: () => lit(round.early), crank: () => lit(round.crank), chime: () => round.bell, stand: () => (stand.el.classList.contains('away') ? null : stand.el), shaft: () => shaft.el, silver: () => tray.silver(), road: () => round.ahead,
-    doors: choice.doors, heart: menu.heart, steps: menu.steps,
+    coins: () => round.goal, early: () => lit(round.early), crank: () => lit(round.crank), chime: () => round.bell, stand: () => (stand.el.classList.contains('away') ? null : stand.el), shaft: () => shaft.el, silver: () => tray.silver(), rule: () => round.rule(),
+    doors: choice.doors, heart: menu.heart, steps: menu.steps, guilds: menu.guilds,
   }
   /** Под открытым экраном приборы не видны, а предметы самого экрана видны. */
   const seen = (name: Anchor) => { const el = anchors[name]?.() ?? null; return screens.top?.contains(el) === false ? null : el }
@@ -270,7 +271,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     return box(seen(name))
   }
   /** Чем пользуются на этом месте: после такого события оно гаснет. По остальным местам щёлкают. */
-  const USED: Partial<Record<Anchor, readonly GameEvent['type'][]>> = { spring: ['coils'], arch: ['spun'], sign: ['built', 'leveled'], silver: ['built'], shaft: ['gearAdded'], doors: ['hour'], road: ['hour'] }
+  const USED: Partial<Record<Anchor, readonly GameEvent['type'][]>> = { spring: ['coils'], arch: ['spun'], sign: ['built', 'leveled'], silver: ['built'], shaft: ['gearAdded'], doors: ['hour'], rule: ['hour'] }
   /** Место новинки светится, пока игрок им не воспользуется. */
   function light(name: Anchor) {
     dark()
@@ -305,7 +306,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     else if (n.to) light(n.to)
   }
 
-  return {
+  const ui: Ui = {
     sync,
     event,
     // Пока посреди экрана стоит новый раунд, записки ждут.
@@ -321,4 +322,5 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     present,
     menu: menu.open,
   }
+  return ui
 }

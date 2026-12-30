@@ -86,13 +86,13 @@ export const wheels: readonly WheelDef[] = [
 
   // город
   { id: 'fairground', name: 'Площадь', cost: 5, parent: 'mainspring', angle: 305, teeth: 18, needs: 'silver', opens: { buildings: ['fair', 'theatre'] },
-    text: 'Добавляет в часы два новых здания: ярмарку и театр.' },
+    text: 'Добавляет в игру два новых здания: ярмарку и театр.' },
   { id: 'suburb', name: 'Окраина', cost: 6, parent: 'fairground', angle: 262, teeth: 18, needs: 'silver', opens: { buildings: ['warehouse', 'booth'] },
-    text: 'Добавляет в часы два новых здания: склад и балаган.' },
+    text: 'Добавляет в игру два новых здания: склад и балаган.' },
   { id: 'pocket', name: 'Карман', cost: 8, parent: 'fairground', angle: 342, teeth: 20, needs: 'silver', opens: { feature: 'pocket' },
     text: 'Одно здание можно отложить на потом. Из кармана оно встанет куда угодно.' },
   { id: 'freelook', name: 'Щедрый мастер', cost: 7, parent: 'pocket', angle: 300, teeth: 16, needs: 'silver', opens: { feature: 'freeLook' },
-    text: 'В начале каждого раунда первое обновление часов бесплатное.' },
+    text: 'В начале каждого раунда первое обновление бесплатное.' },
 
   // знаки
   { id: 'signs', name: 'Новые знаки', cost: 6, parent: 'mainspring', angle: 90, teeth: 18, needs: 'signs', opens: { signs: ['rusty', 'winding', 'mirrored', 'lucky'] },

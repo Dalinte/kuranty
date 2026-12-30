@@ -14,12 +14,12 @@ const memory = <T>(value: T | null = null): Slot<T> & { value: T | null } => ({
   save(v) { this.value = JSON.parse(JSON.stringify(v)) as T },
   clear() { this.value = null },
 })
-function table(o: { run?: RunState; profile?: Profile } = {}) {
+function table(o: { run?: RunState; profile?: Profile; seed?: () => string } = {}) {
   const run = memory<RunState>(o.run), profile = memory<Profile>(o.profile), refused: Refusal[] = []
   let done: () => void = () => {}
   const host = createGame({
     core, profiles, signLayouts: core.signLayouts, slots: { run, profile, round: memory<RunState>() }, play: () => new Promise((ok) => { done = ok }), skip: () => done(), still() {},
-    emit() {}, sync() {}, refuse: (w) => refused.push(w), sound() {}, seed: () => 'проверка', slow: () => true, later: (f) => setTimeout(f, 0),
+    emit() {}, sync() {}, refuse: (w) => refused.push(w), sound() {}, seed: o.seed ?? (() => 'проверка'), slow: () => true, later: (f) => setTimeout(f, 0),
   })
   return { ...host, run, profile, refused, finish: async () => { done(); await new Promise((r) => setImmediate(r)) } }
 }
@@ -222,11 +222,12 @@ test('конец забега: рубины приходят ровно один
   }
 })
 
-test('проигранный раунд переигрывают с того же города и с теми же часами, сколько угодно раз', async () => {
-  const t = table({ profile: seasoned })
+test('проигранный раунд переигрывают с того же города сколько угодно раз, а здания приходят другие', async () => {
+  let n = 0
+  const t = table({ profile: seasoned, seed: () => `зерно ${n++}` })
   t.game.newRun({ ...choice, seed: 'раз' })
-  const first = JSON.stringify(t.game.view.run)
-  // Обновление часов не становится началом раунда: переигровка возвращает и витки.
+  const first = JSON.stringify(t.game.view.run), city = (s: RunState) => JSON.stringify([s.rings, s.coils, s.shaft, s.hour, s.turn, s.plan]), trays = new Set([JSON.stringify(t.game.view.run!.offers)])
+  // Обновление не становится началом раунда: переигровка возвращает и витки.
   t.game.refresh()
   const lose = async () => { while (t.game.view.run!.phase === 'build') { t.game.launch(); await new Promise((ok) => setTimeout(ok, 5)); t.game.launch(); await t.finish() } }
   for (const _ of [1, 2]) {
@@ -234,9 +235,11 @@ test('проигранный раунд переигрывают с того ж�
     assert.ok(t.game.view.failed?.again)
     assert.equal(t.game.view.profile.runs, 9)
     t.game.retry()
-    assert.equal(JSON.stringify(t.game.view.run), first)
+    assert.equal(city(t.game.view.run!), city(JSON.parse(first)))
+    trays.add(JSON.stringify(t.game.view.run!.offers))
     assert.equal(t.game.view.failed, null)
   }
+  assert.ok(trays.size > 1)
   // Страницу закрыли на экране поражения: раунд ждёт с начала.
   await lose()
   const round = memory<RunState>(JSON.parse(first)), back = createGame({
@@ -244,6 +247,37 @@ test('проигранный раунд переигрывают с того ж�
     emit() {}, sync() {}, refuse() {}, sound() {}, seed: () => 'x', slow: () => true, later: (f) => setTimeout(f, 0),
   })
   assert.equal(JSON.stringify(back.game.saved), first)
+})
+
+test('раунд начинают с первого хода, забег с первого раунда, и рубины не пропадают', async () => {
+  let n = 0
+  const t = table({ profile: seasoned, seed: () => `зерно ${n++}` }), wish = { tower: 'townhall', hand: 'hour', guilds: ['ringers', 'bakers'], step: 0 } as const
+  t.game.newRun(wish)
+  // На первом ходу начинать заново нечего.
+  assert.equal(t.game.view.canRetry, false)
+  const start = JSON.stringify(t.game.view.run!.rings)
+  t.game.pick(0); t.game.clickCell(t.game.view.allowed[0]!)
+  t.game.launch(); await t.finish()
+  assert.deepEqual([t.game.view.canRetry, t.game.view.run!.turn], [true, 2])
+  t.game.retry()
+  assert.deepEqual([t.game.view.canRetry, t.game.view.run!.turn, t.game.view.run!.built, JSON.stringify(t.game.view.run!.rings)], [false, 1, 0, start])
+  // Два раунда пройдены: два рубина обещаны и два получены.
+  const later = table({ profile: seasoned, run: { ...t.game.view.run!, hour: 3, stats: { ...t.game.view.run!.stats, hoursPaid: 2 } }, seed: () => `зерно ${n++}` })
+  later.game.resume()
+  assert.equal(later.game.prize(), 2)
+  later.game.anew()
+  const { setup: now, hour, turn } = later.game.view.run!
+  assert.deepEqual([now.tower, now.hand, now.guilds, now.step, hour, turn], ['townhall', 'hour', ['ringers', 'bakers'], 0, 1, 1])
+  assert.deepEqual([later.game.view.profile.rubies, later.game.view.profile.runs, later.game.prize()], [2, 10, 0])
+  // Новый забег из меню тоже оставляет рубины начатого.
+  const menu = table({ profile: seasoned, run: { ...t.game.view.run!, hour: 4, stats: { ...t.game.view.run!.stats, hoursPaid: 3 } } })
+  assert.equal(menu.game.prize(), 3)
+  menu.game.newRun(wish)
+  assert.deepEqual([menu.game.view.profile.rubies, menu.game.view.profile.runs], [3, 10])
+  // Урок в счёт не идёт: он просто начинается сначала.
+  const lesson = table()
+  lesson.game.newRun(choice); lesson.game.anew()
+  assert.deepEqual([lesson.game.view.profile.runs, lesson.game.view.run!.offers.map((o) => o?.id)], [0, ['field']])
 })
 
 test('страницу закрыли на последнем обороте: рубины не пропали', async () => {

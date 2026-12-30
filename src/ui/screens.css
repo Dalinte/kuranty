@@ -110,12 +110,13 @@
 .pick b{font:400 max(15px,1.32rem)/1.05 var(--title);white-space:nowrap}
 .pick .plate{display:grid;justify-items:center;padding:.18rem .75rem .3rem;box-shadow:inset 0 0 0 .08rem #7a552088,inset 0 .1rem .5rem #fff8,0 .2rem .4rem #000a;transition:background .15s}
 .pick small{color:#6b5530;font-size:var(--s);line-height:1}
+/* Выбранное светится, остальное темнее. Раньше выбранное становилось тенью, будто его уже нет. */
 .pick:hover:not(.on){filter:brightness(1.13)}
 .tower.on,.hand.on,.layout.on{cursor:default}
 .pick.on .plate{background:linear-gradient(#fff3c4,#ffc95e);box-shadow:inset 0 0 0 .08rem #7a552088,0 0 1.1rem #ffc766aa}
 .carried{position:fixed;z-index:3;margin:0;pointer-events:none}
 
-/* Циферблаты висят на крючках. Выбранный снят, на крючке остаётся его тень. */
+/* Циферблаты висят на крючках, выбранный в золотом ободе. */
 .rail-row{left:27.5rem;right:2.5rem;top:1.4rem;display:flex;justify-content:space-evenly}
 .with-sheets .rail-row{right:27.5rem}
 .tower{width:15.4rem;transform-origin:50% 0}
@@ -126,19 +127,23 @@
 .tower:hover:not(.on) .dial{rotate:3deg}
 /* Печать на пройденной башне: видно издалека, что здесь ты уже был. */
 .stamp{position:absolute;left:50%;top:62%;translate:-50% -50%;rotate:-12deg;padding:.15rem .8rem .3rem;font:400 max(16px,1.7rem)/1.1 var(--title);color:#fff1d6;border-radius:.5rem;background:linear-gradient(#c21f4b,#8d1233);box-shadow:0 0 0 .16rem #ffd9a0,0 .3rem .5rem #000a;white-space:nowrap}
-.tower.on .stamp{opacity:0}
 .order-note{color:#6b5530}
-.tower.on .dial{box-shadow:none}.tower.on .dial>*{filter:brightness(0);opacity:.28}.tower.on .dial .thumb{opacity:0}
+.tower.on .dial{box-shadow:0 0 0 .32rem #ffd873,0 0 2rem .4rem #ffc766aa,0 .7rem 1.1rem #000a}.tower:not(.on):not(:hover){filter:brightness(.72)}
 
-/* Печати стоят на полке. Поставленная оставляет пустое место, она уже на листе. */
+/* Печати стоят на полке. Пока выбор не сделан, светлы все, потом горят две выбранные, а остальные темнеют. */
 .shelf{left:26.4rem;right:17.6rem;top:25rem;display:flex;justify-content:space-evenly}
 .guild{width:8.6rem}
 .guild .ic{width:6.7rem;height:6.7rem;filter:drop-shadow(0 .3rem .25rem #000b);transition:translate .15s cubic-bezier(.3,1.6,.5,1)}
 .guild .plate{margin-top:.35rem;padding-inline:.5rem}.guild b{font-size:max(14px,1.17rem)}
 .guild:hover .ic{translate:0 -.5rem}
-.guild.on .ic{filter:brightness(0);opacity:.3;translate:0}
+.guild.on .ic{filter:drop-shadow(0 0 .9rem #ffd873) drop-shadow(0 0 .3rem #ffe9a8) brightness(1.1);translate:0 -.3rem}
+.guild.on::after{content:"";position:absolute;right:.6rem;top:4.1rem;width:2.4rem;height:2.4rem;background:url(/ui/icons/passed.webp) center/contain no-repeat;filter:drop-shadow(0 .2rem .2rem #000a)}
+.shelf.chosen .guild:not(.on):not(:hover){filter:brightness(.45) saturate(.6)}
+.guild .tape{position:absolute;left:50%;top:1.2rem;translate:-50% -50%;rotate:-6deg;font-size:max(14px,1.25rem);isolation:isolate}
+/* Справа от печатей: над ними висят подписи башен. */
+.shelf-name{left:103.4rem;width:14.4rem;top:26.4rem;padding:.6rem 1rem .8rem;text-align:center;font:400 max(18px,1.9rem)/1.08 var(--title);box-shadow:0 0 0 .1rem #7a5520,0 0 1.6rem .2rem #ffc766aa}
 
-/* Футляр со стрелками: место взятой стрелки остаётся вдавленным в бархат. */
+/* Футляр со стрелками. */
 .hand-box{left:10.2rem;top:36rem;width:32.4rem;height:30rem;padding:3.2rem 3.7rem 5rem 3.6rem;display:grid;align-content:space-evenly;background:url(/ui/bench/case.webp) center/100% 100%}
 /* Тень лежит под картинкой и выходит только снизу и с боков: края у футляра и листа неровные. */
 .hand-box::before,.order::before{content:"";position:absolute;inset:2.4rem 1.3rem 3.2rem;z-index:-1;border-radius:1.5rem;background:#000b;box-shadow:0 1.7rem 2rem 1.7rem #000a}
@@ -146,7 +151,7 @@
 .hand>img{width:100%;filter:drop-shadow(0 .25rem .2rem #000c);transition:translate .15s cubic-bezier(.3,1.5,.5,1)}
 .hand b{justify-self:start}
 .hand:hover:not(.on)>img{translate:.5rem -.15rem}
-.hand.on>img{filter:brightness(0) drop-shadow(0 .07rem 0 #6d7cd0);opacity:.55}.hand.on b{color:#ffd873}
+.hand.on>img{filter:drop-shadow(0 0 .5rem #ffd873) drop-shadow(0 0 .15rem #ffe9a8) brightness(1.12)}.hand.on b{color:#ffd873}.hand:not(.on):not(:hover){filter:brightness(.7)}
 
 /* Часы посередине: их снимает art/images/clocks.ts, всё остальное ложится на них по той же камере. */
 .clock{left:43.9rem;top:34.6rem;width:36rem;aspect-ratio:1094/981}
@@ -187,6 +192,7 @@
 .tack{position:absolute;left:50%;top:-1.1rem;width:2.2rem;translate:-50% 0;rotate:12deg}
 .sign-plan{position:relative;display:block;width:100%;aspect-ratio:1}.sign-plan svg{width:100%;height:100%}.sign-plan .ic{position:absolute;width:2.5rem;height:2.5rem;translate:-50% -50%}
 .brass.big{font-size:max(19px,1.9rem);padding:.75rem 2.2rem .85rem}
+.brass.big:has(>.ic){display:flex;align-items:center;gap:.6rem;padding-left:1rem}.brass.big>.ic{width:2.3rem;height:2.3rem;margin:-.4rem 0}
 
 /* ── сердце башни ── */
 .heart{background:#120c14 url(/ui/heart.webp) center/100% 100%;overflow:hidden}
@@ -281,7 +287,10 @@
 /* ── пауза и настройки ── */
 .pause{display:grid;justify-items:center;align-content:center;gap:1rem;background:radial-gradient(ellipse at 50% 45%,#141b4dcc,#070a1ff2 75%)}
 .pause .logo-plate{width:32rem;padding:3.4rem 3.6rem .5rem;font-size:max(20px,2.1rem);margin-bottom:-2rem;z-index:1}
-.pause-box{width:50rem;padding:2.8rem 4rem 2rem;display:grid;gap:.9rem;font-size:max(16px,1.4rem)}
+/* Столбец один и не шире коробки: длинный ряд кнопок однажды растянул его, и ползунки вылезли за рамку. */
+.pause-box{width:54rem;padding:2.8rem 3.4rem 1.7rem;display:grid;grid-template-columns:minmax(0,1fr);gap:.9rem;font-size:max(16px,1.4rem)}
+.pause-go{display:flex;flex-wrap:wrap;justify-content:center;gap:1rem 1.4rem;padding:.3rem 0 1.3rem;margin-bottom:.2rem;border-bottom:.12rem solid #ffffff24}
+.pause-go .big{margin:0 25%}
 .rail{display:grid;grid-template-columns:3.2rem 14rem 1fr;align-items:center;gap:.8rem}.rail>.ic{width:3rem;height:3rem}.rail .speeds{justify-self:start}.rail .speed{padding:0 1.1rem;height:2.6rem}
 .rail input{appearance:none;width:100%;height:2.6rem;margin:0;background:none}
 .rail input::-webkit-slider-runnable-track{height:.8rem;border-radius:.4rem;background:linear-gradient(#fff3,#0000 50%),linear-gradient(90deg,#ffc83d calc(var(--v)*1%),#2a1c10 calc(var(--v)*1%));box-shadow:0 0 0 .13rem var(--brass),0 0 0 .2rem #3b2510,inset 0 .1rem .3rem #000a}
@@ -295,7 +304,7 @@
 .switch[aria-checked=true] i{background:linear-gradient(#8a5a12,#ffc766)}.switch[aria-checked=true] i::after{translate:2.5rem 0}
 .switch:hover i::after{filter:brightness(1.15)}
 .switch span{display:grid}.switch b{font-weight:500}.switch small{color:#a9b2dd;font-size:var(--s)}
-.pause-row{display:flex;justify-content:center;gap:.8rem;margin-top:.4rem}.pause-row:empty{display:none}
+.pause-row{display:flex;flex-wrap:wrap;justify-content:center;gap:.6rem .7rem;margin-top:.5rem}.pause-row .brass{padding-inline:1.1rem;font-size:max(15px,1.35rem)}.pause-row:empty{display:none}
 .seed{justify-self:center;color:#8f98c9;font-size:var(--s);user-select:text;cursor:text}
 
 /* ── итог забега ── */

@@ -44,7 +44,7 @@ export interface Deps {
 const same = (a: Cell | null, b: Cell | null) => a === b || (!!a && !!b && a.ring === b.ring && a.sector === b.sector)
 const key = (c: Cell) => c.ring * 100 + c.sector
 const sameAim = (a: Aim | null, b: Aim | null) => a === b || (!!a && !!b && a.sector === b.sector && a.side === b.side)
-const SOUNDS: Partial<Record<Command['type'], UiSound>> = { spin: 'spin', refresh: 'refresh', demolish: 'demolish', buyGear: 'gear', dropGear: 'gearDrop', moveGear: 'gearDrop', stash: 'drop', payEarly: 'paid', crank: 'coils' }
+const SOUNDS: Partial<Record<Command['type'], UiSound>> = { spin: 'spin', refresh: 'refresh', restock: 'refresh', demolish: 'demolish', buyGear: 'gear', dropGear: 'gearDrop', moveGear: 'gearDrop', stash: 'drop', payEarly: 'paid', crank: 'coils' }
 
 /**
  * hints: сохранить показанные подсказки. skipLessons: игрок отказался от обучения, все системы открыты сразу.
@@ -72,7 +72,7 @@ export function createGame(d: Deps): GameHost {
 
   const view: View = {
     run: null, rules: null, forecast: null, tool: null, hover: null, aim: null, stops: [], allowed: [], good: [], preview: null,
-    eyed: null, playing: false, chain: false, canUndo: false, canPayEarly: false, choice: null, lesson: null, failed: null, fresh: new Set(), next: 'kitchen', profile: profiles.adopt(slots.profile.load() ?? profiles.fresh()),
+    eyed: null, playing: false, chain: false, canUndo: false, canPayEarly: false, choice: null, lesson: null, failed: null, canRetry: false, fresh: new Set(), next: 'kitchen', profile: profiles.adopt(slots.profile.load() ?? profiles.fresh()),
   }
   view.next = profiles.nextTower(view.profile)
   // Раунды урока переставили: начатый по прежнему порядку урок спорил бы с записками. Он короткий, поэтому начинается сначала.
@@ -93,6 +93,8 @@ export function createGame(d: Deps): GameHost {
     slots.round.clear()
     setProfile(profiles.finishRun(profiles.remember(view.profile, s), s).profile)
   }
+  /** Начатый забег бросают ради другого: рубины за пройденные раунды остаются. Урок в счёт не идёт. */
+  function abandon(s: RunState) { if (!s.setup.script) finish({ ...s, phase: 'lost' }) }
   function setProfile(p: Profile) { view.profile = p; view.next = profiles.nextTower(p); slots.profile.save(p) }
 
   /** Пересчитать всё, что зависит от состояния. */
@@ -106,6 +108,7 @@ export function createGame(d: Deps): GameHost {
     const taught = run?.setup.script && !view.playing ? lessonOf(run, view.forecast) : null
     view.lesson = taught && { title: taught.title, goal: taught.goal }
     view.failed = run && !view.playing && failed(run) ? { again: taught?.again ?? whyLost(run, view.forecast!) } : null
+    view.canRetry = !!run && (!!view.failed || (run.phase === 'build' && run.turn > 1))
     view.fresh = new Set(run ? run.offers.flatMap((o) => (o && !met.has(o.id) ? [o.id] : [])) : [])
     view.canPayEarly = !!run && !view.playing && core.apply(run, { type: 'payEarly' }).ok
     retry()
@@ -222,7 +225,7 @@ export function createGame(d: Deps): GameHost {
     const r = core.apply(view.run, c)
     if (!r.ok) { d.refuse(r.why); d.sound('refuse'); return false }
     // Обновление показывает новое, а выбор меняет час: обратно не возвращаемся.
-    if (c.type === 'refresh' || c.type === 'choose' || c.type === 'payEarly' || c.type === 'surrender') history = []
+    if (c.type === 'refresh' || c.type === 'restock' || c.type === 'choose' || c.type === 'payEarly' || c.type === 'surrender') history = []
     else history.push(view.run)
     run(r.state)
     const leveled = r.log.events.some((e) => e.type === 'leveled' && 'player' in e.source)
@@ -367,6 +370,7 @@ export function createGame(d: Deps): GameHost {
     },
 
     refresh() { if (!locked.has('refresh') && !untaught()) act({ type: 'refresh' }) },
+    restock() { if (!locked.has('stand')) act({ type: 'restock' }) },
     stash(offer) { act({ type: 'stash', offer }) },
     buyGear(item) { act({ type: 'buyGear', item }) },
     dropGear(slot) { act({ type: 'dropGear', slot }) },
@@ -424,6 +428,8 @@ export function createGame(d: Deps): GameHost {
       return full.open.features.includes('signPick') && full.open.systems.includes('signs') ? { seed, layouts: d.signLayouts(full) } : null
     },
     newRun(setup) {
+      const going = view.run ?? saved
+      if (going && !over(going)) abandon(going)
       const seed = setup.seed ?? d.seed(), { runs, systems } = view.profile
       // Обучение идёт первым забегом. Кто от него отказался, получает все системы сразу.
       const full = runs === 0 && !systems.length ? profiles.firstRun(seed) : complete(setup, seed, setup.signs)
@@ -431,9 +437,21 @@ export function createGame(d: Deps): GameHost {
       begin(state, log)
     },
     resume() { if (saved) begin(saved, null) },
+    prize() {
+      const going = view.run ?? saved
+      if (!going || going.setup.script || over(going) || !view.profile.systems.includes('heart')) return 0
+      return profiles.finishRun(view.profile, { ...going, phase: 'lost' }).rubies
+    },
     retry() {
-      const back = view.failed && slots.round.load()
-      if (back) begin(back, null)
+      const back = view.canRetry && !view.playing && slots.round.load()
+      if (back) begin(core.rewind(back, d.seed()), null)
+    },
+    anew() {
+      const now = view.run
+      if (!now || view.playing || over(now)) return
+      const { tower, hand, guilds, step, signs } = now.setup
+      settle()
+      game.newRun({ tower, hand, guilds, step, ...(signs && { signs }) })
     },
     restart() {
       slots.round.clear()

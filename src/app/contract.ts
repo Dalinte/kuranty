@@ -63,6 +63,8 @@ export interface View {
   lesson: { title: string; goal: Omit<Goal, 'items'> & { items: readonly { id: BuildingId; done: boolean }[] } } | null
   /** Монет на цель не хватило: раунд можно переиграть с того же города, забег кончается, только когда игрок закончит его сам. again: что сказать игроку. */
   failed: { again: string } | null
+  /** Хотя бы один ход раунда сыгран: раунд можно начать с первого хода. */
+  canRetry: boolean
   /** Уровень, который игрок проходит сейчас: первая открытая башня, которую он ещё не покорил. */
   next: TowerId
   /** Здания, которые игрок видит в этот ход впервые: на их часах лента «Новое». */
@@ -124,6 +126,8 @@ export interface Game {
 
   // ── действия хода ──
   refresh(): void
+  /** Обновить витрину: за витки приходят другие шестерни. */
+  restock(): void
   stash(offer: number): void
   buyGear(item: number): void
   dropGear(slot: number): void
@@ -143,10 +147,15 @@ export interface Game {
   readonly saved: RunState | null
   /** Две раскладки знаков на выбор, если куплен Гравёр. Выбранную отдай в newRun вместе с тем же seed. */
   signLayouts(setup: RunChoice): { seed: string; layouts: readonly (readonly (SignId | null)[])[] } | null
+  /** Начатый забег при этом заканчивается, рубины за его раунды остаются у игрока. */
   newRun(setup: RunChoice & { seed?: string; signs?: readonly (SignId | null)[] }): void
+  /** Сколько рубинов останется, если начатый забег закончить прямо сейчас. Пока сердце башни закрыто, ноль. */
+  prize(): number
   resume(): void
-  /** Пройти проваленный раунд ещё раз, с того же города и с теми же часами. */
+  /** Раунд с первого хода: после провала или посреди раунда. Город, витки и шестерни те же, здания приходят другие. */
   retry(): void
+  /** Забег с первого раунда: башня, гильдии, стрелка и ступень те же, случай другой. */
+  anew(): void
   /** Стереть прогресс и начать путь новичка с учебного забега. */
   restart(): void
   /** Закончить забег: сдаться посреди него или согласиться с поражением. */
@@ -187,6 +196,8 @@ export interface Ui extends Performer {
   present(n: Novelty): Promise<void>
   /** Открыть главное меню. */
   menu(): void
+  /** Открылся сбор забега: там же представляют новую гильдию. */
+  bench?(): void
 }
 
 /** Звуки интерфейса и стройки. */
