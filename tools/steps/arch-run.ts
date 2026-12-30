@@ -87,6 +87,8 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
       if (at) { await page.mouse.move(at.x, at.y, { steps: 2 }); await wait(150); await page.mouse.click(at.x, at.y); await wait(420) }
       continue
     }
+    // На первом ходу раунда карточка ждёт, пока плашка раунда сядет на место.
+    if (s.turn === 1) { await wait(2200); await cards() }
     // Первый щелчок раунда может посадить на место его плашку, тогда здание ставим ещё раз.
     for (let i = 0; i < 6 && (await get<number>('v.run.built')) < (await get<number>('v.rules.builds')); i++) {
       const b = await k.best()
