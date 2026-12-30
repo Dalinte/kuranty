@@ -42,6 +42,8 @@ export class Podium {
     this.best = list.length > 1 ? list.map(([uid, n]) => ({ uid, coins: num(n) })) : []
     this.seats = []
   }
+  /** Чьи суммы стоят на табличках: второго числа над этими домами нет. */
+  holds(uid: number) { return this.shown && this.best.some((b) => b.uid === uid) }
   clear() { this.shown = false; this.best = []; this.seats = []; this.left = 0 }
   /** Дома переехали или окно поменялось: места табличек выбираются заново. */
   reseat() { this.seats = [] }

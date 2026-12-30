@@ -189,7 +189,21 @@
 .hud:has(.ribbon.on) .watches,.hud:has(.ribbon.on) .pocket{visibility:hidden}
 .watch.deal{animation:deal .42s calc(var(--i,0)*.07s) backwards cubic-bezier(.3,1.4,.5,1)}
 @keyframes deal{0%{transform:translateY(5rem) scale(.8);opacity:0}}
-[data-n="4"]{gap:.2rem}[data-n="4"] .watch{width:9rem}
+[data-n="4"]{gap:.2rem;--slot:14rem}[data-n="4"] .watch{width:9rem}
+[data-n="4"] .watch-name{top:auto;bottom:-1.95rem;max-width:var(--slot)}[data-n="4"] .watch-title{max-width:calc(var(--slot) - 1rem);white-space:normal;text-align:center;line-height:.95}[data-n="4"] .watch-name .glyphs{font-size:max(14px,1.32rem)}
+/* Пять и шесть зданий: поднос шире, вместо «макс. 6» остаётся красная табличка с числом, значка вида нет, длинное имя встаёт в две строки и растёт вверх. */
+.tray:has([data-n="5"],[data-n="6"]){--pic:.95em;--tight:.1em;width:69rem}.tray:has([data-n="6"]){--pic:.8em;--tight:.04em;width:72rem;padding-inline:2rem}
+:is([data-n="5"],[data-n="6"]) .glyph-max small,:is([data-n="5"],[data-n="6"]) .watch-title .ic{display:none}
+[data-n="5"]{gap:.1rem;--slot:12.3rem}[data-n="6"]{gap:0;--slot:11.1rem}[data-n="5"] .watch{width:8.6rem}[data-n="6"] .watch{width:7.9rem}
+:is([data-n="5"],[data-n="6"]) .watch-name{top:auto;bottom:-1.75rem;padding-inline:.35rem;max-width:var(--slot)}
+:is([data-n="5"],[data-n="6"]) .watch-title{margin:0;max-width:calc(var(--slot) - .9rem);white-space:normal;text-align:center;text-wrap:balance;line-height:.95}
+:is([data-n="5"],[data-n="6"]) .watch-name .glyphs{font-size:max(14px,1.22rem)}
+/* Сколько зданий ещё ждёт этот ход: пустые места заполняются. */
+.builds{position:absolute;left:50%;top:-3.95rem;z-index:2;translate:-50% .8rem;display:flex;align-items:center;gap:.8rem;padding:.2rem .7rem .3rem 1.2rem;font:400 max(15px,1.5rem)/1.1 var(--title);white-space:nowrap;opacity:0;visibility:hidden;transition:opacity .2s,translate .2s,visibility .2s}
+.builds.on{opacity:1;visibility:visible;translate:-50% 0}
+.plots{display:flex;gap:.4rem}.plots i{width:1.9rem;height:1.9rem;border-radius:.45rem;background:linear-gradient(#24160c,#4a2f16);box-shadow:0 0 0 .12rem var(--brass),inset 0 .15rem .4rem #000c}
+.plots i.done{background:url(/ui/icons/passed.webp) center/92% no-repeat,linear-gradient(#8a5a12,#ffc766)}
+.hud:has(.ribbon.on) .builds{visibility:hidden}
 .pocket{width:8.6rem;margin-right:.6rem}
 .pocket.empty{aspect-ratio:1;background:url(/ui/icons/pocket.webp) center/contain no-repeat}
 .pocket.empty .case{display:none}

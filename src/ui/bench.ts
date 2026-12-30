@@ -9,7 +9,7 @@ import { angleOf, fitOf, layoutOf, radiusOf, RAIL } from '../scene/layout.ts'
 import { svg } from './cog.ts'
 import { h, plural } from './dom.ts'
 import { signText } from './info.ts'
-import { brass, guildDef, handDef, icon, picture, signDef, thumb, towerDef } from './kit.ts'
+import { brass, flowText, guildDef, handDef, icon, picture, signDef, thumb, towerDef } from './kit.ts'
 import type { Screens } from './screens.ts'
 import { rich, tip } from './tip.ts'
 
@@ -99,7 +99,7 @@ export function openBench(game: Game, screens: Screens, start: (setup: Parameter
       const on = pick.tower === x.id, dial = h('span', { class: 'dial' }, shot(`dial-${x.id}`), thumb(`tower-${x.id}`), p.wins[x.id] !== undefined && h('span', { class: 'stamp' }, 'Пройдено'))
       const b = h('button', { class: `pick tower ${on ? 'on' : ''}`, 'data-id': x.id, 'data-sound': on ? null : 'place', onclick: () => { if (!on) choose(x.id, () => { pick.tower = x.id; pick.layout = 0 }, dial, () => clock) } }, shot('hook', 'hook'), dial,
         h('span', { class: 'plate' }, h('b', null, x.name), h('small', null, `${x.payments.length} ${plural(x.payments.length, 'раунд', 'раунда', 'раундов')}`)))
-      about(b, () => (on ? null : { title: x.name, text: x.text, foot: `${x.sectors} ${plural(x.sectors, 'сектор', 'сектора', 'секторов')}, ${x.rings} кольца` }))
+      about(b, () => (on ? null : { title: x.name, text: x.text, foot: `${flowText(x.flow)}. ${x.sectors} ${plural(x.sectors, 'сектор', 'сектора', 'секторов')}, ${x.rings} кольца.` }))
       return b
     }))
 

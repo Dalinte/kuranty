@@ -150,14 +150,14 @@ test('цены: обновления, шестерни, лишние витки'
 })
 
 test('за витки приходит другое: и на подносе, и на витрине', () => {
-  // Новичок в первой ратуше знает меньше всего: шесть зданий урока. Прежние возвращаются, только когда других не осталось.
+  // Новичок в первой ратуше знает меньше всего: шесть зданий урока, а на поднос ложится четыре. Приходят все, кого ещё не было, и только потом прежние.
   const p = finishRun(fresh(), { ...core.start(firstRun('x')).state, phase: 'won' }).profile, ids = (s: RunState) => s.offers.map((o) => o!.id)
   for (let i = 0; i < 40; i++) {
-    let s: RunState = { ...core.start(setup({ seed: `o${i}`, guilds: ['bakers', 'bakers'], open: { ...unlocked(p).open, calm: true } })).state, coils: 10 }
-    for (let turn = 0; turn < 3; turn++) {
+    let s: RunState = { ...core.start(setup({ seed: `o${i}`, guilds: ['bakers', 'bakers'], open: { ...unlocked(p).open, calm: true, systems: ['coils'], later: [] }, flow: undefined })).state, coils: 10 }
+    for (let turn = 0; turn < 2; turn++) {
       const first = ids(s), one = run(s, { type: 'refresh' }), two = run(one, { type: 'refresh' })
-      assert.ok(ids(one).every((id) => !first.includes(id)), `${first} → ${ids(one)}`)
-      assert.ok(new Set(ids(two)).size === 3 && ids(two).some((id) => !ids(one).includes(id)), `${ids(one)} → ${ids(two)}`)
+      assert.ok(first.length === 4 && ids(one).filter((id) => first.includes(id)).length === 2, `${first} → ${ids(one)}`)
+      assert.ok(new Set(ids(two)).size === 4 && ids(two).some((id) => !ids(one).includes(id)), `${ids(one)} → ${ids(two)}`)
       s = { ...run(s, { type: 'launch' }), coils: 10 }
       assert.deepEqual(s.passed, [])
     }
@@ -172,6 +172,62 @@ test('за витки приходит другое: и на подносе, и 
   assert.ok(fresh1.stand.length === 2 && fresh1.stand.every((x) => !seen.includes(x.id) && !x.sold) && fresh2.stand.every((x) => !seen.includes(x.id) && !fresh1.stand.some((y) => y.id === x.id)))
   assert.deepEqual(fresh2.shaft.map((g) => g.id), [seen[0]])
   assert.equal(refusal({ ...fresh2, coils: 2 }, { type: 'restock' }), 'noCoils')
+})
+
+test('забег помнит свой темп и цели, а начатый до них доигрывается по-старому', () => {
+  const p = finishRun(fresh(), { ...core.start(firstRun('x')).state, phase: 'won' }).profile
+  // Прошлая версия ни темпа, ни целей в забег не писала.
+  const old = (more: Partial<RunSetup>): RunState => {
+    const wish = setup({ ...more, flow: undefined }), { flow, goals } = core.adopt({ setup: wish } as RunState).setup, s = core.start({ ...wish, flow, goals }).state, { flow: _, goals: __, ...rest } = s.setup
+    return { ...s, setup: rest }
+  }
+  const mid = core.adopt(old({ open: { ...unlocked(p).open, calm: true } })), r = core.rules(mid)
+  assert.deepEqual([r.turnsPerHour, r.builds, r.offers, mid.setup.goals], [3, 1, 3, [20, 85, 350, 680, 1250, 2200, 3800, 6200]])
+  // Третий ход, подарок и развилка: раунд всё ещё из трёх ходов, а следующая цель прежняя.
+  let s: RunState = core.adopt(old({ tower: 'station' }))
+  const goals = [40, 180, 500, 1300, 2600, 5500, 9200, 14600, 21600, 31500, 41000, 48500], turns: number[] = [], plain: number[] = []
+  while (s.phase !== 'won') {
+    if (s.phase === 'choice') { s = run(s, { type: 'choose', option: s.choices[0]!.type === 'fork' ? 0 : -1 }); continue }
+    turns[s.hour] = s.turn
+    if (!s.plan.rules.length && s.plan.payment !== goals[s.hour - 1]) plain.push(s.hour)
+    // Сохранение прошлой версии открывается посреди раунда сколько угодно раз и не меняется.
+    assert.equal(core.adopt(s), s)
+    s = run(rich(s), { type: 'launch' })
+  }
+  assert.deepEqual([plain, turns.slice(1).filter((n) => n !== 3).length <= 3], [[], true])
+  // Щедрая стрелка поднимала цель вдвое: так и осталось.
+  assert.equal(core.start({ ...core.adopt(old({ hand: 'generous' })).setup }).state.road[0]!.payment, 80)
+  // Новый забег запоминает темп башни: следующая версия игры его не поменяет.
+  for (const { id, flow, payments } of towers) {
+    const s = core.start(setup({ tower: id, flow: undefined })).state, now = core.rules(s)
+    assert.deepEqual([now.turnsPerHour, now.builds, s.offers.length, s.setup.goals], [flow.turns, flow.builds, flow.offers, payments], id)
+  }
+})
+
+test('показ: новости рассказывают, знакомое проезжают, а монеты сходятся с суммой хода', () => {
+  let s: RunState = core.start(setup({ open: { ...everything, systems: ['growth'] }, flow: undefined })).state
+  for (let i = 0; i < 6; i++) {
+    for (let k = 0; k < 2; k++) {
+      const all = s.offers.flatMap((o, offer) => (o ? s.rings.flatMap((r, ring) => r.flatMap((b, sector) => (b ? [] : [{ type: 'build' as const, offer, at: { ring, sector } }]))) : []))
+      const ok = all.find((c) => core.apply(s, c).ok)
+      if (ok) s = run(s, ok)
+    }
+    const r = core.apply(rich(s), { type: 'launch', slow: true }), fast = core.apply(rich(s), { type: 'launch' })
+    assert.ok(r.ok && fast.ok)
+    const acts = r.log.events.flatMap((e) => (e.type === 'activate' ? [e] : [])), told = acts.filter((e) => e.told), noon = r.log.events.find((e) => e.type === 'noon')!
+    const coins = r.log.events.reduce((n, e) => n + (e.type === 'coins' ? e.amount : 0), 0)
+    assert.equal(coins, (noon as { coins: number }).coins)
+    // Рассказывают новые здания и ещё не больше двух, каждому хватает времени. На быстрой скорости не рассказывает никто.
+    if (i) assert.ok(told.length <= 4 && told.length >= 1, `ход ${i + 1}: ${told.length} из ${acts.length}`)
+    assert.ok(told.every((e) => e.span > (e.by === 'hand' ? 0.59 : 0.39)) && acts.every((e) => e.told || e.span < 0.151), JSON.stringify(acts.map((e) => [e.told, e.by, e.span])))
+    assert.ok(fast.log.events.every((e) => e.type !== 'activate' || !e.told) && fast.log.duration < r.log.duration)
+    assert.deepEqual(fast.state, r.state)
+    s = r.state
+    while (s.phase === 'choice') s = run(s, { type: 'choose', option: -1 })
+  }
+  // В уроке рассказывает каждое здание.
+  const lesson = run(core.start(firstRun('x')).state, { type: 'build', offer: 0, at: { ring: 0, sector: 0 } }), first = core.apply(lesson, { type: 'launch', slow: true })
+  assert.ok(first.ok && first.log.events.every((e) => e.type !== 'activate' || e.told))
 })
 
 test('раунд с первого хода: город и покупки те же, здания другие, новое здание раунда на месте', () => {
@@ -252,7 +308,7 @@ test('системы открываются по одной', () => {
 
 /** Забег новичка с начала: что приходит, пока он дошёл до раунда hour. Плата всегда собрана. */
 function newcomer(p = finishRun(fresh(), { ...core.start(firstRun('x')).state, phase: 'won' }).profile, tower: RunSetup['tower'] = 'townhall') {
-  let s = core.start(setup({ tower, guilds: ['bakers', 'ringers'], open: unlocked(p).open })).state
+  let s = core.start(setup({ tower, guilds: ['bakers', 'ringers'], open: unlocked(p).open, flow: undefined })).state
   const rounds: RunState[] = [s], logs: Log[] = []
   for (let guard = 0; s.phase !== 'won' && guard < 200; guard++) {
     const c: Command = s.phase === 'choice' ? { type: 'choose', option: s.choices[0]!.type === 'fork' ? 0 : -1 } : { type: 'launch' }, r = core.apply(s.phase === 'choice' ? s : rich(s), c)
@@ -267,19 +323,21 @@ function newcomer(p = finishRun(fresh(), { ...core.start(firstRun('x')).state, p
 test('первая ратуша: системы приходят в свои раунды и сразу работают', () => {
   const { rounds, end } = newcomer(), names = rounds.map((s) => s.setup.open.systems)
   const came = names.map((list, i) => list.filter((x) => !(names[i - 1] ?? []).includes(x)))
-  assert.deepEqual(came, [['coils'], ['gifts'], ['spin'], [], ['growth'], [], ['gears'], []])
-  assert.deepEqual([end.opened, end.profile.systems, end.profile.rubies], [['heart'], ['coils', 'gifts', 'spin', 'growth', 'gears', 'heart'], 5])
-  // Подарок лежит уже за вторым раундом. Шестерни приходят под конец, поэтому в подарок этого забега не попадают.
-  assert.deepEqual(rounds.map((s) => s.plan.reward), [null, ...Array<string>(6).fill('blueprint'), null])
+  // В первом раунде новое одно: второе здание за ход.
+  assert.deepEqual(came, [[], ['coils'], ['spin'], ['gifts'], [], ['growth'], ['gears'], []])
+  assert.deepEqual([end.opened, end.profile.systems, end.profile.rubies], [['heart'], ['coils', 'spin', 'gifts', 'growth', 'gears', 'heart'], 5])
+  assert.deepEqual([core.rules(rounds[0]!).turnsPerHour, core.rules(rounds[0]!).builds, rounds[0]!.offers.length], [2, 2, 4])
+  // Подарок лежит за четвёртым раундом. Шестерни приходят под конец, поэтому в подарок этого забега не попадают.
+  assert.deepEqual(rounds.map((s) => s.plan.reward), [null, null, null, ...Array<string>(4).fill('blueprint'), null])
   // Арка приходит с монетами на обеих сторонах, в тихих раундах справа появляется новый бонус.
-  assert.deepEqual(rounds.map((s) => s.arch && `${s.arch.left} ${s.arch.right}`), [undefined, undefined, 'coins coins', 'coins again', 'coins again', 'coins chime', 'coins chime', 'coins chime'])
-  assert.deepEqual(end.profile.bonuses, ['coins', 'again', 'chime'])
-  // Поле стоит как посажено четыре раунда, в пятом растёт каждый ход.
+  assert.deepEqual(rounds.map((s) => s.arch && `${s.arch.left} ${s.arch.right}`), [undefined, undefined, 'coins coins', 'coins coins', 'coins again', 'coins again', 'coins again', 'coins again'])
+  assert.deepEqual(end.profile.bonuses, ['coins', 'again'])
+  // Поле стоит как посажено пять раундов, в шестом растёт каждый ход.
   const field = (s: RunState) => s.rings.flat().find((b) => b?.id === 'field')!.growth
-  assert.deepEqual(rounds.slice(0, 7).map(field), [1, 1, 1, 1, 1, 4, 7])
+  assert.deepEqual(rounds.map(field), [1, 1, 1, 1, 1, 1, 3, 5])
   // Пружина приходит заведённой: на первом ходу ровно стартовые витки, поэтому обновить поднос можно сразу.
-  assert.equal(rounds[0]!.coils, startCoils)
-  assert.equal(run(rounds[0]!, { type: 'launch' }).coils, startCoils + 1 + core.rules(rounds[0]!).coilsPerTurn)
+  assert.deepEqual([rounds[0]!.coils, rounds[1]!.coils], [0, startCoils])
+  assert.equal(run(rounds[1]!, { type: 'launch' }).coils, startCoils + 1 + core.rules(rounds[1]!).coilsPerTurn)
   // Витрина приезжает вместе с шестернями и дальше раз в два раунда.
   assert.deepEqual(rounds.map((s) => s.stand.length), [0, 0, 0, 0, 0, 0, 2, 0])
   // Серебро ждёт вокзала.
@@ -301,8 +359,9 @@ test('вокзал: вторая гильдия сразу, потом сере�
   const { rounds, logs, end } = newcomer(newcomer().end.profile, 'station'), open = (s: RunState) => s.setup.open.systems
   assert.ok(open(rounds[0]!).includes('guilds') && rounds[0]!.setup.guilds[1] === 'ringers')
   assert.deepEqual(['silver', 'forks', 'signs', 'special'].map((x) => rounds.findIndex((s) => open(s).includes(x as (typeof systems)[number])) + 1), [2, 4, 6, 9])
-  // Первое серебряное здание приходит вместе с серебряными часами, последний бонус арки в тихом третьем раунде.
-  assert.deepEqual([rounds[1]!.offers[0]!.id, rounds[1]!.arch!.right, rounds[2]!.arch!.right], ['canteen', 'again', 'star'])
+  assert.deepEqual([core.rules(rounds[0]!).turnsPerHour, core.rules(rounds[0]!).builds, rounds[0]!.offers.length], [2, 3, 5])
+  // Первое серебряное здание приходит вместе с серебром, бонусы арки в тихих третьем и пятом раундах.
+  assert.deepEqual([rounds[1]!.offers[0]!.id, rounds[2]!.arch!.right, rounds[4]!.arch!.right], ['canteen', 'chime', 'star'])
   // До развилки дорога известна вся, после неё впереди пусто. Прожитые раунды остались как были.
   assert.ok(rounds[2]!.road.every(Boolean) && rounds[3]!.road.slice(4, -1).every((h) => !h))
   for (const [i, s] of rounds.entries()) for (let k = 0; k < i; k++) assert.deepEqual(s.road[k], rounds[k]!.plan)
@@ -324,16 +383,16 @@ test('плата первого знакомства держится весь �
 test('брошенный забег ничего не теряет: неоткрытое придёт в следующем в свои раунды', () => {
   const p = finishRun(fresh(), { ...core.start(firstRun('x')).state, phase: 'won' }).profile
   const third = newcomer(p).rounds[2]!, quit = finishRun(remember(p, third), run(third, { type: 'surrender' }))
-  assert.deepEqual([quit.opened, quit.profile.systems, quit.profile.bonuses], [[], ['coils', 'gifts', 'spin'], ['coins']])
-  assert.deepEqual(unlocked(quit.profile).open.later, [{ system: 'growth', hour: 5 }, { system: 'gears', hour: 7 }])
-  assert.deepEqual([unlocked(quit.profile).open.bonuses, unlocked(quit.profile).open.laterBonuses], [['coins'], [{ bonus: 'again', hour: 4 }, { bonus: 'chime', hour: 6 }]])
+  assert.deepEqual([quit.opened, quit.profile.systems, quit.profile.bonuses], [[], ['coils', 'spin'], ['coins']])
+  assert.deepEqual(unlocked(quit.profile).open.later, [{ system: 'gifts', hour: 4 }, { system: 'growth', hour: 6 }, { system: 'gears', hour: 7 }])
+  assert.deepEqual([unlocked(quit.profile).open.bonuses, unlocked(quit.profile).open.laterBonuses], [['coins'], [{ bonus: 'again', hour: 5 }]])
   // На кухне всего четыре раунда: то, что не поместилось, ждёт следующего забега.
-  assert.deepEqual(core.start(setup({ tower: 'kitchen', open: unlocked(quit.profile).open })).state.setup.open.later, [])
-  // Ключник даёт витки, поэтому ждёт раунд после обновления, а очередь из-за него не встаёт. Серебра в первой ратуше нет.
+  assert.deepEqual(core.start(setup({ tower: 'kitchen', open: unlocked(quit.profile).open })).state.setup.open.later, [{ system: 'gifts', hour: 4 }])
+  // Ключник даёт витки, поэтому ждёт обновления, а очередь из-за него не встаёт. Серебра в первой ратуше нет.
   const { coming } = strangers(core.start(setup({ open: unlocked(p).open })).state.setup), at = (id: string) => coming.indexOf(id) + 1
   assert.ok(coming.every(Boolean) && at('keymaker') === 3 && coming.every((id) => def(id!).rarity === 'copper'))
   // С первого спокойного раунда всё сдвигается на один. Сквер приходит уже после роста, о котором говорит его карточка.
-  assert.deepEqual(strangers(core.start(setup({ open: { ...unlocked(p).open, calm: true } })).state.setup).coming, [null, 'tavern', 'barn', 'keymaker', 'bakeshop', 'square', 'pier', 'weighhouse'])
+  assert.deepEqual(strangers(core.start(setup({ open: { ...unlocked(p).open, calm: true } })).state.setup).coming, [null, 'tavern', 'barn', 'keymaker', 'bakeshop', 'pier', 'square', 'weighhouse'])
   // Кто знал пружину до забега, ключника ждать не заставляет.
   assert.equal(strangers(core.start(setup({ open: { ...unlocked({ ...p, systems }).open, queue: ['keymaker', 'post'] } })).state.setup).coming[0], 'keymaker')
 })

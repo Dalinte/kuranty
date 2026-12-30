@@ -59,7 +59,9 @@ export function createGame(d: Deps): GameHost {
   let history: RunState[] = []
   /** Примерка каждого участка для того, что в руке: считается один раз, наведение только достаёт готовое. */
   let tries = new Map<number, Preview>()
-  let saved = slots.run.load()
+  /** Забег прошлой версии доигрывается по своим правилам. */
+  const load = (from: Slot<RunState>) => { const s = from.load(); return s && core.adopt(s) }
+  let saved = load(slots.run)
   /** Что было в руке до того, как взялись за город: здание остаётся в руке. */
   let held: Tool | null = null
   let locked: ReadonlySet<Anchor> = new Set()
@@ -71,7 +73,7 @@ export function createGame(d: Deps): GameHost {
   let given = false
 
   const view: View = {
-    run: null, rules: null, forecast: null, tool: null, hover: null, aim: null, stops: [], allowed: [], good: [], preview: null,
+    run: null, rules: null, forecast: null, result: null, tool: null, hover: null, aim: null, stops: [], allowed: [], good: [], preview: null,
     eyed: null, playing: false, chain: false, canUndo: false, canPayEarly: false, choice: null, lesson: null, failed: null, canRetry: false, fresh: new Set(), next: 'kitchen', profile: profiles.adopt(slots.profile.load() ?? profiles.fresh()),
   }
   view.next = profiles.nextTower(view.profile)
@@ -79,7 +81,7 @@ export function createGame(d: Deps): GameHost {
   if (saved?.setup.script && String(saved.setup.script.payments) !== String(profiles.firstRun('').script!.payments)) { slots.run.clear(); slots.round.clear(); saved = null }
   // Страницу закрыли во время последнего оборота: забег уже решён, рубины ещё не выданы.
   // Проигранный раунд ждёт переигровки, а без его начала возвращаться некуда.
-  if (saved && failed(saved)) saved = slots.round.load() ?? saved
+  if (saved && failed(saved)) saved = load(slots.round) ?? saved
   if (saved && (saved.phase === 'won' || saved.phase === 'lost')) { finish(saved); saved = null }
 
   const tell = (change: Change) => { for (const l of [...listeners]) l(view, change) }
@@ -165,10 +167,12 @@ export function createGame(d: Deps): GameHost {
 
   /** Город, в котором игрок подтвердил ход без постройки. */
   let idle: RunState | null = null
-  /** Лишний пробел не сжигает ход: пустой ход заводят вторым нажатием, и не раньше чем через полсекунды. */
+  /** Хоть одно здание с подноса ещё можно поставить. */
+  const fits = (s: RunState) => s.offers.some((o) => o && s.rings.some((r) => r.some((b, sector) => (b ? b.id === o.id && b.level < 3 : o.sector === null || o.sector === sector))))
+  /** Лишний пробел не сжигает ход: недостроенный ход заводят вторым нажатием, и не раньше чем через полсекунды. */
   function empty(s: RunState): boolean {
-    if (s.built || idle === s || !s.offers.some(Boolean) || s.rings.every((r) => r.every(Boolean))) return false
-    d.refuse('idle')
+    if (s.built >= core.rules(s).builds || idle === s || !fits(s)) return false
+    d.refuse(s.built ? 'more' : 'idle')
     d.sound('refuse')
     d.later(() => { idle = s }, 500)
     return true
@@ -255,9 +259,9 @@ export function createGame(d: Deps): GameHost {
     saved = null
     given = false
     metAt = 0
-    const round = slots.round.load()
+    const round = load(slots.round)
     kept = round ? roundOf(round) : ''
-    Object.assign(view, { tool: null, hover: null, aim: null, playing: false, chain: false })
+    Object.assign(view, { tool: null, hover: null, aim: null, playing: false, chain: false, result: null })
     run(state)
     refreshView()
     d.sync()
@@ -396,6 +400,8 @@ export function createGame(d: Deps): GameHost {
       history = []
       d.sound('key')
       view.tool = null
+      // В уроке о каждом здании рассказывает сам показ.
+      view.result = s.setup.script ? null : view.forecast
       view.playing = true
       // Состояние сохраняется до показа: перезагрузка посреди оборота откроет следующий ход.
       run(r.state)
@@ -403,6 +409,7 @@ export function createGame(d: Deps): GameHost {
       tell('playing')
       void d.play(r.log).then(() => {
         view.playing = false
+        view.result = null
         refreshView()
         d.sync()
         tell('playing')
@@ -410,7 +417,8 @@ export function createGame(d: Deps): GameHost {
         after()
       })
     },
-    payEarly() { act({ type: 'payEarly' }) },
+    // Закончить раунд сразу можно и до стройки, но здания этого хода тогда пропадут: сперва говорим об этом.
+    payEarly() { if (view.run && view.canPayEarly && !empty(view.run)) act({ type: 'payEarly' }) },
     crank() { act({ type: 'crank' }) },
     still(on) { d.still(on && view.playing) },
     choose(option) {
@@ -443,7 +451,7 @@ export function createGame(d: Deps): GameHost {
       return profiles.finishRun(view.profile, { ...going, phase: 'lost' }).rubies
     },
     retry() {
-      const back = view.canRetry && !view.playing && slots.round.load()
+      const back = view.canRetry && !view.playing && load(slots.round)
       if (back) begin(core.rewind(back, d.seed()), null)
     },
     anew() {
@@ -473,7 +481,7 @@ export function createGame(d: Deps): GameHost {
     },
     leave() {
       settle()
-      saved = view.run && !over(view.run) ? (failed(view.run) ? slots.round.load() : view.run) : null
+      saved = view.run && !over(view.run) ? (failed(view.run) ? load(slots.round) : view.run) : null
       view.run = null
       history = []
       view.tool = null

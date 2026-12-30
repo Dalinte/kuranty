@@ -8,7 +8,7 @@ import type { GuildId } from '../core/types.ts'
 import { h, plural } from './dom.ts'
 import { deeds, knownTo, levels, phrase, traits, whereTo } from './card.ts'
 import { bonusText, buildingText, gearText, hourText, masterText, signText } from './info.ts'
-import { gearEl, goodsRow, icon, metalName, thumb } from './kit.ts'
+import { flowText, gearEl, goodsRow, icon, metalName, thumb } from './kit.ts'
 import type { Screens } from './screens.ts'
 import { rich, tip } from './tip.ts'
 
@@ -32,7 +32,7 @@ export function openBook(game: Game, screens: Screens) {
     { name: 'Знаки', pic: 'sign-double', list: content.signs.map((s) => ({ id: s.id, name: s.name, seen: seen.signs.includes(s.id), pic: () => icon(`sign-${s.id}`), page: () => [para(signText(s.id))] })) },
     { name: 'Бонусы арки', pic: 'launch', list: content.bonuses.map((b) => ({ id: b.id, name: b.name, seen: bonuses?.includes(b.id) ?? systems.includes('spin'), pic: () => icon(b.icon), page: () => [para(bonusText(b.id))] })) },
     { name: 'Особые раунды', pic: 'hour-cuckoo', list: content.hourRules.map((r) => ({ id: r.id, name: r.name, seen: seen.hourRules.includes(r.id), pic: () => icon(`hour-${r.id}`), page: () => [para(hourText(r.id))] })) },
-    { name: 'Башни', pic: 'medallion', list: content.towers.map((t) => ({ id: t.id, name: t.name, seen: open.towers.includes(t.id), pic: () => thumb(`tower-${t.id}`), page: () => [para(t.text), h('div', { class: 'facts' }, h('span', null, `${t.sectors} ${plural(t.sectors, 'сектор', 'сектора', 'секторов')}, ${t.rings} кольца, ${t.payments.length} ${plural(t.payments.length, 'раунд', 'раунда', 'раундов')}`))] })) },
+    { name: 'Башни', pic: 'medallion', list: content.towers.map((t) => ({ id: t.id, name: t.name, seen: open.towers.includes(t.id), pic: () => thumb(`tower-${t.id}`), page: () => [para(t.text), h('div', { class: 'facts' }, h('span', null, flowText(t.flow))), h('div', { class: 'facts' }, h('span', null, `${t.sectors} ${plural(t.sectors, 'сектор', 'сектора', 'секторов')}, ${t.rings} кольца, ${t.payments.length} ${plural(t.payments.length, 'раунд', 'раунда', 'раундов')}`))] })) },
     { name: 'Стрелки', pic: 'pointer', list: content.hands.map((x) => ({ id: x.id, name: `${x.name} стрелка`, seen: open.hands.includes(x.id), pic: () => thumb(`hand-${x.id}`), page: () => [para(x.text)] })) },
     { name: 'Гильдии', pic: 'guild-bakers', list: content.guilds.map((g) => ({ id: g.id, name: g.name, seen: open.guilds.includes(g.id), pic: () => icon(`guild-${g.id}`), page: () => [para(g.text)] })) },
     { name: 'Товары', pic: 'basket-full', list: content.goods.map((g) => ({ id: g.id, name: g.name, seen: met.has(g.id), pic: () => icon(g.id), page: () => [h('div', { class: 'facts' }, h('span', null, icon('coin'), `${g.price} за штуку`)), g.next && met.has(g.next) ? h('div', { class: 'facts' }, h('span', null, 'На ступень выше: ', goodsRow({ [g.next]: 1 }))) : false, g.raw ? para('Это сырьё: растёт, ловится или собирается.') : false] })) },

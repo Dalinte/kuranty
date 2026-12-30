@@ -4,8 +4,9 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 import { core } from '../../src/core/index.ts'
-import { finishRun, firstRun, fresh, unlocked } from '../../src/core/profile.ts'
+import { unlocked } from '../../src/core/profile.ts'
 import type { Side } from '../../src/core/types.ts'
+import { before } from './path.ts'
 import { kit } from './qa-kit.ts'
 
 interface Way { sector: number; side: Side; diff: number | null }
@@ -17,7 +18,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   if (+FROM > 1 && existsSync(file(+FROM))) await page.evaluate((v) => { localStorage.clear(); for (const [a, b] of Object.entries(JSON.parse(v) as Record<string, string>)) localStorage.setItem(a, b) }, readFileSync(file(+FROM), 'utf8'))
   else {
     // Игрок только что прошёл урок и пришёл в ратушу.
-    const profile = finishRun(fresh(), { ...core.start(firstRun('x')).state, phase: 'won' }).profile
+    const profile = before(2)
     const { state } = core.start({ seed: SEED, tower: 'townhall', hand: 'hour', guilds: ['bakers', 'bakers'], step: 0, open: { ...unlocked(profile).open, calm: true } })
     await page.evaluate(([p, r]) => { localStorage.clear(); localStorage.setItem('kuranty.2.profile', JSON.stringify({ v: 1, data: p })); localStorage.setItem('kuranty.2.run', JSON.stringify({ v: 1, data: r })) }, [profile, state] as const)
   }
@@ -87,7 +88,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
       continue
     }
     // Первый щелчок раунда может посадить на место его плашку, тогда здание ставим ещё раз.
-    for (let i = 0; i < 3 && !(await get<number>('v.run.built')); i++) {
+    for (let i = 0; i < 6 && (await get<number>('v.run.built')) < (await get<number>('v.rules.builds')); i++) {
       const b = await k.best()
       if (!b) break
       await page.keyboard.press(`Digit${b.offer + 1}`); await wait(90)

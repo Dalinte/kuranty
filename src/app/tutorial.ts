@@ -1,6 +1,6 @@
 // Путь новичка на экране: записки учебного забега, показ новинок по одной и подсказки тем, кому они нужны.
 // Что говорить, решает src/content/guide.ts, здесь решаем когда.
-import { arrivals, bonuses, firsts, goods, greetings, hints, ofGood, openings, school, wheels } from '../content/index.ts'
+import { arrivals, bonuses, firsts, goods, greetings, hints, ofGood, openings, school, tempos, wheels } from '../content/index.ts'
 import { buildingDef, goodSet, guildDef, towerDef } from '../core/defs.ts'
 import { core } from '../core/index.ts'
 import { canBuy, unlocked } from '../core/profile.ts'
@@ -19,7 +19,7 @@ const CARDED: readonly System[] = ['coils', 'spin', 'gears']
 /** Столько ходов подряд записка просит попробовать новинку. Кто не захотел, того больше не держим. */
 const PATIENCE = 3
 /** Одни часы на подносе: записка смотрит на то здание, о котором говорит. */
-const WATCH: readonly Anchor[] = ['offer1', 'offer2', 'offer3', 'offer4']
+const WATCH: readonly Anchor[] = ['offer1', 'offer2', 'offer3', 'offer4', 'offer5', 'offer6']
 /** Города осталось мало: пора рассказать про молоток. До этого он лишний на экране. */
 const crowded = (run: RunState) => { const all = run.rings.flat(); return all.filter((b) => !b).length * 4 <= all.length }
 /** Когда новинку пора показать и куда улетает её предмет. null: ещё не время. */
@@ -108,7 +108,10 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
   /** Новая башня, потом гильдия, с которой игрок ещё не играл: её первое здание уже стоит в городе. */
   function newcomer({ run, profile }: View): Novelty | null {
     const tower = run?.phase === 'build' && run.setup.tower in arrivals && !guide.has('new-tower-' + run.setup.tower) ? towerDef(run.setup.tower) : null
-    if (tower) return { id: 'tower-' + tower.id, title: tower.name, text: arrivals[tower.id as keyof typeof arrivals], from: 'За победу', picture: { building: 'tower-' + tower.id } }
+    // Башню и новый темп показывает одна карточка. Кто башню уже знает, тому о темпе говорит отдельная.
+    const builds = run?.setup.flow?.builds ?? 1, tempo = run?.phase === 'build' && !guide.has('new-builds-' + builds) ? tempos[builds] : undefined
+    if (tower) { guide.know('new-builds-' + builds); return { id: 'tower-' + tower.id, title: tower.name, text: arrivals[tower.id as keyof typeof arrivals], from: 'За победу', picture: { building: 'tower-' + tower.id }, to: 'builds' } }
+    if (tempo) return { id: 'builds-' + builds, ...tempo, from: 'Новое правило', picture: { icon: 'reward-blueprint' }, to: 'builds' }
     // Гильдию из сердца башни представляют там, где их выбирают, а вторую по счёту, которую не выбирали, уже в городе.
     const bench = !run && !!ui.anchor('guilds'), id = (run?.phase === 'build' ? run.setup.guilds : bench ? unlocked(profile).guilds : []).find((g) => g in greetings && !guide.has('new-guild-' + g))
     if (!id) return null
@@ -138,7 +141,8 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
   /** Показать самую раннюю новинку, которой пришло время. Больше одной за ход не бывает. */
   function introduce(view: View): boolean {
     if (showing || view.playing || !guide.enabled) return showing
-    const now = view.run ? `${view.run.setup.seed} ${view.run.revolution} ${view.run.phase}` : ui.anchor('guilds') ? 'верстак' : 'меню', guest = stranger(view), due = system(view)
+    // На верстаке представляем подряд всех новых: игрок сейчас из них и выбирает.
+    const now = view.run ? `${view.run.setup.seed} ${view.run.revolution} ${view.run.phase}` : ui.anchor('guilds') ? `верстак ${newcomer(view)?.id}` : 'меню', guest = stranger(view), due = system(view)
     // Серебряное здание не понять без серебряных часов: сперва рассказываем о часах, сразу следом о нём.
     const watch = due?.id === 'silver' && guest ? due : null, next = now === last ? null : newcomer(view) ?? watch ?? guest ?? due ?? boon(view)
     if (!next) return false
@@ -213,9 +217,10 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
       if (done) guide.forget((x) => x === 'refresh' || x.startsWith('wasted-'))
       const fee = view.rules?.masterCost ?? 0, helped = run.setup.script || done ? null : wasted(view)
       if (untried) guide.forget((x) => x === 'speed' || x.startsWith('wasted-'))
-      else if (!guide.has('speed') && !veiled.has('speed') && !run.setup.script) tell('speed', hints.speed, 'speed')
+      // В первом раунде новой башни хватает и второго здания.
+      else if (!guide.has('speed') && !veiled.has('speed') && !run.setup.script && run.hour > 1) tell('speed', hints.speed, 'speed')
       else if (helped) tell('wasted-' + helped.text, helped.text, helped.at)
-      else if (view.canPayEarly) tell('early', hints.early, 'early')
+      else if (view.canPayEarly && done) tell('early', hints.early, 'early')
       else if (ui.anchor('crank') && !view.forecast?.hidden) tell('crank', hints.crank, 'crank')
       // Незнакомое здание только что представили: сказать следом, что оно не поможет, было бы странно.
       else if (!guide.has('refresh') && guide.has('first-coils') && !view.fresh.size && dull(view)) tell('refresh', hints.refresh, 'refresh')
@@ -231,7 +236,7 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
   // Кто сам включил быстрый показ, о нём уже знает.
   onSettings((s) => { if (s.speed === 2 && !guide.has('speed')) { guide.know('speed'); guide.forget((id) => id === 'speed') } })
   guide.onChange = () => veil()
-  ui.bench = () => { if (last === 'верстак') last = ''; look(game.view) }
+  ui.bench = () => look(game.view)
   game.on((view, change) => {
     // Путь начали заново: всё, что рассказано, снова не рассказано. Кто выключал подсказки, на уроке без них не поймёт ничего.
     if (change === 'profile' && !view.profile.runs && !view.profile.hints.length) {

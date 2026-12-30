@@ -120,7 +120,9 @@ export class Probe {
 
   draw() {
     const v = this.view
-    if (!v?.run || v.playing) return
+    if (!v?.run) return
+    // На показе говорят только прибавки зданий, которые уже сработали.
+    if (v.playing) { this.labels.draw(); return }
     const f = v.preview?.ok ? v.preview.forecast : v.forecast
     if (!this.shown) this.drawTry(v)
     else if (f) this.chain.draw(f, this.shown, this.time, v.hover)

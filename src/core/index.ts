@@ -1,9 +1,10 @@
 import { stops } from './arch.ts'
 import { City } from './city.ts'
 import { type Draft, draft } from './defs.ts'
+import { adopt } from './legacy.ts'
 import { rules } from './rules.ts'
 import { apply, perform, rewind, start } from './run.ts'
-import { beatFor, Tape } from './tape.ts'
+import { passing, Tape } from './tape.ts'
 import type { Command, Core, Forecast, Log, Preview, RunState, Yield } from './types.ts'
 
 const look = (s: RunState | Draft) => new City(s, null).revolve()
@@ -17,7 +18,7 @@ function report(city: City, s: RunState | Draft): Forecast {
     hidden: city.rules.noForecast > 0, coins: city.coins, chime: city.chime, steps: city.steps, byBuilding, wasted: city.wasted,
     // Журнал нужен редко, а стоит дороже самого расчёта, поэтому пишется при первом обращении.
     get log() {
-      if (!log) { const tape = new Tape(); new City(s, tape).revolve(); log = tape.finish(beatFor(tape.now)) }
+      if (!log) { const tape = new Tape(passing(city.steps.length)); new City(s, tape).revolve(); log = tape.finish(tape.beat(tape.now)) }
       return log
     },
   }
@@ -48,6 +49,6 @@ function preview(s: RunState, commands: readonly Command[]): Preview {
   }
 }
 
-export const core: Core = { start, apply, forecast, preview, rules, stops, rewind }
-export { apply, preview, rewind, rules, start, stops }
+export const core: Core = { start, apply, forecast, preview, rules, stops, rewind, adopt }
+export { adopt, apply, preview, rewind, rules, start, stops }
 export { signLayouts } from './draw.ts'

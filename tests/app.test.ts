@@ -256,7 +256,11 @@ test('раунд начинают с первого хода, забег с пе
   // На первом ходу начинать заново нечего.
   assert.equal(t.game.view.canRetry, false)
   const start = JSON.stringify(t.game.view.run!.rings)
+  // За ход ставят два здания: недостроенный ход с первого нажатия не заводится.
   t.game.pick(0); t.game.clickCell(t.game.view.allowed[0]!)
+  t.game.launch()
+  assert.deepEqual([t.refused, t.game.view.playing, t.game.view.run!.built], [['more'], false, 1])
+  t.game.pick(1); t.game.clickCell(t.game.view.allowed[0]!)
   t.game.launch(); await t.finish()
   assert.deepEqual([t.game.view.canRetry, t.game.view.run!.turn], [true, 2])
   t.game.retry()

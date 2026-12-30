@@ -147,7 +147,7 @@ function watch(take: () => void, describe: () => ReturnType<typeof offerTip> | n
 const LEVELS = school.findIndex((r) => r.goal.kind === 'level') + 1
 
 export function createTray(game: Game) {
-  const row = h('div', { class: 'watches' }), el = h('div', { class: 'tray' })
+  const row = h('div', { class: 'watches' }), plan = h('div', { class: 'plate builds' }), el = h('div', { class: 'tray' })
   let list: ReturnType<typeof watch>[] = []
   const run = () => game.view.run!, have = (id: string): Level | null => {
     // Пока урок не дошёл до уровней, щит на часах и слова про второй уровень только путают.
@@ -163,7 +163,7 @@ export function createTray(game: Game) {
     else game.pick('pocket')
   }, () => (run().pocket ? offerTip(run().pocket!, game.view, { have: have(run().pocket!), pocket: true, side: 'field' }) : { title: 'Карман', text: 'Возьми здание и щёлкни сюда, чтобы отложить его. Из кармана оно встанет в любой сектор.' }), game.eye)
   pocketWatch.el.classList.add('pocket')
-  el.append(pocketWatch.el, row)
+  el.append(pocketWatch.el, row, plan)
   return {
     el, row, silver: () => list.find((_, i) => run().offers[i]?.sector != null)?.el ?? null,
     /** Часы, в которых ждёт это здание: туда летит его карточка. */
@@ -180,6 +180,13 @@ export function createTray(game: Game) {
         }, game.eye))
         row.replaceChildren(...list.map((w) => w.el))
         row.dataset.n = String(list.length)
+      }
+      // Сколько ещё можно поставить, видно по пустым местам. Одно здание за ход счёта не просит.
+      const n = v.rules!.builds, left = Math.max(0, n - s.built), counts = n > 1 && !v.playing && s.phase === 'build' && left > 0, mark = `${n} ${left}`
+      plan.classList.toggle('on', counts)
+      if (counts && plan.dataset.key !== mark) {
+        plan.dataset.key = mark
+        plan.replaceChildren(h('span', null, s.built ? (left === 1 ? 'Поставь ещё одно' : `Поставь ещё ${left}`) : `Поставь ${n} здания`), h('span', { class: 'plots' }, Array.from({ length: n }, (_, i) => h('i', { class: i < s.built ? 'done' : '' }))))
       }
       const open = v.rules!.builds > s.built && !v.playing && s.phase === 'build'
       list.forEach((w, i) => { const o = s.offers[i]; w.show(o ? { ...o, have: have(o.id), fresh: v.fresh.has(o.id), knows } : null, sectors); lock(w.el, !o || !open) })

@@ -118,6 +118,7 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
     cast = { l, dish, arch, city, hand, load: new Load(hand), fx, signs, tower: { node, size, height: new THREE.Box3().setFromObject(node).max.y } }
     probe = new Probe(l, city, fx, models)
     probe.labels.taken = () => arch.boxes(fx)
+    probe.labels.medal = (uid) => podium.holds(uid)
     play = new Play(cast, probe.labels, camera.kick)
     fx.still.length = 0
     const lamps = lampSpots(l), up = new THREE.Vector3(), axis = new THREE.Vector3(0, 1, 0)
@@ -213,11 +214,13 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
     event(e: GameEvent, skipped) {
       if (!cast) return
       podium.hear(e)
+      if (!skipped) probe!.labels.hear(e)
       if (e.type === 'spun') { settled(); cast.dish.spun(e); cast.arch.spun(e) }
       if (e.type === 'bonuses') cast.arch.refill(e)
       if (!skipped) { play!.event(e); moved = true; wake() }
       if (e.type === 'rotated' || e.type === 'spun') podium.reseat()
     },
+    shows: (uid) => !!probe?.labels.shows(uid),
     place(what): Place | null {
       if (!cast) return null
       const p = new THREE.Vector3(), { city, l, hand, tower, arch } = cast

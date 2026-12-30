@@ -567,11 +567,13 @@ export class City {
     if (!b.runs++) { const set = needs(b.def, b.level); if (set) b.came = this.held(set) }
     if (from?.from && from.from !== b) from.from.launched++
     if (from) { this.launches++; if (from.from && !from.from.targets.includes(b)) from.from.targets.push(b) }
-    const { touch, launch } = this.tape ?? pace, length = by === 'hand' ? eighths(touch) : eighths(launch) / (++this.rush > pace.rushAfter ? 2 : 1), before = this.coins
+    const before = this.coins
+    let span = 0
     if (this.tape) {
       this.tape.settle()
-      this.tape.slot(length)
-      this.log({ type: 'activate', uid: b.uid, at: this.cell(b), order: this.fired + 1, runs: b.runs, by, ...(from && { source: from.source }) })
+      const told = this.tape.told
+      span = this.tape.take(b.uid, by, from && 'building' in from.source ? from.source.building : undefined, by === 'launch' && ++this.rush > pace.slow.rushAfter)
+      this.log({ type: 'activate', uid: b.uid, at: this.cell(b), order: this.fired + 1, runs: b.runs, by, span, told: this.tape.told > told, ...(from && { source: from.source }) })
     }
     this.emit('activate', b, { by })
     this.fired++
@@ -579,7 +581,7 @@ export class City {
     this.firedKind[b.def.kind] = (this.firedKind[b.def.kind] ?? 0) + 1
     this.last = b
     this.steps.push({ uid: b.uid, by, coins: this.coins - before, chime: this.chime })
-    this.tape?.wait(length)
+    this.tape?.wait(span)
   }
   /** Запуски идут по одному, их собственные запуски встают в конец. */
   private drain() {
@@ -592,7 +594,8 @@ export class City {
   private travel(to: number, how: 'step' | 'stay' | 'back' | 'jump' | 'pass' | 'rim' | 'over', source?: Source) {
     if (this.tape) {
       this.tape.settle()
-      const step = eighths(pace.step) / (this.N > 12 ? 2 : 1), duration = how === 'step' || how === 'pass' ? step : step * 2
+      // Мимо знакомых стрелка идёт быстро, к новости подходит обычным шагом. Манёвр виден всегда.
+      const plain = how === 'step' || how === 'pass', news = !plain || this.grid.some((b) => !!b && b.pos === to && this.tape!.awaits(b.uid)), step = this.tape.step(this.N, news), duration = plain ? step : step * 2
       this.log({ type: 'hand', from: this.mark(this.here), to: this.mark(to), duration, how, ...(source && { source }) })
     }
     this.here = to

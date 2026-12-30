@@ -23,7 +23,7 @@ function lateDial(coming: Promise<Dial>): Dial {
   let real: Dial | null = null, turned: Dial['turned'], shown = true, veiled: Parameters<Dial['veil']>[0] = new Set()
   coming.then((d) => { real = d; d.turned = (angle) => turned?.(angle); d.visible(shown); d.veil(veiled) }, () => {})
   return {
-    sync: (view) => real?.sync(view), event: (e, skipped) => real?.event(e, skipped), place: (what) => real?.place(what) ?? null,
+    sync: (view) => real?.sync(view), event: (e, skipped) => real?.event(e, skipped), place: (what) => real?.place(what) ?? null, shows: (uid) => real?.shows(uid) ?? false,
     visible(on) { shown = on; real?.visible(on) },
     veil(parts) { veiled = parts; real?.veil(parts) },
     get turned() { return turned }, set turned(f) { turned = f },

@@ -35,6 +35,8 @@ function wheel() { const rim = h('span', { class: 'rim' }); rim.append(cog({ tee
 const stand = (x: number, y: number): Frame => [0, x, y]
 
 const scenes: Record<string, () => Actor[]> = {
+  // Было одно здание за ход, стало больше.
+  'builds-2': () => tempo(2), 'builds-3': () => tempo(3),
   // Раунд пройден, и чертёж становится домом.
   gifts: () => [[icon('passed'), 50, ...pop(0.04, -62, 0)], [toward(), 20, ...pop(0.2, -14, 0)], [icon('reward-blueprint'), 62, ...pop(0.28, 46, 0), ...gone(0.54, 46, 0)], [thumb('tavern'), 74, ...pop(0.56, 46, 0)]],
   // Ход за ходом поле подрастает, и к трём зёрнам прибавляется четвёртое.
@@ -94,14 +96,19 @@ function guild(id: string, home: Element): Actor[] {
   if (id === 'clockmakers') return [[home, 84, stand(-58, 0)], [toward(), 20, ...pop(0.24, -4, 0)], [icon('medallion'), 80, stand(56, 0)], [finger(), 40, [0, 56, 0], [0.3, 56, 0], [0.5, 56, 0, 1, 1, 130], [0.6, 56, 0, 1, 1, 130], [0.74, 56, 0, 1, 1, 40], [0.9, 56, 0, 1, 1, 210]]]
   return [[home, 84, stand(-58, 0)], [toward(), 20, ...pop(0.24, list.length > 2 ? -13 : -4, 0)], ...list.map(([el, wide], i): Actor => [el, wide, ...pop(0.36 + i * 0.16, x0 + i * step, 0)])]
 }
-/** Новая башня: маленький циферблат прежней вырастает в большой. Одна сценка на все башни, меняются только картинки. */
+/** Здания встают на циферблат одно за другим. */
+const crowd = (n: number, x: number, y: number, from: number, wide: number): Actor[] => ['field', 'mill', 'bakery'].slice(0, n).map((id, i) => [thumb(id), wide, ...pop(from + i * 0.07, x + (i - (n - 1) / 2) * wide * 0.95, y)])
+/** За ход ставят больше зданий: слева было, справа стало. */
+const tempo = (n: number): Actor[] => [[dial('townhall'), 88, stand(-60, 0)], ...crowd(n - 1, -60, 8, 0.06, 32), [toward(), 20, ...pop(0.34, -2, 0)], [dial('townhall'), 88, stand(60, 0)], ...crowd(n, 60, 8, 0.44, 32)]
+/** Новая башня: маленький циферблат прежней вырастает в большой, и за ход на него встаёт больше зданий. Одна сценка на все башни, меняются только картинки. */
 function tower(id: string): Actor[] {
-  const i = towers.findIndex((t) => t.id === id), was = towers[Math.max(0, i - 1)]!.id
+  const i = towers.findIndex((t) => t.id === id), was = towers[Math.max(0, i - 1)]!.id, { builds } = towers[i]!.flow
   return [
     [dial(was), 50, ...pop(0.04, -78, 0)], [toward(), 18, ...pop(0.18, -36, 0)],
     [dial(was), 50, [0.26, -78, 0, 1, 0], [0.28, -78, 0], [0.48, 36, 0, 1.9], [0.54, 36, 0, 2.06, 0]],
     [dial(id), 104, [0.44, 36, 0, 0.86, 0], [0.54, 36, 0, 1.04], [0.6, 36, 0]],
-    [thumb(`tower-${id}`), 44, [0.58, 36, -70, 1.3, 0], [0.7, 36, -8, 1.1], [0.74, 36, -4, 0.96], [0.78, 36, -6]],
+    [thumb(`tower-${id}`), 40, [0.56, 36, -70, 1.3, 0], [0.64, 36, -24, 1.1], [0.67, 36, -20, 0.96], [0.7, 36, -22]],
+    ...crowd(builds, 36, 16, 0.7, 34),
   ]
 }
 function at(angle: number): [number, number] { const a = (angle * Math.PI) / 180; return [Math.sin(a) * RING, LOW - Math.cos(a) * RING] }

@@ -135,7 +135,8 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
         if (quiet) { round.earned(e.total); break }
         wink(e.source)
         const at = placeOf(e.source), slot = round.live()
-        pop('+' + num(e.amount), at, '', 'coin', e.amount >= 100)
+        // Проезжая мимо, стрелка зажигает табличку здания: то же число рядом второй раз не нужно.
+        if (!('building' in e.source && dial.shows(e.source.building))) pop('+' + num(e.amount), at, '', 'coin', e.amount >= 100)
         if (slot) send('coin', at, seatOf(slot), Math.min(5, 1 + Math.floor(Math.log2(e.amount + 1) / 2)), () => { if (round.live() === slot) round.earned(e.total) })
         break
       }
@@ -143,7 +144,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
         if (quiet) break
         round.chime(e.after); round.ring(); wink(e.source)
         const d = e.after - e.before
-        if (d) pop((d > 0 ? '+' : '−') + chimeText(Math.abs(Math.round(d * 100) / 100)).slice(1), placeOf(e.source), 'chime', 'chime')
+        if (d && !('building' in e.source && dial.shows(e.source.building))) pop((d > 0 ? '+' : '−') + chimeText(Math.abs(Math.round(d * 100) / 100)).slice(1), placeOf(e.source), 'chime', 'chime')
         break
       }
       case 'coils':
@@ -220,7 +221,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   hud.addEventListener('click', () => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur() })
   addEventListener('keydown', (e) => {
     if (!game.view.run || e.ctrlKey || e.altKey || e.metaKey) return
-    const code = e.code, digit = /^(?:Digit|Numpad)([0-4])$/.exec(code)
+    const code = e.code, digit = /^(?:Digit|Numpad)([0-6])$/.exec(code)
     // Награду и створку тоже можно взять цифрой.
     if (screens.open) { if (digit && digit[1] !== '0' && !e.repeat && choice.showing(screens.top)) choice.take(Number(digit[1]) - 1); return }
     if (code === 'Tab') { e.preventDefault(); game.showChain(true); return }
@@ -256,7 +257,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   /** Рычаг, который сейчас не нужен, спрятан, но место на экране занимает. */
   const lit = (el: Element) => (el.classList.contains('on') ? el : null)
   const anchors: Partial<Record<Anchor, () => Element | null | undefined>> = {
-    offers: () => tray.row, offer1: () => tray.row.children[0], offer2: () => tray.row.children[1], offer3: () => tray.row.children[2], offer4: () => tray.row.children[3], forecast: () => round.live(), key: () => key.key, turns: () => round.turns, goal: () => (quest.el.classList.contains('on') ? quest.el : null), spring: () => spring.el, refresh: () => tools.refresh, demolish: () => tools.hammer, master: () => tools.master, undo: () => tools.undo, speed: () => key.pace, book: () => key.book,
+    offers: () => tray.row, offer1: () => tray.row.children[0], offer2: () => tray.row.children[1], offer3: () => tray.row.children[2], offer4: () => tray.row.children[3], offer5: () => tray.row.children[4], offer6: () => tray.row.children[5], builds: () => tray.el.querySelector('.builds.on'), forecast: () => round.live(), key: () => key.key, turns: () => round.turns, goal: () => (quest.el.classList.contains('on') ? quest.el : null), spring: () => spring.el, refresh: () => tools.refresh, demolish: () => tools.hammer, master: () => tools.master, undo: () => tools.undo, speed: () => key.pace, book: () => key.book,
     coins: () => round.goal, early: () => lit(round.early), crank: () => lit(round.crank), chime: () => round.bell, stand: () => (stand.el.classList.contains('away') ? null : stand.el), shaft: () => shaft.el, silver: () => tray.silver(), rule: () => round.rule(),
     doors: choice.doors, heart: menu.heart, steps: menu.steps, guilds: menu.guilds,
   }
@@ -313,7 +314,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
     anchor: (name) => (round.opening ? null : box(seen(name))),
     refuse(why) {
       // Ход без постройки заводят ключом или пробелом, а мышь в это время где угодно: говорим у ключа.
-      if (why === 'idle') { hideTip(); kick(key.key, 'shake'); refusal(refusals.idle, seatOf(key.key), true) }
+      if (why === 'idle' || why === 'more') { hideTip(); kick(key.key, 'shake'); refusal(refusals[why], round.early.matches(':hover') ? mouse : seatOf(key.key), true) }
       // Примерка уже назвала причину у руки: вторая такая же надпись не нужна, встряхивается первая.
       else if (label.classList.contains('on') && label.textContent === refusals[why]) kick(label, 'denied')
       else refusal(refusals[why], mouse)

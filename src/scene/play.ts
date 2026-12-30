@@ -39,16 +39,15 @@ export class Play {
   constructor(cast: Cast, labels: Labels, kick: (k: number) => void) { this.c = cast; this.labels = labels; this.kick = kick }
   tick(dt: number) { this.now += dt }
 
-  // ── обычная скорость: каждое здание рассказывает свою историю и укладывается в отведённое время ──
-  private slow = false
-  /** Доля, она видна по шагу стрелки. Сколько запусков подряд: после восьмого они идут вдвое чаще. */
-  private beat = 0.3; private rush = 0
+  // ── рассказ: здание, о котором просит журнал, показывает всю свою историю и укладывается в отведённое время ──
+  /** Доля рассказа: столько слышно отклик соседа. */
+  private beat = 0.3
   /** Кто сейчас рассказывает, с какого мига и сколько у него времени. */
   private hero: { uid: number; since: number; span: number } | null = null
   /** Сколько времени у этого события. Отклик соседа приходит после чужого рассказа и говорит короче. 0: рассказа не будет. */
   private room(h: House | undefined): number {
     const { hero } = this
-    if (!this.slow || !hero || hero.span < SHORT) return 0
+    if (!hero || hero.span < SHORT) return 0
     return h?.uid === hero.uid && this.now - hero.since < hero.span * 0.6 ? hero.span : this.beat * 2
   }
   /** Что уже висит над каждой крышей: до какого мига и на каком этаже. Число интерфейса и вторая табличка не ложатся друг на друга. */
@@ -173,13 +172,12 @@ export class Play {
     const { city, hand, load, fx, l } = this.c, soft = settings.calm
     switch (e.type) {
       case 'start':
-        this.slow = settings.speed === 1; this.hero = null; this.rush = 0; this.hung.clear(); this.rows.clear()
+        this.hero = null; this.hung.clear(); this.rows.clear()
         load.set(e.basket); load.open = true; hand.tint(GOLD); this.lamps(e.chime)
         fx.play(0.6, (t) => fx.ring(new THREE.Vector3(), l.inner * (0.8 + ease.out(t) * 0.5), { power: 1.4, alpha: (1 - t) * 0.8, band: 0.1 }))
         break
       case 'hand': {
         hand.move(e)
-        if ((e.how === 'step' || e.how === 'pass') && e.duration) this.beat = (e.duration / pace.step) * (l.sectors > 12 ? 2 : 1)
         // На двенадцати сектора нет, поэтому и свет под стрелкой гаснет.
         hand.glow = e.to < 0 || e.to >= l.sectors ? 0 : e.how === 'pass' ? 0.18 : e.how === 'step' ? 0.8 : 1.25
         hand.tint(e.how === 'step' || e.how === 'pass' ? GOLD : e.how === 'rim' || e.how === 'over' ? '#ffe9a8' : '#5fe6da')
@@ -195,8 +193,8 @@ export class Play {
         const h = city.houses.get(e.uid)
         if (!h) break
         const launched = e.by === 'launch', color = lightOf(h.id), by = this.house(e.source)
-        this.rush = launched ? this.rush + 1 : 0
-        this.hero = { uid: h.uid, since: this.now, span: this.beat * (launched ? pace.slow.launch / (this.rush > pace.rushAfter ? 2 : 1) : pace.slow.touch) }
+        this.hero = e.told ? { uid: h.uid, since: this.now, span: e.span } : null
+        if (e.told) this.beat = e.span / pace.slow[launched ? 'launch' : 'touch']
         city.color(h); city.light(h, launched ? 0.5 : 0.65, 1); city.stir(h)
         city.jump(h, launched ? 0.24 : 0.42, launched ? 0.27 : 0.34)
         this.halo(e.at, color, launched ? 0.8 : 1)

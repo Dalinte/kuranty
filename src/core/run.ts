@@ -1,12 +1,12 @@
 // Команды игрока и ход забега от первого хода до последней платы.
-import { gearPrice, rubiesPerStep, springCoils, startCoils } from '../content/index.ts'
+import { gearPrice, pace, rubiesPerStep, springCoils, startCoils } from '../content/index.ts'
 import { dim, openArch, refill, spin } from './arch.ts'
 import { City } from './city.ts'
 import { cents, buildingDef, type Draft, draft, gearDef, guildDef, has, inside, isGarden, towerDef, wound } from './defs.ts'
 import { drawFork, drawOffers, drawReward, drawRoad, drawStand, firstGear, guest, layout, redrawRoad } from './draw.ts'
 import { makeRng } from './rng.ts'
-import { rules } from './rules.ts'
-import { beatFor, calm, eighths, Tape } from './tape.ts'
+import { goalsOf, rules } from './rules.ts'
+import { calm, eighths, type News, passing, Tape } from './tape.ts'
 import type { Building, BuildingId, Cell, Command, GearId, Log, Offer, Refusal, Result, RunSetup, RunState, Source, System } from './types.ts'
 
 const player: Source = { player: true }
@@ -188,13 +188,25 @@ function lose(d: Draft, tape: Tape | null) {
   tape?.push({ type: 'lost', missing: Math.max(0, d.plan.payment - d.coins), rubies: rubies(d) })
 }
 
+/** Что нового в городе с прошлого хода и кому это помогло больше всего. Прогноз тот же, что и сам ход, поэтому известно заранее. */
+function newsOf(s: RunState): News {
+  const { list, steps } = new City(s, null).revolve(), { last } = s, fired = list.filter((b) => b.runs), had = (b: { uid: number }) => last?.[b.uid]
+  // Забег прошлой версии прошлого хода не помнит: новы те, кого поставили сейчас.
+  const made = last || s.revolution === 1 ? fired.filter((b) => had(b)?.[0] !== b.level) : fired.filter((b) => b.uid >= s.nextUid - s.built)
+  const gain = (b: (typeof list)[number]) => b.coins - (had(b)?.[1] ?? 0)
+  const helped = !last ? [] : fired.filter((b) => !made.includes(b) && gain(b) > Math.max(1, (had(b)?.[1] ?? 0) * 0.1)).sort((a, b) => gain(b) - gain(a)).slice(0, pace.city.helped)
+  return { made: new Set(made.map((b) => b.uid)), helped: new Set(helped.map((b) => b.uid)), fired: steps.length }
+}
+
 function launch(d: Draft, tape: Tape | null): number {
   const city = new City(d, tape).revolve(), last = d.turn >= city.rules.turnsPerHour
   city.saveRevolution(d)
+  d.last = Object.fromEntries(city.list.map((b) => [b.uid, [b.level, b.coins] as const]))
   d.taken.push(city.coins)
   // Сквозняк задувает бонусы сразу, но второй раз за раунд сектор их всё равно не берёт.
   if (city.rules.brief) dim(d, true)
   const length = tape?.now ?? 0
+  tape?.hold()
   tape?.wait(pause)
   if (!last) { d.turn++; beginTurn(d, tape) } else if (d.coins >= d.plan.payment) pay(d, false, tape)
   else {
@@ -380,21 +392,23 @@ export function perform(d: Draft, c: Command, tape: Tape | null, trial = false):
 }
 
 export function apply(s: RunState, c: Command): Result {
-  const d = draft(s), tape = new Tape(c.type === 'launch' && c.slow)
+  // Урок рассказывает о каждом здании. Дальше обычная скорость задерживается только у новостей, а быстрая нигде.
+  const show = c.type !== 'launch' || s.phase !== 'build' ? undefined : !c.slow ? passing(newsOf(s).fired) : s.setup.script ? 'lesson' : newsOf(s), d = draft(s), tape = new Tape(show)
   let length = 0
   if (c.type === 'launch' && s.phase === 'build') length = launch(d, tape)
   else {
     const done = perform(d, c, tape)
     if (typeof done === 'string') return { ok: false, why: done }
   }
-  return { ok: true, state: d, log: length ? tape.finish(beatFor(length, tape.told)) : tape.finish(calm, true) }
+  return { ok: true, state: d, log: length ? tape.finish(tape.beat(length)) : tape.finish(calm, true) }
 }
 
 export function start(wish: RunSetup): { state: RunState; log: Log } {
   // Пока вторая гильдия закрыта, в забег идут одни пекари, что бы ни просил сбор забега.
   // Что приходит в первом раунде, открыто сразу, а что не помещается в башню, ждёт следующего забега.
   const later = wish.open.later?.filter((l) => l.hour <= towerDef(wish.tower).payments.length)
-  const setup = opened({ ...wish, ...(has(wish, 'guilds') ? {} : { guilds: ['bakers', 'bakers'] }), open: { ...wish.open, ...(later && { later }) } }, due(wish, 1))
+  const plain = opened({ ...wish, ...(has(wish, 'guilds') ? {} : { guilds: ['bakers', 'bakers'] }), open: { ...wish.open, ...(later && { later }) } }, due(wish, 1))
+  const setup: RunSetup = { ...plain, flow: wish.flow ?? towerDef(wish.tower).flow, goals: wish.goals ?? goalsOf(plain) }
   const { seed } = setup, tower = towerDef(setup.tower), tape = new Tape()
   const rng = { offers: makeRng(seed, 'offers'), stand: makeRng(seed, 'stand'), fork: makeRng(seed, 'fork'), signs: makeRng(seed, 'signs'), reward: makeRng(seed, 'reward'), hour: makeRng(seed, 'hour') }
   const road = drawRoad(setup, rng.hour)

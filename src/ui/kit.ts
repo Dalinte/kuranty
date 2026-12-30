@@ -1,6 +1,6 @@
 // Общие детали стола часовщика: картинки, цена в витках, барабаны с цифрами, шестерня с предметом внутри.
 import * as content from '../content/index.ts'
-import type { Basket, Rarity } from '../core/types.ts'
+import type { Basket, Rarity, Flow } from '../core/types.ts'
 import { cog, svg } from './cog.ts'
 import { h, num, plural } from './dom.ts'
 
@@ -81,6 +81,8 @@ export const brass = (text: string, onclick: () => void, cls = '', sound = 'page
 
 /** «Начать с первого …»: вторая по важности кнопка, у неё свой цвет и значок. На всех экранах одинаковая. */
 export const again = (text: string, onclick: () => void) => h('button', { class: 'brass again', 'data-sound': 'key', onclick }, icon('restart'), h('span', null, text))
+/** «2 здания за ход, 2 хода в раунде»: темп башни одной строкой. */
+export const flowText = ({ builds, turns }: Flow) => `${builds} ${plural(builds, 'здание', 'здания', 'зданий')} за ход, ${turns} ${plural(turns, 'ход', 'хода', 'ходов')} в раунде`
 /** Что останется у игрока, если забег закончить прямо сейчас. */
 export const keepsText = (rubies: number) => (rubies ? ` Ты получишь ${rubies} ${plural(rubies, 'рубин', 'рубина', 'рубинов')} за пройденные раунды.` : '')
 

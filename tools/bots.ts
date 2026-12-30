@@ -40,7 +40,7 @@ function worth(s: RunState, bot: Bot): number {
   const now = forecast(s).coins
   // Ученик верит только числу на экране.
   if (bot === 'pupil') return now
-  const left = (s.road.length - s.hour) * 3 + 3 - s.turn, k = Math.min(6, left)
+  const { turnsPerHour } = rules(s), left = (s.road.length - s.hour + 1) * turnsPerHour - s.turn, k = Math.min(6, left)
   const grows = s.rings.some((r) => r.some((b) => b && kindOf.get(b.id) === 'garden')), turns = s.setup.hand === 'reverse' || s.setup.hand === 'lame' || s.signs.includes('rusty')
   let value = now
   if (k > 0 && (grows || turns)) value = (now + forecast({ ...swap(s, (b) => (kindOf.get(b.id) === 'garden' ? { ...b, growth: b.growth + k } : b)), revolution: s.revolution + 1 }).coins) / 2
@@ -67,8 +67,11 @@ let once = ''
 interface Try { list: Command[]; value: number; state: RunState }
 const run = (s: RunState, list: Command[]): RunState | null => { let x = s; for (const c of list) { const r = apply(x, c); if (!r.ok) return null; x = r.state } return x }
 
+/** Арку новичку показывают на втором ходу её раунда: на первом он знакомится с новым зданием и крутить ещё не может. */
+const veiled = (s: RunState) => s.turn === 1 && !!s.setup.open.later?.some((l) => l.system === 'spin' && l.hour === s.hour)
 /** Повернуть город туда, где прибавка больше всех. Нигде не прибавит, значит бонус подождёт следующего хода. */
 function turned(s: RunState, bot: Bot): RunState {
+  if (veiled(s)) return s
   for (let guard = 0; guard < 3; guard++) {
     let best: RunState | null = null, top = worth(s, bot)
     for (const x of stops(s)) { const next = run(s, [{ type: 'spin', ...x }])!, v = worth(next, bot); if (v > top) { top = v; best = next } }
@@ -431,3 +434,6 @@ if (!isMainThread && workerData?.jobs) {
     console.log('  шестерни: ' + Object.entries(sum('gears')).sort((a, c) => c[1] - a[1]).map(([id, x]) => `${id} ${x}`).join(', '))
   }
 }
+/** Один ход ученика и его выбор награды: для замеров показа и сохранений. */
+export const pupil = (s: RunState, rng: RngState) => pupilTurn(s, rng, () => {}, true)
+export const decideFor = (s: RunState, rng: RngState) => decide(s, 'pupil', rng)

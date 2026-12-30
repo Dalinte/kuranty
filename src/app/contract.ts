@@ -32,6 +32,8 @@ export interface View {
   rules: Rules | null
   /** Прогноз, если завести ключ сейчас. null вне стройки. */
   forecast: Forecast | null
+  /** Что принесёт ход, который сейчас показывают. По нему над зданиями, мимо которых стрелка проезжает, загорается прибавка. */
+  result: Forecast | null
   tool: Tool | null
   /** Участок под мышью. */
   hover: Cell | null
@@ -176,6 +178,8 @@ export interface Performer {
 export interface Dial extends Performer {
   /** Где предмет сцены на экране, в пикселях окна. null, если его не видно. Дёшево: зовётся каждый кадр. number: место для нового числа, выше тех, что уже висят над этим домом. */
   place(what: { cell: Cell } | { building: number; number?: true } | { sector: number } | { hand: true } | { tower: true } | { arch: Side }): Place | null
+  /** На показе прибавка здания уже горит табличкой: второе число над ним не нужно. */
+  shows(uid: number): boolean
   /** Показать или убрать циферблат: в меню и в сердце башни его нет. */
   visible(on: boolean): void
   /** Предметы, до которых обучение ещё не дошло. Из сцены это одна арка: убрали из списка, и она вырастает на своём месте. */

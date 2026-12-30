@@ -33,12 +33,12 @@ export function createRound(game: Game) {
   const lane = h('div', { class: 'velvet lane' }, past, now, ahead, verdict), el = h('div', { class: 'rounds' }, lane, bell, early, crank)
 
   /** Что стоит на полосе. earned: сколько уже упало в место нынешнего хода. */
-  let slots: HTMLElement[] = [], key = '', at = 0, coins = 0, payment = 1, earned = 0, last = false, plan: Forecast | null = null, left = 0, length = 3, foggy = false
+  let slots: HTMLElement[] = [], key = '', at = 0, coins = 0, payment = 1, earned = 0, last = false, plan: Forecast | null = null, left = 0, length = 3, builds = 1, foggy = false
   const live = (): HTMLElement | undefined => slots[at]
 
   tip(bell, () => ({ title: 'Звон', text: 'Это множитель: монеты, которые придут после него, дороже. Каждый ход начинается с ×1.' }))
   tip(goal, () => ({ title: 'Цель раунда', text: `Собери ${coinsText(payment)} за ${turnsText(length)}. Не соберёшь: раунд придётся переиграть.` }), undefined, now)
-  tip(early, () => ({ title: 'Закончить раунд сразу', text: `Цель уже собрана. Закончи раунд сейчас, и вместо ${left} ${plural(left, 'хода', 'ходов', 'ходов')} получишь витки.` }))
+  tip(early, () => ({ title: 'Закончить раунд сразу', text: `Цель уже собрана. Поставь здания и закончи раунд: вместо ${left} ${plural(left, 'хода', 'ходов', 'ходов')} получишь витки.` }))
   tip(crank, () => ({ title: 'Подкрутить пружину', text: `${foggy ? 'Туман скрывает прогноз. Боишься, что монет не хватит?' : 'Это последний ход, а монет не хватит.'} Каждый виток поднимет звон, с которого начнётся ход.` }))
 
   /** Место хода. Сыгранный показывает, сколько принёс, нынешний считает, в будущем ждёт ключ. */
@@ -47,7 +47,7 @@ export function createRound(game: Game) {
     if (done) digits(s, taken[i]!)
     tip(s, () => i === at && !done
       ? { title: 'Этот ход', text: plan?.hidden ? 'Туман скрывает прогноз.' : `${plan ? 'Принесёт' : 'Уже принёс'} ${coinsText(plan?.coins ?? earned)}.`, body: () => { const { wasted = {} } = plan ?? {}; return h('div', { class: 'facts' }, !plan?.hidden && Object.values(wasted).some(Boolean) ? ['Пропадёт', goodsRow(wasted)] : []) }, foot: 'Зажми Tab, и увидишь порядок зданий и путь товара' }
-      : done ? { title: `Ход ${i + 1}`, text: `Принёс ${coinsText(taken[i]!)}.` } : { title: `Ход ${i + 1}`, text: 'Ты поставишь ещё одно здание и заведёшь ключ.' }, undefined, now)
+      : done ? { title: `Ход ${i + 1}`, text: `Принёс ${coinsText(taken[i]!)}.` } : { title: `Ход ${i + 1}`, text: builds > 1 ? 'Ты поставишь новые здания и заведёшь ключ.' : 'Ты поставишь ещё одно здание и заведёшь ключ.' }, undefined, now)
     return s
   }
   function paint() {
@@ -89,7 +89,7 @@ export function createRound(game: Game) {
     const run = v.run!, r = v.rules!, rest = run.phase === 'build' ? Math.max(1, r.turnsPerHour - run.turn + 1) : Math.max(0, r.turnsPerHour - run.taken.length)
     // Награда выбирается, когда раунд уже собран: шкала полна, хотя в башне снова ноль.
     const paid = run.phase === 'choice' && run.stats.hoursPaid >= run.hour
-    payment = run.plan.payment; coins = paid ? payment : run.coins; earned = 0; last = run.phase === 'build' && rest <= 1; left = rest; length = r.turnsPerHour
+    payment = run.plan.payment; coins = paid ? payment : run.coins; earned = 0; last = run.phase === 'build' && rest <= 1; left = rest; length = r.turnsPerHour; builds = r.builds
     // После собранного раунда и после провала нынешнего хода нет.
     at = run.phase === 'build' ? run.taken.length : -1
     const k = JSON.stringify([run.hour, run.phase, run.taken, rest, run.plan, run.road])

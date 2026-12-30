@@ -354,7 +354,15 @@ export interface HandDef {
 export interface SignDef { id: SignId; name: string; text: string; effects: readonly Effect[] }
 
 /** Особый час. */
-export interface HourRuleDef { id: HourRuleId; name: string; text: string; effects?: readonly Effect[]; mods?: Mods }
+export interface HourRuleDef {
+  id: HourRuleId
+  name: string
+  text: string
+  effects?: readonly Effect[]
+  mods?: Mods
+  /** Поправка к цели, когда она зависит от числа ходов в раунде: без одного хода из трёх раунд теряет треть, из двух половину. */
+  payBy?: Readonly<Record<number, number>>
+}
 
 export interface TowerDef {
   id: TowerId
@@ -362,6 +370,8 @@ export interface TowerDef {
   text: string
   sectors: number
   rings: number
+  /** На каждой следующей башне зданий за ход больше: начинаем с одного. */
+  flow: Flow
   /** Плата за каждый час. Длина списка это длина забега. */
   payments: readonly number[]
   /** Плата первого знакомства: действует, пока системы ещё приходят посреди забега (open.later). Город новичка другой: новинок меньше, зато незнакомое серебро приходит в лучший сектор. */
@@ -472,7 +482,7 @@ export interface SchoolRound {
 /** cell, hand, ring и sign показывает сцена, остальное интерфейс. turns: три ключа раунда. silver: часы с серебряным зданием. heart и steps лежат в меню и на сборе забега. */
 export type Anchor =
   | 'cell' | 'hand' | 'arch' | 'sign'
-  | 'offers' | 'offer1' | 'offer2' | 'offer3' | 'offer4' | 'silver' | 'forecast' | 'key' | 'turns' | 'goal' | 'rule' | 'spring' | 'refresh' | 'demolish' | 'master' | 'undo' | 'speed' | 'book' | 'coins' | 'early' | 'crank' | 'chime' | 'stand' | 'shaft' | 'doors' | 'heart' | 'steps' | 'guilds'
+  | 'offers' | 'offer1' | 'offer2' | 'offer3' | 'offer4' | 'offer5' | 'offer6' | 'builds' | 'silver' | 'forecast' | 'key' | 'turns' | 'goal' | 'rule' | 'spring' | 'refresh' | 'demolish' | 'master' | 'undo' | 'speed' | 'book' | 'coins' | 'early' | 'crank' | 'chime' | 'stand' | 'shaft' | 'doors' | 'heart' | 'steps' | 'guilds'
 export type LessonAction = 'picked' | 'placed' | 'launched' | 'noon' | 'rotated' | 'refreshed' | 'bought' | 'leveled' | 'paid'
 
 // ── 4. Состояние забега ──────────────────────────────────────────────────────────────────────────────────
@@ -494,6 +504,9 @@ export interface ScriptTurn {
 }
 /** Учебный забег задан целиком: что стоит в начале, плата каждого раунда и все ходы. Случайности, наград и развилок в нём нет. */
 export interface Script { start: readonly { id: BuildingId; at: Cell }[]; payments: readonly number[]; turns: readonly ScriptTurn[] }
+
+/** Темп: сколько ходов в раунде, зданий за ход, зданий на подносе и витков за ход. */
+export interface Flow { turns: number; builds: number; offers: number; coils: number }
 
 export interface RunSetup {
   seed: string
@@ -517,6 +530,9 @@ export interface RunSetup {
     laterBonuses?: readonly { bonus: BonusId; hour: number }[]
   }
   script?: Script
+  /** Темп башни и цели раундов до поправок. Забег запоминает их в начале: новая версия игры не меняет правил начатого. */
+  flow?: Flow
+  goals?: readonly number[]
   /** Раскладка знаков, если игрок выбирал её сам. */
   signs?: readonly (SignId | null)[]
 }
@@ -627,6 +643,8 @@ export interface RunState {
   /** Товар и звон, которые переходят в следующий оборот. */
   kept: Basket
   carried: number
+  /** Уровень и монеты каждого здания на прошлом ходу: по ним показ узнаёт, что в городе нового. В старых сохранениях поля нет. */
+  last?: Readonly<Record<number, readonly [level: number, coins: number]>>
   /** Лишние места на валу из награды. */
   extraSlots: number
   nextUid: number
@@ -673,7 +691,7 @@ export type Command =
 /** Почему команда не прошла. Интерфейс показывает готовую фразу из src/content/words.ts. */
 export type Refusal =
   | 'notNow' | 'noCoils' | 'noOffer' | 'cellTaken' | 'wrongTime' | 'cellEmpty' | 'topLevel' | 'onlyOne'
-  | 'noBuildsLeft' | 'shaftFull' | 'pocketFull' | 'noCoins' | 'badTarget' | 'buildFirst' | 'notHere' | 'idle'
+  | 'noBuildsLeft' | 'shaftFull' | 'pocketFull' | 'noCoins' | 'badTarget' | 'buildFirst' | 'notHere' | 'idle' | 'more'
   /** Арка: город уже повёрнут, сектор уже под ней, бонус в этом раунде уже был, зданий в секторе нет. */
   | 'spun' | 'underArch' | 'hadBonus' | 'emptySector'
 
@@ -693,6 +711,8 @@ export interface Core {
   rules(state: RunState): Rules
   /** Раунд с первого хода: s это его первое состояние, здания придут другие. */
   rewind(s: RunState, seed: string): RunState
+  /** Забег прошлой версии: темп и цели остаются теми, с которыми он начат. */
+  adopt(s: RunState): RunState
 }
 
 export type Preview =
@@ -780,8 +800,8 @@ export type GameEvent = { t: number } & (
   | { type: 'start'; revolution: number; chime: number; basket: Basket }
   /** Стрелка движется от from к to за duration. how: step обычный шаг, остальное манёвр, новый круг или дополнительный участок. */
   | { type: 'hand'; from: number; to: number; duration: number; how: 'step' | 'stay' | 'back' | 'jump' | 'pass' | 'rim' | 'over'; source?: Source }
-  /** order: номер в цепочке с 1. runs: какое это срабатывание здания за оборот. */
-  | { type: 'activate'; uid: number; at: Cell; order: number; runs: number; by: 'hand' | 'launch'; source?: Source }
+  /** order: номер в цепочке с 1. runs: какое это срабатывание здания за оборот. span: сколько секунд ему дано. told: здание рассказывает о себе, остальные стрелка проезжает. */
+  | { type: 'activate'; uid: number; at: Cell; order: number; runs: number; by: 'hand' | 'launch'; span: number; told: boolean; source?: Source }
   /** Здание не сработало: спрятано или пружина на пределе. */
   | { type: 'blocked'; uid: number; at: Cell; why: 'hidden' | 'worn' }
   /** Отклик на чужое событие: здание, знак или шестерня подаёт знак, что помогла. */

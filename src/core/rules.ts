@@ -1,6 +1,6 @@
 import { base, masterFrom, masterMost, steps } from '../content/index.ts'
 import { cents, gearDef, handDef, has, ruleDef, towerDef } from './defs.ts'
-import type { HourRuleId, Mods, Rules, RunSetup, RunState } from './types.ts'
+import type { Flow, HourRuleId, Mods, Rules, RunSetup, RunState } from './types.ts'
 
 type Change = [key: keyof Rules, value: number]
 interface Sorted { set: Change[]; add: Change[]; times: Change[] }
@@ -19,9 +19,10 @@ function sorted(mods: Mods): Sorted {
   return out
 }
 
-/** Сначала все set, потом все add, потом все times. */
-function sum(list: readonly (Mods | undefined)[]): Rules {
+/** Темп забега встаёт на место исходных чисел, потом все set, все add и все times. */
+function sum(list: readonly (Mods | undefined)[], flow?: Flow): Rules {
   const out = { ...base }, real: Sorted[] = []
+  if (flow) { out.turnsPerHour = flow.turns; out.builds = flow.builds; out.offers = flow.offers; out.coilsPerTurn = flow.coils }
   for (const mods of list) if (mods) real.push(sorted(mods))
   for (const m of real) for (const [k, v] of m.set) out[k] = v
   for (const m of real) for (const [k, v] of m.add) out[k] += v
@@ -38,7 +39,7 @@ export function rules(s: RunState): Rules {
     list.push(def.copies ? i > 0 ? gearDef(s.shaft[i - 1]!.id).mods : undefined : def.mods)
   })
   for (const id of s.plan.rules) list.push(ruleDef(id).mods)
-  const out = sum(list), { features } = s.setup.open
+  const out = sum(list, s.setup.flow), { features } = s.setup.open
   out.gearSlots += s.extraSlots
   if (features.includes('wideStand')) out.standSize++
   // Счётчика обновлений за час в состоянии нет, поэтому подарок действует на первом ходу часа.
@@ -52,7 +53,10 @@ export function rules(s: RunState): Rules {
   return out
 }
 
-const goals = ({ tower, open }: RunSetup) => (open.later?.length ? towerDef(tower).first : undefined) ?? towerDef(tower).payments
+/** Цели нового забега: пока системы ещё приходят внутри него, у башни они свои. */
+export const goalsOf = ({ tower, open }: RunSetup) => (open.later?.length ? towerDef(tower).first : undefined) ?? towerDef(tower).payments
 /** Плата часа с поправками стрелки, ступени и правил этого часа. */
-export const payment = (setup: RunSetup, hour: number, special: readonly HourRuleId[]) =>
-  setup.script?.payments[hour - 1] ?? Math.round(goals(setup)[hour - 1]! * sum([...setupMods(setup), ...special.map((id) => ruleDef(id).mods)]).payFactor)
+export function payment(setup: RunSetup, hour: number, special: readonly HourRuleId[]): number {
+  const defs = special.map(ruleDef), { payFactor } = sum([...setupMods(setup), ...defs.map((r) => r.mods)]), turns = (setup.flow ?? towerDef(setup.tower).flow).turns
+  return setup.script?.payments[hour - 1] ?? Math.round(defs.reduce((n, r) => n * (r.payBy?.[turns] ?? 1), (setup.goals ?? goalsOf(setup))[hour - 1]! * payFactor))
+}

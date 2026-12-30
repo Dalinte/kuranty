@@ -27,7 +27,7 @@ function toggle(name: 'hints' | 'labels', label: string, note: string) {
 function openKeys({ view: { profile, run } }: Game, screens: Screens) {
   const has = (s: System) => profile.systems.includes(s) || !!run?.setup.open.systems.includes(s), pocket = unlocked(profile).open.features.includes('pocket')
   const list: (false | [readonly string[], string])[] = [
-    [['Пробел'], 'Завести ключ, а на показе пропустить его'], [['1', '2', '3'], 'Взять здание с подноса'], pocket && [['0'], 'Взять здание из кармана'],
+    [['Пробел'], 'Завести ключ, а на показе пропустить его'], [['1–6'], 'Взять здание с подноса'], pocket && [['0'], 'Взять здание из кармана'],
     has('spin') && [['Q', 'E'], 'Повернуть город под аркой'],
     has('coils') && [['R'], 'Обновить здания'], has('coils') && [['X'], 'Снести здание'], has('coils') && [['V'], 'Позвать мастера'], [['Z'], 'Отменить действие'],
     [['F'], 'Сменить скорость показа'], [['Tab'], 'Показать порядок зданий и путь товара'], [['H'], 'Открыть справочник'], [['Esc'], 'Положить здание обратно или открыть паузу'],

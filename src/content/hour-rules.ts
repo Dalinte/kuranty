@@ -46,9 +46,9 @@ export const hourRules: readonly HourRuleDef[] = [
   { id: 'tight', name: 'Тугая пружина',
     text: 'Каждое здание срабатывает за ход не больше двух раз.',
     mods: { runsMax: { set: 2 }, payFactor: { times: 0.8 } } },
-  // Копи монеты заранее.
-  { id: 'short', name: 'Короткий час',
+  // Поправить город будет некогда: из двух ходов остаётся один.
+  { id: 'short', name: 'Короткий раунд',
     text: 'В раунде на один ход меньше.',
-    mods: { turnsPerHour: { add: -1 }, payFactor: { times: 0.8 } } },
+    mods: { turnsPerHour: { add: -1 } }, payBy: { 2: 0.55, 3: 0.8 } },
   ...second,
 ]

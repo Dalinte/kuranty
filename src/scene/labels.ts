@@ -3,7 +3,7 @@ import type { View } from '../app/contract.ts'
 import { settings } from '../app/settings.ts'
 import { buildings } from '../content/buildings.ts'
 import { glyphs } from '../content/glyphs.ts'
-import type { Cell, Forecast, Glyph, Yield } from '../core/types.ts'
+import type { Cell, Forecast, GameEvent, Glyph, Yield } from '../core/types.ts'
 import { num } from '../ui/dom.ts'
 import type { City } from './city.ts'
 import type { Fx } from './fx.ts'
@@ -61,9 +61,31 @@ export class Labels {
   private live = new Map<number, Live>()
   private crowded = false
   private slack: ReadonlySet<number> = new Set()
+  /** Сумма этого здания уже стоит на медали. */
+  medal: (uid: number) => boolean = () => false
   /** Места, которые уже заняла арка. */
   taken: () => readonly Box[] = () => []
   constructor(l: Layout, city: City, fx: Fx, point: Labels['point']) { this.l = l; this.city = city; this.fx = fx; this.point = point }
+
+  /** Показ: табличка загорается, когда здание сделало своё дело, и горит до конца хода. Монеты в ней растут вместе с ходом, поэтому сумма сходится. */
+  private lit: Map<number, number> | null = null
+  private told: { uid: number; left: number } | null = null
+  hear(e: GameEvent) {
+    const { lit, live } = this
+    if (!lit) return
+    if (e.type === 'activate') {
+      this.told = e.told ? { uid: e.uid, left: e.span } : null
+      // Кто сработал впустую, говорит об этом сразу. Кто запустил другого, сделал своё дело.
+      if (live.get(e.uid)?.idle) lit.set(e.uid, 0)
+      if (e.source && 'building' in e.source && !lit.has(e.source.building)) lit.set(e.source.building, 0)
+    }
+    if (!('source' in e) || !e.source || !('building' in e.source) || e.type === 'activate' || e.type === 'react') return
+    const { building } = e.source, sum = (lit.get(building) ?? 0) + (e.type === 'coins' ? e.amount : 0), v = live.get(building)
+    lit.set(building, sum)
+    if (v) v.marks = v.marks.flatMap((m) => (m.icon === 'coin' ? (sum ? [{ ...m, text: signed(sum) }] : []) : [m]))
+  }
+  /** Прибавка этого здания видна на табличке. Пока о нём рассказывают, числа говорит рассказ. */
+  shows(uid: number) { return !!this.lit && !!this.live.get(uid)?.on && this.told?.uid !== uid }
 
   /** До дома доедет больше, чем он обработает. */
   short(uid: number) { return this.slack.has(uid) }
@@ -76,10 +98,18 @@ export class Labels {
 
   /** quiet: над домами ещё стоят итоги прошлого хода. calls: над этими крышами стоят щиты улучшения. */
   sync(view: View, quiet: boolean, calls: readonly number[] = []) {
-    const { run, tool, preview: p, hover, chain, playing } = view, was = view.forecast, now = p?.ok ? p.forecast : was
+    const { run, tool, preview: p, hover, chain, playing } = view, was = view.forecast, now = playing ? view.result : p?.ok ? p.forecast : was
+    if (!playing || !now) this.lit = this.told = null
     const built = run?.phase === 'build' || run?.phase === 'choice', trying = (!!tool || !!view.aim) && !!p?.ok
     let list: Label[] = []
-    if (now) this.crowded = Object.values(now.byBuilding).filter((y) => y.runs).length > CROWD
+    // На показе таблички садятся на свои места заранее, а загораются по очереди.
+    if (playing && this.lit) return
+    if (playing && now && run && settings.labels) {
+      this.crowded = Object.values(now.byBuilding).filter((y) => y.runs).length > CROWD
+      this.lit = new Map()
+      list = this.seat(this.pick(this.all(view, now, null), now, -1, false), [], 0, 0)
+    }
+    if (now && !playing) this.crowded = Object.values(now.byBuilding).filter((y) => y.runs).length > CROWD
     const all = run && was && now && !playing && !now.hidden && built ? this.all(view, now, trying ? was : null) : []
     if (!playing) this.slack = new Set(all.filter((x) => x.short.length).map((x) => x.uid))
     if (run && now && all.length && (chain || !quiet)) {
@@ -188,8 +218,9 @@ export class Labels {
     const k = settings.calm ? 1 : 1 - Math.exp(-dt * 16)
     let busy = this.wait > 0
     this.wait = Math.max(0, this.wait - dt)
+    if (this.told && (this.told.left -= dt) <= 0) this.told = null
     for (const [uid, v] of this.live) {
-      const far = Math.abs(v.toX - v.x) + Math.abs(v.toY - v.y), to = v.on && !this.wait ? 1 : 0
+      const far = Math.abs(v.toX - v.x) + Math.abs(v.toY - v.y), to = v.on && !this.wait && (!this.lit || (this.lit.has(uid) && this.told?.uid !== uid && !this.medal(uid))) ? 1 : 0
       if (far > 0.5 || Math.abs(to - v.alpha) > 0.01) busy = true
       v.x += (v.toX - v.x) * k; v.y += (v.toY - v.y) * k; v.alpha += (to - v.alpha) * k
       if (!v.on && v.alpha < 0.02) this.live.delete(uid)

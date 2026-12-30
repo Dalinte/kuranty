@@ -1,5 +1,5 @@
 // Общее для тестов и записанных журналов: города, собранные вручную.
-import { buildings, gears, hourRules, openings, signs } from '../src/content/index.ts'
+import { buildings, gears, hourRules, openings, signs, single } from '../src/content/index.ts'
 import { core } from '../src/core/index.ts'
 import type { Building, Level, RunSetup, RunState, System } from '../src/core/types.ts'
 
@@ -7,8 +7,9 @@ export const systems: System[] = openings.map((o) => o.system)
 export const everything: RunSetup['open'] = {
   buildings: buildings.filter((b) => !b.token).map((b) => b.id), gears: gears.map((g) => g.id), signs: signs.map((s) => s.id), hourRules: hourRules.map((h) => h.id), systems, features: [],
 }
+/** Правила города проверяем в самом простом темпе: одно здание за ход, три хода в раунде. Нужен темп самой башни: flow: undefined. */
 export const setup = (more: Partial<RunSetup> = {}): RunSetup =>
-  ({ seed: '1', tower: 'townhall', hand: 'hour', guilds: ['bakers', 'ringers'], step: 0, open: everything, ...more })
+  ({ seed: '1', tower: 'townhall', hand: 'hour', guilds: ['bakers', 'ringers'], step: 0, open: everything, flow: single, ...more })
 
 export type Plot = [id: string, ring: number, sector: number, level?: Level, growth?: number]
 /** Город без знаков и шестерён. Кольца и секторы считаются с 1, как их видит игрок. */

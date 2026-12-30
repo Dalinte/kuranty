@@ -82,19 +82,19 @@ export const late = 'Теперь верно. Сделай так с перво�
 
 /** Порядок знакомства со зданиями. Незнакомое приходит по одному в раунд, первым же ходом. */
 export const acquaintance: readonly BuildingId[] = [
-  'tavern', 'barn', 'keymaker', 'bakeshop', 'square', 'pier', 'weighhouse', 'post', 'canteen', 'confectionery', 'apprentice', 'fountain', 'watchtower', 'oven',
+  'tavern', 'barn', 'keymaker', 'bakeshop', 'pier', 'square', 'weighhouse', 'post', 'canteen', 'confectionery', 'apprentice', 'fountain', 'watchtower', 'oven',
 ]
 
 /**
- * Порядок открытий. Внутри забега новое приходит раз в два раунда, поэтому между новинками есть время пожить с прошлой.
- * Ратуша учит обновлению, подаркам, арке, росту и шестерням, потом открывается сердце башни, вокзал приносит вторую гильдию, серебро и остальное.
- * Обновление стоит первым: игрок дважды просил его, хотя оно было, но приходило в пятом раунде.
+ * Порядок открытий. Ходов в раунде два: на первом приходит новое здание, на втором новая система, больше одной за раунд не бывает.
+ * Первый раунд ратуши занят вторым зданием за ход. Дальше она учит обновлению, арке, подаркам, росту и шестерням, потом открывается сердце башни,
+ * вокзал приносит третье здание, вторую гильдию, серебро и остальное. Обновление идёт сразу следом: игрок дважды просил его.
  */
 export const openings: readonly OpeningDef[] = [
-  { system: 'coils', when: 1, title: 'Обновить', text: 'За виток на поднос придут другие здания.', icon: 'tool-refresh' },
-  { system: 'gifts', when: 2, title: 'Подарок башни', text: 'За каждый раунд башня дарит здание.', icon: 'reward-blueprint' },
+  { system: 'coils', when: 2, title: 'Обновить', text: 'За виток на поднос придут другие здания.', icon: 'tool-refresh' },
   { system: 'spin', when: 3, title: 'Арка', text: 'Поверни город: сектор под аркой получит бонус.', icon: 'coin' },
-  { system: 'growth', when: 5, title: 'Рост', text: 'Поле растёт: каждые три хода ещё одно зерно.', icon: 'growth' },
+  { system: 'gifts', when: 4, title: 'Подарок башни', text: 'За каждый раунд башня дарит здание.', icon: 'reward-blueprint' },
+  { system: 'growth', when: 6, title: 'Рост', text: 'Поле растёт: каждые три хода ещё одно зерно.', icon: 'growth' },
   { system: 'gears', when: 7, title: 'Шестерни', text: 'Шестерня помогает до конца забега.', icon: 'reward-gear' },
   { system: 'heart', when: 'menu', title: 'Сердце башни', text: 'За рубины здесь открывают новое.', icon: 'ruby' },
   { system: 'guilds', when: 'start', title: 'Вторая гильдия', text: 'В забег идут сразу две гильдии.', icon: 'guild-ringers' },
@@ -105,9 +105,9 @@ export const openings: readonly OpeningDef[] = [
   { system: 'steps', when: 'menu', title: 'Ступени', text: 'Покорённую башню можно усложнить.', icon: 'step-1', needsWin: 'townhall' },
 ]
 
-/** Бонусы арки приходят по одному, номера раундов читаются так же, как у систем. Первый приходит вместе с аркой, уровень ждёт вокзала. */
+/** Бонусы арки приходят по одному, номера раундов читаются так же, как у систем. Первый приходит вместе с аркой, звон и уровень ждут вокзала. */
 export const boons: readonly { bonus: BonusId; when: number }[] = [
-  { bonus: 'coins', when: 3 }, { bonus: 'again', when: 4 }, { bonus: 'chime', when: 6 }, { bonus: 'star', when: 3 },
+  { bonus: 'coins', when: 3 }, { bonus: 'again', when: 5 }, { bonus: 'chime', when: 3 }, { bonus: 'star', when: 5 },
 ]
 
 /** Гильдия представляется в первом забеге с ней: чем живёт, до восьми слов. Пекарей представляет сам урок. */
@@ -121,10 +121,16 @@ export const greetings: Readonly<Record<Exclude<GuildId, 'bakers'>, string>> = {
   ghosts: 'Снесённые здания продолжают им служить.',
 }
 
+/** Кто знает башню с прошлой версии, тому о новом темпе говорит своя карточка: ключ это число зданий за ход. */
+export const tempos: Readonly<Record<number, { title: string; text: string }>> = {
+  2: { title: 'Два здания за ход', text: 'Ставь два здания. Ходов в раунде теперь два.' },
+  3: { title: 'Три здания за ход', text: 'Ставь три здания. Ходов в раунде теперь два.' },
+}
+
 /** Чем новая башня отличается от прежних, до восьми слов. */
 export const arrivals: Readonly<Record<Exclude<TowerId, 'kitchen'>, string>> = {
-  townhall: 'Участков больше, раундов теперь восемь.',
-  station: 'Круг длиннее, участков больше, раундов теперь двенадцать.',
+  townhall: 'Теперь за ход ставишь два здания.',
+  station: 'Теперь за ход ставишь три здания.',
   astro: 'Кольца города сами поворачиваются каждый ход.',
 }
 
