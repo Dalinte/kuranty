@@ -45,7 +45,7 @@ try {
   const wide = (await state()).rings[0]!.length > 12 ? 2 : 1, n = (await state()).rings[0]!.length, step = (k: number) => ((k * wide) % n + n) % n
   if (await page.locator('.novelty').count()) {
     // Рука обучения уже тянет город, а игрок берётся сам: показ уступает, город под рукой катится домой, и тянуть его надо оттуда.
-    await page.keyboard.press('Space'); await wait(2600); check('рука показывает поворот', await page.locator('.glove.on').count() > 0)
+    await page.keyboard.press('Space'); check('рука показывает поворот', await page.waitForSelector('.glove.on', { state: 'attached', timeout: 15000 }).then(() => true, () => false)); await page.waitForTimeout(900)
     await hold(3, 1, 600); await page.mouse.up(); await wait(500); check('игрок перехватил показ', !(await page.locator('.glove.on').count()) && (await turned()) === step(1), `город на ${await turned()}`)
     await page.keyboard.press('KeyZ'); await wait(300)
   }
@@ -62,8 +62,9 @@ try {
   await page.keyboard.press('Escape'); await wait(200)
   await hold(3, 2); await open(); check('перезагрузка с городом в руке ничего не меняет', (await turned()) === step(3), `город на ${await turned()}`)
   await page.mouse.move(30, 420); const before = await state()
-  await page.keyboard.press('Space'); await wait(750); if ((await state()).revolution === before.revolution) await page.keyboard.press('Space')
-  await wait(500); const going = await state(); check('ход пошёл', going.revolution === before.revolution + 1)
+  // Здания не поставлены: ключ переспрашивает и полсекунды не слушает второго нажатия. На занятой машине нажатие доходит поздно, поэтому ждём, пока ход пойдёт.
+  for (let i = 0; i < 6 && (await state()).revolution === before.revolution; i++) { await page.keyboard.press('Space'); await page.waitForTimeout(slow > 1 ? 1500 : 750) }
+  const going = await state(); check('ход пошёл', going.revolution === before.revolution + 1)
   await hold(3, 2); await page.mouse.up(); await page.keyboard.press('KeyE'); await page.mouse.wheel(0, 200); await wait(300); check('посреди показа город не крутится', (await turned()) === step(3), `город на ${await turned()}`)
   await open(); const after = await state(); check('перезагрузка посреди показа: следующий ход, город там же', after.revolution === going.revolution && (after.turned ?? 0) === step(3), `раунд ${after.hour}, ход ${after.turn}, арок ${after.arch?.gates.length}`)
   await page.screenshot({ path: `.shots/turning-${kind}.png` })

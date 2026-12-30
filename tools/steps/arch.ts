@@ -1,13 +1,13 @@
 // Арки на ободе: покой, поворот рукой, клавишей, колесом и кнопкой, лучшее из найденного, показ хода, вокзал, гололёд, туман, знакомство.
 //   WHO=arch CITY=hall SHOW=rest,drag,keys,best,build,play npm run shot -- --size 1366x768 --steps tools/steps/arch.ts
-// GATES=8:coins,3:again места обода с единицы. TURNED=2 город уже повёрнут. FRESH=1 игрок видит новую арку впервые: карточка, рука и записки. KNOW=new-gate,first-gate что он уже прочёл.
+// GATES=8:coins,3:again места обода с единицы. TURNED=2 город уже повёрнут. FRESH=1 игрок видит новую арку впервые: карточка, рука и записки. KNOW=new-gate,first-gate что он уже прочёл. RULE=short особый раунд, HAND=generous другая стрелка.
 import { readFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 import { signsAt, town, type Plot } from '../../tests/kit.ts'
 import type { BonusId, RunState } from '../../src/core/types.ts'
 import { kit } from './qa-kit.ts'
 
-const { SHOW = 'rest,drag,keys', CITY = 'hall', GATES = '', TURNED = '0', TAG = '', FRESH, RULE, KNOW = '' } = process.env
+const { SHOW = 'rest,drag,keys', CITY = 'hall', GATES = '', TURNED = '0', TAG = '', FRESH, RULE, HAND, KNOW = '' } = process.env
 const offers = (...ids: string[]) => ids.map((id) => ({ id, sector: null })), more = { built: 0, coils: 6, turned: +TURNED, stood: +TURNED }
 const cities: Record<string, () => RunState> = {
   /** Третий раунд ратуши: арка пришла впервые, она одна и с монетами. */
@@ -22,6 +22,7 @@ const first: Record<string, [number, BonusId][]> = { hall: [[8, 'coins']], signs
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
   const show = SHOW.split(','), k = kit(page), before = cities[CITY]!(), snap = (name: string) => shot(`arch${TAG}-${CITY}-${name}`)
   if (RULE) before.plan = { ...before.plan, rules: [RULE] }
+  if (HAND) before.setup = { ...before.setup, hand: HAND as RunState['setup']['hand'] }
   const gates = GATES ? GATES.split(',').map((x) => x.split(':') as [string, BonusId]).map(([place, bonus]) => ({ place: +place - 1, bonus })) : first[CITY]!.map(([place, bonus]) => ({ place: place - 1, bonus }))
   before.arch = { ...before.arch!, gates }
   const profile = readFileSync('tools/steps/tour.ts', 'utf8').match(/JSON\.stringify\((\{ v: 1, data: \{[\s\S]*?\} \} \})\)/)![1]!
