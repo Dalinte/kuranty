@@ -32,7 +32,9 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     await open(3); await read(); await page.click('.thing.at-clock'); await wait(1500)
     if (await page.locator('.order .brass').isVisible().catch(() => false)) { await page.locator('.order .brass').click(); await wait(1200) }
     await wait(1800); await read()
-    const go = async () => { await page.evaluate('window.game.game.pick(0)'); await page.evaluate('(() => { const g = window.game.game; g.clickCell(g.view.allowed[0]) })()'); await wait(200); await page.evaluate('window.game.game.launch()'); await wait(300); await page.evaluate('window.game.game.view.playing && window.game.game.launch()'); await wait(900); await read() }
+    const go = async () => { await page.evaluate('window.game.game.pick(0)'); await page.evaluate('(() => { const g = window.game.game; g.clickCell(g.view.allowed[0]) })()'); await wait(200); await page.evaluate('window.game.game.launch()'); await wait(700)
+      // Поставлены не все здания: первый раз ключ переспрашивает и полсекунды не слушает второго нажатия.
+      await page.evaluate('window.game.game.view.playing || window.game.game.launch()'); await wait(300); await page.evaluate('window.game.game.view.playing && window.game.game.launch()'); await wait(900); await read() }
     await go()
     if (only.includes('pause')) {
       await page.keyboard.press('Escape'); await wait(600); await shot(`menus-pause-${size}`); console.log('пауза:', await spill('.pause-box'))

@@ -9,7 +9,7 @@ import { extname, join, normalize } from 'node:path'
 import { chromium, firefox, webkit } from 'playwright-core'
 import type { RunState } from '../src/core/types.ts'
 
-const [kind = 'chromium', file = ''] = process.argv.slice(2), root = '.shots/release'
+const [kind = 'chromium', file = ''] = process.argv.slice(2), root = process.env.ROOT ?? '.shots/release'
 const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.mp3': 'audio/mpeg', '.gz': 'application/gzip' }
 const server = createServer(async (req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url!, 'http://x').pathname)).replace(/^\/kuranty\/?/, '') || 'index.html'
@@ -31,9 +31,9 @@ const state = async () => (await page.evaluate(() => JSON.parse(localStorage.get
 const turned = async () => (await state()).turned ?? 0
 let bad = 0
 const check = (name: string, ok: boolean, more = '') => { if (!ok) bad++; console.log(ok ? 'да ' : 'НЕТ', name, more) }
-/** Взять обод у цифры from и вести через столько цифр. */
-async function hold(from: number, by: number) {
-  await page.mouse.move(...rim[from]!, { steps: 2 }); await page.mouse.down()
+/** Взять обод у цифры from и вести через столько цифр. rest: сколько подержать, прежде чем потянуть. */
+async function hold(from: number, by: number, rest = 0) {
+  await page.mouse.move(...rim[from]!, { steps: 2 }); await page.mouse.down(); if (rest) await wait(rest)
   for (let i = 1; i <= Math.abs(by); i++) await page.mouse.move(...rim[(((from + Math.sign(by) * i) % 12) + 12) % 12]!, { steps: 6 })
   await wait(120)
 }
@@ -44,9 +44,9 @@ try {
   await open()
   const wide = (await state()).rings[0]!.length > 12 ? 2 : 1, n = (await state()).rings[0]!.length, step = (k: number) => ((k * wide) % n + n) % n
   if (await page.locator('.novelty').count()) {
-    // Рука обучения уже тянет город, а игрок берётся сам: показ уступает.
+    // Рука обучения уже тянет город, а игрок берётся сам: показ уступает, город под рукой катится домой, и тянуть его надо оттуда.
     await page.keyboard.press('Space'); await wait(2600); check('рука показывает поворот', await page.locator('.glove.on').count() > 0)
-    await hold(3, 1); await page.mouse.up(); await wait(500); check('игрок перехватил показ', !(await page.locator('.glove.on').count()) && (await turned()) === step(1), `город на ${await turned()}`)
+    await hold(3, 1, 600); await page.mouse.up(); await wait(500); check('игрок перехватил показ', !(await page.locator('.glove.on').count()) && (await turned()) === step(1), `город на ${await turned()}`)
     await page.keyboard.press('KeyZ'); await wait(300)
   }
   const home = await turned()

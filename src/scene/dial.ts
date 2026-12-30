@@ -51,7 +51,7 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
   /** Дома поменялись без движения: тень надо пересчитать один раз. */
   let moved = true
   /** Сколько секунд ещё нужны все кадры. Потом, пока игрок ничего не делает, хватает каждого второго. */
-  let brisk = 0, late = 0, count = 0, shade = 0
+  let brisk = 0, late = 0, lost = 0, count = 0, shade = 0
   /** Город едет. Когда встанет, таблички выберут места заново. */
   let turning = false
   /** Движется одна тень часовщика: она мягкая и медленная, ей хватает двенадцати кадров в секунду. */
@@ -59,12 +59,13 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
   light.set(0)
   function frame(dt: number): boolean | 'still' {
     const { city, hand, load, signs, tower, dish, arch } = cast!, { playing, run, tool, chain } = game.view
-    brisk -= dt; late += dt
+    brisk -= dt; late += dt; lost += Math.max(0, stage.lost)
     if (!playing && !tool && !chain && brisk <= 0 && ++count % (lonely ? 5 : 2)) return 'still'
     dt = late; late = 0
     time += dt
     play!.tick(dt); fx.update(dt)
-    const rolls = dish.update(dt)
+    const rolls = dish.update(dt + lost)
+    lost = 0
     if (turning && !rolls) { probe!.sync(game.view, podium.shown); podium.reseat() }
     turning = rolls
     // Механизм: на показе идёт ровно, в покое поворачивается тактами.
@@ -88,7 +89,7 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
     return awake
   }
   /** Разбудить кадр. seconds: сколько времени движение должно быть плавным. */
-  function wake(seconds = 0.8) { brisk = Math.max(brisk, seconds); if (!awake && cast) { awake = true; late = 0; stage.animate(frame) } }
+  function wake(seconds = 0.8) { brisk = Math.max(brisk, seconds); if (!awake && cast) { awake = true; late = lost = 0; stage.animate(frame) } }
   // В покое часы тикают раз в три секунды, между тактами кадры не рисуются. Дым идёт редко.
   let beats = 0, medals = 0
   setInterval(() => {

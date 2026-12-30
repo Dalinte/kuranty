@@ -122,10 +122,12 @@ export class Stage {
     this.dirty = true
   }
 
+  /** Сколько секунд срезано с длинного кадра. Город под рукой идёт по настоящему времени: на слабой машине он докатывается так же быстро. */
+  lost = 0
   private frame = (now: number) => {
     requestAnimationFrame(this.frame)
     const ms = now - this.last, dt = Math.min(0.05, ms / 1000) * this.speed
-    this.last = now
+    this.last = now; this.lost = Math.min(0.6, ms / 1000) * this.speed - dt
     // Проверки в браузере без окна идут на занятой машине: по ним чёткость не меняем.
     if (this.tasks.size && this.speed && ms < 200 && !navigator.webdriver) this.pace(ms)
     if (!document.hidden) this.step(dt)
