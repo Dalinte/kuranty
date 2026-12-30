@@ -197,7 +197,7 @@ export class City {
 
   /** Дома всё время смотрят на игрока, как бы ни повернулись их кольцо и весь город. */
   private face(h: House) { h.root.rotation.y = this.l.spin - this.rings[h.ring]!.group.rotation.y }
-  /** Город повернули под аркой. */
+  /** Город повернули внутри часов. */
   spun() { for (const h of this.houses.values()) this.face(h) }
   /** Повернуть кольцо глазами. */
   turn(ring: number, offset: number) {
@@ -222,7 +222,7 @@ export class City {
   /** То же место, но когда кольцо докатится. */
   rest(c: Cell, y: number) { const p = polar(radiusOf(this.l, c.ring), angleOf(this.l, c.sector)); return new THREE.Vector3(p.x, y, p.z) }
   /** Стоит ли участок сейчас на левой, ночной половине. */
-  west(c: Cell) { return Math.sin(slotOf(this.l, c.sector) + (this.rings[c.ring]?.offset ?? 0)) < 0 }
+  west(c: Cell) { return Math.sin(angleOf(this.l, c.sector) + (this.rings[c.ring]?.offset ?? 0)) < 0 }
   /** Точка над домом: part это доля его высоты. */
   over(h: House, part = 1, out = new THREE.Vector3()) { return this.point(h, 0.06 + h.height * h.size * part + h.body.position.y * h.size, out) }
 

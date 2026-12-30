@@ -102,7 +102,7 @@ export class Labels {
   sync(view: View, quiet: boolean, calls: readonly number[] = []) {
     const { run, tool, preview: p, hover, chain, playing } = view, was = view.forecast, now = playing ? view.result : p?.ok ? p.forecast : was
     if (!playing || !now) this.lit = this.told = null
-    const built = run?.phase === 'build' || run?.phase === 'choice', trying = (!!tool || !!view.aim) && !!p?.ok
+    const built = run?.phase === 'build' || run?.phase === 'choice', trying = !!tool && !!p?.ok
     let list: Label[] = []
     // На показе таблички садятся на свои места заранее, а загораются по очереди.
     if (playing && this.lit) return
@@ -177,7 +177,7 @@ export class Labels {
   /** Каждой табличке место рядом со своим домом: обычно над крышей, а если там чужая, то сбоку или снизу. */
   private seat(list: Label[], roofed: readonly number[], lost: number, kept: number): Label[] {
     // У двенадцати стоит корзина. Справа от неё спрятанный товар, слева по Tab тот, что пропадёт.
-    const { fx, l, city } = this, noon = fx.at(start(l)), { wide } = fx, right = 42 + (kept && 60 + kept * 75), left = 42 + (lost && 30 + lost * 52), busy: Box[] = [{ x: noon.x + (right - left) / 2, y: noon.y + 22, w: left + right, h: 84 }, ...this.taken()]
+    const { fx, l, city } = this, noon = fx.at(start()), { wide } = fx, right = 42 + (kept && 60 + kept * 75), left = 42 + (lost && 30 + lost * 52), busy: Box[] = [{ x: noon.x + (right - left) / 2, y: noon.y + 22, w: left + right, h: 84 }, ...this.taken()]
     // Дом в руке тоже дом: чужое число на его стене читалось бы как его собственное.
     const homes = [...[...city.houses.values()].map((h) => ({ uid: h.uid, at: h as Cell })), ...list.filter((x) => !city.houses.has(x.uid))].map(({ uid, at }) => { const top = fx.at(this.point(uid, at, 1)), low = fx.at(this.point(uid, at, 0)), half = 26 * fitOf(l, at.ring); return { uid, x: top.x, y: (top.y + low.y) / 2, w: half * 2, h: top.y - low.y + half * 0.6 } })
     const all = list.map((x) => {

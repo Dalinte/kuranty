@@ -2,7 +2,7 @@
 //   /srv/projects/city-builder/tools/heavy node tools/steps/qa-link.ts [ссылка]
 // Середины участков сняты с рабочей сборки на 1366×768: .shots/cells-townhall-1366.json
 import { readFileSync } from 'node:fs'
-import { apply, forecast, rules, stops } from '../../src/core/index.ts'
+import { apply, forecast, rules } from '../../src/core/index.ts'
 import type { Cell, Command, RunState } from '../../src/core/types.ts'
 import { open } from '../browser.ts'
 
@@ -12,7 +12,8 @@ const s = await open({ url: process.argv[2] ?? 'https://dalinte.github.io/kurant
 const state = async () => (await page.evaluate(`JSON.parse(localStorage.getItem('kuranty.2.run') ?? 'null')?.data ?? null`)) as RunState | null
 const text = (css: string) => page.evaluate((c) => [...document.querySelectorAll(c)].filter((e) => e.checkVisibility()).map((e) => (e as HTMLElement).innerText.replace(/\s+/g, ' ')).join(' | '), css)
 const click = async (css: string, n = 0) => { const b = await page.locator(css).locator('visible=true').nth(n).boundingBox({ timeout: 900 }).catch(() => null); if (b) { await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 3 }); await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2) } return !!b }
-const point = async ({ ring, sector }: Cell) => { const [x, y] = cells[ring]![sector]!; await page.mouse.move(x, y, { steps: 4 }); await wait(90) }
+/** Участок города стоит там, куда его увёз поворот. */
+const point = async ({ ring, sector }: Cell) => { const row = cells[ring]!, [x, y] = row[(sector + ((await state())?.turned ?? 0)) % row.length]!; await page.mouse.move(x, y, { steps: 4 }); await wait(90) }
 const every = (x: RunState) => x.rings.flatMap((r, ring) => r.map((b, sector) => ({ b, at: { ring, sector } })))
 /** Лучшая из команд по доходу оборота. */
 function best<T extends Command>(x: RunState, list: T[], least = 0): T | null {
@@ -49,8 +50,8 @@ try {
     const build = best(x, x.offers.flatMap((o, offer) => (o ? every(x!).map(({ at }) => ({ type: 'build' as const, offer, at })) : [])), -1e9)
     if (build) { await click('.watch', build.offer); await wait(180); await hand(async () => { await point(build.at); await page.mouse.down(); await page.mouse.up() }) }
     x = (await state())!
-    const turn = best(x, stops(x).map((a) => ({ type: 'spin' as const, ...a })), 0)
-    if (turn && await hand(async () => { await point({ ring: x!.rings.length - 1, sector: turn.type === 'spin' ? turn.sector : 0 }); await page.mouse.down(); await page.mouse.up() }, 950)) done.поворотов++
+    const n = x.rings[0]!.length, from = x.turned ?? 0, turn = x.arch ? best(x, Array.from({ length: n }, (_, to) => ({ type: 'spin' as const, to })), 0) : null, far = turn ? (turn.to - from + n) % n : 0
+    if (turn && await hand(async () => { for (let i = 0; i < Math.min(far, n - far); i++) { await page.keyboard.press(far <= n / 2 ? 'KeyE' : 'KeyQ'); await wait(140) } }, 950)) done.поворотов++
     x = (await state())!
     const gear = x.shaft.length < rules(x).gearSlots ? x.stand.findIndex((g) => !g.sold && g.price <= x!.coils) : -1
     if (gear >= 0) { if (await hand(() => click('.ware', x!.stand.slice(0, gear).filter((g) => !g.sold).length))) done.шестерён++ }

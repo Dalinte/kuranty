@@ -45,7 +45,7 @@ export class Load {
     this.left = Math.max(0, this.left - dt)
     for (const id of ORDER) { const p = this.pop[id] ?? 0; if (p > 0.01) { this.pop[id] = p * Math.exp(-dt * 9); busy = true } else this.pop[id] = 0 }
     // Подпись стоит сбоку от корзины и чуть ниже: сверху полоса раундов, а на уровне корзины записка урока.
-    const a = this.hand.facing, side = Math.sin(a) > -0.01 ? 1 : -1, rise = Math.max(0, Math.cos(a)), any = this.open || ORDER.some((id) => this.count(id)) ? 1 : 0, k = 1 - Math.exp(-dt * 12)
+    const a = this.hand.angle, side = Math.sin(a) > -0.01 ? 1 : -1, rise = Math.max(0, Math.cos(a)), any = this.open || ORDER.some((id) => this.count(id)) ? 1 : 0, k = 1 - Math.exp(-dt * 12)
     if (Math.abs(side - this.side) + Math.abs(rise - this.rise) + Math.abs(any - this.alpha) > 0.01) busy = true
     this.side += (side - this.side) * k; this.rise += (rise - this.rise) * k; this.alpha += (any - this.alpha) * k
     return busy

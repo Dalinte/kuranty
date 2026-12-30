@@ -9,8 +9,9 @@ import { rectOf } from './fly.ts'
 import { glyphRow } from './glyph.ts'
 import { knownTo, offerTip, standing, type Known } from './card.ts'
 import { gearTip } from './info.ts'
-import { buildingDef, coilsText, cost, gearDef, gearEl, guildDef, icon, kick, pace, picture, thumb } from './kit.ts'
+import { buildingDef, coilsText, cost, gearEl, guildDef, icon, kick, pace, picture, thumb } from './kit.ts'
 import { hideTip, tip, type Place } from './tip.ts'
+import { tradeIn } from '../core/run.ts'
 
 /** Показать на пружине, сколько витков потратит действие под мышью. */
 export type Spend = (coils: number) => void
@@ -234,11 +235,17 @@ export function createStand(game: Game, spend: Spend) {
   const price = () => game.view.rules!.refreshCost + (game.view.run!.restocks ?? 0)
   /** Та же кнопка, что у подноса, только для шестерён. */
   const renew = h('button', { class: 'tool refresh restock', onclick: () => { hideTip(); spend(0); game.restock() } }, icon('tool-refresh'), h('span', { class: 'tool-word' }, 'Обновить', fee))
+  /** За приезд витрины берут одну шестерню. */
+  const taken = () => game.view.run!.stand.some((x) => x.sold), ONE = 'Можно купить одну шестерню за раз.'
   const barred = () => { const v = game.view, r = v.run!; return v.playing || r.phase !== 'build' ? 'Дождись конца хода.' : price() > r.coils ? `Нужно ${coilsText(price())}, а в запасе ${r.coils}.` : '' }
   tip(renew, () => ({ title: 'Обновить шестерни', text: barred() || 'На витрину придут другие шестерни. Каждое следующее обновление за раунд дороже на 1 виток.', side: 'below' }))
   costs(renew, spend, () => (barred() ? 0 : price()))
-  el.append(renew)
-  const block = (item: StandItem) => { const v = game.view, r = v.run!; return v.playing || r.phase !== 'build' ? 'Дождись конца хода.' : r.shaft.length >= v.rules!.gearSlots ? 'На валу нет места. Сними одну шестерню.' : item.price > r.coils ? `Нужно ${coilsText(item.price)}, а в запасе ${r.coils}.` : '' }
+  const only = h('div', { class: 'plate only' }, ONE)
+  el.append(renew, only)
+  const full = () => game.view.run!.shaft.length >= game.view.rules!.gearSlots
+  /** На полном валу в зачёт идёт половина цены старой, поэтому самой дешёвой замены может хватить и тогда, когда на всю цену витков нет. */
+  const least = (item: StandItem) => item.price - (full() ? Math.max(...game.view.run!.shaft.map((g) => tradeIn(g.id))) : 0)
+  const block = (item: StandItem) => { const v = game.view, r = v.run!; return v.playing || r.phase !== 'build' ? 'Дождись конца хода.' : taken() ? ONE : least(item) > r.coils ? `Нужно ${coilsText(least(item))}, а в запасе ${r.coils}.` : '' }
   return {
     el,
     item: (id: string) => el.querySelector<HTMLElement>(`[data-id="${id}"] .gear`),
@@ -246,19 +253,22 @@ export function createStand(game: Game, spend: Spend) {
     deal() { el.querySelectorAll<HTMLElement>('.ware').forEach((w, i) => { w.style.setProperty('--i', String(i)); kick(w, 'deal') }) },
     sync(v: View) {
       // Витрина приезжает раз в два раунда. Пустую увозят вместе с тем, что на ней стояло: на экране она не опустеет.
-      const run = v.run!, full = run.setup.open.systems.includes('gears') && run.stand.some((x) => !x.sold)
-      el.classList.toggle('away', !full)
-      const now = JSON.stringify([run.stand, run.coils, run.shaft.length, v.playing, run.phase, run.restocks])
-      if (!full || now === key) return
+      const run = v.run!, open = run.setup.open.systems.includes('gears') && run.stand.some((x) => !x.sold), held = v.tool?.type === 'gear' ? v.tool.item : -1
+      el.classList.toggle('away', !open)
+      const now = JSON.stringify([run.stand, run.coils, run.shaft, v.playing, run.phase, run.restocks, held])
+      if (!open || now === key) return
       key = now
       wares.dataset.n = String(run.stand.length)
-      wares.replaceChildren(...run.stand.map((item, i) => {
-        if (item.sold) return h('div', { class: 'ware sold' })
-        const why = block(item), ware = h('button', { class: 'ware', 'data-id': item.id, 'aria-disabled': String(!!why), onclick: () => { hideTip(); spend(0); game.buyGear(i) } }, gearEl(item.id), h('span', { class: `price ${item.price > run.coils ? 'dear' : ''}` }, String(item.price), icon('coil')))
-        tip(ware, () => gearTip(item.id, block(item) || `Щёлкни, чтобы поставить на вал за ${coilsText(item.price)}.`))
-        costs(ware, spend, () => (block(item) ? 0 : item.price))
-        return ware
+      // Между шестернями стоит «или»: видно, что взять можно одну.
+      wares.replaceChildren(...run.stand.flatMap((item, i) => {
+        const or = i ? [h('i', { class: 'or' }, taken() ? '' : 'или')] : []
+        if (item.sold) return [...or, h('div', { class: 'ware sold' })]
+        const why = block(item), ware = h('button', { class: `ware ${i === held ? 'held' : ''}`, 'data-id': item.id, 'aria-disabled': String(!!why), onclick: () => { hideTip(); spend(0); game.buyGear(i) } }, gearEl(item.id), taken() ? icon('lock', 'shut') : h('span', { class: `price ${least(item) > run.coils ? 'dear' : ''}` }, String(item.price), icon('coil')))
+        tip(ware, () => gearTip(item.id, block(item) || (full() ? 'На валу нет места. Щёлкни, а потом выбери, какую шестерню она сменит.' : `Щёлкни, чтобы поставить на вал за ${coilsText(item.price)}.`)))
+        costs(ware, spend, () => (block(item) || full() ? 0 : item.price))
+        return [...or, ware]
       }))
+      el.classList.toggle('bought', taken())
       fee.replaceChildren(priced(price(), run.coils))
       lock(renew, !!barred())
     },
@@ -268,16 +278,17 @@ export function createStand(game: Game, spend: Spend) {
 // ── слева: вал ───────────────────────────────────────────────────────────────────────────────────────────
 
 export function createShaft(game: Game, spend: Spend) {
-  const row = h('div', { class: 'seats' }), bin = h('div', { class: 'bin' }, icon('tool-drawer')), el = h('div', { class: 'shaft' }, h('i', { class: 'rod' }), row, bin)
+  const row = h('div', { class: 'seats' }), ask = h('div', { class: 'plate ask-swap' }, 'Щёлкни шестерню, которую сменит новая.'), el = h('div', { class: 'shaft' }, h('i', { class: 'rod' }), row, ask)
   let key = '', drag: { from: number; to: number; gear: HTMLElement; x: number; y: number; moved: boolean } | null = null
-  tip(bin, () => ({ title: 'Ящичек', text: 'Перетащи сюда шестерню, и она снимется с вала. Вернётся половина её цены.' }))
-  const back = (slot: number) => Math.floor(({ copper: 4, silver: 6, gold: 9 } as const)[gearDef(game.view.run!.shaft[slot]!.id).rarity] / 2)
-  const remove = (slot: number) => { hideTip(); spend(0); game.dropGear(slot) }
+  /** Шестерня с витрины в руке: она ждёт, на чьё место встать. */
+  const coming = () => { const { tool, run } = game.view; return tool?.type === 'gear' ? run!.stand[tool.item] ?? null : null }
+  /** Сколько витков уйдёт, если новая сменит эту. */
+  const fee = (slot: number) => { const item = coming(), old = game.view.run!.shaft[slot]; return item && old ? item.price - tradeIn(old.id) : 0 }
 
-  // Шестерню тянут по валу. Бросили на место другой: она встаёт туда, бросили в ящичек: снимается.
+  // Шестерню тянут по валу: порядок решает, кто сработает раньше.
   row.addEventListener('pointerdown', (e) => {
     const gear = (e.target as Element).closest<HTMLElement>('.gear')
-    if (!gear || e.button !== 0 || game.view.playing) return
+    if (!gear || e.button !== 0 || game.view.playing || coming()) return
     const from = Number(gear.parentElement!.dataset.slot)
     drag = { from, to: from, gear, x: e.clientX, y: e.clientY, moved: false }
     row.setPointerCapture(e.pointerId)
@@ -288,23 +299,17 @@ export function createShaft(game: Game, spend: Spend) {
     if (!drag.moved && Math.hypot(dx, dy) < 6) return
     if (!drag.moved) { drag.moved = true; hideTip(); el.classList.add('dragging'); drag.gear.classList.add('dragged') }
     drag.gear.style.translate = `${dx}px ${dy}px`
-    const b = bin.getBoundingClientRect(), over = e.clientX > b.left - 14 && e.clientX < b.right + 14 && e.clientY > b.top - 14 && e.clientY < b.bottom + 14
     const seats = [...row.children] as HTMLElement[], n = game.view.run!.shaft.length
-    drag.to = over ? -1 : Math.min(n - 1, Math.max(0, seats.findIndex((s, i) => { const r = s.getBoundingClientRect(); return e.clientX < r.right || i === seats.length - 1 })))
-    bin.classList.toggle('over', over)
-    spend(over ? -back(drag.from) : 0)
+    drag.to = Math.min(n - 1, Math.max(0, seats.findIndex((s, i) => { const r = s.getBoundingClientRect(); return e.clientX < r.right || i === seats.length - 1 })))
     seats.forEach((s, i) => s.classList.toggle('target', i === drag!.to && i !== drag!.from))
   })
   const end = () => {
     const d = drag
     if (!d) return
     drag = null
-    el.classList.remove('dragging'); d.gear.classList.remove('dragged'); d.gear.style.translate = ''; bin.classList.remove('over')
+    el.classList.remove('dragging'); d.gear.classList.remove('dragged'); d.gear.style.translate = ''
     for (const s of row.children) s.classList.remove('target')
-    spend(0)
-    if (!d.moved) return
-    if (d.to < 0) remove(d.from)
-    else game.moveGear(d.from, d.to)
+    if (d.moved) game.moveGear(d.from, d.to)
   }
   row.addEventListener('pointerup', end)
   row.addEventListener('pointercancel', end)
@@ -318,7 +323,8 @@ export function createShaft(game: Game, spend: Spend) {
     sync(v: View) {
       const run = v.run!, n = v.rules!.gearSlots, open = run.setup.open.systems.includes('gears')
       el.classList.toggle('none', !open)
-      const now = JSON.stringify([run.shaft, n, open])
+      const swap = !!coming(), now = JSON.stringify([run.shaft, n, open, swap])
+      el.classList.toggle('swapping', open && swap)
       if (!open || now === key) return
       key = now
       el.style.setProperty('--n', String(n))
@@ -327,8 +333,10 @@ export function createShaft(game: Game, spend: Spend) {
         if (!g) { tip(seat, () => ({ title: 'Свободное место', text: 'Купи шестерню на витрине, и она встанет сюда. Шестерни работают слева направо.' })); return seat }
         const gear = gearEl(g.id, i % 2 ? 'odd' : '')
         gear.dataset.uid = String(g.uid)
-        gear.addEventListener('contextmenu', (e) => { e.preventDefault(); e.stopPropagation(); if (!game.view.playing) remove(i) })
-        tip(gear, () => (drag?.moved ? null : gearTip(g.id, `Перетащи, чтобы поменять порядок. Правая кнопка снимает и возвращает ${coilsText(back(i))}.`)))
+        // Новая шестерня в руке: щелчок отдаёт ей это место.
+        gear.addEventListener('click', () => { if (coming()) { hideTip(); spend(0); game.swapGear(i) } })
+        tip(gear, () => (drag?.moved ? null : gearTip(g.id, coming() ? `Щёлкни, и новая шестерня встанет сюда за ${coilsText(Math.max(0, fee(i)))}: ${coilsText(tradeIn(g.id))} за старую уже в зачёте.` : 'Перетащи, чтобы поменять порядок. Шестерни работают слева направо.')))
+        costs(gear, spend, () => fee(i))
         seat.append(gear)
         return seat
       }))

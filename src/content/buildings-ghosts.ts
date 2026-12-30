@@ -87,13 +87,13 @@ export const ghosts: readonly BuildingDef[] = [
       { master: true, when: 'demolish', from: { area: 'all' }, limit: 1, to: { area: 'near', maxLevel: 2, take: 1 }, do: { type: 'level' } },
     ] },
   { id: 'ghostball', name: 'Бал привидений', guild: 'ghosts', kind: 'house', rarity: 'gold', note: 12,
-    text: 'Когда стрелка касается [[привидение|привидения]], оно срабатывает {0.times:runsWord}.',
+    text: 'Приносит {2.amount:coin}. Когда стрелка касается [[привидение|привидения]], оно срабатывает дважды.',
     where: { text: 'Ставь куда угодно: он слышит все привидения.', by: 'any', row: ['ghost', 'self', 'ghost'] },
     master: 'И каждое привидение добавляет {1.amount:chime}.',
     effects: [
-      { when: 'activate', by: 'hand', from: { area: 'all', id: 'ghost' }, to: { area: 'source' }, do: { type: 'launch', times: [1, 2, 2] } },
+      { when: 'activate', by: 'hand', from: { area: 'all', id: 'ghost' }, to: { area: 'source' }, do: { type: 'launch' } },
       { master: true, when: 'activate', from: { area: 'all', id: 'ghost' }, do: { type: 'chime', amount: 0.2 } },
-      { when: 'activate', do: { type: 'coins', amount: [4, 8, 12] } },
+      { when: 'activate', do: { type: 'coins', amount: [4, 14, 24] } },
     ] },
   // Встаёт на месте снесённого или приходит из тумана.
   { id: 'ghost', name: 'Привидение', guild: 'ghosts', kind: 'house', rarity: 'copper', note: 13, token: true,

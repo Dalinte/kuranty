@@ -6,7 +6,7 @@ import { toy } from './models.ts'
 import { dayAndNight, splitDay } from './night.ts'
 import { slim } from './shapes.ts'
 
-// Земля циферблата: лужайки колец, каменные дорожки, площадь и эмалевый обод с цифрами. Строится один раз на башню.
+// Земля циферблата: лужайки колец, каменные дорожки и площадь крутятся вместе с городом, эмалевый обод с цифрами стоит. Строится один раз на башню.
 export const brass = new THREE.MeshStandardMaterial({ color: '#c3913e', metalness: 1, roughness: 0.32 })
 // Блик лампы на латуни ярче всего в кадре. Без потолка ореол от него заливал бы пол-обода.
 brass.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = min(outgoingLight, vec3(1.35, 1.15, 0.85));\n#include <opaque_fragment>') }
@@ -46,7 +46,10 @@ function plotShape(l: Layout, ring: number, gap: number): THREE.Shape {
 export type Marks = THREE.Vector4[]
 export const marksOf = (n: number): Marks => Array.from({ length: n }, () => new THREE.Vector4(0, 0, 0, 0))
 
-/** Лужайки одного кольца одной сеткой: кольцо крутится целиком. tints это краска секторов под знаками, она стоит на месте. */
+/** Куда повёрнут город: косинус и синус угла. Одно число на все лужайки. */
+export const bearing = { value: new THREE.Vector2(1, 0) }
+
+/** Лужайки одного кольца одной сеткой: кольцо крутится целиком. tints это краска секторов под знаками, она стоит на своём секторе города. */
 export function plots(l: Layout, ring: number, marks: Marks, tints: Marks): THREE.Mesh {
   const parts: THREE.BufferGeometry[] = []
   for (let s = 0; s < l.sectors; s++) {
@@ -57,8 +60,8 @@ export function plots(l: Layout, ring: number, marks: Marks, tints: Marks): THRE
   for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) * 0.36, p.getZ(i) * 0.36)
   const material = new THREE.MeshStandardMaterial({ map: grass, roughness: 1 })
   material.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uMarks: { value: marks }, uTints: { value: tints }, uPlot: { value: new THREE.Vector3(l.inner + ring * l.depth, l.inner + (ring + 1) * l.depth, l.step) }, uOdd: { value: ring % 2 } })
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vHere; varying vec2 vThere;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHere = position.xz; vec2 there = (modelMatrix * vec4(position, 1.0)).xz; vThere = vec2(dot(there, uEast), dot(there, vec2(-uEast.y, uEast.x)));')
+    Object.assign(s.uniforms, { uBearing: bearing, uMarks: { value: marks }, uTints: { value: tints }, uPlot: { value: new THREE.Vector3(l.inner + ring * l.depth, l.inner + (ring + 1) * l.depth, l.step) }, uOdd: { value: ring % 2 } })
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vHere; varying vec2 vThere; uniform vec2 uBearing;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvHere = position.xz; vec2 there = (modelMatrix * vec4(position, 1.0)).xz; vThere = vec2(dot(there, uBearing), dot(there, vec2(-uBearing.y, uBearing.x)));')
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         varying vec2 vHere; varying vec2 vThere; uniform vec4 uMarks[${l.sectors}]; uniform vec4 uTints[${l.sectors}]; uniform vec3 uPlot; uniform float uOdd;
@@ -181,8 +184,9 @@ export function lampSpots(l: Layout): THREE.Vector3[] {
   return out
 }
 
-export function buildGround(l: Layout, split: boolean, lamp?: THREE.BufferGeometry): THREE.Group {
-  const g = new THREE.Group()
+/** town едет вместе с городом, rim стоит вместе с часами. */
+export function buildGround(l: Layout, split: boolean, lamp?: THREE.BufferGeometry): { town: THREE.Group; rim: THREE.Group } {
+  const town = new THREE.Group(), rim = new THREE.Group()
   const soil = new THREE.Mesh(new THREE.CircleGeometry(4.95, 96).rotateX(-Math.PI / 2), dayAndNight(new THREE.MeshStandardMaterial({ color: '#5a564c', roughness: 1 })))
   soil.position.y = 0.012; soil.receiveShadow = true; soil.renderOrder = FIRST.soil
   // Эмаль чуть выпуклая, поэтому по ней идёт длинный блик.
@@ -196,8 +200,9 @@ export function buildGround(l: Layout, split: boolean, lamp?: THREE.BufferGeomet
     const spots = lampSpots(l), m = new THREE.InstancedMesh(lamp, toy.material, spots.length), at = new THREE.Object3D()
     spots.forEach((p, i) => { at.position.copy(p); at.scale.setScalar(1.15); at.updateMatrix(); m.setMatrixAt(i, at.matrix) })
     m.castShadow = true; m.renderOrder = FIRST.models
-    g.add(m)
+    town.add(m)
   }
-  g.add(soil, face, paths(l), lathe(roll(4.88, 5, 0.03, 0.08), brass), lathe(roll(5.72, 5.8, 0.06, 0.05), brass))
-  return g
+  town.add(soil, paths(l))
+  rim.add(face, lathe(roll(4.88, 5, 0.03, 0.08), brass), lathe(roll(5.72, 5.8, 0.06, 0.05), brass))
+  return { town, rim }
 }

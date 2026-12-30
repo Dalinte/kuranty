@@ -197,14 +197,14 @@ export type Action =
   /** Башня ждёт ещё один оборот. Имеет смысл только вместе с событием short. */
   | { type: 'delay' }
 
-/** Числа правил. Исходные значения лежат в src/content/rules.ts, их меняют башня, стрелка, шестерни, час и ступень. */
+/** Числа правил. Исходные значения лежат в src/content/rules.ts, их меняют башня, стрелка, шестерни и час. */
 export interface Rules {
   turnsPerHour: number     // оборотов до платы
   offers: number           // часов с зданиями на выбор
   builds: number           // зданий за ход
   coilsPerTurn: number     // витков каждый ход
   coilsMax: number         // запас пружины
-  spins: number            // сколько раз за ход можно повернуть город под аркой
+  frozen: number           // 1 не даёт крутить город
   refreshCost: number      // цена первого обновления за ход, каждое следующее дороже на 1
   freeRefreshes: number    // бесплатных обновлений за ход
   demolishCost: number
@@ -311,6 +311,8 @@ export interface GearDef {
   mods?: Mods
   /** Делает всё то же, что шестерня слева. */
   copies?: 'left'
+  /** Ей есть чем заняться, только когда в городе стоят такие здания: этого вида, этой гильдии или с манёвром стрелки (hand). Пока их нет, она приходит вчетверо реже. */
+  wants?: Kind | GuildId | 'hand'
 }
 
 /**
@@ -390,9 +392,6 @@ export interface TowerDef {
   needsWin?: TowerId
 }
 
-/** Ступень сложности. Действуют все ступени до выбранной включительно. */
-export interface StepDef { step: number; text: string; mods?: Mods; twoRulesAtEnd?: true }
-
 export interface RewardDef {
   id: RewardId
   name: string
@@ -438,7 +437,7 @@ export type Feature = 'pocket' | 'wideStand' | 'signPick' | 'firstGear' | 'freeL
  * Система, которая появляется у новичка со временем.
  * gifts: подарок после раунда. growth: сады растут. coils: пружина с витками, обновление часов и молоток. spin: кручение. guilds: вторая гильдия в забеге.
  */
-export type System = 'gifts' | 'growth' | 'heart' | 'coils' | 'spin' | 'gears' | 'guilds' | 'silver' | 'forks' | 'signs' | 'special' | 'steps'
+export type System = 'gifts' | 'growth' | 'heart' | 'coils' | 'spin' | 'gears' | 'guilds' | 'silver' | 'forks' | 'signs' | 'special'
 /** Порядок в списке это порядок появления. Забег берёт из очереди подряд всё, что в него помещается: номера раундов внутри забега растут. */
 export interface OpeningDef {
   system: System
@@ -450,8 +449,8 @@ export interface OpeningDef {
   text: string
   /** Картинка из public/ui/icons без расширения. */
   icon: string
-  /** Раньше этой победы система не открывается. Очередь при этом идёт дальше. */
-  needsWin?: TowerId
+  /** Имя карточки, если оно не совпадает с системой: правило сменилось, и тот, кто читал прежнюю карточку, прочтёт и новую. */
+  card?: string
 }
 
 /** Шаг обучения. at это имя предмета на экране, until это действие игрока; без until есть кнопка «Понятно». */
@@ -479,11 +478,12 @@ export interface SchoolRound {
   /** Что сказать, когда плата не собралась. */
   again: string
 }
-/** cell, hand, ring и sign показывает сцена, остальное интерфейс. turns: три ключа раунда. silver: часы с серебряным зданием. heart и steps лежат в меню и на сборе забега. */
+/** cell, hand, noon, arch и sign показывает сцена, остальное интерфейс. noon: место, откуда стрелка начинает. turns: три ключа раунда. silver: часы с серебряным зданием. heart лежит в меню. */
 export type Anchor =
-  | 'cell' | 'hand' | 'arch' | 'sign'
-  | 'offers' | 'offer1' | 'offer2' | 'offer3' | 'offer4' | 'offer5' | 'offer6' | 'builds' | 'silver' | 'forecast' | 'key' | 'turns' | 'goal' | 'rule' | 'spring' | 'refresh' | 'demolish' | 'master' | 'undo' | 'speed' | 'book' | 'coins' | 'early' | 'crank' | 'chime' | 'stand' | 'shaft' | 'doors' | 'heart' | 'steps' | 'guilds'
-export type LessonAction = 'picked' | 'placed' | 'launched' | 'noon' | 'rotated' | 'refreshed' | 'bought' | 'leveled' | 'paid'
+  | 'cell' | 'hand' | 'noon' | 'arch' | 'sign'
+  | 'offers' | 'offer1' | 'offer2' | 'offer3' | 'offer4' | 'offer5' | 'offer6' | 'builds' | 'silver' | 'forecast' | 'key' | 'turns' | 'goal' | 'rule' | 'spring' | 'refresh' | 'demolish' | 'master' | 'undo' | 'speed' | 'book' | 'coins' | 'early' | 'crank' | 'chime' | 'stand' | 'shaft' | 'doors' | 'heart' | 'guilds'
+/** caught: город повернули так, что под аркой стоит здание. */
+export type LessonAction = 'picked' | 'placed' | 'launched' | 'noon' | 'caught' | 'refreshed' | 'bought' | 'leveled' | 'paid'
 
 // ── 4. Состояние забега ──────────────────────────────────────────────────────────────────────────────────
 // Обычный объект без функций: его можно сохранить, сравнить и повторить. apply() никогда не меняет переданное состояние.
@@ -513,8 +513,8 @@ export interface RunSetup {
   tower: TowerId
   hand: HandId
   guilds: readonly [GuildId, GuildId]
-  /** 0 без ступени. */
-  step: number
+  /** Издание правил, по которым начат забег. Забег прошлого издания переводит src/core/legacy.ts. */
+  edition?: number
   /** Что открыто на начало забега. Покупки в сердце башни текущий забег не меняют. */
   open: {
     buildings: readonly BuildingId[]; gears: readonly GearId[]; signs: readonly SignId[]; hourRules: readonly HourRuleId[]; systems: readonly System[]; features: readonly Feature[]
@@ -526,8 +526,10 @@ export interface RunSetup {
     later?: readonly { system: System; hour: number }[]
     /** Виды бонусов арки, знакомые с начала забега. Нет поля: известны все. */
     bonuses?: readonly BonusId[]
-    /** Виды, которые придут посреди забега: в начале раунда hour новый бонус сразу висит справа от арки. */
+    /** Виды, которые придут посреди забега: в начале раунда hour новый бонус сразу висит на арке. */
     laterBonuses?: readonly { bonus: BonusId; hour: number }[]
+    /** До этого раунда арка одна: игрок с ней только знакомится. Нет поля: арок две, как только известны два бонуса. */
+    secondGate?: number
   }
   script?: Script
   /** Темп башни и цели раундов до поправок. Забег запоминает их в начале: новая версия игры не меняет правил начатого. */
@@ -537,20 +539,22 @@ export interface RunSetup {
   signs?: readonly (SignId | null)[]
 }
 
+/** Арка на ободе. place: место, считая от двенадцати по ходу стрелки. На вокзале арка стоит над двумя узкими местами, здесь первое. */
+export interface Gate { place: number; bonus: BonusId }
+
 /**
- * Арка на двенадцати, под ней крутится весь город. Слева и справа висят бонусы: сектор, который встал под арку, берёт бонус той стороны, откуда подъехал.
- * Здания друг относительно друга не сдвигаются, поэтому rings от поворота не меняется. Вместе с городом едут номера секторов, знаки, день и ночь и начало круга.
+ * Арки стоят на ободе, а город крутится под ними. Кто стоит под аркой, когда завели ключ, держит её бонус до конца раунда.
+ * Каждый ход арки встают в новых местах с новыми бонусами.
  */
 export interface Arch {
-  /** null: бонус забрали в этот ход, новый придёт в начале следующего. */
-  left: BonusId | null
-  right: BonusId | null
-  /** Сектор под аркой: по нему сцена знает, как повёрнут город. На вокзале их два, здесь первый. null: город ещё не крутили, под аркой начало круга. */
-  under: number | null
-  /** Горят до конца раунда. */
+  /** Арки этого хода. Пусто, пока выбирают подарок или развилку. */
+  gates: readonly Gate[]
+  /** Кто уже держит бонус: секторы города, они едут вместе с ним. */
   lit: readonly { sector: number; bonus: BonusId }[]
-  /** Кто в этом раунде уже брал бонус: второй раз он не достаётся. Уровень гаснет сразу, а сектор остаётся в этом списке. */
-  used: readonly number[]
+  /** В этом раунде под аркой уже стояло хоть одно здание. */
+  caught: boolean
+  /** Где арки стояли в прошлый ход: два хода подряд на одном месте они не стоят. */
+  past: readonly number[]
   /** Мешок: каждый вид приходит по разу, потом мешок набирают заново. */
   bag: readonly BonusId[]
   rng: RngState
@@ -576,7 +580,7 @@ export interface StandItem { id: GearId; price: number; sold?: true }
 export interface HourPlan {
   /** Уже умножена на все поправки, это число видит игрок. */
   payment: number
-  /** Пусто у обычного часа. Два правила бывают только в последнем часу пятой ступени. */
+  /** Пусто у обычного часа. */
   rules: readonly HourRuleId[]
   /** Последний час награды не даёт. */
   reward: RewardId | null
@@ -588,7 +592,7 @@ export type Basket = Partial<Record<GoodId, number>>
 export type Choice =
   | { type: 'gear'; options: readonly GearId[] }
   | { type: 'blueprint'; options: readonly BuildingId[] } // после выбора здание сразу ставится в город
-  | { type: 'master' }                                    // выбрать здание ниже третьего уровня
+  | { type: 'master'; instead?: true }                    // выбрать здание ниже третьего уровня. instead: пришёл вместо шестерни, на валу нет места
   | { type: 'sign'; options: readonly SignId[] }          // выбрать знак и сектор
   | { type: 'fork'; options: readonly [HourPlan, HourPlan] }
 
@@ -609,14 +613,19 @@ export interface RunState {
   coils: number
   /** Счётчики текущего хода: от них зависят цены и число построек. */
   built: number
+  /** 1, если город стоит не так, как в начале хода. */
   rotations: number
   refreshes: number
   /** Снесено за весь забег. */
   demolished: number
   /** Сколько раз за забег звали мастера. В старых сохранениях поля нет. */
   hired?: number
-  /** rings[ring][sector]. */
+  /** rings[ring][sector]. Секторы считаются в городе: когда город крутят, здания остаются на своих участках. */
   rings: readonly (readonly (Building | null)[])[]
+  /** Как стоит город: сектор i виден на месте обода (i + turned) % n. Стрелка всегда начинает с места 0. Нет поля: город стоит прямо. */
+  turned?: number
+  /** Как он стоял в начале хода. */
+  stood?: number
   /** null на месте выбранного здания. */
   offers: readonly (Offer | null)[]
   /** Кого этот ход уже показал до обновления, по порядку: за виток приходят другие. */
@@ -667,16 +676,16 @@ export type Command =
   /** offer: номер часов с нуля или 'pocket'. На такое же здание ниже третьего уровня: улучшение. */
   | { type: 'build'; offer: number | 'pocket'; at: Cell }
   | { type: 'stash'; offer: number }
-  /** Повернуть город: sector встаёт под арку со стороны side и берёт её бонус. Витков не стоит. Нижний сектор подъезжает с любой стороны. */
-  | { type: 'spin'; sector: number; side: Side }
+  /** Повернуть город: сектор 0 встаёт на место обода to. Витков не стоит, крутить можно сколько угодно. */
+  | { type: 'spin'; to: number }
   /** За витки поднос показывает другие здания, а витрина другие шестерни. */
   | { type: 'refresh' }
   | { type: 'restock' }
   | { type: 'demolish'; at: Cell }
   /** Позвать мастера за витки: он поднимет уровень здания. */
   | { type: 'hire'; at: Cell }
-  | { type: 'buyGear'; item: number }
-  | { type: 'dropGear'; slot: number }
+  /** slot: какую шестерню сменит новая, когда вал полон. Половина цены старой идёт в зачёт. */
+  | { type: 'buyGear'; item: number; slot?: number }
   | { type: 'moveGear'; from: number; to: number }
   /** Завести ключ: оборот, полдень и плата, если пришло время. slow: неспешный показ, у каждого здания вдвое больше времени. */
   | { type: 'launch'; slow?: true }
@@ -692,8 +701,8 @@ export type Command =
 export type Refusal =
   | 'notNow' | 'noCoils' | 'noOffer' | 'cellTaken' | 'wrongTime' | 'cellEmpty' | 'topLevel' | 'onlyOne'
   | 'noBuildsLeft' | 'shaftFull' | 'pocketFull' | 'noCoins' | 'badTarget' | 'buildFirst' | 'notHere' | 'idle' | 'more'
-  /** Арка: город уже повёрнут, сектор уже под ней, бонус в этом раунде уже был, зданий в секторе нет. */
-  | 'spun' | 'underArch' | 'hadBonus' | 'emptySector'
+  /** Город в этом раунде не крутится. Шестерню в этом раунде уже купили. */
+  | 'frozen' | 'oneGear'
 
 export type Result = { ok: true; state: RunState; log: Log } | { ok: false; why: Refusal }
 
@@ -703,15 +712,13 @@ export interface Core {
   apply(state: RunState, command: Command): Result
   /** Что принесёт оборот, если завести ключ прямо сейчас. Считает тот же код, что и launch. */
   forecast(state: RunState): Forecast
-  /** Прогноз после нескольких команд подряд (поворот на три сектора это три команды). */
+  /** Прогноз после нескольких команд подряд. */
   preview(state: RunState, commands: readonly Command[]): Preview
-  /** Кого сейчас можно остановить под аркой: сначала слева, потом справа, от ближнего к дальнему. Прибавку показывает preview с командой spin. */
-  stops(s: RunState): readonly { sector: number; side: Side }[]
   /** Действующие числа правил со всеми поправками. */
   rules(state: RunState): Rules
   /** Раунд с первого хода: s это его первое состояние, здания придут другие. */
   rewind(s: RunState, seed: string): RunState
-  /** Забег прошлой версии: темп и цели остаются теми, с которыми он начат. */
+  /** Забег прошлой версии: продолжается с того же места, темп остаётся его собственным, цели не растут. */
   adopt(s: RunState): RunState
 }
 
@@ -758,6 +765,8 @@ export interface Forecast {
   byBuilding: Readonly<Record<number, Yield>>
   /** Товар, который пропадёт в полдень. */
   wasted: Basket
+  /** Из чего сложились монеты сверх того, что город принёс бы сам, если бы стоял как в начале хода. order: поворот сменил порядок. arch: все бонусы арок. gates: сколько из них дала каждая нынешняя арка. */
+  parts: { order: number; arch: number; gates: readonly number[] }
   log: Log
 }
 
@@ -783,10 +792,10 @@ export type GameEvent = { t: number } & (
   | { type: 'leveled'; uid: number; at: Cell; level: Level; source: Source }
   | { type: 'demolished'; uid: number; at: Cell }
   | { type: 'rotated'; ring: number; by: number; source: Source }
-  /** Город повернулся: sector встал под арку со стороны side и взял бонус. from: кто стоял под ней раньше. За star сразу идёт leveled. Бонусы гаснут вместе с paid. */
-  | { type: 'spun'; sector: number; side: Side; bonus: BonusId; from: number | null }
-  /** На арке сменились бонусы. fresh: этот вид игрок видит впервые. */
-  | { type: 'bonuses'; left: BonusId | null; right: BonusId | null; fresh?: BonusId }
+  /** Город повернулся: сектор 0 стоял на месте обода from, теперь стоит на to. */
+  | { type: 'spun'; from: number; to: number }
+  /** Арки встали в новых местах. fresh: этот вид игрок видит впервые. Прежние бонусы гаснут вместе с paid. */
+  | { type: 'gates'; gates: readonly Gate[]; fresh?: BonusId }
   | { type: 'offers'; offers: readonly (Offer | null)[]; refreshed: boolean }
   | { type: 'stashed'; building: BuildingId }
   /** refreshed: витрину обновили за витки. */
@@ -798,7 +807,7 @@ export type GameEvent = { t: number } & (
   | { type: 'coils'; amount: number; total: number; source: Source }
   // оборот
   | { type: 'start'; revolution: number; chime: number; basket: Basket }
-  /** Стрелка движется от from к to за duration. how: step обычный шаг, остальное манёвр, новый круг или дополнительный участок. */
+  /** Стрелка движется от места обода from к месту to за duration. how: step обычный шаг, остальное манёвр, новый круг или дополнительный участок. */
   | { type: 'hand'; from: number; to: number; duration: number; how: 'step' | 'stay' | 'back' | 'jump' | 'pass' | 'rim' | 'over'; source?: Source }
   /** order: номер в цепочке с 1. runs: какое это срабатывание здания за оборот. span: сколько секунд ему дано. told: здание рассказывает о себе, остальные стрелка проезжает. */
   | { type: 'activate'; uid: number; at: Cell; order: number; runs: number; by: 'hand' | 'launch'; span: number; told: boolean; source?: Source }
@@ -836,7 +845,7 @@ export interface Profile {
   /** Купленные колёса. */
   wheels: readonly WheelId[]
   runs: number
-  /** Лучшая пройденная ступень каждой башни: 0 это победа без ступени. Нет записи: победы не было. */
+  /** Покорённые башни. Нет записи: победы не было. Число осталось от ступеней сложности и больше ничего не значит. */
   wins: Partial<Record<TowerId, number>>
   /** Для справочника: что игрок уже держал в руках. */
   seen: { buildings: readonly BuildingId[]; gears: readonly GearId[]; signs: readonly SignId[]; hourRules: readonly HourRuleId[] }
@@ -845,5 +854,7 @@ export interface Profile {
   systems: readonly System[]
   /** Бонусы арки, которые игрок уже встречал. Нет поля у того, кто открыл всё сразу: он знает все. */
   bonuses?: readonly BonusId[]
+  /** Сколько арок сразу игрок уже видел. Нет поля: с нынешней аркой он ещё не знаком. */
+  gates?: number
   records: { bestRevolution: number; bestChime: number; fastestWin: Partial<Record<TowerId, number>> }
 }

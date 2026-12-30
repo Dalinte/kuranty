@@ -24,11 +24,11 @@ function table(o: { run?: RunState; profile?: Profile; seed?: () => string } = {
   return { ...host, run, profile, refused, finish: async () => { done(); await new Promise((r) => setImmediate(r)) } }
 }
 const seasoned: Profile = { ...profiles.fresh(), runs: 9, systems: ['gifts', 'heart', 'coils', 'spin', 'gears', 'guilds', 'silver', 'forks', 'signs', 'special'] }
-const choice = { tower: 'kitchen', hand: 'hour', guilds: ['bakers', 'ringers'], step: 0 } as const
-/** Кухня с цепочкой пекарей под аркой: слева монеты, справа «ещё раз». */
+const choice = { tower: 'kitchen', hand: 'hour', guilds: ['bakers', 'ringers'] } as const
+/** Кухня с цепочкой пекарей. Арка с монетами стоит над первым сектором, а рынок в седьмом: город надо повернуть на два шага по ходу стрелки. */
 const spinning = (): RunState => {
   const s = town([['field', 1, 2], ['mill', 1, 3], ['bakery', 1, 5], ['market', 1, 7]], { tower: 'kitchen', guilds: ['bakers', 'bakers'] }, { built: 0 })
-  return { ...s, arch: { ...s.arch!, left: 'coins', right: 'again' } }
+  return { ...s, arch: { ...s.arch!, gates: [{ place: 7, bonus: 'coins' }] } }
 }
 
 test('первый забег учит, а отказ от обучения открывает всё', () => {
@@ -36,77 +36,86 @@ test('первый забег учит, а отказ от обучения от
   a.game.newRun(choice)
   assert.deepEqual(a.game.view.run!.offers.map((o) => o?.id), ['field'])
   const b = table()
-  b.skipLessons(['gifts', 'heart', 'coils', 'spin', 'gears', 'guilds', 'silver', 'forks', 'signs', 'special', 'steps'])
+  b.skipLessons(['gifts', 'heart', 'coils', 'spin', 'gears', 'guilds', 'silver', 'forks', 'signs', 'special'])
   b.game.newRun(choice)
   assert.equal(b.game.view.run!.offers.length, 3)
   assert.equal(b.game.view.run!.stand.length, 0)
 })
 
-test('поворот клавишами: примерка, два нажатия подряд одним движением, Esc возвращает', async () => {
-  const { game, refused } = table({ run: spinning(), profile: seasoned }), tick = () => new Promise((ok) => setTimeout(ok, 5)), under = () => game.view.run!.arch!.under
+test('клавиши крутят город по шагу, отмена возвращает его одним разом', () => {
+  const { game } = table({ run: spinning(), profile: seasoned }), at = () => game.view.run!.turned
   game.resume()
-  const before = game.view.run!, left = game.view.stops.filter((x) => x.side === 'left'), right = game.view.stops.filter((x) => x.side === 'right')
-  // Ближние секторы идут первыми, сперва слева, потом справа.
-  assert.deepEqual([left.map((x) => x.sector), right.map((x) => x.sector)], [[6, 4], [1, 2]])
-  game.nudge('left')
-  assert.ok(game.view.tool?.type === 'city' && game.view.tool.aim?.sector === 6 && game.view.preview?.ok && game.view.preview.diff === left[0]!.diff)
-  assert.equal(game.view.run, before)
-  game.nudge('left')
-  await tick()
-  assert.deepEqual([under(), game.view.run!.rotations, game.view.tool, game.view.stops], [4, 1, null, []])
-  // Второй раз за ход город не крутится, и игрок узнаёт почему.
-  game.nudge('right')
-  assert.deepEqual([refused, game.view.tool], [['spun'], null])
+  const before = game.view.run!, was = game.view.forecast!.coins
+  assert.deepEqual([game.view.turns, game.view.canUndo], [true, false])
+  game.nudge(1)
+  // Рынок встал под арку: его 27 монет стали втрое дороже, порядок цел.
+  assert.deepEqual([at(), game.view.forecast!.coins, game.view.run!.rings], [1, was + 54, before.rings])
+  game.nudge(1); game.nudge(1)
+  assert.equal(at(), 3)
   game.undo()
-  assert.deepEqual([under(), game.view.run!.rings, game.view.stops.length], [null, before.rings, 4])
-  // Клавиша другой стороны возвращает город на место: поворота не было.
-  game.nudge('left'); game.nudge('right')
-  assert.ok(game.view.tool?.type === 'city' && !game.view.tool.aim)
-  await tick()
-  assert.deepEqual([game.view.run!.rotations, game.view.tool], [0, null])
-  game.nudge('left')
-  assert.equal(game.drop(), true)
-  await tick()
-  assert.equal(game.view.run!.rotations, 0)
-  // Рука занялась другим: поворот засчитан сразу.
-  game.nudge('right')
-  game.pick(0)
-  assert.deepEqual([under(), game.view.tool?.type], [1, 'build'])
+  assert.deepEqual([at(), game.view.canUndo, game.view.forecast!.coins], [0, false, was])
+  // Прокрутил туда и обратно: отменять нечего.
+  game.nudge(-1)
+  assert.deepEqual([at(), game.view.canUndo], [7, true])
+  game.nudge(1)
+  assert.deepEqual([at(), game.view.canUndo], [0, false])
+  // С постройкой в руке город тоже крутится, и рука остаётся при своём.
+  game.pick(0); game.nudge(1)
+  assert.deepEqual([at(), game.view.tool?.type], [1, 'build'])
 })
 
-test('свободная рука видит, что даст поворот, и крутит город щелчком', () => {
-  const { game, refused } = table({ run: spinning(), profile: seasoned })
+test('лучшее из найденных положений помнится весь ход', async () => {
+  const t = table({ run: spinning(), profile: seasoned }), { game } = t
   game.resume()
-  const way = { sector: 6, side: 'left' } as const, was = game.view.forecast!.coins
-  game.aimCity(way)
-  assert.ok(game.view.preview?.ok && game.view.preview.forecast.coins === was + game.view.stops[0]!.diff!)
-  // Сектор без зданий ничего не обещает.
-  game.aimCity({ sector: 7, side: 'left' })
-  assert.deepEqual([game.view.aim, game.view.preview], [null, null])
-  game.spin({ sector: 7, side: 'left' })
-  assert.deepEqual(refused, ['emptySector'])
-  game.aimCity(way)
-  game.spin(way)
-  assert.deepEqual([game.view.run!.arch!.under, game.view.forecast!.coins > was, game.view.aim, game.view.stops], [6, true, null, []])
-  // С постройкой в руке участок выбирают для неё, а не для поворота.
-  game.undo()
-  game.pick(0)
-  game.aimCity(way)
-  game.spin(way)
-  assert.deepEqual([game.view.aim, game.view.run!.rotations, game.view.tool?.type], [null, 0, 'build'])
+  assert.equal(game.view.best, null)
+  game.nudge(1)
+  const top = game.view.forecast!.coins
+  // Город стоит в лучшем из положений: отмечать нечего.
+  assert.equal(game.view.best, null)
+  game.nudge(1)
+  assert.ok(game.view.forecast!.coins < top)
+  assert.deepEqual(game.view.best, { to: 1, coins: top })
+  game.spin(1)
+  assert.deepEqual([game.view.run!.turned, game.view.forecast!.coins, game.view.best], [1, top, null])
+  // Новый ход: арки в других местах, и найденное забыто.
+  game.nudge(1)
+  game.launch(); await new Promise((ok) => setTimeout(ok, 5)); game.launch(); await t.finish()
+  assert.deepEqual([game.view.run!.turn, game.view.best], [2, null])
 })
 
 test('пока об арке не рассказали, город не крутится, а после карточки крутится сразу', () => {
   const { game, lock, refused } = table({ run: spinning(), profile: seasoned })
   lock(new Set(['arch']))
   game.resume()
-  game.nudge('left')
-  game.aimCity({ sector: 6, side: 'left' })
-  assert.deepEqual([game.view.stops, game.view.tool, game.view.aim, refused], [[], null, null, []])
+  game.nudge(1); game.dragCity(3); game.spin(2)
+  assert.deepEqual([game.view.turns, game.view.tool, game.view.run!.turned, refused], [false, null, 0, []])
   const heard: string[] = []
   game.on((_, change) => heard.push(change))
   lock(new Set())
-  assert.deepEqual([game.view.stops.length, heard], [4, ['run', 'hover']])
+  assert.deepEqual([game.view.turns, heard], [true, ['run', 'hover']])
+})
+
+test('в гололёд город не крутится, и игрок узнаёт почему', () => {
+  const s = spinning(), { game, refused } = table({ run: { ...s, plan: { ...s.plan, rules: ['ice'] } }, profile: seasoned })
+  game.resume()
+  game.nudge(1); game.dragCity(3)
+  assert.deepEqual([game.view.turns, game.view.run!.turned, refused], [false, 0, ['frozen', 'frozen']])
+})
+
+test('на полном валу шестерня с витрины ждёт, какую шестерню она сменит', () => {
+  const s = town([['house', 1, 1]], {}, { coils: 9, shaft: ['oil', 'fork', 'can', 'loupe', 'scales'].map((id, i) => ({ uid: 900 + i, id })), nextUid: 990, stand: [{ id: 'broom', price: 4 }, { id: 'gong', price: 6 }] }), { game, refused } = table({ run: s, profile: seasoned })
+  game.resume()
+  game.buyGear(0)
+  assert.deepEqual([game.view.tool, game.view.run!.coils, refused], [{ type: 'gear', item: 0 }, 9, []])
+  // Второй щелчок кладёт её обратно.
+  game.buyGear(0)
+  assert.equal(game.view.tool, null)
+  game.buyGear(0); game.swapGear(2)
+  assert.deepEqual([game.view.run!.shaft.map((g) => g.id), game.view.run!.coils, game.view.tool], [['oil', 'fork', 'broom', 'loupe', 'scales'], 8, null])
+  game.buyGear(1)
+  assert.deepEqual(refused, ['oneGear'])
+  game.undo()
+  assert.deepEqual([game.view.run!.shaft[2]!.id, game.view.run!.coils], ['can', 9])
 })
 
 test('мастер за витки поднимает уровень и дорожает', () => {
@@ -127,7 +136,7 @@ test('мастер за витки поднимает уровень и доро
 })
 
 test('взять, примерить, поставить, отменить', () => {
-  const s = core.start(setup({ tower: 'kitchen' })).state, { game, refused } = table({ run: { ...s, offers: [{ id: 'mill', sector: null }, null, null], rings: s.rings.map((r, ring) => r.map((b, i) => (ring === 0 && (i === 1 || i === 5) ? { uid: i, id: i === 1 ? 'field' : 'market', level: 1 as const, growth: i === 1 ? 1 : 0 } : null))) }, profile: seasoned })
+  const s = core.start(setup({ tower: 'kitchen' })).state, { game, refused } = table({ run: { ...s, arch: { ...s.arch!, gates: [] }, offers: [{ id: 'mill', sector: null }, null, null], rings: s.rings.map((r, ring) => r.map((b, i) => (ring === 0 && (i === 1 || i === 5) ? { uid: i, id: i === 1 ? 'field' : 'market', level: 1 as const, growth: i === 1 ? 1 : 0 } : null))) }, profile: seasoned })
   game.resume()
   game.pick(0)
   assert.equal(game.view.tool?.type, 'build')
@@ -147,23 +156,30 @@ test('взять, примерить, поставить, отменить', () 
   assert.equal(game.view.canUndo, false)
 })
 
-test('город тянут рукой: одна отмена на весь поворот, здание остаётся в руке', () => {
+test('город тянут рукой: прогноз виден сразу, одна отмена на весь поворот, здание остаётся в руке', () => {
   const { game } = table({ run: spinning(), profile: seasoned })
   game.resume()
   const { rings, coils } = game.view.run!
   game.pick(0)
-  game.dragCity({ sector: 6, side: 'left' }); game.dragCity({ sector: 4, side: 'left' })
-  assert.ok(game.view.preview?.ok)
+  game.dragCity(7); game.dragCity(0); game.dragCity(1)
+  assert.ok(game.view.preview?.ok && game.view.preview.diff === 54 && game.view.run!.turned === 0)
   game.releaseCity()
-  assert.equal(game.view.tool?.type, 'build')
-  assert.deepEqual([game.view.run!.arch!.under, game.view.run!.rings, game.view.run!.coils], [4, rings, coils])
+  assert.deepEqual([game.view.tool?.type, game.view.run!.turned, game.view.run!.rings, game.view.run!.coils], ['build', 1, rings, coils])
   game.undo()
-  assert.deepEqual([game.view.run!.arch!.under, game.view.run!.arch!.left], [null, 'coins'])
-  // Отпустили на полпути: город вернулся, рука при своём.
+  assert.equal(game.view.run!.turned, 0)
+  // Отпустили там, где взяли: поворота не было.
   game.pick(0)
-  game.dragCity({ sector: 6, side: 'left' }); game.dragCity(null)
+  game.dragCity(2); game.dragCity(0)
+  assert.equal(game.view.preview, null)
   game.releaseCity()
-  assert.deepEqual([game.view.run!.rotations, game.view.tool?.type], [0, 'build'])
+  assert.deepEqual([game.view.run!.turned, game.view.tool?.type, game.view.canUndo], [0, 'build', false])
+  // Правая кнопка посреди перетаскивания возвращает город на место.
+  game.dragCity(3)
+  assert.equal(game.drop(), true)
+  assert.deepEqual([game.view.run!.turned, game.view.tool?.type], [0, 'build'])
+  // Ключ заводят с городом в руке: он остаётся там, куда его дотянули.
+  game.dragCity(1); game.pick(0)
+  assert.equal(game.view.run!.turned, 1)
 })
 
 test('ключ: пока идёт показ, ввод закрыт, второй ключ пропускает', async () => {
@@ -251,7 +267,7 @@ test('проигранный раунд переигрывают с того ж�
 
 test('раунд начинают с первого хода, забег с первого раунда, и рубины не пропадают', async () => {
   let n = 0
-  const t = table({ profile: seasoned, seed: () => `зерно ${n++}` }), wish = { tower: 'townhall', hand: 'hour', guilds: ['ringers', 'bakers'], step: 0 } as const
+  const t = table({ profile: seasoned, seed: () => `зерно ${n++}` }), wish = { tower: 'townhall', hand: 'hour', guilds: ['ringers', 'bakers'] } as const
   t.game.newRun(wish)
   // На первом ходу начинать заново нечего.
   assert.equal(t.game.view.canRetry, false)
@@ -271,7 +287,7 @@ test('раунд начинают с первого хода, забег с пе
   assert.equal(later.game.prize(), 2)
   later.game.anew()
   const { setup: now, hour, turn } = later.game.view.run!
-  assert.deepEqual([now.tower, now.hand, now.guilds, now.step, hour, turn], ['townhall', 'hour', ['ringers', 'bakers'], 0, 1, 1])
+  assert.deepEqual([now.tower, now.hand, now.guilds, hour, turn], ['townhall', 'hour', ['ringers', 'bakers'], 1, 1])
   assert.deepEqual([later.game.view.profile.rubies, later.game.view.profile.runs, later.game.prize()], [2, 10, 0])
   // Новый забег из меню тоже оставляет рубины начатого.
   const menu = table({ profile: seasoned, run: { ...t.game.view.run!, hour: 4, stats: { ...t.game.view.run!.stats, hoursPaid: 3 } } })

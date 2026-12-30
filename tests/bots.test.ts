@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { type Job, playRun } from '../tools/bots.ts'
 
-const job = (more: Partial<Job>): Job => ({ tower: 'kitchen', bot: 'pupil', hand: 'hour', step: 0, pair: ['bakers', 'ringers'], seed: '1', immortal: false, love: [], once: '', gift: false, without: [], journey: 0, ...more })
+const job = (more: Partial<Job>): Job => ({ tower: 'kitchen', bot: 'pupil', hand: 'hour', pair: ['bakers', 'ringers'], seed: '1', immortal: false, love: [], once: '', gift: false, without: [], journey: 0, ...more })
 
 test('путь новичка: за раунд не больше одной новой системы и одного нового здания', () => {
   for (const bot of ['pupil', 'random'] as const) for (let i = 0; i < 3; i++) {

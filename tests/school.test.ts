@@ -91,7 +91,7 @@ test('проваленный раунд проходят ещё раз с тог
   const slots = { run: memory<RunState>(), profile: memory<Profile>(), round: memory<RunState>() }
   const make = () => createGame({ core: core.core, profiles, signLayouts: core.signLayouts, slots, play: () => Promise.resolve(), skip() {}, still() {}, emit() {}, sync() {}, refuse() {}, sound() {}, seed: () => 'x', slow: () => false, later: (f) => setTimeout(f, 0) }).game
   const game = make(), rest = () => new Promise((ok) => setImmediate(ok))
-  game.newRun({ tower: 'kitchen', hand: 'hour', guilds: ['bakers', 'ringers'], step: 0 })
+  game.newRun({ tower: 'kitchen', hand: 'hour', guilds: ['bakers', 'ringers'] })
   assert.deepEqual([...game.view.fresh], ['field'])
   assert.equal(game.view.lesson?.title, 'Порядок')
   game.launch()

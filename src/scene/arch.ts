@@ -1,53 +1,57 @@
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import type { Aim, View } from '../app/contract.ts'
+import type { View } from '../app/contract.ts'
 import { settings } from '../app/settings.ts'
 import { bonuses } from '../content/bonuses.ts'
 import { sectorsUnderArch } from '../content/rules.ts'
-import type { BonusId, GameEvent, RunState, Side } from '../core/types.ts'
+import type { BonusId, Gate, RunState } from '../core/types.ts'
 import { num } from '../ui/dom.ts'
 import type { Fx } from './fx.ts'
 import { FIRST, LANE, polar, RAIL, slotOf, TRAY, type Box, type Layout } from './layout.ts'
 import { ease } from './motion.ts'
 import { highOf, tag, widthOf, type Mark } from './tag.ts'
 
-// Арка на двенадцати. Она стоит на месте, а город ездит под ней. По бокам висят два бонуса.
-// Край каждого сектора окрашен в цвет бонуса, который ему достанется: левая половина в цвет левого, правая в цвет правого.
+// Арки на ободе. Они стоят, а город крутится под ними. Каждая светит на своё место цветом бонуса: кто стоит в свете, когда завели ключ, держит бонус до конца раунда.
 
 const defs = new Map(bonuses.map((b) => [b.id, b]))
-/** Цвет бонуса: медальон, край секторов, которые его возьмут, и сектор, который его держит. */
+/** Цвет бонуса: медальон, свет арки и сектор, который бонус держит. */
 export const TINT = Object.fromEntries(bonuses.map((b) => [b.id, b.tint])) as Record<BonusId, string>
-/** Тот же цвет гуще: на светлой эмали обода нежный не виден. */
-const DEEP: Record<BonusId, string> = { coins: '#ffb300', again: '#ff6a2b', chime: '#2f9dff', star: '#9a4dff' }
-const SIDES = ['left', 'right'] as const
-/** Концы арки: угол от двенадцати, радиус и высота медальона над ободом. Медальон в пикселях макета. */
-const HALF = THREE.MathUtils.degToRad(19), FAR = 5.93, HOOK = 0.42, MEDAL = 74
-/** Тот же медальон на краю своего сектора. */
+/** Ноги арки: угол от её середины и радиус. Высота свода. Медальон в пикселях макета. */
+const HALF = THREE.MathUtils.degToRad(13), FAR = 5.93, HIGH = 1.75, MEDAL = 74
+/** Вверху арка ниже: над ней полоса раундов. angle от двенадцати. */
+const tall = (angle: number) => 0.78 - 0.22 * Math.cos(angle)
+/** Тот же медальон на краю сектора, который держит бонус. */
 const TOKEN = 54
-/** Сколько секунд бонус летит с арки на сектор: город за это время успевает подъехать. */
+/** Сколько секунд бонус летит с арки на сектор. */
 export const LAND = 0.5
-/** Как ярко светится сектор, который держит бонус. */
-const LIT = 0.8
+/** Как ярко горит свет арки: над зданиями и над пустым местом. И сектор, который держит бонус. */
+const FULL = 1, IDLE = 0.5, LIT = 0.55
 
-/** Дуга арки вдоль обода. */
+/** Свод вдоль обода. */
 class Bow extends THREE.Curve<THREE.Vector3> {
   private readonly high: number
   private readonly half: number
   constructor(high: number, half: number) { super(); this.high = high; this.half = half }
   override getPoint(t: number, out = new THREE.Vector3()) { const a = Math.PI * (1 - t), p = polar(FAR, Math.cos(a) * this.half); return out.set(p.x, 0.1 + Math.sin(a) * this.high, p.z) }
 }
+let brass: { shape: THREE.BufferGeometry; metal: THREE.Material } | null = null
+/** Арка у двенадцати. На своё место её поворачивает группа. */
 function gate(): THREE.Mesh {
-  const top = new Bow(0.6, HALF), low = new Bow(0.3, HALF * 0.9), parts: THREE.BufferGeometry[] = [new THREE.TubeGeometry(top, 56, 0.105, 12), new THREE.TubeGeometry(low, 48, 0.05, 8)]
-  for (const k of [-1, 1]) { const p = polar(FAR, k * HALF); parts.push(new THREE.CylinderGeometry(0.17, 0.2, 0.22, 20).translate(p.x, 0.18, p.z), new THREE.CylinderGeometry(0.25, 0.27, 0.06, 20).translate(p.x, 0.11, p.z)) }
-  // Перемычки между двумя дугами.
-  for (let i = 2; i < 11; i++) { const a = top.getPoint(i / 12), b = low.getPoint(i / 12), bar = new THREE.CylinderGeometry(0.035, 0.035, a.distanceTo(b), 6); bar.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), a.clone().sub(b).normalize())).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); parts.push(bar) }
-  // Арка стоит у дальнего края, где света мало: своя латунь светлее, чем у обода.
-  const m = new THREE.Mesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ color: '#e6b352', metalness: 0.9, roughness: 0.3, emissive: '#8a5a18', emissiveIntensity: 0.45 }))
+  if (!brass) {
+    const top = new Bow(HIGH, HALF), low = new Bow(HIGH * 0.72, HALF * 0.86), parts: THREE.BufferGeometry[] = [new THREE.TubeGeometry(top, 48, 0.1, 12), new THREE.TubeGeometry(low, 40, 0.05, 8)]
+    for (const k of [-1, 1]) { const p = polar(FAR, k * HALF); parts.push(new THREE.CylinderGeometry(0.17, 0.2, 0.22, 20).translate(p.x, 0.18, p.z), new THREE.CylinderGeometry(0.25, 0.27, 0.06, 20).translate(p.x, 0.11, p.z)) }
+    // Перемычки между двумя сводами.
+    for (let i = 2; i < 11; i++) { const a = top.getPoint(i / 12), b = low.getPoint(i / 12), bar = new THREE.CylinderGeometry(0.035, 0.035, a.distanceTo(b), 6); bar.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), a.clone().sub(b).normalize())).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); parts.push(bar) }
+    // У дальнего края света мало: своя латунь светлее, чем у обода.
+    brass = { shape: mergeGeometries(parts), metal: new THREE.MeshStandardMaterial({ color: '#e6b352', metalness: 0.9, roughness: 0.3, emissive: '#8a5a18', emissiveIntensity: 0.45 }) }
+    brass.shape.userData.shared = true
+  }
+  const m = new THREE.Mesh(brass.shape, brass.metal)
   m.castShadow = true; m.renderOrder = FIRST.models
   return m
 }
 
-/** Светящийся сектор: держит бонус до конца раунда или возьмёт его, если щёлкнуть. */
+/** Светящийся сектор: свет арки или сектор, который держит бонус. */
 class Wedge {
   readonly mesh: THREE.Mesh
   private readonly light: THREE.ShaderMaterial
@@ -80,172 +84,152 @@ class Wedge {
   }
 }
 
-interface Lit { bonus: BonusId; wedge: Wedge }
+/** Арка на своём месте. gone: ход кончился, она уходит, а новая встаёт в другом месте. */
+interface Stand { place: number; bonus: BonusId; node: THREE.Group; beam: Wedge; age: number; show: number; gone: boolean }
+interface Lit { sector: number; bonus: BonusId; wedge: Wedge }
 /** Бонус летит с арки на сектор. */
-interface Flight { bonus: BonusId; side: Side; sector: number; t: number }
+interface Flight { bonus: BonusId; place: number; sector: number; t: number }
 
 export class Arch {
-  /** Стоит вместе с корпусом часов. */
+  /** Стоят вместе с часами: арки и их свет. */
   readonly root = new THREE.Group()
-  /** Лежит на циферблате и едет вместе с городом: цвет края и светящиеся секторы. */
+  /** Лежат на блюде и едут вместе с городом: секторы, которые держат бонус. */
   readonly floor = new THREE.Group()
   private readonly l: Layout
   private readonly wide: number
   private readonly shape: THREE.BufferGeometry
-  /** Кому из секторов достался знак: значок бонуса встаёт рядом с ним. */
+  /** Кому из секторов достался знак: медальон бонуса встаёт рядом с ним. */
   private readonly signed: (sector: number) => boolean
-  private have: Record<Side, BonusId | null> = { left: null, right: null }
-  /** Новый бонус вырастает на своём крючке. */
-  private readonly age: Record<Side, number> = { left: 9, right: 9 }
-  private readonly lit = new Map<number, Lit>()
-  private flight: Flight | null = null
-  private readonly glow: Wedge
-  private stops: View['stops'] = []
-  private aim: Aim | null = null
-  /** Можно ли сейчас крутить город: иначе бонусы тускнеют. */
-  private ready = false; private bright = 0
-  private on = false; private show = 0
+  private stands: Stand[] = []
+  private readonly lit = new Map<string, Lit>()
+  private flights: Flight[] = []
+  /** Город повёрнут так, как игрок видит его сейчас: место, на котором стоит сектор 0. */
+  private at = 0
+  /** Сколько монет прибавляет ходу каждая арка. Пусто в тумане и на показе. */
+  private gifts: readonly number[] = []
+  private tags = 0
   /** Обучение ещё не рассказало об арке: её не видно, хотя она уже в правилах. */
   private hidden = false
-  /** Город тянут рукой: число поворота идёт рядом с ней, второе такое же у края не нужно. */
-  pulled = false
-  private tags = 0; private tagsTo = 0
-  /** Поворот ещё не начался: от сектора к арке стоят стрелки. */
-  private road = false
-  /** Цвет края по секторам, у каждого две половины: у нижнего они разные. */
-  private readonly arcs: THREE.Vector4[]
-  private readonly arcsTo: THREE.Vector4[]
 
   constructor(l: Layout, signed: (sector: number) => boolean) {
     this.l = l; this.signed = signed
-    const wide = (this.wide = sectorsUnderArch(l.sectors)), n = l.sectors / wide, step = l.step * wide
-    this.root.add(gate()); this.root.visible = false
+    this.wide = sectorsUnderArch(l.sectors)
+    const step = l.step * this.wide
     this.shape = new THREE.RingGeometry(l.inner, l.outer, 32, 1, Math.PI / 2 - step / 2, step).rotateX(-Math.PI / 2)
-    this.glow = new Wedge(this.shape, l, wide)
-    this.arcs = Array.from({ length: n * 2 }, () => new THREE.Vector4()); this.arcsTo = this.arcs.map((v) => v.clone())
-    const rim = new THREE.Mesh(new THREE.RingGeometry(5.0, 5.72, 128, 1).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
-      uniforms: { uArcs: { value: this.arcs } }, transparent: true, depthWrite: false, toneMapped: false,
-      vertexShader: 'varying vec2 vAt; void main() { vAt = vec2(position.x, -position.z); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-      fragmentShader: `
-        varying vec2 vAt; uniform vec4 uArcs[${n * 2}];
-        void main() {
-          float turn = mod(atan(vAt.x, vAt.y) + 6.28318531, 6.28318531) / ${step.toFixed(8)}, spot = min(floor(turn), ${(n - 1).toFixed(1)}), part = turn - spot, r = length(vAt);
-          vec4 c = uArcs[int(spot) * 2 + (part < 0.5 ? 0 : 1)];
-          float edge = min(min(part, 1.0 - part) * ${step.toFixed(8)} * r - 0.06, min(r - 5.03, 5.69 - r));
-          float a = c.a * smoothstep(0.0, 0.03, edge) * mix(1.0, 0.62, smoothstep(0.03, 0.12, edge));
-          if (a < 0.004) discard;
-          gl_FragColor = vec4(c.rgb, a);
-          #include <colorspace_fragment>
-        }`,
-    }))
-    rim.position.y = 0.1; rim.renderOrder = 3
-    this.floor.add(rim, this.glow.mesh)
   }
 
-  private first(sector: number) { return sector - (sector % this.wide) }
-  /** Середина секторов, которые встают под арку вместе: угол от двенадцати с учётом поворота. */
-  private angle(sector: number) { return slotOf(this.l, this.first(sector)) + ((this.wide - 1) / 2) * this.l.step + this.l.spin }
+  /** Середина арки: угол от двенадцати. */
+  private angle(place: number) { return slotOf(this.l, place) + ((this.wide - 1) / 2) * this.l.step }
+  /** Первый из секторов города, которые стоят на этом месте. */
+  private sector(place: number, at = this.at) { return (place - at + this.l.sectors) % this.l.sectors }
 
   // ── состояние ──
 
+  private stand({ place, bonus }: Gate, age: number): Stand {
+    const node = new THREE.Group(), beam = new Wedge(this.shape, this.l, this.wide)
+    node.add(gate()); node.rotation.y = -this.angle(place)
+    beam.aim(this.l, place, this.wide, TINT[bonus], 0.16)
+    this.root.add(node, beam.mesh)
+    return { place, bonus, node, beam, age, show: age ? 1 : 0, gone: false }
+  }
   /** Привести к состоянию забега сразу. */
   set(run: RunState) {
-    const { arch } = run
-    this.flight = null
-    this.on = !!arch && !this.hidden
-    this.show = this.on ? 1 : 0
-    this.have = { left: arch?.left ?? null, right: arch?.right ?? null }
-    this.age.left = this.age.right = 9
+    for (const s of this.stands) { s.node.removeFromParent(); s.beam.mesh.removeFromParent() }
+    this.flights = []; this.at = run.turned ?? 0
+    this.stands = this.hidden ? [] : (run.arch?.gates ?? []).map((g) => this.stand(g, 9))
     this.hold(run)
     for (const x of this.lit.values()) x.wedge.power = x.wedge.to
   }
-  /** Какие секторы держат бонус. Тот, к которому бонус ещё летит, загорится, когда он долетит. */
+  /** Какие секторы держат бонус с прошлого хода. */
   private hold({ arch }: RunState) {
-    const now = new Map((arch?.lit ?? []).filter((x) => x.sector % this.wide === 0).map((x) => [x.sector, x.bonus]))
-    for (const [sector, x] of this.lit) if (now.get(sector) !== x.bonus) x.wedge.to = 0
-    for (const [sector, bonus] of now) {
-      let x = this.lit.get(sector)
-      if (!x) { x = { bonus, wedge: new Wedge(this.shape, this.l, this.wide) }; this.lit.set(sector, x); this.floor.add(x.wedge.mesh) }
-      x.bonus = bonus
-      x.wedge.aim(this.l, sector, this.wide, TINT[bonus], 0.13)
-      x.wedge.to = this.flight?.sector === sector ? 0 : LIT
-    }
+    const now = new Map((arch?.lit ?? []).filter((x) => x.sector % this.wide === 0).map((x) => [`${x.sector} ${x.bonus}`, x]))
+    for (const [key, x] of this.lit) if (!now.has(key)) x.wedge.to = 0
+    for (const x of now.values()) this.light(x.sector, x.bonus)
   }
-  /** Новый вид: кого можно повернуть, на кого смотрит мышь. */
+  private light(sector: number, bonus: BonusId, landed = true) {
+    const key = `${sector} ${bonus}`
+    let x = this.lit.get(key)
+    if (!x) { x = { sector, bonus, wedge: new Wedge(this.shape, this.l, this.wide) }; this.lit.set(key, x); x.wedge.aim(this.l, sector, this.wide, TINT[bonus], 0.1); this.floor.add(x.wedge.mesh) }
+    if (landed) x.wedge.to = LIT
+  }
+  /** Новый вид: кто сейчас стоит под арками и что это даёт. */
   sync(view: View) {
-    const { run, tool, playing, stops } = view, free = !tool || tool.type === 'city'
+    const { run, tool, playing } = view
     if (!run) return
-    this.on = !!run.arch && !this.hidden
-    this.ready = !playing && stops.length > 0
-    this.aim = view.aim
-    this.road = !tool
-    if (this.ready) this.stops = stops
-    this.tagsTo = this.ready && free && !view.chain ? 1 : 0
-    const n = this.arcs.length / 2, c = new THREE.Color()
-    for (const v of this.arcsTo) v.w = 0
-    if (this.ready) for (const { sector, side } of stops) {
-      const id = this.have[side], k = sector / this.wide, both = stops.some((s) => s.sector === sector && s.side !== side), hot = this.aim?.sector === sector && this.aim.side === side
-      if (!id || k >= n) continue
-      c.set(DEEP[id])
-      // Углы растут по ходу стрелки, поэтому у нижнего сектора первая половина правая.
-      for (const half of both ? [side === 'right' ? 0 : 1] : [0, 1]) this.arcsTo[k * 2 + half]!.set(c.r, c.g, c.b, (free ? 0.78 : 0.4) * (this.aim && !hot ? 0.55 : 1))
+    this.at = tool?.type === 'city' ? tool.to : run.turned ?? 0
+    if (this.hidden) return
+    if (!playing) {
+      const gates = run.arch?.gates ?? [], same = gates.length === this.stands.filter((s) => !s.gone).length && gates.every((g) => this.stands.some((s) => !s.gone && s.place === g.place && s.bonus === g.bonus))
+      if (!same) this.raise(gates)
+      this.hold(run)
     }
-    const target = this.aim && this.have[this.aim.side]
-    if (target) this.glow.aim(this.l, this.first(this.aim!.sector), this.wide, TINT[target], 0.2)
-    this.glow.to = target && !playing ? 1 : 0
-    if (!playing) this.hold(run)
+    const f = view.preview?.ok ? view.preview.forecast : view.forecast, home = new Set(run.rings.flatMap((r) => r.flatMap((b, sector) => (b ? [sector] : []))))
+    this.gifts = playing || !f || f.hidden || view.chain ? [] : f.parts.gates
+    for (const s of this.stands) if (!s.gone) s.beam.to = Array.from({ length: this.wide }, (_, i) => this.sector(s.place + i)).some((x) => home.has(x)) ? FULL : IDLE
   }
-  veil(hidden: boolean) { this.hidden = hidden }
-  /** Поворот засчитан: бонус летит на сектор. */
-  spun(e: Extract<GameEvent, { type: 'spun' }>) {
-    this.have[e.side] = null
-    this.flight = settings.calm ? null : { bonus: e.bonus, side: e.side, sector: e.sector, t: 0 }
-    this.glow.to = 0
+  veil(hidden: boolean) { this.hidden = hidden; if (hidden) for (const s of this.stands) s.gone = true }
+  /** Арки встают в новых местах, прежние уходят. */
+  raise(gates: readonly Gate[]) {
+    if (this.hidden) return
+    for (const s of this.stands) s.gone = true
+    const calm = settings.calm ? 9 : 0
+    for (const g of gates) { const s = this.stand(g, calm); s.beam.to = IDLE; this.stands.push(s) }
   }
-  /** На пустой крючок пришёл новый бонус. */
-  refill(e: Extract<GameEvent, { type: 'bonuses' }>) {
-    for (const side of SIDES) if (e[side] !== this.have[side]) { this.have[side] = e[side]; this.age[side] = settings.calm ? 9 : 0 }
+  /** Завели ключ: кто стоит в свете, берёт бонус. Уровень достаётся одному зданию, о нём скажет своё событие. */
+  take() {
+    for (const s of this.stands) if (!s.gone && !defs.get(s.bonus)!.level) this.send(s, this.sector(s.place))
+  }
+  /** Арка подняла уровень зданию в этом секторе. */
+  grant(sector: number) { const first = sector - (sector % this.wide), s = this.stands.find((x) => !x.gone && defs.get(x.bonus)!.level && this.sector(x.place) === first); if (s) this.flights.push({ bonus: s.bonus, place: s.place, sector: first, t: settings.calm ? LAND : 0 }) }
+  private send({ bonus, place }: Stand, sector: number) {
+    this.light(sector, bonus, settings.calm || this.lit.has(`${sector} ${bonus}`))
+    if (!settings.calm) this.flights.push({ bonus, place, sector, t: 0 })
   }
   /** Раунд кончился: бонусы гаснут. */
-  dim() { for (const x of this.lit.values()) x.wedge.to = 0 }
+  dim() { this.flights = []; for (const x of this.lit.values()) x.wedge.to = 0 }
 
   update(dt: number): boolean {
-    const soon = 1 - Math.exp(-dt * 12)
+    const soon = 1 - Math.exp(-dt * 12), want = this.gifts.length ? 1 : 0
     let busy = false
-    const glide = (now: number, to: number) => { if (Math.abs(to - now) < 0.004) return to; busy = true; return now + (to - now) * (settings.calm ? 1 : soon) }
-    this.show = glide(this.show, this.on ? 1 : 0); this.tags = glide(this.tags, this.tagsTo); this.bright = glide(this.bright, this.ready ? 1 : 0)
-    this.root.visible = this.show > 0.01
-    this.root.scale.y = Math.max(0.01, this.show); this.root.position.y = (this.show - 1) * 0.2
-    for (const side of SIDES) if (this.age[side] < 1) { this.age[side] += dt; busy = true }
-    if (this.flight && (this.flight.t += dt) >= LAND) { const x = this.lit.get(this.flight.sector); this.flight = null; if (x) { x.wedge.power = 1.6; x.wedge.to = LIT } }
-    if (this.flight) busy = true
-    this.arcsTo.forEach((to, i) => { const v = this.arcs[i]!; if (to.w > 0) { v.x = to.x; v.y = to.y; v.z = to.z } v.w = glide(v.w, to.w) })
-    if (this.glow.update(soon)) busy = true
-    for (const [sector, x] of this.lit) { if (x.wedge.update(soon)) busy = true; else if (!x.wedge.to && this.flight?.sector !== sector) { x.wedge.mesh.removeFromParent(); this.lit.delete(sector) } }
+    if (this.tags !== want) { this.tags = Math.abs(want - this.tags) < 0.02 || settings.calm ? want : this.tags + (want - this.tags) * soon; busy = true }
+    for (const s of this.stands) {
+      if (s.age < 1) { s.age += dt; busy = true }
+      const to = s.gone ? 0 : 1
+      if (s.show !== to) { s.show = Math.abs(to - s.show) < 0.01 || settings.calm ? to : s.show + (to - s.show) * soon; busy = true }
+      if (s.gone) s.beam.to = 0
+      if (s.beam.update(soon)) busy = true
+      s.node.scale.y = Math.max(0.01, s.show * tall(this.angle(s.place))); s.node.position.y = (s.show - 1) * 0.2
+    }
+    this.stands = this.stands.filter((s) => { const over = s.gone && s.show < 0.01; if (over) { s.node.removeFromParent(); s.beam.mesh.removeFromParent() } return !over })
+    for (const f of this.flights) { f.t += dt; busy = true; if (f.t >= LAND) { const x = this.lit.get(`${f.sector} ${f.bonus}`); if (x) { x.wedge.power = 1.6; x.wedge.to = LIT } } }
+    this.flights = this.flights.filter((f) => f.t < LAND)
+    for (const [key, x] of this.lit) { if (x.wedge.update(soon)) busy = true; else if (!x.wedge.to && !this.flights.some((f) => `${f.sector} ${f.bonus}` === key)) { x.wedge.mesh.removeFromParent(); this.lit.delete(key) } }
     return busy
   }
 
   // ── рисунок ──
 
-  /** Где висит бонус: точка на конце арки и сдвиг, чтобы медальон не заходил под полосу раундов. */
-  private hook(fx: Fx, side: Side) { const q = polar(FAR, side === 'left' ? -HALF : HALF), p = new THREE.Vector3(q.x, HOOK, q.z), { x, y } = fx.at(p), down = Math.min(0, -LANE.low - MEDAL / 2 - 3 - y); return { p, x, y: y + down, down } }
-  /** Середина медальона на экране в пикселях макета, y растёт вверх. */
-  spot(fx: Fx, side: Side) { const { x, y } = this.hook(fx, side); return { x, y } }
+  /** Где висит медальон: под сводом, но не под полосой раундов и не за подносом. */
+  private hook(fx: Fx, place: number) {
+    const a = this.angle(place), q = polar(FAR, a), p = new THREE.Vector3(q.x, 0.1 + HIGH * tall(a) * 0.74, q.z), { x, y } = fx.at(p), far = Math.abs(x - fx.wide / 2)
+    const shift = Math.min(0, -LANE.low - MEDAL / 2 - 3 - y) + (far < TRAY.half ? Math.max(0, -TRAY.top + MEDAL / 2 + 4 - y) : 0)
+    return { p, x, y: y + shift, shift }
+  }
+  /** Середина медальона арки на этом месте, в пикселях макета, y растёт вверх. Карточка новинки летит сюда раньше, чем арка вырастет. */
+  spot(fx: Fx, place: number) { const { x, y } = this.hook(fx, place); return { x, y } }
   /** Какой бонус под точкой экрана: на арке или на краю своего сектора. */
   under(fx: Fx, x: number, y: number): { id: BonusId; key: string; x: number; y: number } | null {
-    if (!this.on) return null
-    for (const side of SIDES) { const id = this.have[side], at = this.spot(fx, side); if (id && Math.hypot(at.x - x, at.y - y) < MEDAL / 2) return { id, key: side, ...at } }
-    for (const [sector, { bonus, wedge }] of this.lit) if (wedge.to) { const at = this.token(fx, sector); if (Math.hypot(at.x - x, at.y - y) < 30) return { id: bonus, key: 'lit' + sector, x: at.x, y: at.y } }
+    for (const s of this.stands) if (!s.gone) { const at = this.hook(fx, s.place); if (Math.hypot(at.x - x, at.y - y) < MEDAL / 2) return { id: s.bonus, key: 'gate' + s.place, x: at.x, y: at.y } }
+    for (const [key, { sector, bonus, wedge }] of this.lit) if (wedge.to) { const at = this.token(fx, sector, bonus); if (Math.hypot(at.x - x, at.y - y) < 30) return { id: bonus, key: 'lit' + key, x: at.x, y: at.y } }
     return null
   }
-  /** Медальон на краю своего сектора: если место занято знаком, рядом с ним. up: сдвиг вверх, чтобы внизу его не закрывали часы подноса. */
-  token(fx: Fx, sector: number) {
-    const q = polar(RAIL, this.angle(sector) + (this.wide === 1 && this.signed(sector) ? 0.92 / RAIL : 0)), p = new THREE.Vector3(q.x, 0.2, q.z), { x, y } = fx.at(p)
+  /** Медальон на краю своего сектора: если место занято знаком или другим бонусом, рядом с ним. */
+  private token(fx: Fx, sector: number, bonus: BonusId) {
+    const row = [...this.lit.values()].filter((x) => x.sector === sector).findIndex((x) => x.bonus === bonus), side = (this.wide === 1 && this.signed(sector) ? 0.92 : 0) + Math.max(0, row) * 0.76
+    const q = polar(RAIL, this.angle(sector) + this.l.spin + side / RAIL), p = new THREE.Vector3(q.x, 0.2, q.z), { x, y } = fx.at(p)
     const up = Math.abs(x - fx.wide / 2) < TRAY.half ? Math.max(0, -TRAY.top + TOKEN / 2 + 4 - y) : 0
     return { p, up, x, y: y + up }
   }
-
-  /** power меньше единицы: сейчас бонус не взять. */
   private medal(fx: Fx, p: THREE.Vector3, id: BonusId, o: { x?: number; y?: number; size: number; alpha: number; power?: number }) {
     const { icon, badge } = defs.get(id)!, { x = 0, y = 0, size, alpha, power } = o, look = { alpha, power, top: true }
     fx.icon('medal', p, { ...look, x, y, size, color: TINT[id] })
@@ -254,63 +238,34 @@ export class Arch {
   }
 
   draw(fx: Fx) {
-    if (this.show < 0.02) return
-    // Секторы, которые держат бонус: медальон остался на краю.
-    for (const [sector, { bonus, wedge }] of this.lit) if (wedge.power > 0.02) { const { p, up } = this.token(fx, sector); this.medal(fx, p, bonus, { y: up, size: TOKEN, alpha: Math.min(1, wedge.power / LIT) }) }
-    if (this.aim && this.road && this.tags > 0.02) this.arrows(fx, this.aim)
-    for (const side of SIDES) {
-      const id = this.have[side]
-      if (!id) continue
-      const { p, down } = this.hook(fx, side), born = Math.min(1, this.age[side] / 0.34), hot = this.aim?.side === side, size = MEDAL * this.show * ease.back(born) * (hot ? 1.1 : 1)
-      if (hot || born < 1) fx.icon('glow', p, { y: down, size: size * 2.2, color: TINT[id], light: 1, alpha: 0.75 * (hot ? 1 : 1 - born), top: true })
-      this.medal(fx, p, id, { y: down, size, alpha: this.show, power: 0.42 + 0.58 * this.bright })
+    for (const { sector, bonus, wedge } of this.lit.values()) if (wedge.power > 0.02) { const { p, up } = this.token(fx, sector, bonus); this.medal(fx, p, bonus, { y: up, size: TOKEN, alpha: Math.min(1, wedge.power / LIT) }) }
+    for (const s of this.stands) {
+      const { p, shift } = this.hook(fx, s.place), born = Math.min(1, s.age / 0.34), size = MEDAL * s.show * ease.back(born), warm = Math.max(0, (s.beam.power - IDLE) / (FULL - IDLE))
+      fx.icon('glow', p, { y: shift, size: size * 2.1, color: TINT[s.bonus], light: 1, alpha: s.show * Math.max(1 - born, 0.18 + 0.42 * warm), top: true })
+      this.medal(fx, p, s.bonus, { y: shift, size, alpha: s.show })
     }
-    if (this.tags > 0.02) this.numbers(fx)
-    this.fly(fx)
+    if (this.tags > 0.02) for (const { x, y, p, at, marks, size, id } of this.seats(fx)) tag(fx, p, marks, { x: x - at.x, y: y - at.y, size, alpha: this.tags, kind: 'boon', color: TINT[id] })
+    for (const f of this.flights) {
+      const from = this.hook(fx, f.place), k = Math.min(1, f.t / LAND), u = ease.inOut(k), a = fx.at(from.p), b = this.token(fx, f.sector, f.bonus), lift = Math.sin(k * Math.PI) * 26, x = (b.x - a.x) * u, y = from.shift + (b.y - a.y - from.shift) * u + lift
+      fx.icon('glow', from.p, { x, y, size: MEDAL * 2, color: TINT[f.bonus], light: 1, alpha: 0.8, top: true })
+      this.medal(fx, from.p, f.bonus, { x, y, size: MEDAL + (TOKEN - MEDAL) * u + Math.sin(k * Math.PI) * 16, alpha: 1 })
+    }
   }
-  /** От сектора к арке по ободу: игрок видит, какой дорогой поедет город. */
-  private arrows(fx: Fx, { sector, side }: Aim) {
-    const id = this.have[side]
-    if (!id) return
-    const way = side === 'left' ? 1 : -1, from = Math.abs(((this.angle(sector) + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI), spin = (a: number) => way * a + (way > 0 ? 0 : Math.PI)
-    for (let a = from - (this.l.step * this.wide) / 2 - 0.04; a > 0.1; a -= 0.17) { const q = polar(RAIL, -way * a), p = new THREE.Vector3(q.x, 0.12, q.z); for (const [size, color] of [[0.56, '#141b45'], [0.4, TINT[id]]] as const) fx.icon('arrow', p, { size, flat: true, spin: spin(a), color, alpha: this.tags }) }
-  }
-  /** Что закрывать нельзя: медальоны арки и секторов, прибавки у края. Таблички домов обходят эти места. */
+  /** Что закрывать нельзя: медальоны арок и секторов, прибавки арок. Таблички домов обходят эти места. */
   boxes(fx: Fx): Box[] {
-    if (!this.on) return []
     return [
-      ...SIDES.filter((s) => this.have[s]).map((s) => ({ ...this.spot(fx, s), w: MEDAL, h: MEDAL })),
-      ...[...this.lit].filter(([, x]) => x.wedge.to).map(([sector]) => { const { x, y } = this.token(fx, sector); return { x, y, w: TOKEN, h: TOKEN } }),
-      ...(this.tagsTo ? this.seats(fx).map(({ x, y, w, h }) => ({ x, y, w, h })) : []),
+      ...this.stands.filter((s) => !s.gone).map((s) => { const { x, y } = this.hook(fx, s.place); return { x, y, w: MEDAL, h: MEDAL } }),
+      ...[...this.lit.values()].filter((x) => x.wedge.to).map(({ sector, bonus }) => { const { x, y } = this.token(fx, sector, bonus); return { x, y, w: TOKEN, h: TOKEN } }),
+      ...this.seats(fx).map(({ x, y, w, h }) => ({ x, y, w, h })),
     ]
   }
-  /** Прибавка каждого поворота: табличка у края своего сектора. */
+  /** Прибавка каждой арки: табличка сбоку от медальона, с наружной стороны. Арка над пустым местом молчит. */
   private seats(fx: Fx) {
-    const size = this.l.sectors > 12 ? 16 : 18, high = highOf(size), { wide } = fx, hooks = SIDES.map((s) => this.spot(fx, s))
-    return this.stops.flatMap(({ sector, side, diff }) => {
-      const id = this.have[side]
-      // Поворот без прибавки молчит: нули у края только закрывают город.
-      if (!id || (diff === 0 && !(this.aim?.sector === sector && this.aim.side === side))) return []
-      const q = polar(6.12, this.angle(sector)), p = new THREE.Vector3(q.x, 0.1, q.z), at = fx.at(p)
-      const marks: Mark[] = [diff === null ? { icon: defs.get(id)!.icon } : { text: (diff > 0 ? '+' : diff < 0 ? '−' : '') + num(Math.abs(diff)), icon: 'coin' }], w = widthOf(fx, marks, size)
-      let { x, y } = at
-      // У нижнего сектора две дороги, поэтому и таблички две.
-      if (this.stops.some((s) => s.sector === sector && s.side !== side)) x += (side === 'left' ? -1 : 1) * (w / 2 + 3)
-      const far = Math.abs(x - wide / 2)
-      if (far < LANE.half) y = Math.min(y, -LANE.low - high / 2 - 4)
-      if (far < TRAY.half) y = Math.max(y, -TRAY.top + high / 2 + 4)
-      for (const h of hooks) if (Math.abs(h.x - x) < (MEDAL + w) / 2 && Math.abs(h.y - y) < (MEDAL + high) / 2) y = h.y - (MEDAL + high) / 2 - 1
-      return [{ x, y, w, h: high, p, at, marks, size, id, zero: !diff && diff !== null, hot: this.aim?.sector === sector && this.aim.side === side }]
+    return this.stands.filter((s) => !s.gone).flatMap((s, i) => {
+      const gift = this.gifts[i]
+      if (!gift) return []
+      const size = 19, marks: Mark[] = [{ text: (gift > 0 ? '+' : '−') + num(Math.abs(gift)), icon: 'coin' }], w = widthOf(fx, marks, size), h = highOf(size), { p, x, y } = this.hook(fx, s.place), side = x < fx.wide / 2 ? -1 : 1
+      return [{ x: x + side * ((MEDAL + w) / 2 - 2), y, w, h, p, at: fx.at(p), marks, size, id: s.bonus }]
     })
-  }
-  private numbers(fx: Fx) {
-    for (const { x, y, p, at, marks, size, id, zero, hot } of this.seats(fx)) if (!hot || !this.pulled) tag(fx, p, marks, { x: x - at.x, y: y - at.y, size: size * (hot ? 1.2 : 1), alpha: this.tags * (this.aim && !hot ? 0.6 : 1), kind: zero ? 'dull' : 'boon', color: zero ? undefined : TINT[id] })
-  }
-  private fly(fx: Fx) {
-    const f = this.flight
-    if (!f) return
-    const { p, down } = this.hook(fx, f.side), k = Math.min(1, f.t / LAND), u = ease.inOut(k), a = fx.at(p), b = this.token(fx, f.sector), lift = Math.sin(k * Math.PI) * 26
-    fx.icon('glow', p, { x: (b.x - a.x) * u, y: down + (b.y - a.y - down) * u + lift, size: MEDAL * 2, color: TINT[f.bonus], light: 1, alpha: 0.8, top: true })
-    this.medal(fx, p, f.bonus, { x: (b.x - a.x) * u, y: down + (b.y - a.y - down) * u + lift, size: MEDAL + (TOKEN - MEDAL) * u + Math.sin(k * Math.PI) * 16, alpha: 1 })
   }
 }

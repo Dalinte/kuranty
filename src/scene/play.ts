@@ -3,7 +3,7 @@ import { settings } from '../app/settings.ts'
 import { num } from '../ui/dom.ts'
 import { pace } from '../content/rules.ts'
 import type { Basket, Cell, GameEvent, GoodId, Source } from '../core/types.ts'
-import { LAND, TINT, type Arch } from './arch.ts'
+import { LAND, type Arch } from './arch.ts'
 import { goodColor } from './atlas.ts'
 import type { Load } from './basket.ts'
 import { kindOf, lightOf, type City, type House } from './city.ts'
@@ -11,7 +11,7 @@ import type { Dish } from './dish.ts'
 import type { Fx } from './fx.ts'
 import type { Hand } from './hand.ts'
 import type { Labels } from './labels.ts'
-import { angleOf, LANE, polar, RAIL, type Layout } from './layout.ts'
+import { angleOf, LANE, polar, RAIL, slotOf, type Layout } from './layout.ts'
 import { ease } from './motion.ts'
 import type { Signs } from './signs.ts'
 import { highOf, into, listOf as list, marksOf, tag, type Mark } from './tag.ts'
@@ -98,6 +98,8 @@ export class Play {
   private house(s: Source | undefined): House | undefined { return s && 'building' in s ? this.c.city.houses.get(s.building) : undefined }
   /** Точка на ободе у сектора: там лежит его знак и горит бонус арки. */
   private medal(sector: number) { const p = polar(RAIL, angleOf(this.c.l, sector)); return new THREE.Vector3(p.x, 0.2, p.z) }
+  /** Место на ободе: оно стоит, хоть город и повёрнут. */
+  private rim(place: number) { const p = polar(RAIL, slotOf(this.c.l, place)); return new THREE.Vector3(p.x, 0.2, p.z) }
   private top() { return new THREE.Vector3(0, this.c.tower.height * 0.8, 0) }
   /** Крыша здания, знак на ободе или башня: у шестерён и правил часа места в сцене нет. */
   private from(s: Source): THREE.Vector3 { const h = this.house(s); return h ? this.c.city.over(h, 0.75) : 'sign' in s ? this.medal(s.sign) : 'bonus' in s ? this.medal(s.bonus) : this.top() }
@@ -175,6 +177,8 @@ export class Play {
       case 'start':
         this.hero = null; this.hung.clear(); this.rows.clear()
         load.set(e.basket); load.open = true; hand.tint(GOLD); this.lamps(e.chime)
+        // Кто стоит под арками, берёт бонус: искры на краю сектора говорят, что он взят.
+        this.c.arch.take()
         fx.play(0.6, (t) => fx.ring(new THREE.Vector3(), l.inner * (0.8 + ease.out(t) * 0.5), { power: 1.4, alpha: (1 - t) * 0.8, band: 0.1 }))
         break
       case 'hand': {
@@ -186,7 +190,7 @@ export class Play {
           // Кто заставил стрелку сменить ход: от него к ней бьёт искра.
           const h = this.house(e.source)
           if (h) { city.light(h, 0.9, 1); fx.play(0.36, (k) => fx.arc(city.over(h, 0.8), hand.basket(), { height: 1, width: 15, head: Math.min(1, k * 4), tail: Math.max(0, k * 1.6 - 0.6), color: '#7ff0e4', power: 1.5, alpha: 1 - k * k })) }
-          if (e.how === 'jump') fx.play(0.4, (k) => fx.ring(this.medal(e.to >= l.sectors || e.to < 0 ? 0 : e.to), 0.3 + ease.out(k) * 1.2, { color: '#7ff0e4', power: 1.4, alpha: 1 - k, band: 0.14, y: 0.13 }), e.duration * 0.9)
+          if (e.how === 'jump') fx.play(0.4, (k) => fx.ring(this.rim(e.to >= l.sectors || e.to < 0 ? 0 : e.to), 0.3 + ease.out(k) * 1.2, { color: '#7ff0e4', power: 1.4, alpha: 1 - k, band: 0.14, y: 0.13 }), e.duration * 0.9)
         }
         break
       }
@@ -314,8 +318,7 @@ export class Play {
         if (!h) break
         const rise = () => { h.level = e.level; city.place(h, e.at); city.grow(h, 0.6); city.color(h, GOLD); city.light(h, 1, 1.4); this.halo(e.at, GOLD); this.burst(city.over(h, 0.8), '#ffe49a', 12, 64, 28, 0.6) }
         // Уровень с арки приходит, когда бонус долетел до дома.
-        if ('bonus' in e.source && !soft) fx.after(LAND, rise)
-        else rise()
+        if ('bonus' in e.source && !soft) { this.c.arch.grant(e.source.bonus); fx.after(LAND, rise) } else rise()
         break
       }
       case 'demolished': {
@@ -326,17 +329,6 @@ export class Play {
         break
       }
       case 'rotated': city.shift(e.ring, e.by); break
-      case 'spun': {
-        // Бонус долетел: у арки искры, дома под ней вспыхивают его цветом.
-        const color = TINT[e.bonus]
-        fx.after(soft ? 0 : LAND, () => {
-          const { p } = this.c.arch.token(fx, e.sector)
-          this.burst(p, color, 12, 70, 28, 0.6)
-          fx.play(0.5, (k) => fx.ring(p, 0.4 + ease.out(k) * 0.9, { color, power: 1.4, alpha: 1 - k, band: 0.14, y: 0.13 }))
-          for (const h of city.houses.values()) if (this.c.dish.first(h.sector) === e.sector && !h.hidden) { city.color(h, color); city.light(h, 0.8, 1); city.jump(h, 0.16, 0.26); this.halo(h, color) }
-        })
-        break
-      }
       case 'signPlaced': this.c.signs.place(e.sector, e.sign); if (e.sign) this.burst(this.medal(e.sector), '#ffe49a', 10, 60, 26, 0.6); break
       case 'won': {
         for (let i = 0; i < 14; i++) fx.after(i * 0.17, () => { const a = i * 2.4, p = polar(1.2 + (i % 4) * 1.2, a); this.burst(new THREE.Vector3(p.x, 1.6 + (i % 3) * 0.7, p.z), ['#ffd45c', '#8fd3ff', '#ff8aa0', '#b7f06a'][i % 4]!, 16, 120, 34, 0.9) })

@@ -62,7 +62,7 @@ export function advice(run: RunState, f: Forecast): string {
   const chain = torn(run, f), bell = late(run, f)
   if (chain) return chain
   // Цели считаны на того, кто крутит город: без бонусов арки их почти не собрать.
-  if (run.arch && !run.arch.used.length && !run.plan.rules.includes('ice')) return 'За весь раунд город ни разу не повернулся. Поставь под арку сектор, у края которого самое большое число.'
+  if (run.arch && !run.arch.caught && !run.plan.rules.includes('ice')) return 'За весь раунд под аркой не побывало ни одно здание. Потяни город и подвези здания под арку: бонус горит до конца раунда.'
   if (lost(f) > Math.max(4, f.coins * 0.25)) return 'Товар остался непроданным. Поставь рынок или лавку дальше по кругу, чем тех, кто кладёт товар в корзину.'
   if (bell) return bell
   const { builds } = run.setup.flow ?? { builds: 1 }

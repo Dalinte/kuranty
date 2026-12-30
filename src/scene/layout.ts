@@ -12,7 +12,7 @@ export interface Layout {
   depth: number
   /** Угол одного сектора. */
   step: number
-  /** На сколько город сейчас повёрнут под аркой, по ходу стрелки. Меняет его только арка. */
+  /** На какой угол город сейчас повёрнут внутри часов, по ходу стрелки. Обод, арки, стрелка и башня стоят. */
   spin: number
 }
 /** Внешний край эмалевого обода. */
@@ -34,13 +34,13 @@ export function layoutOf(tower: TowerId): Layout {
   return { sectors: t.sectors, rings: t.rings, inner, outer, depth: (outer - inner) / t.rings, step: TAU / t.sectors, spin: 0 }
 }
 export const radiusOf = (l: Layout, ring: number) => l.inner + (ring + 0.5) * l.depth
-/** Угол середины сектора на самом циферблате: он крутится вместе с городом. Для того, что лежит на циферблате. */
+/** Угол середины места от двенадцати. Для обода, арок и стрелки, которые стоят, и для того, что лежит на диске города и едет вместе с ним. */
 export const slotOf = (l: Layout, sector: number) => (sector + 0.5) * l.step
-/** Где середина сектора сейчас, по ходу стрелки от арки. Для всего, что рисуется поверх сцены. */
+/** Где середина сектора города сейчас, по ходу стрелки от двенадцати. Для всего, что рисуется поверх сцены. */
 export const angleOf = (l: Layout, sector: number) => slotOf(l, sector) + l.spin
 export const polar = (r: number, a: number) => ({ x: Math.sin(a) * r, z: -Math.cos(a) * r })
 /** Начало круга на ободе: отсюда стартует стрелка, здесь ждёт корзина. */
-export const noon = (l: Layout, y = 0.2) => { const p = polar(RAIL, l.spin); return new THREE.Vector3(p.x, y, p.z) }
+export const noon = (y = 0.2) => new THREE.Vector3(0, y, -RAIL)
 
 /** Во сколько раз растянуть здание, чтобы оно заполнило участок. Модель занимает круг диаметром 0,9; дальние от центра кольца чуть крупнее. */
 export function fitOf(l: Layout, ring: number): number {

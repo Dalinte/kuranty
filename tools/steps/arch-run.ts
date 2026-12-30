@@ -1,15 +1,14 @@
-// Первая ратуша от начала до конца, только мышью и клавишами: карточки, постройка, поворот города щелчком, рукой и клавишами по очереди.
+// Первая ратуша от начала до конца, только мышью и клавишами: карточки, показ рукой, постройка, поворот города рукой, клавишами, колесом и кнопкой по очереди.
 //   WHO=arch FROM=1 TO=8 npm run shot -- --size 1366x768 --steps tools/steps/arch-run.ts
 // FROM и TO: раунды. Начать с середины можно, когда прошлый прогон дошёл до неё: он оставляет сохранение каждого раунда. SEE=3,4 раунды, где показ не пропускают.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import type { Page } from 'playwright-core'
 import { core } from '../../src/core/index.ts'
 import { unlocked } from '../../src/core/profile.ts'
-import type { Side } from '../../src/core/types.ts'
+import type { RunState } from '../../src/core/types.ts'
 import { before } from './path.ts'
 import { kit } from './qa-kit.ts'
 
-interface Way { sector: number; side: Side; diff: number | null }
 interface Point { x: number; y: number }
 const { FROM = '1', TO = '8', SEE = '', SEED = 'арка 1', TAG = '' } = process.env, file = (hour: number) => `.shots/arch-run${TAG}-${hour}.json`
 export default async (page: Page, shot: (name: string) => Promise<void>) => {
@@ -19,7 +18,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   else {
     // Игрок только что прошёл урок и пришёл в ратушу.
     const profile = before(2)
-    const { state } = core.start({ seed: SEED, tower: 'townhall', hand: 'hour', guilds: ['bakers', 'bakers'], step: 0, open: { ...unlocked(profile).open, calm: true } })
+    const { state } = core.start({ seed: SEED, tower: 'townhall', hand: 'hour', guilds: ['bakers', 'bakers'], open: { ...unlocked(profile).open, calm: true } })
     await page.evaluate(([p, r]) => { localStorage.clear(); localStorage.setItem('kuranty.2.profile', JSON.stringify({ v: 1, data: p })); localStorage.setItem('kuranty.2.run', JSON.stringify({ v: 1, data: r })) }, [profile, state] as const)
   }
   await page.reload(); await k.ready(); await wait(900); await get('g.resume()'); await wait(1200)
@@ -33,46 +32,38 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
       if (!(await el.count())) break
       const t = (await el.innerText()).replace(/\s+/g, ' ').trim()
       if (!texts.has(t)) { texts.add(t); say(`раунд ${hour}, карточка:`, t.slice(0, 150)) }
-      if (/Арка|арки/.test(t)) { await wait(1500); await snap(`card-${hour}`) }
+      const arch = /арка|арки/i.test(t)
+      if (arch) { await wait(1500); await snap(`card-${hour}`) }
       await wait(520); await page.keyboard.press('Space'); await wait(1150)
+      // Рука показывает поворот: досматриваем, как игрок.
+      if (/Подвези под неё/.test(t)) { await wait(2300); await snap(`demo-${hour}`); await wait(4200) }
     }
     const h = await k.hint()
     if (h && !texts.has(h)) { texts.add(h); say(`раунд ${hour}, записка:`, JSON.stringify(h)); if (/кра[йя]|арк/i.test(h)) await snap(`note-${hour}`) }
-    if (h && /ускорить/.test(h)) await k.click('.hint-ok')
+    if (h && /ускорить|начинает сверху/.test(h)) await k.click('.hint-ok')
   }
-  const rim = (angle: number, r = 5.4) => get<Point>(`(() => { const p = G.stage.camera.position.clone().set(Math.sin(${angle}) * ${r}, 0.1, -Math.cos(${angle}) * ${r}), q = G.stage.project(p); return { x: q.x, y: q.y } })()`)
-  const angle = (sector: number) => get<number>(`(() => { const n = v.run.rings[0].length, step = Math.PI * 2 / n, u = v.run.arch.under, a = (${sector} + 0.5) * step - (u === null ? 0 : (u + 0.5) * step); return Math.atan2(Math.sin(a), Math.cos(a)) })()`)
+  /** Точка обода под углом от двенадцати, в градусах. */
+  const rim = (deg: number, r = 5.36) => get<Point>(`(() => { const a = ${deg} * Math.PI / 180, p = G.stage.camera.position.clone().set(Math.sin(a) * ${r}, 0.1, -Math.cos(a) * ${r}), q = G.stage.project(p); return { x: q.x, y: q.y } })()`)
+  /** Повернуть город туда, где прогноз выше всего. */
   const spin = async () => {
-    const list = await get<Way[]>('v.stops'), best = [...list].sort((a, b) => (b.diff ?? 0) - (a.diff ?? 0))[0]
-    if (!best || (best.diff ?? 0) <= 0) return
-    const was = await get<number>('v.forecast.coins'), way = ['щелчок', 'рука', 'клавиши'][how++ % 3]!, last = (await get<number>('v.run.rings.length')) - 1
-    const a = await angle(best.sector)
-    if (way === 'щелчок') {
-      // У нижнего сектора бонус выбирает мышь: левая половина берёт левый, правая правый.
-      const p = await k.place(last, best.sector), low = list.some((x) => x.sector === best.sector && x.side !== best.side)
-      if (low) p.x += best.side === 'left' ? -16 : 16
-      await page.mouse.move(p.x, p.y, { steps: 3 }); await wait(220)
-      const aim = await get<{ sector: number } | null>('v.aim')
-      if (aim?.sector !== best.sector) bad.push(`раунд ${hour}: мышь над сектором ${best.sector + 1}, а видит ${aim ? aim.sector + 1 : 'ничего'}, участок ${JSON.stringify(await get('v.hover'))}, сверху ${await page.evaluate(`(() => { const e = document.elementFromPoint(${p.x}, ${p.y}); return e.tagName + ' ' + e.className })()`)}, повороты ${JSON.stringify(list)}`)
-      if (how < 3) await snap(`aim-${hour}`)
-      await page.mouse.click(p.x, p.y)
-    } else if (way === 'рука') {
-      // Нижний сектор подъезжает с той стороны, куда его тянут.
-      const from = best.side === 'left' ? (a > 0 ? a - Math.PI * 2 : a) : a < 0 ? a + Math.PI * 2 : a, p = await rim(from, 4.4)
+    if (!(await get<boolean>('v.turns'))) return
+    const run = await get<RunState>('v.run'), n = run.rings[0]!.length, wide = n > 12 ? 2 : 1, notches = n / wide, now = run.turned ?? 0, was = core.forecast(run).coins
+    const best = Array.from({ length: notches }, (_, i) => { const p = core.preview(run, [{ type: 'spin', to: i * wide }]); return { to: i * wide, coins: p.ok ? p.forecast.coins : -1 } }).sort((a, b) => b.coins - a.coins)[0]!
+    if (best.coins <= was) return
+    const far = ((best.to - now) / wide + notches) % notches, k = far > notches / 2 ? far - notches : far, way = ['рука', 'клавиши', 'колесо', 'кнопка'][how++ % 4]!
+    if (way === 'рука') {
+      const from = k > 0 ? 200 : 160, all = (k * 360) / notches, p = await rim(from), points = Math.max(6, Math.round(Math.abs(all) / 8))
       await page.mouse.move(p.x, p.y, { steps: 2 }); await page.mouse.down()
-      for (let i = 1; i <= 14; i++) { const q = await rim(from * (1 - i / 14), 4.4); await page.mouse.move(q.x, q.y, { steps: 2 }) }
-      await wait(160); if (how < 4) await snap(`drag-${hour}`)
+      for (let i = 1; i <= points; i++) { const q = await rim(from + (all * i) / points); await page.mouse.move(q.x, q.y) }
+      await wait(160); if (how < 6) await snap(`drag-${hour}`)
       await page.mouse.up()
-    } else {
-      const n = list.filter((x) => x.side === best.side).findIndex((x) => x.sector === best.sector) + 1
-      for (let i = 0; i < n; i++) { await page.keyboard.press(best.side === 'left' ? 'KeyQ' : 'KeyE'); await wait(110) }
-      await wait(330); if (how < 5) await snap(`keys-${hour}`)
-      await wait(520)
-    }
+    } else if (way === 'клавиши') for (let i = 0; i < Math.abs(k); i++) { await page.keyboard.press(k > 0 ? 'KeyE' : 'KeyQ'); await wait(130) }
+    else if (way === 'колесо') { const p = await rim(90, 3); await page.mouse.move(p.x, p.y); for (let i = 0; i < Math.abs(k); i++) { await page.mouse.wheel(0, k > 0 ? 100 : -100); await wait(130) } }
+    else for (let i = 0; i < Math.abs(k); i++) { await page.locator(`.twist.${k > 0 ? 'right' : 'left'}`).click(); await wait(90) }
     await wait(620)
-    const now = await get<{ under: number | null; coins: number; tool: unknown }>('({ under: v.run.arch.under, coins: v.forecast.coins, tool: v.tool })')
-    if (now.under !== best.sector || now.coins !== was + best.diff! || now.tool) bad.push(`раунд ${hour}, ${way}: сектор ${best.sector + 1}, обещано ${was + best.diff!}, вышло ${now.coins}, под аркой ${now.under === null ? 'никого' : now.under + 1}`)
-    spins.push(`${hour}:${way} +${best.diff}`)
+    const after = await get<{ at: number; coins: number; tool: unknown; arch: unknown }>('({ at: v.run.turned ?? 0, coins: v.forecast.coins, tool: v.tool, arch: v.forecast.parts })')
+    if (after.at !== best.to || after.coins !== best.coins || after.tool) bad.push(`раунд ${hour}, ${way}: обещано ${best.coins} на месте ${best.to}, вышло ${after.coins} на ${after.at}`)
+    spins.push(`${hour}:${way} ${k > 0 ? '+' : ''}${k} ${was}→${after.coins}`)
   }
 
   for (let guard = 0; guard < 70; guard++) {

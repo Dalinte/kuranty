@@ -1,9 +1,11 @@
 // Город во время расчёта: события, отклики, очередь запусков и путь стрелки. Порядок описан в GDD, раздел 6.
 // Прогноз, примерка и настоящий оборот считаются здесь одним кодом. Разница только в ленте tape: с ней пишется журнал.
 //
-// Место на пути (pos) считается по ходу стрелки: 0 первый сектор, sectors - 1 последний. Для обратного хода оно не равно номеру сектора.
-// В событии hand двенадцать часов это -1 перед первым сектором и sectors после последнего.
+// Место на пути (pos) считается по ходу стрелки: 0 первое, sectors - 1 последнее. Стрелка идёт по местам обода, они стоят, а город мог быть повёрнут:
+// сектор города, место на ободе и место на пути это три разных номера. У обратного хода путь идёт навстречу ободу.
+// В событии hand двенадцать часов это -1 перед первым местом и sectors после последнего.
 import { goods as goodDefs, pace, sectorsUnderArch } from '../content/index.ts'
+import { heirs, litOf } from './arch.ts'
 import { at, bonusDef, buildingDef, cents, type Draft, gearDef, goodIds, goodIndex, goodNext, goodSet, handDef, isGarden, ruleDef, signDef, towerDef, wound } from './defs.ts'
 import { rand } from './rng.ts'
 import { rules } from './rules.ts'
@@ -81,6 +83,8 @@ export class City {
   private N: number
   private K: number
   private back: boolean
+  /** На сколько мест город повёрнут по ходу стрелки. */
+  private turned: number
   private grid: (Work | null)[] = []
   private heard: Hooks = {}
   private outer: Hooks = {}
@@ -120,6 +124,7 @@ export class City {
     this.N = towerDef(s.setup.tower).sectors
     this.K = s.rings.length
     this.back = this.hand.path === 'swing' && s.revolution % 2 === 0
+    this.turned = s.turned ?? 0
     this.chime = cents(this.rules.chimeStart + s.carried)
     this.coils = s.coils
     this.prices = { ...s.prices }
@@ -131,16 +136,16 @@ export class City {
     this.grid = new Array(this.N * this.K).fill(null)
     for (let ring = 0; ring < this.K; ring++) for (let sector = 0; sector < this.N; sector++) {
       const b = s.rings[ring]![sector]
-      if (b) this.place(b, ring, this.flip(sector), b)
+      if (b) this.place(b, ring, this.way(sector), b)
     }
     this.index()
     for (const b of this.list) this.listen({ b, pos: b.pos, source: { building: b.uid } }, b.def.effects, this.heard, b.own)
-    s.signs.forEach((id, sector) => { if (id) this.listen({ b: null, pos: this.flip(sector), source: { sign: sector } }, signDef(id).effects, null, this.signs) })
+    s.signs.forEach((id, sector) => { if (id) this.listen({ b: null, pos: this.way(sector), source: { sign: sector } }, signDef(id).effects, null, this.signs) })
     // Бонус арки откликается сразу за знаком того же сектора.
-    const wide = sectorsUnderArch(this.N), doors = new Map<number, Hook>()
-    for (const { sector, bonus } of s.arch?.lit ?? []) {
-      const def = bonusDef(bonus), pos = this.flip(sector), pair = Math.floor(sector / wide), was = this.signs.length
-      this.rich[pos] = def.coins ?? 1
+    const wide = sectorsUnderArch(this.N), doors = new Map<string, Hook>()
+    for (const { sector, bonus } of litOf(s)) {
+      const def = bonusDef(bonus), pos = this.way(sector), pair = `${bonus} ${Math.floor(sector / wide)}`, was = this.signs.length
+      if (def.coins) this.rich[pos] = def.coins
       this.listen({ b: null, pos, source: { bonus: sector } }, def.effects, null, this.signs)
       for (const h of this.signs.slice(was)) if (h.e.when === 'sector') { const twin = doors.get(pair); if (twin) { h.twin = twin; twin.twin = h } else doors.set(pair, h) }
     }
@@ -155,9 +160,13 @@ export class City {
 
   // ── устройство города ──
 
-  /** Номер сектора в место на пути и обратно. */
-  private flip(sector: number) { return this.back ? this.N - 1 - sector : sector }
-  private cell(b: Work): Cell { return { ring: b.ring, sector: this.flip(b.pos) } }
+  /** Место на ободе в место на пути и обратно. */
+  private flip(place: number) { return this.back ? this.N - 1 - place : place }
+  /** Сектор города в место на пути. */
+  private way(sector: number) { return this.flip((sector + this.turned) % this.N) }
+  /** Место на пути в сектор города. */
+  private sector(pos: number) { return (this.flip(pos) - this.turned + this.N) % this.N }
+  private cell(b: Work): Cell { return { ring: b.ring, sector: this.sector(b.pos) } }
   private plot(ring: number, pos: number): Work | null {
     return ring < 0 || ring >= this.K ? null : this.grid[((pos + this.N) % this.N) * this.K + ring]!
   }
@@ -485,8 +494,8 @@ export class City {
         else if (this.stop < 0) break
         else if (a.move === 'pass') {
           this.passing = true
-          const sector = this.flip(this.stop)
-          if (this.tape) this.log({ type: 'hand', from: sector, to: sector, duration: 0, how: 'pass', source })
+          const place = this.flip(this.stop)
+          if (this.tape) this.log({ type: 'hand', from: place, to: place, duration: 0, how: 'pass', source })
         } else (this.orders[this.stop] ??= []).push({ move: a.move, sectors: n, source, b: o.b })
         break
       }
@@ -651,6 +660,8 @@ export class City {
     // Спрятанный товар мог удвоиться, но корзина больше предела не бывает.
     for (const i of this.dear) this.addGoods(i, s.kept[goodIds[i]!] ?? 0)
     if (tape) this.log({ type: 'start', revolution: s.revolution, chime: this.chime, basket: this.bag() })
+    // Уровень от арки приходит вместе с ключом: город крутят сколько угодно, а получает его тот, кто остался под ней.
+    for (const { uid, sector } of heirs(s)) this.raise(this.find(uid), { bonus: sector })
     this.stop = 0
     this.emit('start')
     this.drain()
@@ -692,7 +703,7 @@ export class City {
     d.rings = Array.from({ length: this.K }, () => Array(this.N).fill(null))
     for (const b of this.list) {
       const same = b.was && b.was.level === b.level && b.was.growth === b.growth && !!b.was.hidden === b.hidden
-      d.rings[b.ring]![this.flip(b.pos)] = same ? b.was : { uid: b.uid, id: b.def.id, level: b.level, growth: b.growth, ...(b.hidden && { hidden: true as const }) }
+      d.rings[b.ring]![this.sector(b.pos)] = same ? b.was : { uid: b.uid, id: b.def.id, level: b.level, growth: b.growth, ...(b.hidden && { hidden: true as const }) }
     }
     d.coils = this.coils
     d.nextUid = this.uid

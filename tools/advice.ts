@@ -38,7 +38,7 @@ function check(s: RunState, id: BuildingId, offer: number) {
 }
 for (let i = from; i < from + count; i++) {
   const keep: RunState[] = [], seen = new Set<string>()
-  playRun({ tower: 'kitchen', bot: 'pupil', hand: 'hour', step: 0, pair: ['bakers', 'ringers'], seed: `advice-${i}`, immortal: false, love: [], once: '', gift: false, without: process.argv.slice(5) as System[], journey: runs, refresh: true, keep } satisfies Job)
+  playRun({ tower: 'kitchen', bot: 'pupil', hand: 'hour', pair: ['bakers', 'ringers'], seed: `advice-${i}`, immortal: false, love: [], once: '', gift: false, without: process.argv.slice(5) as System[], journey: runs, refresh: true, keep } satisfies Job)
   for (const s of keep) {
     const id = strangers(s.setup).coming[s.hour - 1], offer = s.offers.findIndex((o) => o?.id === id), mark = `${s.setup.seed} ${s.hour}`
     if (s.phase !== 'build' || s.setup.script || s.turn !== 1 || s.built || s.refreshes || !id || offer < 0 || seen.has(mark)) continue

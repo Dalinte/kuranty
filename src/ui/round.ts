@@ -30,7 +30,10 @@ export function createRound(game: Game) {
   // Тот же рычаг наоборот: монет не хватит, и витки уходят в звон последнего хода.
   const push = h('span', { class: 'gain' }), crank = h('button', { class: 'early crank', onclick: () => game.crank() }, icon('reward-spring'), h('span', { class: 'early-text' }, h('b', null, 'Подкрутить пружину'), push))
   // Ответ висит под полосой слева от арки: посередине он закрывал бы её бонусы.
-  const lane = h('div', { class: 'velvet lane' }, past, now, ahead, verdict), el = h('div', { class: 'rounds' }, lane, bell, early, crank)
+  const lane = h('div', { class: 'velvet lane' }, past, now, ahead, verdict)
+  // Из чего сложился прогноз: что отнял или вернул порядок и что дали арки. Строка с нулём молчит.
+  const order = h('div', { class: 'share' }), arches = h('div', { class: 'share boon' }), found = h('button', { class: 'share refind', onclick: () => { const { best } = game.view; if (best) game.spin(best.to) } }), shares = h('div', { class: 'shares' }, order, arches, found)
+  const el = h('div', { class: 'rounds' }, lane, bell, early, crank, shares)
 
   /** Что стоит на полосе. earned: сколько уже упало в место нынешнего хода. */
   let slots: HTMLElement[] = [], key = '', at = 0, coins = 0, payment = 1, earned = 0, last = false, plan: Forecast | null = null, left = 0, length = 3, builds = 1, foggy = false
@@ -40,6 +43,19 @@ export function createRound(game: Game) {
   tip(goal, () => ({ title: 'Цель раунда', text: `Собери ${coinsText(payment)} за ${turnsText(length)}. Не соберёшь: раунд придётся переиграть.` }), undefined, now)
   tip(early, () => ({ title: 'Закончить раунд сразу', text: `Цель уже собрана. Поставь здания и закончи раунд: вместо ${left} ${plural(left, 'хода', 'ходов', 'ходов')} получишь витки.` }))
   tip(crank, () => ({ title: 'Подкрутить пружину', text: `${foggy ? 'Туман скрывает прогноз. Боишься, что монет не хватит?' : 'Это последний ход, а монет не хватит.'} Каждый виток поднимет звон, с которого начнётся ход.` }))
+
+  tip(order, () => ({ title: 'Порядок', text: `Ты повернул город, а стрелка всё равно начинает сверху. Здания сработают в другом порядке, и ход принесёт ${(plan?.parts.order ?? 0) < 0 ? 'меньше' : 'больше'}.` }))
+  tip(arches, () => ({ title: 'Бонусы арок', text: 'Столько монет прибавляют арки тем, кто под ними стоит, и тем, кто держит бонус с прошлого хода.' }))
+  tip(found, () => ({ title: 'Лучшее из найденного', text: 'Щёлкни, и город вернётся туда, где прогноз был выше.' }))
+  /** Строка прогноза: имя, число со знаком и монета. */
+  const share = (row: HTMLElement, name: string, n: number) => { row.classList.toggle('on', !!n); row.classList.toggle('bad', n < 0); if (n) row.replaceChildren(h('span', null, name), h('b', null, `${n < 0 ? '−' : '+'}${num(Math.abs(n))}`), icon('coin')) }
+  function parts(v: View) {
+    const f = plan && !plan.hidden && v.run?.arch && !v.playing && v.run.phase === 'build' ? plan : null, many = (v.run?.arch?.gates.length ?? 0) + (v.run?.arch?.lit.length ?? 0) > 1
+    share(order, 'Порядок', f?.parts.order ?? 0)
+    share(arches, many ? 'Арки' : 'Арка', f?.parts.arch ?? 0)
+    found.classList.toggle('on', !!f && !!v.best)
+    if (f && v.best) found.replaceChildren(h('span', null, 'Лучше было'), h('b', null, num(v.best.coins)), icon('coin'))
+  }
 
   /** Место хода. Сыгранный показывает, сколько принёс, нынешний считает, в будущем ждёт ключ. */
   function slot(i: number, taken: readonly number[]) {
@@ -121,6 +137,7 @@ export function createRound(game: Game) {
     if (s && !s.classList.contains('done')) { digits(s, f?.hidden ? '?' : f?.coins ?? earned); s.classList.toggle('up', d > 0); s.classList.toggle('down', d < 0) }
     if (f) { value.textContent = f.hidden ? '?' : chimeText(f.chime); bell.classList.toggle('loud', f.hidden || f.chime > 1.001) }
     paint()
+    parts(game.view)
   }
 
   // ── новый раунд ──
@@ -169,7 +186,7 @@ export function createRound(game: Game) {
     /** Новый раунд ещё стоит посреди экрана: остальное ждёт, пока он сядет в лоток. */
     get opening() { return !!flight }, landed: () => landed,
     ring: () => kick(bell, 'ring'),
-    start(n: number) { earned = 0; plan = null; chime(n); const s = live(); if (s) { digits(s, 0); say(s, 'собрано'); s.classList.remove('up', 'down'); s.classList.add('counting') } paint() },
+    start(n: number) { earned = 0; plan = null; parts(game.view); chime(n); const s = live(); if (s) { digits(s, 0); say(s, 'собрано'); s.classList.remove('up', 'down'); s.classList.add('counting') } paint() },
     /** Монеты долетели до места хода. Шкала растёт следом за ними. */
     earned(total: number) { if (total < earned) return; earned = total; const s = live(); if (s) { digits(s, total); kick(s, 'lands') } paint() },
     noon(turn: number) { earned = turn; const s = live(); if (s) { digits(s, turn); s.classList.remove('counting', 'live'); s.classList.add('done') } chime(1); paint() },

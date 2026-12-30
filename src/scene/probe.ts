@@ -9,12 +9,15 @@ import type { Fx } from './fx.ts'
 import { Labels } from './labels.ts'
 import { angleOf, fitOf, LANE, polar, RAIL, type Layout } from './layout.ts'
 import { skin, type Models } from './models.ts'
+import { Order } from './order.ts'
 
 // Ответы до щелчка: куда можно поставить, кого это запустит, чей доход изменится. Весь путь оборота по Tab рисует chain.ts.
 // Ничего не считает: берёт готовое из view.preview и view.forecast.
 
 /** Раунд урока, который учит уровням: до него об улучшении молчим. */
 const LEVELS = school.findIndex((r) => r.goal.kind === 'level') + 1
+/** Столько секунд после поворота игрок ещё видит номера зданий и связи. */
+const LINGER = 1.8
 const GOLD = '#ffcf70', BAD = '#ff4d6d', PALE = '#fff0c4', GOOD = '#8dffa6'
 
 export class Probe {
@@ -32,6 +35,9 @@ export class Probe {
   /** Дома, которые станут лучше от здания в руке или от того, на чьи часы смотрит мышь. */
   private calls: House[] = []
   private readonly chain: Chain
+  private readonly order: Order
+  /** Сколько секунд после поворота ещё видны номера и связи, и насколько они проявились. */
+  private rolled = 0; private route = 0; private torn = 0
   readonly labels: Labels
   /** Время с последней перемены: всё проявляется, а не вспыхивает. */
   private age = 0; private time = 0
@@ -46,6 +52,7 @@ export class Probe {
     const point = (uid: number, at: Cell, part?: number) => this.point(uid, at, part)
     this.labels = new Labels(l, city, fx, point)
     this.chain = new Chain(l, city, fx, this.labels, point)
+    this.order = new Order(city, fx)
   }
 
   /** Точка здания: своё место, а если его ещё нет в городе, участок из примерки. */
@@ -65,8 +72,11 @@ export class Probe {
     this.view = view; this.age = 0
     this.calls = this.callsOf(view)
     this.mark(view)
+    this.order.sync(view)
     this.labels.sync(view, quiet, this.calls.map((h) => h.uid))
   }
+  /** Город повернули клавишей, колесом или кнопкой: порядок виден ещё немного. */
+  spun() { this.rolled = LINGER }
   private callsOf({ run, tool, eyed, allowed, playing }: View): House[] {
     const id = tool ? (tool.type === 'build' || tool.type === 'blueprint' ? tool.id : null) : eyed
     if (!run || !id || playing || (run.setup.script && run.hour < LEVELS)) return []
@@ -86,7 +96,7 @@ export class Probe {
     if (only !== null) { this.gate.visible = true; this.gate.rotation.y = -angleOf(l, only) }
     // Улучшение и новая постройка не должны выглядеть одинаково: дома зовут ярко, свободные участки рядом с ними тише.
     const loud = () => { for (const h of this.calls) city.mark(h, '#ffd45c', 1) }
-    if (!tool || tool.type === 'city') { if (hover && !tool && city.at(hover)) city.mark(hover, PALE, 0.3); loud(); return }
+    if (!tool || tool.type === 'city' || tool.type === 'gear') { if (hover && !tool && city.at(hover)) city.mark(hover, PALE, 0.3); loud(); return }
     const color = tool.type === 'demolish' ? BAD : GOLD
     if (tool.type === 'sign') { if (hover) for (let ring = 0; ring < l.rings; ring++) city.mark({ ring, sector: hover.sector }, GOLD, 0.6) }
     // Улучшение в руке: горит только его здание, пустые участки молчат, иначе его примут за новое. Поставить второе такое же по-прежнему можно.
@@ -109,9 +119,13 @@ export class Probe {
     this.age += dt; this.time += dt
     this.shown += (on - this.shown) * (1 - Math.exp(-dt * 14))
     if (Math.abs(on - this.shown) < 0.01) this.shown = on
+    this.rolled = Math.max(0, this.rolled - dt)
+    const still = !!v && !v.playing && !v.chain, city = v?.tool?.type === 'city', route = still && (city || this.rolled > 0) ? 1 : 0, torn = still && (route || !v.tool) && this.order.broken ? 1 : 0, soon = 1 - Math.exp(-dt * 14)
+    const near = (now: number, to: number) => (Math.abs(to - now) < 0.01 ? to : now + (to - now) * soon), moves = this.route !== route || this.torn !== torn || this.rolled > 0
+    this.route = near(this.route, route); this.torn = near(this.torn, torn)
     ;(this.gate.material as THREE.MeshBasicMaterial).opacity = Math.min(1, this.age * 6) * 0.2
     const flows = !settings.calm && (!!on || this.calls.length > 0 || (!!v && !v.playing && !!v.preview?.ok && v.preview.launches.length > 0 && !!v.tool))
-    return [this.labels.update(dt), this.age < 0.4, flows, this.shown !== on].some(Boolean)
+    return [this.labels.update(dt), this.age < 0.4, flows, moves, this.shown !== on].some(Boolean)
   }
   /** Насколько виден путь по Tab. */
   get dim() { return this.shown }
@@ -124,13 +138,13 @@ export class Probe {
     // На показе говорят только прибавки зданий, которые уже сработали.
     if (v.playing) { this.labels.draw(); return }
     const f = v.preview?.ok ? v.preview.forecast : v.forecast
-    if (!this.shown) this.drawTry(v)
-    else if (f) this.chain.draw(f, this.shown, this.time, v.hover)
+    if (!this.shown) { this.order.draw(this.route, this.torn, this.labels.late); this.drawTry(v) } else if (f) this.chain.draw(f, this.shown, this.time, v.hover)
     this.labels.draw()
     this.drawCalls(v)
     // Лучшие места для незнакомого здания. Под мышью место уже показывает себя само.
     for (const c of v.good) if (c.ring !== v.hover?.ring || c.sector !== v.hover.sector) this.fx.ring(this.city.point(c), 0.4 * fitOf(this.l, c.ring), { color: GOOD, alpha: 0.95 * Math.min(1, this.age * 7), band: 0.14, fill: 0.2 })
     if (this.shown && f) this.chain.numbers(f, this.shown)
+    else if (this.route > 0.02 && f && !f.hidden) this.chain.numbers(f, this.route, true)
   }
 
   /** Щит следующего уровня со стрелкой вверх. Над домом под мышью его уже показывает метка интерфейса. */
@@ -150,7 +164,7 @@ export class Probe {
   private drawTry(v: View) {
     const { fx, city } = this, { tool, hover, preview: p } = v, k = Math.min(1, this.age * 7)
     if (!tool || !p) return
-    if (!p.ok) { if (hover && tool.type !== 'city') fx.icon('forbid', city.point(hover, 0.5), { size: 46 * k, top: true, alpha: 0.95 }); return }
+    if (!p.ok) { if (hover && tool.type !== 'city' && tool.type !== 'gear') fx.icon('forbid', city.point(hover, 0.5), { size: 46 * k, top: true, alpha: 0.95 }); return }
     if (tool.type === 'city' || !hover) return
     const home = city.point(hover, 0.14), top = p.uid === null ? null : this.point(p.uid, hover, 0.95)
     if (tool.type === 'build' || tool.type === 'blueprint') {

@@ -24,10 +24,11 @@ export const ringers: readonly BuildingDef[] = [
   { id: 'alarm', name: 'Набат', guild: 'ringers', kind: 'bell', rarity: 'copper', note: 10,
     text: 'Добавляет {0.amount:chime} и [[запуск|запускает]] следующее здание.',
     where: { text: 'Ставь прямо перед самым сильным зданием.', by: 'way', row: ['self', 'market'], vs: ['После сильного', 'Перед сильным'] },
-    master: 'Запускает два следующих здания.',
+    master: 'Приносит {2.amount.per:coin} за каждую целую единицу [[звон|звона]].',
     effects: [
-      { when: 'activate', do: { type: 'chime', amount: [0.2, 0.4, 0.6] } },
-      { when: 'activate', to: { area: 'next', take: [1, 1, 2] }, do: { type: 'launch' } },
+      { when: 'activate', do: { type: 'chime', amount: [0.2, 0.5, 0.8] } },
+      { when: 'activate', to: { area: 'next' }, do: { type: 'launch' } },
+      { master: true, when: 'activate', do: { type: 'coins', amount: { per: 2, count: { of: 'chime' } } } },
     ] },
   // Доход звонарей: стоят где угодно и поют на каждый удар.
   { id: 'choir', name: 'Певчие', guild: 'ringers', kind: 'house', rarity: 'copper', note: 7,
@@ -49,11 +50,12 @@ export const ringers: readonly BuildingDef[] = [
     ] },
   // Сразу после дорогого здания: повторяет рынок, печь или большой колокол.
   { id: 'echo', name: 'Эхо', guild: 'ringers', kind: 'house', rarity: 'silver', note: 9,
-    text: '{0.times:twice} [[запуск|запускает]] здание, которое сработало перед ним.',
+    text: 'Приносит {0.amount:coin} и [[запуск|запускает]] здание, которое сработало перед ним.',
     where: { text: 'Ставь сразу после самого сильного здания.', by: 'way', row: ['market', 'self'], vs: ['Перед сильным', 'После сильного'] },
-    master: 'Каждое запущенное здание добавляет {1.amount:chime}.',
+    master: 'Каждое запущенное здание добавляет {2.amount:chime}.',
     effects: [
-      { when: 'activate', to: { area: 'prev' }, do: { type: 'launch', times: [1, 2, 2] } },
+      { when: 'activate', do: { type: 'coins', amount: [2, 7, 12] } },
+      { when: 'activate', to: { area: 'prev' }, do: { type: 'launch' } },
       { master: true, when: 'activate', by: 'launch', from: { area: 'all' }, do: { type: 'chime', amount: 0.1 } },
     ] },
   // Конец круга при большом звоне: звон считается дважды, и доход растёт как квадрат.

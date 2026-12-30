@@ -12,6 +12,7 @@ import { timeDial } from './instruments.ts'
 import { gearEl, icon, image, thumb, toward } from './kit.ts'
 import type { Screens } from './screens.ts'
 import { rich, type Place } from './tip.ts'
+import { mitten } from './turner.ts'
 
 // ── сценка ──
 /** Время от 0 до 1, место от середины сцены в сотых долях её высоты, размер, видимость и поворот. */
@@ -45,10 +46,11 @@ const scenes: Record<string, () => Actor[]> = {
   heart: () => [[icon('lock'), 56, stand(48, 0), ...gone(0.46, 48, 0)], [icon('ruby'), 44, ...pop(0.04, -58, 0), [0.26, -58, 0], [0.44, 44, 4, 0.5], [0.47, 46, 4, 0.2, 0]], [wheel(), 84, [0.46, 48, 0, 0.3, 0], [0.58, 48, 0, 1.12], [0.64, 48, 0]], [icon('ruby'), 44, ...pop(0.7, -58, 0)], [toward(), 20, ...pop(0.76, -10, 0)]],
   // Виток летит в часы, и в них уже другое здание.
   coils: () => [[image('card-watch-copper', ''), 66, stand(48, 0)], [thumb('field'), 42, stand(48, 18), [0.42, 48, 18], [0.5, 48, 18, 0.2, 0]], [icon('coil'), 46, ...pop(0.04, -58, 0), [0.24, -58, 0], [0.42, 36, 6, 0.6], [0.46, 46, 14, 0.2, 0]], [thumb('house'), 44, [0.46, 48, 14, 0.2, 0], [0.56, 48, 10, 1.2], [0.62, 48, 14]], [icon('coil'), 46, ...pop(0.7, -58, 0)], [toward(), 20, ...pop(0.76, -10, 0)]],
-  // Арка и каждый её бонус: тот же поворот, меняется только то, что даёт сектор.
-  spin: () => turned('coins', 'market', ['+8', 'coin'], ['+16', 'coin']),
+  // Арка и каждый её бонус: рука тянет город, здание встаёт под арку. Меняется только то, что арка даёт.
+  gate: () => turned('coins', 'market', ['+8', 'coin'], ['+24', 'coin']),
+  gates: () => both(),
   'bonus-again': () => turned('again', 'field', ['+3', 'grain'], ['+6', 'grain']),
-  'bonus-chime': () => turned('chime', 'chapel', ['×2', 'chime'], ['×3', 'chime']),
+  'bonus-chime': () => turned('chime', 'chapel', ['×2', 'chime'], ['×4', 'chime']),
   'bonus-star': () => turned('star', 'market', ['', 'level-1'], ['', 'level-2']),
   // Шестерня встала на вал и приносит монеты.
   gears: () => [[h('i', { class: 'stage-rod' }), 126, stand(-38, 0)], ...[-74, -34, 6].map((x): Actor => [icon('seat'), 38, stand(x, 0)]), [gearEl('scales'), 58, [0.06, -74, -70, 1.2, 0], [0.26, -74, 0, 1], [0.3, -74, 0, 0.9], [0.34, -74, 0]], [toward(), 18, ...pop(0.46, 40, 0)], ...[62, 76, 90].map((x, i): Actor => [icon('coin'), 32, ...pop(0.54 + i * 0.07, x, 0)])],
@@ -61,17 +63,29 @@ const scenes: Record<string, () => Actor[]> = {
   signs: () => [[dial(), WIDE, stand(0, LOW)], [thumb('house'), 48, stand(...at(23))], [icon('coin'), 26, ...pop(0.04, 66, -18), ...gone(0.52, 66, -18)], [icon('sign-golden'), 46, [0.22, -70, -26, 1, 0], [0.3, -64, -26], [0.46, 40, -20, 0.7], [0.5, 40, -23, 0.56]], ...[0, 18, 36].map((x, i): Actor => [icon('coin'), 26, ...pop(0.56 + i * 0.05, 66 + x, -18)])],
   // Раунд труднее, зато награда лучше.
   special: () => [[image('icons/chest', ''), CHEST, stand(-56, shut)], [icon('hour-cuckoo'), 50, [0.08, -56, -80, 1, 0], [0.24, -56, -16], [0.28, -56, -22], [0.32, -56, -19]], [toward(), 20, ...pop(0.42, 0, 4)], [icon('reward-goldGear'), 76, ...pop(0.54, 56, 2)]],
-  steps: () => [[thumb('tower-kitchen'), 84, stand(-58, 0)], [icon('step-1'), 42, [0.1, -10, -50, 1, 0], [0.26, -32, 24], [0.32, -32, 24]], [toward(), 20, ...pop(0.42, 8, 0)], ...[40, 65, 90].map((x, i): Actor => [icon('ruby'), 36, ...pop(0.52 + i * 0.07, x, 0)])],
 }
-/** Под арку: игрок щёлкает по сектору, город поворачивается целиком, сектор забирает левый бонус, и число у дома растёт. */
+/** Арка стоит на ободе, стрелка смотрит вверх, а город едет на один сектор. Дома стоят в серединах секторов. */
+const NOTCH = 45, RIM = 94, start = 0.32, stop = 0.58
+const onRim = (angle: number): [number, number] => { const a = (angle * Math.PI) / 180; return [Math.sin(a) * RIM, LOW - Math.cos(a) * RIM] }
+const rolls: Frame[] = [stand(0, LOW), [start, 0, LOW], [stop, 0, LOW, 1, 1, NOTCH]]
+const arc = (angle: number, tint: string): Actor[] => [[gate(), 62, [0, ...onRim(angle), 1, 1, angle]], [wedge(angle / NOTCH - 0.5, 8, tint), WIDE, [stop, 0, LOW, 1, 0], [stop + 0.06, 0, LOW], [stop + 0.2, 0, LOW, 1, 0.62]]]
+const hung = (id: BonusId, angle: number): Actor => { const [x, y] = onRim(angle); return [medal(bonuses.find((b) => b.id === id)!), 32, stand(x + Math.sin((angle * Math.PI) / 180) * 8, y - 9)] }
+/** Стрелка часов: круг всегда начинается сверху. */
+const arm = (): Actor => [h('i', { class: 'stage-arm' }), 8, stand(0, LOW - 38)]
+/** Рука берёт здание и везёт его вместе с городом. */
+function pulls(from: number): Actor[] {
+  const way = [0, 0.25, 0.5, 0.75, 1].map((k): Frame => { const [x, y] = at(from + NOTCH * k); return [start + (stop - start) * k, x + 6, y + 12] }), [x, y] = at(from), [u, v] = at(from + NOTCH)
+  return [[mitten(false), 40, [0.12, x + 34, y + 46, 1, 0], [0.22, x + 6, y + 12], [start - 0.02, x + 6, y + 12], [start, x + 6, y + 12, 1, 0], [stop + 0.06, u + 6, v + 12, 1, 0], [stop + 0.08, u + 6, v + 12], [stop + 0.2, u + 40, v + 46, 1, 0]], [mitten(true), 40, [start - 0.02, x + 6, y + 12, 1, 0], ...way, [stop + 0.06, u + 6, v + 12], [stop + 0.08, u + 6, v + 12, 1, 0]]]
+}
+/** Здание встаёт под арку, и число у него растёт. */
 function turned(id: BonusId, home: BuildingId, was: Said, now: Said): Actor[] {
-  const bonus = bonuses.find((b) => b.id === id)!, turn: Frame[] = [stand(0, LOW), [0.28, 0, LOW], [0.52, 0, LOW, 1, 1, 45]]
-  return [
-    [dial(), WIDE, ...turn], [wedge(-0.5, 8, bonus.tint), WIDE, [0.6, 0, LOW, 1, 0], [0.64, 0, LOW], [0.78, 0, LOW, 1, 0.6]], [homes([home, -45], ['mill', 0]), WIDE, ...turn],
-    [gate(), 100, stand(0, -30)], [medal(bonuses[0]!), 34, stand(47, -19)], [medal(bonus), 34, stand(-47, -19), [0.5, -47, -19], [0.62, 0, -27, 1.25], [0.68, 0, -27]],
-    [plate(was), 40, ...pop(0.06, -88, 20), ...gone(0.26, -88, 20)], [plate(now), 48, ...pop(0.66, -48, 24)],
-    [finger(), 50, [0.1, 26, 56, 1, 0], [0.17, -4, 36], [0.21, -10, 32, 0.86], [0.25, -4, 36], [0.32, 26, 56, 1, 0]],
-  ]
+  const { tint } = bonuses.find((b) => b.id === id)!
+  return [[dial(), WIDE, ...rolls], ...arc(22.5, tint), [homes([home, -22.5], ['mill', 22.5]), WIDE, ...rolls], arm(), hung(id, 22.5), [plate(was), 40, ...pop(0.06, -78, -12), ...gone(start - 0.02, -78, -12)], [plate(now), 46, ...pop(stop + 0.1, 76, 26)], ...pulls(-22.5)]
+}
+/** Арок стало две: один поворот ставит под них сразу два здания. */
+function both(): Actor[] {
+  const [coins, again] = [bonuses[0]!, bonuses[1]!]
+  return [[dial(), WIDE, ...rolls], ...arc(-22.5, coins.tint), ...arc(67.5, again.tint), [homes(['market', -67.5], ['field', 22.5], ['mill', -22.5]), WIDE, ...rolls], arm(), hung('coins', -22.5), hung('again', 67.5), ...pulls(22.5)]
 }
 /** Что табличка говорит о доме: число и значок. */
 type Said = [text: string, icon: string]

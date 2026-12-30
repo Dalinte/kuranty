@@ -1,6 +1,6 @@
 // Команды игрока и ход забега от первого хода до последней платы.
-import { gearPrice, pace, rubiesPerStep, springCoils, startCoils } from '../content/index.ts'
-import { dim, openArch, refill, spin } from './arch.ts'
+import { edition, gearPrice, pace, springCoils, startCoils } from '../content/index.ts'
+import { dim, hang, openArch, spin, take } from './arch.ts'
 import { City } from './city.ts'
 import { cents, buildingDef, type Draft, draft, gearDef, guildDef, has, inside, isGarden, towerDef, wound } from './defs.ts'
 import { drawFork, drawOffers, drawReward, drawRoad, drawStand, firstGear, guest, layout, redrawRoad } from './draw.ts'
@@ -10,13 +10,15 @@ import { calm, eighths, type News, passing, Tape } from './tape.ts'
 import type { Building, BuildingId, Cell, Command, GearId, Log, Offer, Refusal, Result, RunSetup, RunState, Source, System } from './types.ts'
 
 const player: Source = { player: true }
+/** Сколько витков идёт в зачёт за шестерню, которую сменила новая. */
+export const tradeIn = (id: GearId) => Math.floor(gearPrice[gearDef(id).rarity] / 2)
 const pause = eighths(1)
 
 /** Рубины за забег: за часы, особые часы и победу. Пока сердце башни закрыто, о рубинах молчим и не считаем их. */
 export function rubies(s: RunState | Draft): number {
   if (!has(s.setup, 'heart')) return 0
   const { rubies: r } = towerDef(s.setup.tower)
-  return s.stats.hoursPaid * r.hour + s.stats.specialPaid * r.special + (s.phase === 'won' ? r.win + rubiesPerStep * s.setup.step : 0)
+  return s.stats.hoursPaid * r.hour + s.stats.specialPaid * r.special + (s.phase === 'won' ? r.win : 0)
 }
 
 // ── деньги и постройки ──
@@ -55,23 +57,25 @@ function put(d: Draft, id: BuildingId, at: Cell | undefined, sector: number | nu
   return b.uid
 }
 
-function addGear(d: Draft, id: GearId, tape: Tape | null): Refusal | null {
-  if (d.shaft.length >= rules(d).gearSlots) return 'shaftFull'
-  const gear = { uid: d.nextUid++, id }
-  d.shaft.push(gear)
-  tape?.push({ type: 'gearAdded', gear, slot: d.shaft.length - 1 })
-  return null
+/** Шестерня встаёт в конец вала, а на полном валу на место slot. */
+function addGear(d: Draft, id: GearId, tape: Tape | null, slot = d.shaft.length) {
+  const gear = { uid: d.nextUid++, id }, [old] = d.shaft.splice(slot, 1, gear)
+  if (old) tape?.push({ type: 'gearRemoved', gear: old, slot, broken: false })
+  tape?.push({ type: 'gearAdded', gear, slot })
 }
+const full = (d: Draft) => d.shaft.length >= rules(d).gearSlots
 
 // ── ход и час ──
 
 /** Незнакомое серебро приходит в тот сектор, где принесёт больше всего: со случайным сектором совет «куда ставить» чаще всего не выполнить. */
 function aim(d: Draft, { id, sector }: Offer): number | null {
+  // Арки этого хода не в счёт: завтра они будут в других местах, а здание останется.
+  const { arch: _, ...bare } = d
   let best = sector, top = -1
   d.rings.forEach((r, ring) => r.forEach((old, at) => {
     if (old && !buildingDef(old.id).token) return
     const b: Building = { uid: d.nextUid, id, level: 1, growth: isGarden(buildingDef(id)) ? 1 : 0 }
-    const { coins } = new City({ ...d, rings: d.rings.map((x, i) => (i === ring ? x.map((y, k) => (k === at ? b : y)) : x)) }, null).revolve()
+    const { coins } = new City({ ...bare, rings: d.rings.map((x, i) => (i === ring ? x.map((y, k) => (k === at ? b : y)) : x)) }, null).revolve()
     // Где прибавка одинаковая, решает случай, как и раньше.
     if (coins > top || (coins === top && at === sector)) { top = coins; best = at }
   }))
@@ -87,10 +91,11 @@ function deal(d: Draft) {
 }
 function beginTurn(d: Draft, tape: Tape | null, first = false) {
   d.built = d.rotations = d.refreshes = 0
+  d.stood = d.turned ?? 0
   tape?.push({ type: 'turn', hour: d.hour, turn: d.turn, revolution: d.revolution })
   const r = rules(d)
   if (!first) coils(d, r.coilsPerTurn, tape)
-  refill(d, tape)
+  hang(d, tape)
   deal(d)
   tape?.push({ type: 'offers', offers: [...d.offers], refreshed: false })
 }
@@ -206,8 +211,7 @@ function launch(d: Draft, tape: Tape | null): number {
   city.saveRevolution(d)
   d.last = Object.fromEntries(city.list.map((b) => [b.uid, [b.level, b.coins] as const]))
   d.taken.push(city.coins)
-  // Сквозняк задувает бонусы сразу, но второй раз за раунд сектор их всё равно не берёт.
-  if (city.rules.brief) dim(d, true)
+  take(d, city.rules.brief > 0)
   const length = tape?.now ?? 0
   tape?.hold()
   tape?.wait(pause)
@@ -246,7 +250,7 @@ function choose(d: Draft, c: Extract<Command, { type: 'choose' }>, tape: Tape | 
     else {
       const id = now.options[c.option]
       if (!id) return 'badTarget'
-      if (now.type === 'gear') done = addGear(d, id, tape)
+      if (now.type === 'gear') { if (full(d)) return 'shaftFull'; addGear(d, id, tape) }
       else if (now.type === 'blueprint') done = put(d, id, c.at, null, tape)
       else {
         if (c.sector === undefined || !(c.sector in d.signs)) return 'badTarget'
@@ -267,15 +271,13 @@ function choose(d: Draft, c: Extract<Command, { type: 'choose' }>, tape: Tape | 
 /** Выполнить команду над черновиком. Возвращает отказ, uid затронутого здания или null. trial: примерка, забег дальше не идёт. */
 export function perform(d: Draft, c: Command, tape: Tape | null, trial = false): Refusal | number | null {
   if (d.phase === 'won' || d.phase === 'lost') return 'notNow'
-  // Чтобы взять награду-шестерню на полный вал, другую надо снять прямо во время выбора.
-  const shaftOpen = d.phase === 'build' || d.choices[0]?.type === 'gear'
   if (c.type === 'surrender') { lose(d, tape); return null }
   if (c.type === 'choose') {
     const done = choose(d, c, tape)
     if (typeof done !== 'string' && !trial) proceed(d, tape)
     return done
   }
-  if (c.type === 'dropGear' || c.type === 'moveGear' ? !shaftOpen : d.phase !== 'build') return 'notNow'
+  if (d.phase !== 'build') return 'notNow'
   switch (c.type) {
     case 'build': {
       const offer = c.offer === 'pocket' ? d.pocket && { id: d.pocket, sector: null } : d.offers[c.offer]
@@ -299,7 +301,7 @@ export function perform(d: Draft, c: Command, tape: Tape | null, trial = false):
       tape?.push({ type: 'stashed', building: offer.id })
       return null
     }
-    case 'spin': return spin(d, c.sector, c.side, tape)
+    case 'spin': return spin(d, c.to, tape)
     case 'refresh': {
       const r = rules(d), price = refreshPrice(d)
       if (!has(d.setup, 'coils')) return 'notNow'
@@ -341,33 +343,31 @@ export function perform(d: Draft, c: Command, tape: Tape | null, trial = false):
       return done
     }
     case 'buyGear': {
+      // За приезд витрины берут одну шестерню, поэтому выбор из двух что-то значит.
       const item = d.stand[c.item]
       if (!item || item.sold) return 'noOffer'
-      if (item.price > d.coils) return 'noCoils'
-      const why = addGear(d, item.id, tape)
-      if (why) return why
+      if (d.stand.some((x) => x.sold)) return 'oneGear'
+      if (full(d) && c.slot === undefined) return 'shaftFull'
+      const old = c.slot === undefined ? undefined : d.shaft[c.slot]
+      if (c.slot !== undefined && (!old || !full(d))) return 'badTarget'
+      const price = item.price - (old ? tradeIn(old.id) : 0)
+      if (price > d.coils) return 'noCoils'
+      addGear(d, item.id, tape, c.slot)
       d.stand[c.item] = { ...item, sold: true }
-      coils(d, -item.price, tape)
+      coils(d, -price, tape)
       tape?.push({ type: 'stand', items: [...d.stand] })
       return null
     }
     case 'restock': {
       const price = rules(d).refreshCost + (d.restocks ?? 0), left = d.stand.filter((x) => !x.sold)
       if (!left.length) return 'noOffer'
+      if (left.length < d.stand.length) return 'oneGear'
       if (price > d.coils) return 'noCoils'
       coils(d, -price, tape)
       d.restocks = (d.restocks ?? 0) + 1
       d.unsold = behind(d.unsold, left.map((x) => x.id))
       d.stand = drawStand(d, rules(d))
       tape?.push({ type: 'stand', items: [...d.stand], refreshed: true })
-      return null
-    }
-    case 'dropGear': {
-      const gear = d.shaft[c.slot]
-      if (!gear) return 'badTarget'
-      d.shaft.splice(c.slot, 1)
-      tape?.push({ type: 'gearRemoved', gear, slot: c.slot, broken: false })
-      coils(d, Math.floor(gearPrice[gearDef(gear.id).rarity] / 2), tape)
       return null
     }
     case 'moveGear': {
@@ -411,13 +411,13 @@ export function start(wish: RunSetup): { state: RunState; log: Log } {
   // Что приходит в первом раунде, открыто сразу, а что не помещается в башню, ждёт следующего забега.
   const later = wish.open.later?.filter((l) => l.hour <= towerDef(wish.tower).payments.length)
   const plain = opened({ ...wish, ...(has(wish, 'guilds') ? {} : { guilds: ['bakers', 'bakers'] }), open: { ...wish.open, ...(later && { later }) } }, due(wish, 1))
-  const setup: RunSetup = { ...plain, flow: wish.flow ?? towerDef(wish.tower).flow, goals: wish.goals ?? goalsOf(plain) }
+  const setup: RunSetup = { ...plain, edition, flow: wish.flow ?? towerDef(wish.tower).flow, goals: wish.goals ?? goalsOf(plain) }
   const { seed } = setup, tower = towerDef(setup.tower), tape = new Tape()
   const rng = { offers: makeRng(seed, 'offers'), stand: makeRng(seed, 'stand'), fork: makeRng(seed, 'fork'), signs: makeRng(seed, 'signs'), reward: makeRng(seed, 'reward'), hour: makeRng(seed, 'hour') }
   const road = drawRoad(setup, rng.hour)
   const d: Draft = {
     setup, rng, phase: 'build', choices: [], hour: 1, turn: 1, revolution: 1, coins: 0, taken: [], coils: has(setup, 'coils') ? startCoils : 0, built: 0, rotations: 0, refreshes: 0, demolished: 0,
-    rings: Array.from({ length: tower.rings }, () => Array(tower.sectors).fill(null)),
+    rings: Array.from({ length: tower.rings }, () => Array(tower.sectors).fill(null)), turned: 0, stood: 0,
     offers: [], pocket: null, stand: [], shaft: [], signs: setup.signs ? [...setup.signs] : layout(setup, rng.signs), plan: road[0]!, road,
     prices: {}, kept: {}, carried: 0, extraSlots: 0, nextUid: 1,
     stats: { earned: 0, bestRevolution: 0, bestChime: 1, bestBuilding: null, launches: 0, specialPaid: 0, hoursPaid: 0 },

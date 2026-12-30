@@ -13,10 +13,10 @@ function city(rings: number, sectors: number, list: Put[]): (Building | null)[][
 }
 const stats = { earned: 0, bestRevolution: 0, bestChime: 1, bestBuilding: null, launches: 0, specialPaid: 0, hoursPaid: 0 }
 const rng = { offers: [1, 2, 3, 4], stand: [1, 2, 3, 4], fork: [1, 2, 3, 4], signs: [1, 2, 3, 4], reward: [1, 2, 3, 4], hour: [1, 2, 3, 4] } as RunState['rng']
-const open = { buildings: [], gears: [], signs: [], hourRules: [], systems: ['heart', 'silver', 'gears', 'forks', 'signs', 'special', 'steps'], features: ['pocket'] } as const
+const open = { buildings: [], gears: [], signs: [], hourRules: [], systems: ['heart', 'silver', 'gears', 'forks', 'signs', 'special'], features: ['pocket'] } as const
 
 const early: RunState = {
-  setup: { seed: 'demo', tower: 'kitchen', hand: 'hour', guilds: ['bakers', 'ringers'], step: 0, open }, rng, phase: 'build', choices: [],
+  setup: { seed: 'demo', tower: 'kitchen', hand: 'hour', guilds: ['bakers', 'ringers'], open }, rng, phase: 'build', choices: [],
   hour: 1, turn: 2, revolution: 2, coins: 9, taken: [9], coils: 5, built: 0, rotations: 0, refreshes: 0, demolished: 0,
   rings: city(2, 8, [['field', 1, 2, 1, 2], ['mill', 1, 3], ['market', 1, 6]]),
   offers: [{ id: 'bakery', sector: null }, { id: 'house', sector: null }, { id: 'carillon', sector: 3 }], pocket: null,
@@ -41,7 +41,7 @@ const late: RunState = {
 const profile: Profile = {
   rubies: 23, wheels: ['mainspring', 'gardeners', 'copperbox', 'fairground'], runs: 6, wins: { kitchen: 1 },
   seen: { buildings: ['field', 'mill', 'bakery', 'market', 'house', 'chapel', 'oak', 'bed'], gears: ['scales', 'twin'], signs: ['double'], hourRules: ['fog'] },
-  hints: [], systems: ['heart', 'silver', 'gears', 'forks', 'signs', 'special', 'steps'], records: { bestRevolution: 1840, bestChime: 7.5, fastestWin: {} },
+  hints: [], systems: ['heart', 'silver', 'gears', 'forks', 'signs', 'special'], records: { bestRevolution: 1840, bestChime: 7.5, fastestWin: {} },
 }
 export const demoChoices: Record<string, Choice> = {
   gear: { type: 'gear', options: ['ladle', 'cam', 'can'] },
@@ -53,11 +53,11 @@ export const demoChoices: Record<string, Choice> = {
 
 export function demoGame(kind: string, choice: string | null): Game {
   const run = kind === 'early' ? early : late
-  const forecast: Forecast = { hidden: false, coins: kind === 'early' ? 9 : 1384, chime: kind === 'early' ? 1 : 5.5, steps: [], byBuilding: {}, wasted: { grain: 2 }, log: { events: [], duration: 0, beat: 0 } }
+  const forecast: Forecast = { hidden: false, coins: kind === 'early' ? 9 : 1384, chime: kind === 'early' ? 1 : 5.5, steps: [], byBuilding: {}, wasted: { grain: 2 }, parts: { order: 0, arch: 0, gates: [] }, log: { events: [], duration: 0, beat: 0 } }
   let n = 0
   run.rings[0]!.forEach((_, s) => run.rings.forEach((ring) => { const b = ring[s]; if (b) { n++; (forecast.steps as { uid: number; by: 'hand'; coins: number; chime: number }[]).push({ uid: b.uid, by: 'hand', coins: (n * 7) % 40, chime: 0 }) } }))
   const view: View = {
-    run, rules: { ...base, gearSlots: kind === 'early' ? 3 : 5 }, forecast, tool: null, hover: null, eyed: null, aim: null, stops: [], allowed: [], good: [], preview: null,
+    run, rules: { ...base, gearSlots: kind === 'early' ? 3 : 5 }, forecast, origin: forecast, tool: null, hover: null, eyed: null, turns: false, best: null, allowed: [], good: [], preview: null,
     result: null, playing: false, chain: false, canUndo: true, canPayEarly: kind !== 'early', choice: choice ? demoChoices[choice] ?? null : null, lesson: null, failed: null, canRetry: false, fresh: new Set(), next: 'townhall', profile,
   }
   const listeners = new Set<(v: View, c: Change) => void>()
@@ -84,11 +84,10 @@ export function demoGame(kind: string, choice: string | null): Game {
       tell('hover')
     },
     eye(id) { view.eyed = id; tell('hover') },
-    aimCity(aim) { view.aim = aim; tell('hover') },
     clickCell: todo('щелчок'),
-    dragCity(aim) { view.tool = { type: 'city', aim }; tell('tool') },
+    dragCity(to) { view.tool = { type: 'city', to }; tell('tool') },
     releaseCity() { this.drop() },
-    spin: todo('поворот'), nudge: todo('поворот клавишей'), refresh: todo('обновить'), stash: todo('карман'), buyGear: todo('купить'), dropGear: todo('снять'), moveGear: todo('переставить'),
+    spin: todo('поворот'), nudge: todo('поворот клавишей'), refresh: todo('обновить'), stash: todo('карман'), buyGear: todo('купить'), swapGear: todo('сменить'), moveGear: todo('переставить'),
     undo: todo('отмена'), launch: todo('ключ'), payEarly: todo('досрочно'), still() {}, choose: todo('выбор'),
     showChain(on) { view.chain = on; tell('chain') },
     signLayouts: () => null, newRun: todo('новый забег'), resume: todo('продолжить'), retry: todo('ещё раз'), anew: todo('с первого раунда'), prize: () => 0, restock: todo('обновить витрину'), restart: todo('сначала'), surrender: todo('сдаться'), leave: todo('в меню'),

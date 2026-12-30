@@ -2,7 +2,7 @@ import type { GearDef } from '../core/types.ts'
 
 const third: readonly GearDef[] = [
   // Призракам снос становится доходом, остальным дешёвой перестройкой.
-  { id: 'maul', name: 'Кувалда', rarity: 'copper',
+  { id: 'maul', name: 'Кувалда', rarity: 'copper', wants: 'ghosts',
     text: 'Снос ничего не стоит и каждый раз даёт {0.amount:coil}.',
     mods: { demolishCost: { set: 0 } },
     effects: [{ when: 'demolish', do: { type: 'coils', amount: 1 } }] },
@@ -15,7 +15,7 @@ const third: readonly GearDef[] = [
   { id: 'awning', name: 'Второй навес', rarity: 'silver',
     text: 'Каждая вторая лавка срабатывает дважды.',
     effects: [{ when: 'activate', by: 'hand', from: { area: 'all', kind: 'shop' }, every: 2, to: { area: 'source' }, do: { type: 'launch' } }] },
-  { id: 'bellows', name: 'Меха', rarity: 'silver',
+  { id: 'bellows', name: 'Меха', rarity: 'silver', wants: 'workshop',
     text: 'Каждый третий цех срабатывает дважды.',
     effects: [{ when: 'activate', by: 'hand', from: { area: 'all', kind: 'workshop' }, every: 3, to: { area: 'source' }, do: { type: 'launch' } }] },
 ]
@@ -115,15 +115,15 @@ export const gears: readonly GearDef[] = [
 
   // ── серебро ──
   // простая
-  { id: 'clapper', name: 'Медный язык', rarity: 'silver',
+  { id: 'clapper', name: 'Медный язык', rarity: 'silver', wants: 'bell',
     text: 'Каждый колокол звонит громче на {0.amount}.',
     effects: [{ when: 'activate', from: { area: 'all', kind: 'bell' }, do: { type: 'chime', amount: 0.1 } }] },
   // простая
-  { id: 'can', name: 'Лейка', rarity: 'silver',
+  { id: 'can', name: 'Лейка', rarity: 'silver', wants: 'garden',
     text: 'В конце хода сады [[рост|растут]] ещё на 1.',
     mods: { growth: { add: 1 } } },
   // Длинная цепочка пекарей: на каждой ступени товара становится больше.
-  { id: 'plane', name: 'Рубанок', rarity: 'silver',
+  { id: 'plane', name: 'Рубанок', rarity: 'silver', wants: 'workshop',
     text: 'Когда цех превращает товар, каждая {0.amount.step}-я штука удваивается.',
     effects: [{ when: 'convert', do: { type: 'put', good: 'same', amount: { per: 1, step: 3, count: { of: 'event' } } } }] },
   // Перезвон и возвраты: доход с самого факта повтора.
@@ -143,7 +143,7 @@ export const gears: readonly GearDef[] = [
     text: 'Каждая продажа добавляет {0.amount:chime}.',
     effects: [{ when: 'sell', do: { type: 'chime', amount: 0.3 } }] },
   // Механизмы начинают кормить себя сами.
-  { id: 'cam', name: 'Кулачок', rarity: 'silver',
+  { id: 'cam', name: 'Кулачок', rarity: 'silver', wants: 'hand',
     text: 'Каждый [[манёвр]] стрелки приносит {0.amount:coin}.',
     effects: [{ when: 'hand', do: { type: 'coins', amount: 8 } }] },
   // В конец круга просится самое дорогое здание города.

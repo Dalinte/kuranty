@@ -13,12 +13,12 @@ export function before(level: number): Profile {
   let p = finishRun(remember(fresh(), lesson), won(lesson, 4)).profile
   p = { ...p, seen: { ...p.seen, buildings: [...new Set(school.flatMap((r) => r.turns.flatMap((t) => t.offers)).concat('market'))] }, hints: school.flatMap((r) => r.turns.flatMap((t) => t.notes.map((x) => x.id))) }
   for (let i = 2; i < level; i++) {
-    const { open } = unlocked(p), tower = nextTower(p), s = core.start({ seed: 'путь', tower, hand: 'hour', guilds: ['bakers', 'ringers'], step: 0, open }).state, hours = s.road.length
+    const { open } = unlocked(p), tower = nextTower(p), s = core.start({ seed: 'путь', tower, hand: 'hour', guilds: ['bakers', 'ringers'], open }).state, hours = s.road.length
     /** Бонусы арки, которые игрок успел увидеть. */
     const kinds = [...(open.bonuses ?? []), ...(open.laterBonuses ?? []).filter((l) => l.hour <= hours).map((l) => l.bonus)]
     const all = [...open.systems, ...(open.later ?? []).map((l) => l.system)]
     p = finishRun({ ...p, seen: { ...p.seen, buildings: [...p.seen.buildings, ...(open.queue ?? []).slice(0, hours)] } }, won({ ...s, setup: { ...s.setup, open: { ...s.setup.open, systems: all } } }, hours)).profile
-    p = { ...p, ...(kinds.length && { bonuses: kinds }), hints: [...p.hints, 'new-tower-' + tower, 'speed', ...all.flatMap((x) => ['new-' + x, 'first-' + x]), ...kinds.map((x) => 'new-bonus-' + x)] }
+    p = { ...p, ...(kinds.length && { bonuses: kinds }), hints: [...p.hints, 'new-tower-' + tower, 'speed', ...all.flatMap((x) => ['new-' + x, 'first-' + x]), ...(kinds.length ? ['new-gate', 'first-gate', 'order'] : []), ...(kinds.length > 1 ? ['new-gates'] : []), ...kinds.map((x) => 'new-bonus-' + x)], ...(kinds.length && { gates: Math.min(2, kinds.length) }) }
   }
   return p
 }

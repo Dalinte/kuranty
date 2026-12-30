@@ -23,7 +23,7 @@ function lateDial(coming: Promise<Dial>): Dial {
   let real: Dial | null = null, turned: Dial['turned'], shown = true, veiled: Parameters<Dial['veil']>[0] = new Set()
   coming.then((d) => { real = d; d.turned = (angle) => turned?.(angle); d.visible(shown); d.veil(veiled) }, () => {})
   return {
-    sync: (view) => real?.sync(view), event: (e, skipped) => real?.event(e, skipped), place: (what) => real?.place(what) ?? null, shows: (uid) => real?.shows(uid) ?? false,
+    sync: (view) => real?.sync(view), event: (e, skipped) => real?.event(e, skipped), place: (what) => real?.place(what) ?? null, shows: (uid) => real?.shows(uid) ?? false, pull: (turn) => real?.pull(turn),
     visible(on) { shown = on; real?.visible(on) },
     veil(parts) { veiled = parts; real?.veil(parts) },
     get turned() { return turned }, set turned(f) { turned = f },
@@ -93,8 +93,8 @@ export async function start(stage: Stage, root: HTMLElement, { curtain, broken }
   addEventListener('click', (e) => { const el = (e.target as Element | null)?.closest<HTMLElement>('[data-sound]'); if (el) sound(el.dataset.sound as UiSound) }, true)
 
   if (import.meta.env.MODE === 'work') (window as { game?: unknown }).game = { game, host, stage, dial, ui, music, settings, school }
-  if (query.has('play') && game.saved === null) game.newRun({ tower: 'kitchen', hand: 'hour', guilds: ['bakers', 'ringers'], step: 0 })
+  if (query.has('play') && game.saved === null) game.newRun({ tower: 'kitchen', hand: 'hour', guilds: ['bakers', 'ringers'] })
   else if (ui) ui.menu()
   else if (game.saved) game.resume()
-  else game.newRun({ tower: 'kitchen', hand: 'hour', guilds: ['bakers', 'ringers'], step: 0 })
+  else game.newRun({ tower: 'kitchen', hand: 'hour', guilds: ['bakers', 'ringers'] })
 }

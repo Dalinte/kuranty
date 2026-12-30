@@ -13,7 +13,7 @@ function flatDial(game: Game): Dial {
     return { x: innerWidth / 2 + Math.sin(a) * r * 1.35, y: innerHeight * 0.45 - Math.cos(a) * r * 0.8 }
   }
   return {
-    sync() {}, event() {}, visible() {}, veil() {}, shows: () => false,
+    sync() {}, event() {}, visible() {}, veil() {}, pull() {}, shows: () => false,
     place(what) {
       if ('cell' in what) return at(what.cell.ring, what.cell.sector)
       if ('building' in what) { const rings = game.view.run?.rings ?? []; for (const [r, ring] of rings.entries()) { const s = ring.findIndex((b) => b?.uid === what.building); if (s >= 0) return at(r, s) } return null }

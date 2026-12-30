@@ -1,13 +1,16 @@
 import type { Rarity, Rules } from '../core/types.ts'
 
-/** Исходные числа правил. Башня, стрелка, шестерни, особый час и ступень меняют их через mods. */
+/** Издание правил. Забег помнит своё, а начатый на прежнем переводит src/core/legacy.ts. Третье: стрелка всегда сверху, арки на ободе. */
+export const edition = 3
+
+/** Исходные числа правил. Башня, стрелка, шестерни и особый час меняют их через mods. */
 export const base: Rules = {
   turnsPerHour: 3,
   offers: 3,
   builds: 1,
   coilsPerTurn: 2,
   coilsMax: 10,
-  spins: 1,
+  frozen: 0,
   refreshCost: 1,
   freeRefreshes: 0,
   demolishCost: 1,
@@ -36,8 +39,10 @@ export const base: Rules = {
 
 /** Сколько секторов встаёт под арку разом: на вокзале они вдвое уже. */
 export const sectorsUnderArch = (sectors: number) => (sectors > 12 ? 2 : 1)
+/** Внизу арку закрыл бы поднос со зданиями, поэтому туда она не встаёт. place из places мест, считая от двенадцати. */
+export const hiddenPlace = (place: number, places: number) => Math.abs(((place + 0.5) * 360) / places - 180) < 25
 
-/** Цена шестерни на витрине. Снятая шестерня возвращает половину цены, дробь отбрасывается. */
+/** Цена шестерни на витрине. За ту, которую новая сменила, в зачёт идёт половина цены, дробь отбрасывается. */
 export const gearPrice: Record<Rarity, number> = { copper: 4, silver: 6, gold: 9 }
 
 /** Как выпадают здания. Доли серебра и золота растут с каждым часом, медь забирает остаток. Обе доли множит rareFactor. */
@@ -61,6 +66,8 @@ export const giftSize = 2
 export const gearDraw = {
   silver: { first: 0.34, perHour: 0 },
   gold: { first: 0.06, perHour: 0.02 },
+  /** Во сколько раз реже приходит шестерня, которой в этом городе нечем заняться (GearDef.wants). */
+  idle: 0.25,
 }
 
 /**

@@ -23,7 +23,7 @@ const late = town([
 })
 const { payments } = towers.find((t) => t.id === 'townhall')!
 const road = late.road.map((p, i) => (i < 6 ? p ?? { payment: payments[i]!, rules: [], reward: 'gear' as const } : p))
-const states: Record<string, RunState> = { early, late: { ...late, arch: { ...late.arch!, left: 'coins', right: null, under: 10, used: [2, 10], lit: [{ sector: 2, bonus: 'again' }, { sector: 10, bonus: 'coins' }] }, road, plan: road[5]!, stats: { ...late.stats, hoursPaid: 5, earned: 3120, bestRevolution: 610, bestChime: 4.7, launches: 96 } } }
+const states: Record<string, RunState> = { early, late: { ...late, turned: 1, arch: { ...late.arch!, gates: [{ place: 11, bonus: 'coins' }], lit: [{ sector: 2, bonus: 'again' }] }, road, plan: road[5]!, stats: { ...late.stats, hoursPaid: 5, earned: 3120, bestRevolution: 610, bestChime: 4.7, launches: 96 } } }
 
 mkdirSync('tests/fixtures', { recursive: true })
 for (const [name, before] of Object.entries(states)) {

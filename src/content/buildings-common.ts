@@ -50,11 +50,12 @@ export const common: readonly BuildingDef[] = [
     ] },
   // Будит ранний колокол поздно или поздний рынок рано. Поворот города пару не разлучает.
   { id: 'post', name: 'Почта', guild: null, kind: 'house', rarity: 'copper', note: 6,
-    text: '{0.times:twice} [[запуск|запускает]] здание напротив.',
+    text: 'Приносит {0.amount:coin} и [[запуск|запускает]] здание напротив.',
     where: { text: 'Ставь напротив часовни, но раньше рынка.', by: 'across', row: ['self', 'chapel'], vs: ['Напротив рынка', 'Напротив часовни'], bad: ['self', 'market'] },
     master: 'Запускает и остальные здания сектора напротив.',
     effects: [
-      { when: 'activate', to: { area: 'opposite' }, do: { type: 'launch', times: [1, 2, 2] } },
+      { when: 'activate', do: { type: 'coins', amount: [1, 5, 9] } },
+      { when: 'activate', to: { area: 'opposite' }, do: { type: 'launch' } },
       { master: true, when: 'activate', to: { area: 'across' }, do: { type: 'launch' } },
     ] },
   // Пустой город первых ходов: 8 монет, если вокруг никого. Потом место можно отдать.
@@ -108,10 +109,11 @@ export const common: readonly BuildingDef[] = [
   { id: 'watchtower', name: 'Каланча', guild: null, kind: 'house', rarity: 'silver', note: 5,
     text: 'Приносит {0.amount:coin} и [[запуск|запускает]] [[сосед|соседа]] самого высокого уровня.',
     where: { text: 'Ставь вплотную к самому сильному зданию.', by: 'near', row: ['self', 'market'], vs: ['Вдали от сильных', 'Рядом с сильным'] },
-    master: 'Запускает его дважды.',
+    master: 'И добавляет {2.amount:chime}.',
     effects: [
-      { when: 'activate', do: { type: 'coins', amount: [1, 2, 3] } },
-      { when: 'activate', to: { area: 'near', order: 'level', take: 1 }, do: { type: 'launch', times: [1, 1, 2] } },
+      { when: 'activate', do: { type: 'coins', amount: [1, 5, 9] } },
+      { when: 'activate', to: { area: 'near', order: 'level', take: 1 }, do: { type: 'launch' } },
+      { master: true, when: 'activate', do: { type: 'chime', amount: 0.4 } },
     ] },
   // Пёстрое место: четыре соседа четырёх видов дают 12 монет без товара.
   { id: 'theatre', name: 'Театр', guild: null, kind: 'house', rarity: 'silver', note: 6,

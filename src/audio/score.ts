@@ -73,7 +73,8 @@ export function compose(log: Log, run: RunState, worn = 3, best = 0): Score {
   const town = new Map<number, Building>()
   for (const ring of run.rings) for (const b of ring) if (b) town.set(b.uid, b)
   const notes: ScoreNote[] = [], taps: ScoreTap[] = []
-  const side = (sector: number) => Math.sin(((sector + 0.5) / sectors) * Math.PI * 2) * 0.5
+  /** Слева или справа звучит место обода. home: участок города, он мог уехать вместе с поворотом. */
+  const side = (place: number) => Math.sin(((place + 0.5) / sectors) * Math.PI * 2) * 0.5, home = (sector: number) => side((sector + (run.turned ?? 0)) % sectors)
   const same = (a: number, b: number) => Math.abs(a - b) < unit / 2
 
   const fired = events.filter((e) => e.type === 'activate'), size = fired.length
@@ -118,7 +119,7 @@ export function compose(log: Log, run: RunState, worn = 3, best = 0): Score {
         if (main && main.step === step) step += step + 5 > part.top ? -5 : 5
         const dull = e.runs >= worn
         main = add({
-          t: e.t, voice: part.voice, step, pan: side(e.at.sector), role: 'main',
+          t: e.t, voice: part.voice, step, pan: home(e.at.sector), role: 'main',
           gain: part.gain * (launched ? (trill ? 0.45 : 0.66) : 1) * light * (dull ? 0.85 : 1) * (accent ? 1.18 : 1),
           length: part.length * (launched ? (trill ? 0.35 : 0.6) : 1) * (0.4 + 0.6 * brisk * brisk),
           ...(dull && { dull: 620 }),
@@ -151,7 +152,7 @@ export function compose(log: Log, run: RunState, worn = 3, best = 0): Score {
       }
 
       case 'blocked':
-        if (e.t !== dead) tap(e.t, 'dead', 1, side(e.at.sector))
+        if (e.t !== dead) tap(e.t, 'dead', 1, home(e.at.sector))
         dead = e.t
         break
 
@@ -161,7 +162,7 @@ export function compose(log: Log, run: RunState, worn = 3, best = 0): Score {
         break
 
       case 'built':
-        add({ t: e.t, voice: 'harp', step: ownStep(e.building.id).step + 5, gain: 0.16, length: 0.5, pan: side(e.at.sector), role: 'react' })
+        add({ t: e.t, voice: 'harp', step: ownStep(e.building.id).step + 5, gain: 0.16, length: 0.5, pan: home(e.at.sector), role: 'react' })
         break
 
       case 'noon': {

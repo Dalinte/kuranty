@@ -13,11 +13,12 @@ export const clockmakers: readonly BuildingDef[] = [
     ] },
   // Дешёвый повтор одного сектора: два сильных соседа по сектору работают вдвое.
   { id: 'anchor', name: 'Анкер', guild: 'clockmakers', kind: 'device', rarity: 'copper', note: 3,
-    text: '{0.limit:once} за ход задерживает стрелку: его сектор срабатывает снова.',
+    text: 'Приносит {0.amount:coin}. Раз за ход задерживает стрелку: его сектор срабатывает снова.',
     where: { text: 'Ставь в один сектор с сильными зданиями.', by: 'near', row: ['self', 'market'], vs: ['В другом секторе', 'В одном секторе'] },
-    master: 'Каждая задержка добавляет {1.amount:chime}.',
+    master: 'Каждая задержка добавляет {2.amount:chime}.',
     effects: [
-      { when: 'activate', limit: [1, 2, 2], do: { type: 'hand', move: 'stay' } },
+      { when: 'activate', do: { type: 'coins', amount: [2, 6, 10] } },
+      { when: 'activate', limit: 1, do: { type: 'hand', move: 'stay' } },
       { master: true, when: 'hand', do: { type: 'chime', amount: 0.5 } },
     ] },
   // Перед пустыми секторами или перед садами и певчими, которым стрелка не нужна.
@@ -50,11 +51,12 @@ export const clockmakers: readonly BuildingDef[] = [
     ] },
   // Два соседних сектора, набитых сильными зданиями.
   { id: 'lever', name: 'Рычаг', guild: 'clockmakers', kind: 'device', rarity: 'silver', note: 2,
-    text: '{0.limit:once} за ход отводит стрелку на сектор назад.',
+    text: 'Приносит {0.amount:coin} и раз за ход отводит стрелку на сектор назад.',
     where: { text: 'Ставь сразу после сильного сектора.', by: 'way', row: ['market', 'self'], vs: ['Перед сильным', 'После сильного'] },
-    master: 'Отводит сразу на {0.sectors:sector}.',
+    master: 'Отводит сразу на {1.sectors:sector}.',
     effects: [
-      { when: 'activate', limit: [1, 2, 2], do: { type: 'hand', move: 'back', sectors: [1, 1, 2] } },
+      { when: 'activate', do: { type: 'coins', amount: [2, 7, 12] } },
+      { when: 'activate', limit: 1, do: { type: 'hand', move: 'back', sectors: [1, 1, 2] } },
     ] },
   // Рынок и монетные дома в первых секторах: они сработают в конце, на полном звоне.
   { id: 'hourglass', name: 'Песочные часы', guild: 'clockmakers', kind: 'device', rarity: 'silver', note: 10,
@@ -88,8 +90,9 @@ export const clockmakers: readonly BuildingDef[] = [
   { id: 'pendulum', name: 'Маятник', guild: 'clockmakers', kind: 'device', rarity: 'gold', note: 0,
     text: 'Раз за ход отводит стрелку на {0.sectors:sector} назад.',
     where: { text: 'Ставь в конце самой плотной части круга.', by: 'way', row: ['house', 'market', 'self'], vs: ['До зданий', 'После зданий'] },
-    master: 'Качается дважды за ход.',
+    master: 'И добавляет {1.amount:chime}.',
     effects: [
-      { when: 'activate', limit: [1, 1, 2], do: { type: 'hand', move: 'back', sectors: [3, 4, 4] } },
+      { when: 'activate', limit: 1, do: { type: 'hand', move: 'back', sectors: [3, 4, 5] } },
+      { master: true, when: 'activate', do: { type: 'chime', amount: 0.5 } },
     ] },
 ]

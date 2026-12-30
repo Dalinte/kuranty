@@ -41,7 +41,7 @@ export class Chain {
 
   /** Дуги и круги под домами: таблички ложатся поверх них. k: насколько путь уже проявился. */
   draw(f: Forecast, k: number, time: number, hover: Cell | null) {
-    if (this.of !== f) { this.of = f; this.plan = planOf(f) }
+    this.read(f)
     const { stops, links } = this.plan!, { fx } = this, { late } = this.labels, aim = this.city.at(hover)?.uid ?? -1, part = (uid: number, p: number) => this.point(uid, stops.get(uid)!.at, p)
     const mids = late ? links.map(({ from, to }) => part(from, 0.6).lerp(part(to, 0.6), 0.5)) : []
     links.forEach(({ from, to, launch }, i) => {
@@ -53,9 +53,11 @@ export class Chain {
     for (const s of stops.values()) if (!late || this.labels.has(s.uid)) fx.ring(this.city.point(this.city.houses.get(s.uid) ?? s.at), 0.6 * fitOf(this.l, s.at.ring), { color: GOLD, alpha: 0.6 * k, band: 0.08, fill: 0.25 })
   }
 
-  /** Номера: пока зданий мало, печать стоит у левого края таблички. В большом городе номера мелкие и стоят посередине домов, ровно, как участки. */
-  numbers(f: Forecast, k: number) {
+  private read(f: Forecast) { if (this.of !== f) { this.of = f; this.plan = planOf(f) } }
+  /** Номера: пока зданий мало, печать стоит у левого края таблички. В большом городе номера мелкие и стоят посередине домов, ровно, как участки. bare: одни номера, пока город крутят. */
+  numbers(f: Forecast, k: number, bare = false) {
     const { fx, labels } = this
+    this.read(f)
     for (const s of this.plan!.stops.values()) {
       const edge = labels.late ? null : labels.edge(s.uid), at = labels.late ? this.city.point(this.city.houses.get(s.uid) ?? s.at, 0.06 + 0.42 * fitOf(this.l, s.at.ring)) : this.point(s.uid, s.at, 1)
       const x = edge ? edge.x - 9 : 0, y = edge?.y ?? (labels.late ? 0 : 12), size = labels.late ? 31 : 37, wide = s.order > 9
@@ -64,7 +66,7 @@ export class Chain {
       if (s.runs > 1 && !labels.late && !f.hidden) fx.text('×' + s.runs, at, { x, y: y - 26, size: 14, color: PINK, top: true, alpha: k })
     }
     // Что пропадёт в конце хода: серое, у корзины.
-    const NOON = noon(this.l)
-    if (!f.hidden) listOf(f.wasted).forEach(([id, n], i) => { const x = -70 - i * 52; fx.icon('disc', NOON, { x, y: 26, size: 46, top: true, alpha: 0.85 * k }); fx.icon(id, NOON, { x, y: 27, size: 32, color: '#8f8c98', top: true, alpha: k }); fx.icon('forbid', NOON, { x: x + 15, y: 42, size: 20, top: true, alpha: k }); fx.text(String(n), NOON, { x, y: 4, size: 16, color: '#d9b8c0', top: true, alpha: k }) })
+    const NOON = noon()
+    if (!f.hidden && !bare) listOf(f.wasted).forEach(([id, n], i) => { const x = -70 - i * 52; fx.icon('disc', NOON, { x, y: 26, size: 46, top: true, alpha: 0.85 * k }); fx.icon(id, NOON, { x, y: 27, size: 32, color: '#8f8c98', top: true, alpha: k }); fx.icon('forbid', NOON, { x: x + 15, y: 42, size: 20, top: true, alpha: k }); fx.text(String(n), NOON, { x, y: 4, size: 16, color: '#d9b8c0', top: true, alpha: k }) })
   }
 }

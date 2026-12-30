@@ -28,7 +28,7 @@ test('над крышей: что здание положило, застало,
   assert.deepEqual(of([['pier', 1, 1], ['mill', 1, 2], ['field', 1, 3]])[2], { runs: 1, coins: 0, chime: 0, came: 0, took: 0 })
   // Почта будит рынок напротив второй раз: при первом касании застал шесть рыб, продал их за два захода.
   const post = of([['pier', 1, 1, 2], ['pier', 2, 1], ['market', 1, 2], ['post', 1, 8]])
-  assert.deepEqual(post[4], { runs: 1, coins: 0, chime: 0, launched: 1 })
+  assert.deepEqual(post[4], { runs: 1, coins: 1, chime: 0, launched: 1 })
   assert.deepEqual([post[3]!.runs, post[3]!.came, post[3]!.took], [2, 6, 6])
   // Почта запускает пустой участок: никого. Маяк запускает себя, это не «других».
   assert.equal(of([['post', 1, 1]])[1]!.launched, undefined)
@@ -43,8 +43,8 @@ test('манёвры: задержка, отход, прыжок, пропуск
   assert.deepEqual(order(town([['house', 1, 1], ['house', 1, 2], ['lever', 1, 3]])), [1, 2, 3, 2, 3])
   // Отойти дальше первого сектора нельзя.
   const back = town([['lever', 1, 1, 3], ['house', 1, 2]])
-  assert.deepEqual(order(back), [1, 1, 1, 2])
-  assert.deepEqual(hand(back), [['back', 0, 0], ['back', 0, 0]])
+  assert.deepEqual(order(back), [1, 1, 2])
+  assert.deepEqual(hand(back), [['back', 0, 0]])
 
   const jump = town([['springboard', 1, 1], ['house', 1, 2], ['house', 3, 3], ['house', 1, 4]])
   assert.deepEqual(order(jump), [1, 4])

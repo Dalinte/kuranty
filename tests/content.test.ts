@@ -71,7 +71,7 @@ test('строка значков повторяет числа здания, п
   assert.equal(say('market', 2), 'good into coin, до 8 good')
   assert.equal(say('chapel'), 'chime +0,5')
   assert.equal(say('tavern', 3), 'coin 3 each good, до 30 coin')
-  assert.equal(say('post', 2), 'launch ×2 opposite')
+  assert.equal(say('post', 2), 'coin 5; launch opposite')
   // Поле кладёт три зерна, а рост прибавляет потом: это отдельное дело, о котором в уроке молчат.
   assert.equal(say('field'), 'grain 3; grain 1 each growth 3, рост')
   assert.equal(say('barn'), 'grain 2 plus grain 1 each grain, до 6 grain')
@@ -81,7 +81,7 @@ test('строка значков повторяет числа здания, п
   assert.equal(say('choir'), 'coin 1 each kind-bell')
   assert.equal(say('weighhouse'), 'coin 1 each good kind-workshop')
   assert.equal(say('moonhouse'), 'moon-new coin 5')
-  assert.equal(say('alarm', 3), 'chime +0,6; launch 2 next')
+  assert.equal(say('alarm', 3), 'chime +0,8; launch next')
   assert.equal(say('metronome'), 'coin 3 plus coin 3 each launch')
   assert.equal(say('ferry'), 'chime +0,1 each empty')
   assert.equal(say('compost'), 'good 2 into growth +1 near kind-garden, до 4 good')
@@ -110,15 +110,22 @@ test('шаблоны заполняются на трёх уровнях, тер
   }
   for (const b of c.buildings) for (const level of [1, 2, 3] as const) { check(b.id, b.text, b.effects, level); check(b.id, b.master, b.effects, level); if (b.growth) check(b.id, b.growth, b.effects, level) }
   for (const h of [...c.gears, ...c.signs, ...c.hourRules, ...c.hands]) check(h.id, h.text, h.effects)
-  for (const x of [...c.guilds, ...c.rewards, ...c.wheels, ...c.towers, ...c.steps.map((s) => ({ id: `ступень ${s.step}`, text: s.text }))]) check(x.id, x.text)
+  for (const x of [...c.guilds, ...c.rewards, ...c.wheels, ...c.towers]) check(x.id, x.text)
   for (const [id, t] of [...Object.entries(c.terms).map(([k, x]) => [k, x.text] as const), ...Object.entries(c.refusals)]) assert.doesNotMatch(t, /оборот|полдень|(?<![а-яё])час(а|у|ом|е)?(?![а-яё])/i, id)
   const text = (id: string, level: Level) => { const b = c.buildings.find((x) => x.id === id)!; return c.describe(b.text, b.effects, level) }
   assert.equal(text('field', 1), 'Кладёт в [[корзина|корзину]] 3 зерна.')
   assert.equal(text('field', 2), 'Кладёт в [[корзина|корзину]] 6 зёрен.')
   assert.equal(text('mistgarden', 1), 'Раз в 3 хода зовёт [[привидение]] на пустой участок рядом.')
   assert.equal(text('chapel', 1), 'Добавляет 0,5 [[звон|звона]]: все монеты после неё дороже.')
-  assert.equal(text('post', 1), '[[запуск|Запускает]] здание напротив.')
-  assert.equal(text('post', 2), 'Дважды [[запуск|запускает]] здание напротив.')
+  assert.equal(text('post', 1), 'Приносит 1 монету и [[запуск|запускает]] здание напротив.')
+  assert.equal(text('post', 2), 'Приносит 5 монет и [[запуск|запускает]] здание напротив.')
+})
+
+test('улучшение прибавляет число, а не удваивает правило: запусков с уровнем больше не становится', () => {
+  for (const b of c.buildings) for (const e of b.effects) {
+    if (e.do.type === 'launch') assert.ok(!Array.isArray(e.do.times) && !Array.isArray(e.to?.take), b.id)
+    if (e.do.type === 'launch' || e.do.type === 'hand') assert.ok(!Array.isArray(e.limit), b.id)
+  }
 })
 
 test('куда ставить: коротко, с глаголом, и картинками из того, что в игре есть', () => {

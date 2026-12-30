@@ -43,7 +43,6 @@ ${[
   section('Стрелки', ['Стрелка', 'id', 'Правило', 'Плата'], c.hands.map((h) => [h.name, `\`${h.id}\``, text(h.text, h.effects), pay(h.mods)])),
   section('Особые раунды', ['Раунд', 'id', 'Правило', 'Плата'], c.hourRules.map((h) => [h.name, `\`${h.id}\``, text(h.text, h.effects), h.payBy ? pay({ payFactor: { times: h.payBy[2] } }) : pay(h.mods)])),
   section('Башни', ['Башня', 'Секторы × кольца', 'Плата по раундам', 'Особые раунды', 'Знаков'], c.towers.map((t) => [t.name, `${t.sectors} × ${t.rings}`, t.payments.join(', '), t.special.join(', '), t.signs])),
-  section('Ступени', ['Ступень', 'Правило'], c.steps.map((s) => [s.step, s.text])),
   section('Награды', ['Награда', 'За какой раунд', 'Вес', 'Что даёт'], c.rewards.map((r) => [r.name, r.rich ? 'особый' : 'обычный', r.weight, text(r.text)])),
   section('Колёса сердца башни', ['Колесо', 'Рубины', 'Цепляется за', 'Нужна победа', 'Открывает'], c.wheels.map((w) => [w.name, w.cost, w.parent ? name(c.wheels, w.parent) : '', w.needsWin ? name(c.towers, w.needsWin) : '', opens(w)])),
 ].join('\n')}`)

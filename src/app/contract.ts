@@ -6,20 +6,19 @@
 // Во время показа view.run уже новый, а на экране старое меняется событиями. После показа приходит sync.
 // Сами они состояние не меняют и правил не считают: зовут методы Game и рисуют то, что в view.
 import type {
-  Anchor, BuildingId, Cell, Goal, Choice, Forecast, GameEvent, GearId, Log, Preview, Profile, Refusal, Rules, RunSetup, RunState, Side, SignId, TowerId, WheelId,
+  Anchor, BuildingId, Cell, Goal, Choice, Forecast, GameEvent, GearId, Log, Preview, Profile, Refusal, Rules, RunSetup, RunState, SignId, TowerId, WheelId,
 } from '../core/types.ts'
 import type { Place } from '../ui/tip.ts'
-
-/** Поворот города: какой сектор встанет под арку и с какой стороны он подъедет. От стороны зависит бонус. */
-export interface Aim { sector: number; side: Side }
 
 /** Что игрок держит в руке. Пока рука занята, участки циферблата отвечают на наведение. */
 export type Tool =
   /** sector: единственный сектор, куда здание можно поставить. null: любой. */
   | { type: 'build'; offer: number | 'pocket'; id: BuildingId; sector: number | null }
   | { type: 'demolish' }
-  /** Город тянут рукой или клавишами. aim: кто встанет под арку, если отпустить сейчас; null: город вернётся на место. */
-  | { type: 'city'; aim: Aim | null }
+  /** Город тянут рукой. to: на каком месте обода встанет сектор 0, если отпустить сейчас. */
+  | { type: 'city'; to: number }
+  /** Шестерня с витрины ждёт, какую шестерню на полном валу она сменит. */
+  | { type: 'gear'; item: number }
   /** Выбор награды, которой нужно место в городе. */
   | { type: 'blueprint'; option: number; id: BuildingId }
   /** Мастер из награды или за витки: щёлкает здание. */
@@ -32,6 +31,8 @@ export interface View {
   rules: Rules | null
   /** Прогноз, если завести ключ сейчас. null вне стройки. */
   forecast: Forecast | null
+  /** Прогноз города, каким он стоял в начале хода: с ним сравнивают порядок, пока город крутят. null вне стройки. */
+  origin: Forecast | null
   /** Что принесёт ход, который сейчас показывают. По нему над зданиями, мимо которых стрелка проезжает, загорается прибавка. */
   result: Forecast | null
   tool: Tool | null
@@ -39,13 +40,10 @@ export interface View {
   hover: Cell | null
   /** Здание, на часы которого смотрит мышь: такие же здания в городе, которые оно улучшит, светятся ещё до щелчка. */
   eyed: BuildingId | null
-  /** Свободная рука смотрит на сектор, который можно остановить под аркой, или город уже подтянули к ней. Новый прогноз лежит в preview. */
-  aim: Aim | null
-  /**
-   * Кого сейчас можно остановить под аркой и сколько монет это прибавит ходу. diff: null в тумане.
-   * Пусто, когда арки нет, город в этот ход уже крутили или идёт показ. Сначала левая сторона, потом правая, от ближнего к дальнему; нижний сектор есть в обеих.
-   */
-  stops: readonly (Aim & { diff: number | null })[]
+  /** Город сейчас можно крутить: арка пришла, гололёда нет, показ не идёт. */
+  turns: boolean
+  /** Лучшее из положений, которые игрок пробовал в этот ход, и сколько монет оно даст. null: нынешнее не хуже или прогноз скрыт. */
+  best: { to: number; coins: number } | null
   /** Участки, куда сейчас можно применить то, что в руке. */
   allowed: readonly Cell[]
   /** Лучшие участки для незнакомого здания в руке: они светятся. Пусто, если здание знакомо или ему везде одинаково. */
@@ -90,7 +88,7 @@ export interface Novelty {
 }
 
 /** Что игрок выбрал на сборе забега. */
-export type RunChoice = Pick<RunSetup, 'tower' | 'hand' | 'guilds' | 'step'>
+export type RunChoice = Pick<RunSetup, 'tower' | 'hand' | 'guilds'>
 
 /** Почему пришёл новый view. */
 export type Change = 'run' | 'state' | 'hover' | 'tool' | 'playing' | 'chain' | 'profile'
@@ -115,24 +113,24 @@ export interface Game {
   eye(id: BuildingId | null): void
   /** Щелчок по участку: ставит, сносит, улучшает или кладёт знак, смотря что в руке. */
   clickCell(cell: Cell): void
-  /** Свободная рука над сектором или ушла с него. Сцена сама решает, какая сторона у нижнего сектора: та, где мышь. */
-  aimCity(aim: Aim | null): void
-  /** Город тянут рукой. aim: ближайший к арке из stops с той стороны, куда тянут. */
-  dragCity(aim: Aim | null): void
-  /** Город отпустили: он поворачивается на aim или возвращается на место. */
+  /** Город тянут рукой: to это место обода, на котором сектор 0 встал бы сейчас. Прогноз этого положения лежит в preview. shown: тянет обучение, в найденное это не идёт. */
+  dragCity(to: number, shown?: true): void
+  /** Город отпустили: он остаётся там, куда его дотянули. */
   releaseCity(): void
-  /** Остановить сектор под аркой: щелчок по нему. */
-  spin(aim: Aim): void
-  /** Клавиши Q и E: подтянуть к арке следующий сектор слева или справа. Поворот засчитан, когда клавиши на миг отпустили. */
-  nudge(side: Side): void
+  /** Повернуть город так, чтобы сектор 0 встал на место to. */
+  spin(to: number): void
+  /** Повернуть город на один шаг: 1 по ходу стрелки, -1 против. Клавиши Q и E, колесо мыши, кнопки у обода. */
+  nudge(way: 1 | -1): void
 
   // ── действия хода ──
   refresh(): void
   /** Обновить витрину: за витки приходят другие шестерни. */
   restock(): void
   stash(offer: number): void
+  /** Купить шестерню. На полном валу она ложится в руку и ждёт swapGear. */
   buyGear(item: number): void
-  dropGear(slot: number): void
+  /** Щелчок по шестерне на валу: её сменит та, что в руке. */
+  swapGear(slot: number): void
   moveGear(from: number, to: number): void
   undo(): void
   /** Завести ключ. Во время показа пропускает его. */
@@ -156,7 +154,7 @@ export interface Game {
   resume(): void
   /** Раунд с первого хода: после провала или посреди раунда. Город, витки и шестерни те же, здания приходят другие. */
   retry(): void
-  /** Забег с первого раунда: башня, гильдии, стрелка и ступень те же, случай другой. */
+  /** Забег с первого раунда: башня, гильдии и стрелка те же, случай другой. */
   anew(): void
   /** Стереть прогресс и начать путь новичка с учебного забега. */
   restart(): void
@@ -177,7 +175,9 @@ export interface Performer {
 /** src/scene/dial.ts: export function createDial(stage: Stage, game: Game): Promise<Dial>. Ловит мышь на холсте. */
 export interface Dial extends Performer {
   /** Где предмет сцены на экране, в пикселях окна. null, если его не видно. Дёшево: зовётся каждый кадр. number: место для нового числа, выше тех, что уже висят над этим домом. */
-  place(what: { cell: Cell } | { building: number; number?: true } | { sector: number } | { hand: true } | { tower: true } | { arch: Side }): Place | null
+  place(what: { cell: Cell } | { building: number; number?: true } | { sector: number } | { hand: true } | { tower: true } | { gate: number } | { side: 1 | -1 }): Place | null
+  /** Потянуть город, как рукой: на столько радиан по ходу стрелки от места, где он стоит. null: отпустить. Так обучение показывает поворот. */
+  pull(turn: number | null): void
   /** На показе прибавка здания уже горит табличкой: второе число над ним не нужно. */
   shows(uid: number): boolean
   /** Показать или убрать циферблат: в меню и в сердце башни его нет. */
@@ -198,6 +198,8 @@ export interface Ui extends Performer {
   refuse(why: Refusal): void
   /** Показать новинку. Обещание исполняется, когда игрок её закрыл и предмет долетел. */
   present(n: Novelty): Promise<void>
+  /** Рука обучения: показывает, как тянут город. held: рука сжата. null: убрать. */
+  glove(at: Place | null, held?: boolean): void
   /** Открыть главное меню. */
   menu(): void
   /** Открылся сбор забега: там же представляют новую гильдию. */

@@ -1,4 +1,4 @@
-import { base, masterFrom, masterMost, steps } from '../content/index.ts'
+import { base, masterFrom, masterMost } from '../content/index.ts'
 import { cents, gearDef, handDef, has, ruleDef, towerDef } from './defs.ts'
 import type { Flow, HourRuleId, Mods, Rules, RunSetup, RunState } from './types.ts'
 
@@ -30,7 +30,7 @@ function sum(list: readonly (Mods | undefined)[], flow?: Flow): Rules {
   return out
 }
 
-const setupMods = (setup: RunSetup) => [towerDef(setup.tower).mods, handDef(setup.hand).mods, ...steps.filter((s) => s.step <= setup.step).map((s) => s.mods)]
+const setupMods = (setup: RunSetup) => [towerDef(setup.tower).mods, handDef(setup.hand).mods]
 
 export function rules(s: RunState): Rules {
   const list: (Mods | undefined)[] = setupMods(s.setup)
@@ -55,7 +55,7 @@ export function rules(s: RunState): Rules {
 
 /** Цели нового забега: пока системы ещё приходят внутри него, у башни они свои. */
 export const goalsOf = ({ tower, open }: RunSetup) => (open.later?.length ? towerDef(tower).first : undefined) ?? towerDef(tower).payments
-/** Плата часа с поправками стрелки, ступени и правил этого часа. */
+/** Плата часа с поправками стрелки и правил этого часа. */
 export function payment(setup: RunSetup, hour: number, special: readonly HourRuleId[]): number {
   const defs = special.map(ruleDef), { payFactor } = sum([...setupMods(setup), ...defs.map((r) => r.mods)]), turns = (setup.flow ?? towerDef(setup.tower).flow).turns
   return setup.script?.payments[hour - 1] ?? Math.round(defs.reduce((n, r) => n * (r.payBy?.[turns] ?? 1), (setup.goals ?? goalsOf(setup))[hour - 1]! * payFactor))

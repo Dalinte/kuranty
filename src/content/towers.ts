@@ -1,4 +1,4 @@
-import type { Flow, StepDef, TowerDef } from '../core/types.ts'
+import type { Flow, TowerDef } from '../core/types.ts'
 
 /** Первые часы учат по одному зданию. Дальше ходов меньше, а зданий за ход больше: игроку надоедало смотреть, как стрелка ходит ради одного здания. */
 export const single: Flow = { turns: 3, builds: 1, offers: 3, coils: 2 }
@@ -34,22 +34,5 @@ export const towers: readonly TowerDef[] = [
   astro,
 ]
 
-/** Победа на ступени приносит ещё столько рубинов за каждый её номер. */
-export const rubiesPerStep = 2
-
 /** Подарок вместе с сердцем башни: ровно на первое колесо. */
 export const firstRubies = 5
-
-/** Ступени открываются по одной после победы. Правила складываются. */
-export const steps: readonly StepDef[] = [
-  { step: 1, text: 'Цели выше на 15%.', mods: { payFactor: { times: 1.15 } } },
-  { step: 2, text: 'Шестерни на витрине дороже на 1 виток.', mods: { standExtra: { add: 1 } } },
-  { step: 3, text: 'Пружина хранит 7 витков вместо 10.', mods: { coilsMax: { set: 7 } } },
-  { step: 4, text: 'Цели выше ещё на 25%.', mods: { payFactor: { times: 1.25 } } },
-  { step: 5, text: 'В последнем раунде действуют сразу два правила.', twoRulesAtEnd: true },
-  { step: 6, text: 'На витрине лежит на одну шестерню меньше.', mods: { standSize: { add: -1 } } },
-  { step: 7, text: 'Первое обновление каждый ход стоит 2 витка.', mods: { refreshCost: { set: 2 } } },
-  { step: 8, text: 'Цели выше ещё на 20%.', mods: { payFactor: { times: 1.2 } } },
-  { step: 9, text: 'Серебро и золото выпадают вдвое реже.', mods: { rareFactor: { times: 0.5 } } },
-  { step: 10, text: 'Каждый ход приносит на 1 виток меньше.', mods: { coilsPerTurn: { add: -1 } } },
-]

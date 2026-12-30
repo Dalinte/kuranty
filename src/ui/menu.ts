@@ -43,8 +43,8 @@ export function createMenu(game: Game, screens: Screens, open: MenuParts) {
   /** Первый забег учебный. И дальше, пока выбирать нечего, следующий уровень начинается сразу, без сбора. */
   function fresh() {
     const { profile: p, next } = game.view, have = unlocked(p)
-    if (p.runs > 0 && (have.hands.length > 1 || have.guilds.length > 2 || Object.values(have.topStep).some(Boolean))) { openBench(game, screens, start); open.bench() }
-    else start({ tower: next, hand: 'hour', guilds: [have.guilds[0] ?? 'bakers', have.guilds[1] ?? have.guilds[0] ?? 'bakers'], step: 0 })
+    if (p.runs > 0 && (have.hands.length > 1 || have.guilds.length > 2)) { openBench(game, screens, start); open.bench() }
+    else start({ tower: next, hand: 'hour', guilds: [have.guilds[0] ?? 'bakers', have.guilds[1] ?? have.guilds[0] ?? 'bakers'] })
   }
 
   function menu() {
@@ -76,7 +76,6 @@ export function createMenu(game: Game, screens: Screens, open: MenuParts) {
     refresh() { if (el) el.replaceChildren(...menu().childNodes) },
     close, confirm, fresh,
     heart: () => el?.querySelector('.at-box .thing-name') ?? null,
-    steps: () => document.querySelector('.setup .steps'),
     /** Печать гильдии, с которой ещё не играли, а без неё вся полка. */
     guilds: () => document.querySelector('.shelf .fresh') ?? document.querySelector('.shelf .guild'),
   }

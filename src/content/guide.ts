@@ -92,7 +92,7 @@ export const acquaintance: readonly BuildingId[] = [
  */
 export const openings: readonly OpeningDef[] = [
   { system: 'coils', when: 2, title: 'Обновить', text: 'За виток на поднос придут другие здания.', icon: 'tool-refresh' },
-  { system: 'spin', when: 3, title: 'Арка', text: 'Каждый ход поворачивай город: сектор получит бонус.', icon: 'coin' },
+  { system: 'spin', when: 3, card: 'gate', title: 'Арка', text: 'Подвези под неё здания, и они получат бонус.', icon: 'coin' },
   { system: 'gifts', when: 4, title: 'Подарок башни', text: 'За каждый раунд башня дарит здание.', icon: 'reward-blueprint' },
   { system: 'growth', when: 6, title: 'Рост', text: 'Поле растёт: каждые три хода ещё одно зерно.', icon: 'growth' },
   { system: 'gears', when: 7, title: 'Шестерни', text: 'Шестерня помогает до конца забега.', icon: 'reward-gear' },
@@ -102,13 +102,15 @@ export const openings: readonly OpeningDef[] = [
   { system: 'forks', when: 4, title: 'Развилка', text: 'Следующий раунд ты выбираешь сам.', icon: 'lantern' },
   { system: 'signs', when: 6, title: 'Знаки', text: 'Знак меняет свой сектор.', icon: 'sign-golden' },
   { system: 'special', when: 9, title: 'Особые раунды', text: 'Они мешают, зато награда лучше.', icon: 'hour-cuckoo' },
-  { system: 'steps', when: 'menu', title: 'Ступени', text: 'Покорённую башню можно усложнить.', icon: 'step-1', needsWin: 'townhall' },
 ]
 
 /** Бонусы арки приходят по одному, номера раундов читаются так же, как у систем. Первый приходит вместе с аркой, звон и уровень ждут вокзала. */
 export const boons: readonly { bonus: BonusId; when: number }[] = [
   { bonus: 'coins', when: 3 }, { bonus: 'again', when: 5 }, { bonus: 'chime', when: 3 }, { bonus: 'star', when: 5 },
 ]
+
+/** Вторая арка. fresh: вместе с ней пришёл незнакомый бонус «Ещё раз». Кто этот бонус знает, читает again. */
+export const secondGate = { title: 'Вторая арка', fresh: 'Здания под ней срабатывают дважды.', again: 'Теперь бонус получают сразу два сектора.' }
 
 /** Гильдия представляется в первом забеге с ней: чем живёт, до восьми слов. Пекарей представляет сам урок. */
 export const greetings: Readonly<Record<Exclude<GuildId, 'bakers'>, string>> = {
@@ -139,7 +141,7 @@ export const arrivals: Readonly<Record<Exclude<TowerId, 'kitchen'>, string>> = {
  * Поэтому записка стоит у предмета несколько ходов подряд, пока им не воспользуются. Кому предмет не нужен, тот её закроет.
  */
 export const firsts: Partial<Record<System, { text: string; at: Anchor; until: LessonAction }>> = {
-  spin: { text: 'Щёлкни по сектору с числом у края.', at: 'arch', until: 'rotated' },
+  spin: { text: 'Потяни город мышью: подвези здания под арку.', at: 'arch', until: 'caught' },
   coils: { text: 'Нажми «Обновить»: придут другие здания.', at: 'refresh', until: 'refreshed' },
   gears: { text: 'Поставь шестерню на вал: она стоит витков.', at: 'stand', until: 'bought' },
 }
@@ -150,6 +152,8 @@ export const hints = {
   master: 'Витков накопилось много. Мастер улучшит за них здание.',
   crank: 'Монет не хватит. Подкрути пружину: звон вырастет.',
   turn: 'Монет не хватит. Сначала поверни город.',
+  /** Приходит сразу после первого поворота: чем игрок за него платит. */
+  order: 'Стрелка начинает сверху: поворот меняет порядок зданий.',
   refresh: 'Эти здания почти не помогут. Нажми «Обновить».',
   demolish: 'Места мало. Молоток снесёт лишнее здание.',
   ghosts: 'Призракам выгоден снос. Возьми молоток.',
