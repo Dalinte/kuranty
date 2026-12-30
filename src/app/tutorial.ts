@@ -186,10 +186,12 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
     // Рука взяла, повезла, подержала, вернула. Времена в миллисекундах от начала.
     const ride = 500 + 420 * Math.abs(best.k), grab = 700, there = grab + ride, hold = there + 1500, back = hold + ride * 0.6, end = back + 300
     let stop = false
-    const quit = () => { stop = true }
+    // Город вернулся туда, откуда его взяли: сам показ ничего не меняет. Игрок взялся сам: рука уступает сразу, до того как он потянет.
+    const quit = () => { if (stop) return; stop = true; ui.glove(null); if (game.view.tool?.type === 'city') game.drop() }
     for (const e of ['pointerdown', 'wheel', 'keydown'] as const) addEventListener(e, quit, { once: true, capture: true })
     // Арка сначала встаёт на место.
     await new Promise((ok) => setTimeout(ok, 700))
+    if (stop) return
     const t0 = performance.now()
     await new Promise<void>((done) => {
       const frame = () => {
@@ -203,9 +205,7 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
       frame()
     })
     for (const e of ['pointerdown', 'wheel', 'keydown'] as const) removeEventListener(e, quit, true)
-    // Город вернулся туда, откуда его взяли: сам показ ничего не меняет.
-    ui.glove(null)
-    if (game.view.tool?.type === 'city') game.drop()
+    quit()
   }
 
   /** Товар пропадает, а на подносе лежит тот, кто пустит его в дело. */
