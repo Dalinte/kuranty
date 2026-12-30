@@ -192,7 +192,8 @@
 .tack{position:absolute;left:50%;top:-1.1rem;width:2.2rem;translate:-50% 0;rotate:12deg}
 .sign-plan{position:relative;display:block;width:100%;aspect-ratio:1}.sign-plan svg{width:100%;height:100%}.sign-plan .ic{position:absolute;width:2.5rem;height:2.5rem;translate:-50% -50%}
 .brass.big{font-size:max(19px,1.9rem);padding:.75rem 2.2rem .85rem}
-.brass.big:has(>.ic){display:flex;align-items:center;gap:.6rem;padding-left:1rem}.brass.big>.ic{width:2.3rem;height:2.3rem;margin:-.4rem 0}
+.brass.big:has(>.ic){display:flex;align-items:center;gap:.6rem;padding-left:1rem}/* Слова на латуни сдвинуты влево и заезжали под значок, а золотой значок на ней терялся */
+.brass.big>.ic{width:2.3rem;height:2.3rem;margin:-.4rem 0;filter:brightness(.38) saturate(1.15)}.brass.big>.ic+span{margin-left:0}
 
 /* ── сердце башни ── */
 .heart{background:#120c14 url(/ui/heart.webp) center/100% 100%;overflow:hidden}
