@@ -25,7 +25,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
   await page.reload(); await k.ready(); await wait(900); await get('g.resume()'); await wait(1200)
 
   const texts = new Set<string>(), spins: string[] = [], bad: string[] = []
-  let hour = 0, how = 0
+  let hour = 0, how = 0, lost = 0, renewed = 0
   /** Карточки и записки: прочесть, снять первую арочную, закрыть как игрок. */
   const cards = async () => {
     for (let i = 0; i < 6; i++) {
@@ -80,6 +80,12 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     const s = await k.state()
     if (s.hour !== hour && s.phase === 'build') { hour = s.hour; writeFileSync(file(hour), await page.evaluate('JSON.stringify(localStorage)') as string); if (hour > +TO) break }
     await cards()
+    // Проиграл раунд: начинаем его с первого хода, как живой игрок. Город прежний, здания придут другие.
+    if (await get('!!v.failed') && lost < 8) {
+      lost++; await wait(1600); if (lost === 1) await snap(`lost-${hour}`)
+      say(`раунд ${s.hour} проигран: ${(await page.locator('.novelty-card.failed h2').innerText()).replace(/\s+/g, ' ')}`)
+      await page.getByRole('button', { name: 'Начать с первого хода' }).click(); await wait(1500); continue
+    }
     if (s.phase === 'won' || (await get('!!v.failed'))) { await wait(2200); await snap('end'); say('КОНЕЦ:', s.phase, 'раунд', s.hour, (await page.locator('.screen.on').first().innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 240)); break }
     if (s.phase === 'choice') {
       await wait(450); await k.click('button.gift'); await wait(350)
@@ -91,7 +97,9 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     if (s.turn === 1) { await wait(2200); await cards() }
     // Первый щелчок раунда может посадить на место его плашку, тогда здание ставим ещё раз.
     for (let i = 0; i < 6 && (await get<number>('v.run.built')) < (await get<number>('v.rules.builds')); i++) {
-      const b = await k.best()
+      let b = await k.best()
+      // Ни одно здание почти не поможет: обновляем поднос, как советует игра.
+      while (b && b.diff < (await get<number>('v.forecast.coins')) * 0.04 && await page.locator('.tools .refresh:not(.veiled):not([aria-disabled=true])').count()) { await page.locator('.tools .refresh').click(); await wait(700); renewed++; b = await k.best() }
       if (!b) break
       await page.keyboard.press(`Digit${b.offer + 1}`); await wait(90)
       const p = await k.place(b.ring, b.sector); await page.mouse.move(p.x, p.y, { steps: 2 }); await wait(110); await page.mouse.click(p.x, p.y); await wait(480)
@@ -109,7 +117,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
     const e = await get<{ taken: number[]; coins: number }>('({ taken: v.run.taken, coins: v.run.coins })')
     say(`раунд ${s.hour} ход ${s.turn}: цель ${s.pay}, монет ${e.coins}, ходы ${e.taken.join('+')}`)
   }
-  say('повороты:', spins.length, spins.join(', '))
+  say('повороты:', spins.length, spins.join(', '), '| обновлений:', renewed, '| проигранных раундов:', lost)
   if (k.errors.length) bad.push(...k.errors)
   if (bad.length) throw new Error('\n' + bad.join('\n'))
 }

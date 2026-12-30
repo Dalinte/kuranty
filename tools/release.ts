@@ -22,9 +22,11 @@ process.env.PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = '1'
 const cache = join(homedir(), '.cache/ms-playwright'), dir = readdirSync(cache).filter((d) => /^chromium-\d+$/.test(d)).sort().at(-1)
 const browser = await (kind === 'webkit' ? webkit.launch({ timeout: 30000, headless: !process.env.DISPLAY }) : kind === 'firefox' ? firefox.launch({ timeout: 30000, headless: !process.env.DISPLAY, firefoxUserPrefs: { 'webgl.force-enabled': true, 'media.volume_scale': '0' } })
   : chromium.launch({ executablePath: join(cache, dir!, 'chrome-linux64/chrome'), args: ['--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=gl-egl', '--mute-audio'] }))
+/** Firefox пишет это, когда страницу перезагружают посреди загрузки: игрок этого не увидит. */
+const NOISE = /Navigated away from page/
 let bad = 0
 const errors: string[] = [], page = await browser.newPage({ viewport: { width: size[0], height: size[1] } }), only = process.env.ONLY ?? '', wait = (ms: number) => page.waitForTimeout(ms), shot = (n: string) => page.screenshot({ path: `.shots/release-${kind}-${n}.png` })
-page.on('pageerror', (e) => errors.push('Ошибка: ' + e.message)); page.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`) }); page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text().slice(0, 200)) })
+page.on('pageerror', (e) => errors.push('Ошибка: ' + e.message)); page.on('response', (r) => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`) }); page.on('console', (m) => { if (m.type() === 'error' && !NOISE.test(m.text())) errors.push(m.text().slice(0, 200)) })
 const text = async (css: string) => (await page.locator(css).first().innerText().catch(() => 'нет')).replace(/\s+/g, ' '), clock = '.thing.at-clock'
 page.setDefaultTimeout(8000)
 try {
