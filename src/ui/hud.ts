@@ -196,6 +196,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
       else if (playing) menu.open()
       playing = !!view.run
     }
+    if (view.run && why === 'hover') turner.sync(view)
     if (why === 'hover' || why === 'tool' || why === 'chain') { if (why === 'tool' && view.run && !view.playing) { tray.tool(view); tools.sync(view); choice.sync(view); stand.sync(view); shaft.sync(view) } hover(view); return }
     if (!view.failed && failing) { screens.close(failing); failing = null }
     if (view.playing && view.run) { hideTip(); hover(view); key.turning(true); tools.sync(view); quest.sync(view); turner.sync(view); return }

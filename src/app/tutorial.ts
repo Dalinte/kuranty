@@ -328,7 +328,8 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
         // В уроке про порядок построенное сразу показывает путь товара: этого не прочтёшь в записке.
         if (game.view.lesson?.goal.kind === 'order') game.showChain(true)
       }
-      if (type === 'spun' && game.view.run && caught(game.view.run)) guide.did('caught')
+      // Подвёз здание сам, не дожидаясь записки: просить о том же второй раз незачем.
+      if (type === 'spun' && game.view.run && caught(game.view.run)) { guide.did('caught'); if (!guide.has('first-gate')) guide.know('first-gate') }
       if (['noon', 'paid', 'refreshed', 'bought'].includes(type)) guide.did(type)
     },
   }

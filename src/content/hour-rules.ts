@@ -4,7 +4,7 @@ const second: readonly HourRuleDef[] = [
   // Арки дают бонус только тем, кто и так под ними стоит.
   { id: 'ice', name: 'Гололёд',
     text: 'Город примёрз: до конца раунда его не повернуть.',
-    mods: { frozen: { set: 1 }, payFactor: { times: 0.6 } } },
+    mods: { frozen: { set: 1 }, payFactor: { times: 0.65 } } },
   // Копи витки до этого часа.
   { id: 'miser', name: 'Скупой мастер',
     text: 'Каждый ход приносит только 1 [[виток]].',
@@ -12,7 +12,7 @@ const second: readonly HourRuleDef[] = [
   // Перенеси продажу раньше: в последних двух секторах темно.
   { id: 'patrol', name: 'Комендантский час',
     text: 'Стрелка проходит мимо двух последних секторов.',
-    mods: { cutoff: { set: 2 }, payFactor: { times: 0.85 } } },
+    mods: { cutoff: { set: 2 }, payFactor: { times: 0.8 } } },
 ]
 
 // Особые часы: 8. Каждый бьёт по одной привычке, и к каждому можно подготовиться: правило видно заранее.
@@ -25,7 +25,7 @@ export const hourRules: readonly HourRuleDef[] = [
   // Ставь на пропуск слабых.
   { id: 'lagging', name: 'Отстающие часы',
     text: 'Стрелка проходит мимо каждого четвёртого сектора.',
-    mods: { skipEvery: { set: 4 }, payFactor: { times: 0.75 } } },
+    mods: { skipEvery: { set: 4 }, payFactor: { times: 0.6 } } },
   // Помни порядок сам.
   { id: 'fog', name: 'Туман',
     text: 'Туман скрывает прогноз хода.',
@@ -33,11 +33,11 @@ export const hourRules: readonly HourRuleDef[] = [
   // Крути каждый ход: копить бонусы к концу раунда больше незачем.
   { id: 'gust', name: 'Сквозняк',
     text: 'Задувает бонусы арки в конце каждого хода.',
-    mods: { brief: { set: 1 }, payFactor: { times: 0.8 } } },
+    mods: { brief: { set: 1 }, payFactor: { times: 0.7 } } },
   // Нужны монеты, а не только множитель.
   { id: 'hush', name: 'Тишина',
     text: '[[звон|Звон]] прибавляется вдвое медленнее.',
-    mods: { chimeGain: { times: 0.5 }, payFactor: { times: 0.7 } } },
+    mods: { chimeGain: { times: 0.5 }, payFactor: { times: 0.4 } } },
   // Ставь лавки ближе к тем, кто кладёт товар.
   { id: 'leaky', name: 'Дырявая корзина',
     text: 'В каждом секторе из корзины выпадает один самый дешёвый товар.',
@@ -45,10 +45,10 @@ export const hourRules: readonly HourRuleDef[] = [
   // Повторы больше не спасают.
   { id: 'tight', name: 'Тугая пружина',
     text: 'Каждое здание срабатывает за ход не больше двух раз.',
-    mods: { runsMax: { set: 2 }, payFactor: { times: 0.8 } } },
-  // Поправить город будет некогда: из двух ходов остаётся один.
+    mods: { runsMax: { set: 2 }, payFactor: { times: 0.7 } } },
+  // Поправить город будет некогда: из двух ходов остаётся один, а второй ход богаче первого, у него и здания, и бонусы обоих.
   { id: 'short', name: 'Короткий раунд',
     text: 'В раунде на один ход меньше.',
-    mods: { turnsPerHour: { add: -1 } }, payBy: { 2: 0.55, 3: 0.8 } },
+    mods: { turnsPerHour: { add: -1 } }, payBy: { 2: 0.35, 3: 0.8 } },
   ...second,
 ]

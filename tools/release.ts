@@ -35,16 +35,18 @@ try {
   await page.locator(clock).click(); await page.waitForSelector('.watches .watch', { timeout: 20000 }); await wait(3500); await shot('lesson')
   console.log('урок начался, записка:', await text('.hint.on p'))
   for (const file of saves ? readdirSync(saves).filter((f) => f.endsWith('.json') && f.includes(only)).sort() : []) {
-    const save = JSON.parse(readFileSync(join(saves!, file), 'utf8')) as Record<string, string>, was = JSON.parse(save['kuranty.2.run']!).data as { hour: number; turn: number; taken: number[]; phase: string; coins: number; plan: { payment: number } }
+    const save = JSON.parse(readFileSync(join(saves!, file), 'utf8')) as Record<string, string>, was = JSON.parse(save['kuranty.2.run']!).data as { hour: number; turn: number; taken: number[]; phase: string; coins: number; plan: { payment: number; rules: string[] }; setup: { flow?: { turns: number; builds: number }; script?: unknown }; built: number }
     await page.evaluate((d) => { localStorage.clear(); for (const k in d) localStorage.setItem(k, d[k]!) }, save); await page.reload(); await page.waitForSelector(clock, { timeout: 40000 }); await wait(1000)
-    const read = async () => { for (let i = 0; i < 4 && await page.locator('.novelty').count(); i++) { await page.keyboard.press('Space'); await wait(1300) } }
+    // Карточки читаем как игрок. После карточки арки рука показывает поворот: досматриваем.
+    const cards: string[] = [], read = async () => { for (let i = 0; i < 5 && await page.locator('.novelty').count(); i++) { const t = (await text('.novelty h2')); cards.push(t); await page.keyboard.press('Space'); await wait(t === 'Арка' ? 7500 : 1300) } }
     await read()
     const label = await text(clock); await page.locator(clock).click(); await wait(2600); await read()
     await shot(file.slice(0, -5))
-    // Прошлая версия играла по три хода: столько мест хода и должно быть на полосе.
-    const round = await text('.now-name'), slots = await page.locator('.turns .turn').count(), builds = await page.locator('.builds.on').count(), ok = round.startsWith(`Раунд ${was.hour}`) && slots === 3 && !builds
+    // Забег помнит свой темп: столько мест хода и должно быть на полосе. Без темпа это первое издание, три хода по одному зданию.
+    const { turns, builds: homes } = was.setup.flow ?? { turns: 3, builds: 1 }, short = was.plan.rules.includes('short') ? 1 : 0
+    const round = await text('.now-name'), slots = await page.locator('.turns .turn').count(), builds = await page.locator('.builds.on').count(), ok = round.startsWith(`Раунд ${was.hour}`) && slots === turns - short && (was.phase !== 'build' || !!builds === (homes > 1 && was.built < homes))
     if (!ok) bad++
-    console.log(ok ? 'да ' : 'НЕТ', file, `${label} | ${round}, ход ${was.turn}, мест хода ${slots}, ${await text('.tube .sum')}`)
+    console.log(ok ? 'да ' : 'НЕТ', file, `${label} | ${round}, ход ${was.turn}, мест хода ${slots}, ${await text('.tube .sum')} | карточки: ${cards.join(', ') || 'нет'}${await page.locator('.hint.on').count() ? ` | записка: ${await text('.hint.on p')}` : ''}`)
   }
 } catch (e) { bad++; console.log('СБОЙ', String(e).split('\n').slice(0, 5).join(' | ')); await shot('error').catch(() => {}) }
 if (errors.length) { bad++; console.log('Замечания:\n  ' + [...new Set(errors)].slice(0, 8).join('\n  ')) }
