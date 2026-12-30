@@ -39,6 +39,9 @@ export const slotOf = (l: Layout, sector: number) => (sector + 0.5) * l.step
 /** Где середина сектора города сейчас, по ходу стрелки от двенадцати. Для всего, что рисуется поверх сцены. */
 export const angleOf = (l: Layout, sector: number) => slotOf(l, sector) + l.spin
 export const polar = (r: number, a: number) => ({ x: Math.sin(a) * r, z: -Math.cos(a) * r })
+/** Где у обода стоит кнопка поворота: сбоку от часов ниже середины, сюда не встаёт ни одна арка. side: −1 слева, 1 справа. TWIST: её размер в точках макета. */
+export const turnSpot = (side: number) => ({ ...polar(7.35, side * 2.06), y: -0.2 })
+export const TWIST = 96
 /** Начало круга на ободе: отсюда стартует стрелка, здесь ждёт корзина. */
 export const noon = (y = 0.2) => new THREE.Vector3(0, y, -RAIL)
 

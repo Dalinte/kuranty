@@ -51,9 +51,11 @@ export function createRound(game: Game) {
   const share = (row: HTMLElement, name: string, n: number) => { row.classList.toggle('on', !!n); row.classList.toggle('bad', n < 0); if (n) row.replaceChildren(h('span', null, name), h('b', null, `${n < 0 ? '−' : '+'}${num(Math.abs(n))}`), icon('coin')) }
   function parts(v: View) {
     const f = plan && !plan.hidden && v.run?.arch && !v.playing && v.run.phase === 'build' ? plan : null, many = (v.run?.arch?.gates.length ?? 0) + (v.run?.arch?.lit.length ?? 0) > 1
-    share(order, 'Порядок', f?.parts.order ?? 0)
+    // Со зданием в руке вопрос один: куда его поставить. Чего стоил поворот, говорим, пока рука свободна или держит город.
+    const turning = !v.tool || v.tool.type === 'city'
+    share(order, 'Порядок', turning ? f?.parts.order ?? 0 : 0)
     share(arches, many ? 'Арки' : 'Арка', f?.parts.arch ?? 0)
-    found.classList.toggle('on', !!f && !!v.best)
+    found.classList.toggle('on', !!f && turning && !!v.best)
     if (f && v.best) found.replaceChildren(h('span', null, 'Лучше было'), h('b', null, num(v.best.coins)), icon('coin'))
   }
 

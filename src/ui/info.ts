@@ -16,5 +16,6 @@ export const hourText = (id: string) => describe(hourDef(id).text, hourDef(id).e
 
 export const signTip = (id: SignId, foot?: string): Tip => ({ title: signDef(id).name, body: () => h('div', { class: 'traits' }, h('span', null, icon(`sign-${id}`), 'Знак сектора')), text: signText(id), foot })
 export const bonusText = (id: BonusId) => { const b = bonuses.find((x) => x.id === id)!; return b.level ? b.text : `${b.text} Держится до конца раунда.` }
-export const bonusTip = (id: BonusId): Tip => { const b = bonuses.find((x) => x.id === id)!; return { title: b.name, body: () => h('div', { class: 'traits' }, h('span', null, icon(b.icon), `Бонус арки ${b.badge}`)), text: bonusText(id) } }
+/** gate: мышь на самой арке, а не на секторе, который держит бонус. */
+export const bonusTip = (id: BonusId, gate = false): Tip => { const b = bonuses.find((x) => x.id === id)!; return { title: b.name, body: () => h('div', { class: 'traits' }, h('span', null, icon(b.icon), `Бонус арки ${b.badge}`)), text: bonusText(id) + (gate ? ' Каждый ход арка встаёт в новом месте, где зданий меньше всего.' : '') } }
 export const gearTip = (id: GearId, foot?: string): Tip => ({ title: gearDef(id).name, body: () => h('div', { class: 'traits' }, h('span', { class: `metal ${gearDef(id).rarity}` }, metalName[gearDef(id).rarity])), text: gearText(id), foot })

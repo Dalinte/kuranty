@@ -55,6 +55,8 @@ export function draft(s: RunState): Draft {
   }
 }
 
+/** Какой это ход забега. Номер оборота для этого не годится: раунд, законченный рычагом, его не меняет. */
+export const turnOf = ({ hour, turn }: { hour: number; turn: number }) => hour * 10 + turn
 /** Закрытая система молчит: ни витков, ни подарков, ни поворотов. */
 export const has = (setup: RunSetup, system: System) => setup.open.systems.includes(system)
 /** Что открыто в раунде hour. Нужно тем, кто смотрит на забег целиком: очереди новых зданий и витрине. */

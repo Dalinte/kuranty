@@ -36,7 +36,7 @@ export default async (page: Page, shot: (name: string) => Promise<void>) => {
       if (arch) { await wait(1500); await snap(`card-${hour}`) }
       await wait(520); await page.keyboard.press('Space'); await wait(1150)
       // Рука показывает поворот: досматриваем, как игрок.
-      if (/Подвези под неё/.test(t)) { await wait(2300); await snap(`demo-${hour}`); await wait(4200) }
+      if (/Здания под ней получат/.test(t)) { await wait(2300); await snap(`demo-${hour}`); await wait(4200) }
     }
     const h = await k.hint()
     if (h && !texts.has(h)) { texts.add(h); say(`раунд ${hour}, записка:`, JSON.stringify(h)); if (/кра[йя]|арк/i.test(h)) await snap(`note-${hour}`) }

@@ -7,7 +7,7 @@ import { sectorsUnderArch } from '../content/rules.ts'
 import type { BonusId, Gate, RunState } from '../core/types.ts'
 import { num } from '../ui/dom.ts'
 import type { Fx } from './fx.ts'
-import { FIRST, LANE, polar, RAIL, slotOf, TRAY, type Box, type Layout } from './layout.ts'
+import { FIRST, LANE, polar, RAIL, slotOf, TRAY, turnSpot, TWIST, type Box, type Layout } from './layout.ts'
 import { ease } from './motion.ts'
 import { highOf, tag, widthOf, type Mark } from './tag.ts'
 
@@ -265,7 +265,9 @@ export class Arch {
       const gift = this.gifts[i]
       if (!gift) return []
       const size = 19, marks: Mark[] = [{ text: (gift > 0 ? '+' : '−') + num(Math.abs(gift)), icon: 'coin' }], w = widthOf(fx, marks, size), h = highOf(size), { p, x, y } = this.hook(fx, s.place), side = x < fx.wide / 2 ? -1 : 1
-      return [{ x: x + side * ((MEDAL + w) / 2 - 2), y, w, h, p, at: fx.at(p), marks, size, id: s.bonus }]
+      // На высоте кнопки поворота сбоку места нет: прибавка встаёт под медальон.
+      const low = Math.abs(y - fx.at(new THREE.Vector3().copy(turnSpot(side))).y) < (TWIST + h) / 2
+      return [{ x: low ? x : x + side * ((MEDAL + w) / 2 - 2), y: low ? y - (MEDAL + h) / 2 + 5 : y, w, h, p, at: fx.at(p), marks, size, id: s.bonus }]
     })
   }
 }

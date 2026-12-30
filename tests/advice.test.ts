@@ -1,6 +1,7 @@
 // Совет после проигрыша называет то, что игрок сам сломал, а не общую мысль.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { fitsOf } from '../src/app/where.ts'
 import { beforeWhom, leftWithout } from '../src/content/advice.ts'
 import { advice, buildings } from '../src/content/index.ts'
 import { core } from '../src/core/index.ts'
@@ -44,4 +45,14 @@ test('у каждого, кто кладёт товар, и у каждого ц
     if (all.includes('put') || all.includes('convert')) assert.ok(beforeWhom[b.id], `${b.id}: раньше кого?`)
     if (b.kind === 'workshop' && own.some((e) => e.do.type === 'convert' || e.pay)) assert.ok(leftWithout[b.id], `${b.id}: остался или осталась?`)
   }
+})
+
+test('совет о порядке считает путь стрелки, а не номера секторов: город мог быть повёрнут', () => {
+  // Булочная просится после рынка. Рынок в десятом секторе, участки в пятом и одиннадцатом.
+  const s = town([['market', 1, 10]], { tower: 'townhall' }), at = (turned: number, sector: number) => fitsOf({ ...s, turned }, 'bakeshop')!({ ring: 1, sector: sector - 1 })
+  assert.deepEqual([at(0, 11), at(0, 5)], [1, 0])
+  // Город повёрнут на четыре шага: рынок стоит вторым от двенадцати, пятый сектор теперь после него, а одиннадцатый по-прежнему сразу за ним.
+  assert.deepEqual([at(4, 11), at(4, 5)], [1, 1])
+  // Повёрнут на два: одиннадцатый сектор ушёл в начало круга, раньше рынка.
+  assert.deepEqual([at(2, 11), at(2, 5)], [0, 0])
 })

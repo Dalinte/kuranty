@@ -1,6 +1,7 @@
 // Управление игрой: рука игрока, отмена, показ, сохранение, профиль. Правила считает ядро, картинку рисуют другие.
 import type { Anchor, BuildingId, Cell, Command, Core, GameEvent, Log, Preview, Profile, Refusal, RunSetup, RunState, SignId, System, TowerId, WheelId } from '../core/types.ts'
 import { wideOf } from '../core/arch.ts'
+import { turnOf } from '../core/defs.ts'
 import type { Change, Game, RunChoice, Tool, UiSound, View } from './contract.ts'
 import { lessonOf, whyLost } from './lesson.ts'
 import type { Slot } from './save.ts'
@@ -61,8 +62,8 @@ export function createGame(d: Deps): GameHost {
   let rolling = false
   /** Примерка каждого участка для того, что в руке: считается один раз, наведение только достаёт готовое. */
   let tries = new Map<number, Preview>()
-  /** Забег прошлой версии доигрывается по своим правилам. */
-  const load = (from: Slot<RunState>) => { const s = from.load(); return s && core.adopt(s) }
+  /** Забег прошлой версии доигрывается дальше. Забег, который не прочитать, не мешает открыть игру: профиль с рубинами лежит отдельно. */
+  const load = (from: Slot<RunState>) => { const s = from.load(); try { return s && core.adopt(s) } catch (e) { console.warn('Забег не прочитать', e); return null } }
   let saved = load(slots.run)
   /** Что было в руке до того, как взялись за город: здание остаётся в руке. */
   let held: Tool | null = null
@@ -193,10 +194,10 @@ export function createGame(d: Deps): GameHost {
   }
   /** Положения, которые игрок пробовал в этот ход. Лучшее из них видно, где бы город ни стоял. */
   let tried = new Set<number>(), triedAt = 0
-  const seen = (to: number) => { const s = view.run!; if (triedAt !== s.revolution) { triedAt = s.revolution; tried = new Set([s.turned ?? 0]) } tried.add(to) }
+  const seen = (to: number) => { const s = view.run!; if (triedAt !== turnOf(s)) { triedAt = turnOf(s); tried = new Set([s.turned ?? 0]) } tried.add(to) }
   function found(): View['best'] {
     const s = view.run
-    if (!s || !view.forecast || view.forecast.hidden || !view.turns || triedAt !== s.revolution) return null
+    if (!s || !view.forecast || view.forecast.hidden || !view.turns || triedAt !== turnOf(s)) return null
     // Город в руке сравниваем там, где он сейчас, а не там, откуда его взяли.
     const worth = (to: number) => { const p = to === (s.turned ?? 0) ? null : pose(s, to); return p ? (p.ok ? p.forecast.coins : 0) : view.forecast!.coins }, at = view.tool?.type === 'city' ? view.tool.to : s.turned ?? 0
     let best: View['best'] = null, top = worth(at)
@@ -219,7 +220,7 @@ export function createGame(d: Deps): GameHost {
     view.run = next
     if (!next) { slots.run.clear(); return }
     slots.run.save(next)
-    if (next.revolution !== metAt) { metAt = next.revolution; met = new Set(view.profile.seen.buildings) }
+    if (turnOf(next) !== metAt) { metAt = turnOf(next); met = new Set(view.profile.seen.buildings) }
     // Переигрывают с первого состояния раунда: часы ещё не обновляли и ничего не покупали.
     const mark = roundOf(next)
     if (next.turn === 1 && next.phase === 'build' && mark !== kept) { kept = mark; slots.round.save(next) }

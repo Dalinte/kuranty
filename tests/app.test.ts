@@ -322,6 +322,29 @@ test('выход в меню и продолжение возвращают то
   assert.equal(JSON.stringify(back.game.view.run), at)
 })
 
+test('забег, который не прочитать, не мешает открыть игру', (t) => {
+  const warned = t.mock.method(console, 'warn', () => {}), broken = { ...spinning(), rings: undefined } as unknown as RunState
+  const { game } = table({ run: { ...broken, setup: { ...broken.setup, edition: 1 } }, profile: seasoned })
+  assert.deepEqual([game.saved, game.view.profile.runs, warned.mock.callCount()], [null, 9, 1])
+  game.newRun(choice)
+  assert.equal(game.view.run!.hour, 1)
+})
+
+test('раунд, законченный рычагом, начинает новый ход: ленты «Новое» и повороты прошлого хода забыты', () => {
+  const s = spinning(), few = ['field', 'mill', 'market', 'bakery'], setup = { ...s.setup, open: { ...s.setup.open, buildings: few, systems: ['coils', 'spin'] as RunState['setup']['open']['systems'] } }
+  const { game } = table({ run: { ...s, setup, coins: s.plan.payment, turn: 2, built: 1, offers: few.slice(0, 3).map((id) => ({ id, sector: null })) }, profile: { ...seasoned, systems: ['coils', 'spin'] } })
+  game.resume()
+  assert.equal(game.view.fresh.size, 3)
+  game.nudge(1); game.nudge(-1)
+  assert.equal(game.view.best?.to, 1)
+  game.payEarly()
+  // Подарок не берём, из двух целей берём обычную.
+  while (game.view.choice) game.choose(game.view.choice.type === 'fork' ? 0 : -1)
+  assert.deepEqual([game.view.run!.hour, game.view.run!.turn, game.view.best], [s.hour + 1, 1, null])
+  // Их игрок уже видел ход назад, поэтому впервые он видит самое большее одно.
+  assert.ok(few.slice(0, 3).every((id) => !game.view.fresh.has(id)), [...game.view.fresh].join())
+})
+
 test('Гравёр: две раскладки знаков, выбранная ложится на циферблат', () => {
   const { game } = table({ profile: { ...seasoned, wheels: ['mainspring', 'townhall', 'signs', 'signpick'] } })
   const pick = game.signLayouts({ ...choice, tower: 'townhall' })!

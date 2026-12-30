@@ -92,7 +92,7 @@ export const acquaintance: readonly BuildingId[] = [
  */
 export const openings: readonly OpeningDef[] = [
   { system: 'coils', when: 2, title: 'Обновить', text: 'За виток на поднос придут другие здания.', icon: 'tool-refresh' },
-  { system: 'spin', when: 3, card: 'gate', title: 'Арка', text: 'Подвези под неё здания, и они получат бонус.', icon: 'coin' },
+  { system: 'spin', when: 3, card: 'gate', title: 'Арка', text: 'Здания под ней получат бонус до конца раунда.', icon: 'coin' },
   { system: 'gifts', when: 4, title: 'Подарок башни', text: 'За каждый раунд башня дарит здание.', icon: 'reward-blueprint' },
   { system: 'growth', when: 6, title: 'Рост', text: 'Поле растёт: каждые три хода ещё одно зерно.', icon: 'growth' },
   { system: 'gears', when: 7, title: 'Шестерни', text: 'Шестерня помогает до конца забега.', icon: 'reward-gear' },
@@ -152,6 +152,8 @@ export const hints = {
   master: 'Витков накопилось много. Мастер улучшит за них здание.',
   crank: 'Монет не хватит. Подкрути пружину: звон вырастет.',
   turn: 'Монет не хватит. Сначала поверни город.',
+  /** Незнакомому зданию выгоднее всего под аркой, а совет о порядке зовёт в другое место. */
+  boosted: 'Здесь бонус арки: здание принесёт больше.',
   /** Приходит сразу после первого поворота: чем игрок за него платит. */
   order: 'Стрелка начинает сверху: поворот меняет порядок зданий.',
   refresh: 'Эти здания почти не помогут. Нажми «Обновить».',
