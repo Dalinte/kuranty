@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { settings } from '../app/settings.ts'
+import { num } from '../ui/dom.ts'
 import { pace } from '../content/rules.ts'
 import type { Basket, Cell, GameEvent, GoodId, Source } from '../core/types.ts'
 import { LAND, TINT, type Arch } from './arch.ts'
@@ -264,7 +265,10 @@ export class Play {
         // Сами монеты и число рисует интерфейс, здесь только блеск у здания.
         const h = this.house(e.source)
         this.count(h)
-        if (h && this.room(h) && kindOf(h.id) === 'shop') { city.jump(h, 0.36, 0.32); city.color(h, '#ffc83d'); city.light(h, 1, 1.2); this.halo(h, '#ffc83d') }
+        const room = this.room(h)
+        // Почему монет так много: цена товара и звон, который её умножил.
+        if (h && room && this.labels.receipts && e.chime >= 1.5 && this.hero?.uid === h.uid) this.say(h, [{ icon: 'coin', text: num(e.base) }, { icon: 'chime', text: '×' + e.chime.toLocaleString('ru-RU') }], 0, room * 0.62)
+        if (h && room && kindOf(h.id) === 'shop') { city.jump(h, 0.36, 0.32); city.color(h, '#ffc83d'); city.light(h, 1, 1.2); this.halo(h, '#ffc83d') }
         if (h) this.burst(city.over(h, 1), '#ffc83d', Math.min(12, 4 + Math.round(Math.log2(e.amount + 1))), 40, 20)
         break
       }

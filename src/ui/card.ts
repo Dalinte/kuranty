@@ -184,7 +184,7 @@ export function levels(id: BuildingId, k: Known) {
 /** Чем цех занят. Остальные товар «переделывают». */
 const WORK: Record<string, string> = { mill: 'смелет', bakery: 'испечёт', confectionery: 'испечёт' }
 /** Что здание на циферблате даст за этот ход, сколько товара до него доедет и сколько оно успеет. */
-function today(b: Building, f: Forecast) {
+function today(b: Building, f: Forecast, bag: number) {
   if (f.hidden) return h('div', { class: 'today' }, h('p', null, 'Туман скрывает прогноз.'))
   const y = f.byBuilding[b.uid], shop = buildingDef(b.id).kind === 'shop', chip = (n: string, what: string) => h('span', { class: 'gain-chip' }, h('b', null, n), pic(what))
   const gains = y ? [...(y.coins ? [chip('+' + num(y.coins), 'coin')] : []), ...Object.entries(y.made ?? {}).filter(([, n]) => n).map(([g, n]) => chip('+' + num(n), g)), ...(y.chime ? [chip('+' + decimal(y.chime), 'chime')] : []), ...(y.coils ? [chip('+' + y.coils, 'coil')] : []), ...(y.launched ? [chip('+' + y.launched, 'launch')] : [])] : []
@@ -192,6 +192,8 @@ function today(b: Building, f: Forecast) {
   const cargo = rowsOf(b.id, b.level, false).find((r) => r.max)?.max?.icon ?? 'good'
   return h('div', { class: `today ${gains.length ? '' : 'idle'}` },
     h('p', null, 'В этот ход ', gains.length ? gains : 'ничего не принесёт.'),
+    // Поле и причал кладут товар всегда. Не положили, значит, класть некуда.
+    !!y?.runs && !gains.length && buildingDef(b.id).effects.some((e) => e.when === 'activate' && e.do.type === 'put' && !e.if && !e.from) && h('p', { class: 'over' }, `Корзина полна: в неё влезает ${bag}.`),
     came ? h('p', null, 'Придёт ', h('b', null, num(came)), pic(cargo), `, ${shop ? 'продаст' : WORK[b.id] ?? 'переделает'} `, h('b', null, num(took)), '.') : null,
     came === 0 && h('p', { class: 'over' }, `${isGood(cargo) ? goodDef(cargo).name : 'Товар'} сюда не доедет.`),
     over > 0 && h('p', { class: 'over' }, lost > 0 ? `Лишние ${num(lost)} пропадут.` : `Ещё ${num(over)} не успеет.`))
@@ -223,7 +225,7 @@ export function offerTip(id: BuildingId, v: View, o: { have?: Level | null; sect
 export function buildingTip(b: Building, v: View, sign: SignId | null): Tip {
   const k = knownTo(v)
   return { side: 'field', card: () => sheet(b.id, k, icon(`level-${b.level}`), deeds(b.id, b.level, k, v.run?.prices), phrase(b.id, b.level, k),
-    k.growth && b.growth > 0 && h('p', { class: 'card-note' }, icon('growth'), `Рост ${num(b.growth)}`), v.forecast && today(b, v.forecast),
+    k.growth && b.growth > 0 && h('p', { class: 'card-note' }, icon('growth'), `Рост ${num(b.growth)}`), v.forecast && today(b, v.forecast, v.rules!.basketMax),
     b.level === 3 && h('p', { class: 'card-note' }, h('span', null, h('b', null, 'Мастерство. '), rich(masterText(b.id)))), !!b.hidden && h('p', { class: 'card-note' }, 'Здание спрятано до конца раунда.'),
     !!sign && h('p', { class: 'card-note' }, icon(`sign-${sign}`), h('span', null, h('b', null, `${signDef(sign).name}. `), rich(signText(sign))))) }
 }

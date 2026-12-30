@@ -190,11 +190,14 @@ function lose(d: Draft, tape: Tape | null) {
 
 /** Что нового в городе с прошлого хода и кому это помогло больше всего. Прогноз тот же, что и сам ход, поэтому известно заранее. */
 function newsOf(s: RunState): News {
-  const { list, steps } = new City(s, null).revolve(), { last } = s, fired = list.filter((b) => b.runs), had = (b: { uid: number }) => last?.[b.uid]
+  const { list, steps, coins } = new City(s, null).revolve(), { last } = s, fired = list.filter((b) => b.runs), had = (b: { uid: number }) => last?.[b.uid]
   // Забег прошлой версии прошлого хода не помнит: новы те, кого поставили сейчас.
   const made = last || s.revolution === 1 ? fired.filter((b) => had(b)?.[0] !== b.level) : fired.filter((b) => b.uid >= s.nextUid - s.built)
   const gain = (b: (typeof list)[number]) => b.coins - (had(b)?.[1] ?? 0)
   const helped = !last ? [] : fired.filter((b) => !made.includes(b) && gain(b) > Math.max(1, (had(b)?.[1] ?? 0) * 0.1)).sort((a, b) => gain(b) - gain(a)).slice(0, pace.city.helped)
+  // Главная продажа хода видна всегда, даже когда она не новость: к ней ведёт весь город.
+  const best = fired.reduce<(typeof list)[number] | null>((a, b) => (b.coins > (a?.coins ?? 0) ? b : a), null)
+  if (best && best.coins > coins * 0.25) helped.push(best)
   return { made: new Set(made.map((b) => b.uid)), helped: new Set(helped.map((b) => b.uid)), fired: steps.length }
 }
 

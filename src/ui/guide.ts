@@ -45,6 +45,8 @@ export class Guide {
   constructor(seen: string[], save: (seen: string[]) => void) { this.seen = new Set(seen); this.save = save }
 
   has(id: string) { return this.seen.has(id) }
+  /** Записка уже ждёт своей очереди или стоит на экране. */
+  holds(id: string) { return this.tales.some((t) => t.some((s) => s.id === id)) }
   /** Об этом игрок узнал без записки. */
   know(id: string) { this.seen.add(id); this.save([...this.seen]) }
   /** Рассказать это ещё раз. */

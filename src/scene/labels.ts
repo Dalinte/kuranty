@@ -84,6 +84,8 @@ export class Labels {
     lit.set(building, sum)
     if (v) v.marks = v.marks.flatMap((m) => (m.icon === 'coin' ? (sum ? [{ ...m, text: signed(sum) }] : []) : [m]))
   }
+  /** Показ после урока. */
+  get receipts() { return !!this.lit }
   /** Прибавка этого здания видна на табличке. Пока о нём рассказывают, числа говорит рассказ. */
   shows(uid: number) { return !!this.lit && !!this.live.get(uid)?.on && this.told?.uid !== uid }
 

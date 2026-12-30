@@ -33,15 +33,24 @@ export function strangers(setup: RunSetup): { standing: BuildingId[]; coming: (B
   return { standing, coming }
 }
 
+/**
+ * На каком ходу раунда приходит новое здание. Если раунд приносит ещё систему или бонус арки, здание уступает им первый ход: карточка говорит о том, что уже видно, и двух новинок разом нет.
+ * Подарок и развилка приходят после раунда, а серебро показывают на самом новом здании, поэтому они первого хода не занимают. В забегах прошлой версии здание всегда приходило первым ходом.
+ */
+const guestTurn = ({ flow, open }: RunSetup, hour: number): number => {
+  const busy = (open.laterBonuses ?? []).some((l) => l.hour === hour) || (open.later ?? []).some((l) => l.hour === hour && !['gifts', 'forks', 'silver', 'special'].includes(l.system))
+  return busy && (flow?.builds ?? 1) > 1 ? 2 : 1
+}
+
 /** Что вообще может выпасть: знакомое, своих гильдий, без побегов и без золота, которое уже выросло до предела. */
 function pool(d: Draft): BuildingDef[] {
-  const { open, guilds } = d.setup, { standing, coming } = strangers(d.setup), known = new Set([...open.buildings, ...standing, ...coming.slice(0, d.hour)]), grown = new Set(d.rings.flat().filter((b) => b?.level === 3).map((b) => b!.id))
+  const { open, guilds } = d.setup, { standing, coming } = strangers(d.setup), known = new Set([...open.buildings, ...standing, ...coming.slice(0, d.turn < guestTurn(d.setup, d.hour) ? d.hour - 1 : d.hour)]), grown = new Set(d.rings.flat().filter((b) => b?.level === 3).map((b) => b!.id))
   return buildings.filter((b) => !b.token && known.has(b.id) && (!b.guild || guilds.includes(b.guild)) &&
     comes(b, open.systems) && !(b.rarity === 'gold' && grown.has(b.id)))
 }
 
-/** Новое здание этого раунда: оно приходит первым же ходом, пока часы не обновляли. */
-export const guest = (d: Draft): BuildingId | null => (d.setup.script || d.turn !== 1 || d.refreshes ? null : strangers(d.setup).coming[d.hour - 1] ?? null)
+/** Новое здание этого раунда: оно лежит первым на подносе своего хода, пока поднос не обновляли. */
+export const guest = (d: Draft): BuildingId | null => (d.setup.script || d.turn !== guestTurn(d.setup, d.hour) || d.refreshes ? null : strangers(d.setup).coming[d.hour - 1] ?? null)
 
 /** За виток приходит другое. Прежние здания возвращаются, только когда других не хватает на поднос, и первыми те, кого показали раньше. */
 function others(d: Draft, all: readonly BuildingDef[], count: number): readonly BuildingDef[] {

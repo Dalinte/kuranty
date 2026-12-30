@@ -217,8 +217,8 @@ test('показ: новости рассказывают, знакомое пр
     const acts = r.log.events.flatMap((e) => (e.type === 'activate' ? [e] : [])), told = acts.filter((e) => e.told), noon = r.log.events.find((e) => e.type === 'noon')!
     const coins = r.log.events.reduce((n, e) => n + (e.type === 'coins' ? e.amount : 0), 0)
     assert.equal(coins, (noon as { coins: number }).coins)
-    // Рассказывают новые здания и ещё не больше двух, каждому хватает времени. На быстрой скорости не рассказывает никто.
-    if (i) assert.ok(told.length <= 4 && told.length >= 1, `ход ${i + 1}: ${told.length} из ${acts.length}`)
+    // Рассказывают новые здания, ещё не больше двух и главная продажа, каждому хватает времени. На быстрой скорости не рассказывает никто.
+    if (i) assert.ok(told.length <= 5 && told.length >= 1, `ход ${i + 1}: ${told.length} из ${acts.length}`)
     assert.ok(told.every((e) => e.span > (e.by === 'hand' ? 0.59 : 0.39)) && acts.every((e) => e.told || e.span < 0.151), JSON.stringify(acts.map((e) => [e.told, e.by, e.span])))
     assert.ok(fast.log.events.every((e) => e.type !== 'activate' || !e.told) && fast.log.duration < r.log.duration)
     assert.deepEqual(fast.state, r.state)
@@ -231,7 +231,7 @@ test('показ: новости рассказывают, знакомое пр
 })
 
 test('раунд с первого хода: город и покупки те же, здания другие, новое здание раунда на месте', () => {
-  const p = finishRun(fresh(), { ...core.start(firstRun('x')).state, phase: 'won' }).profile, start = newcomer(p).rounds[2]!
+  const p = finishRun(fresh(), { ...core.start(firstRun('x')).state, phase: 'won' }).profile, start = newcomer(p).rounds[3]!
   const again = ['а', 'б', 'в'].map((seed) => core.rewind(start, seed)), same = ({ offers: _, passed: __, rng: { offers: ___, ...rng }, ...s }: RunState) => ({ ...s, rng })
   for (const s of again) { assert.deepEqual(same(s), same(start)); assert.equal(s.offers[0]!.id, start.offers[0]!.id) }
   assert.ok(new Set(again.map((s) => JSON.stringify(s.offers))).size > 1)
@@ -395,6 +395,24 @@ test('брошенный забег ничего не теряет: неоткр
   assert.deepEqual(strangers(core.start(setup({ open: { ...unlocked(p).open, calm: true } })).state.setup).coming, [null, 'tavern', 'barn', 'keymaker', 'bakeshop', 'pier', 'square', 'weighhouse'])
   // Кто знал пружину до забега, ключника ждать не заставляет.
   assert.equal(strangers(core.start(setup({ open: { ...unlocked({ ...p, systems }).open, queue: ['keymaker', 'post'] } })).state.setup).coming[0], 'keymaker')
+})
+
+test('новое здание уступает первый ход новой системе и бонусу арки', () => {
+  const p = finishRun(fresh(), { ...core.start(firstRun('x')).state, phase: 'won' }).profile
+  for (const seed of ['а', 'б', 'в']) {
+    const wish = setup({ seed, guilds: ['bakers', 'bakers'], open: { ...unlocked(p).open, calm: true }, flow: undefined }), { coming } = strangers(core.start(wish).state.setup), came: string[] = []
+    let s = core.start(wish).state
+    while (s.phase !== 'won') {
+      if (s.phase === 'choice') { s = run(s, { type: 'choose', option: -1 }); continue }
+      const news = coming.indexOf(s.offers[0]!.id) === s.hour - 1
+      if (news && !came.some((x) => x.startsWith(`${s.hour}:`))) came.push(`${s.hour}:${s.turn}`)
+      // До своего хода новинка раунда не выпадает и случайно.
+      if (s.turn === 1 && !news) assert.ok(!s.offers.some((o) => o!.id === coming[s.hour - 1]), `раунд ${s.hour}`)
+      s = run(rich(s), { type: 'launch' })
+    }
+    // Обновить, арка, «ещё раз», рост и шестерни занимают первый ход, подарок приходит после раунда.
+    assert.deepEqual(came, ['2:2', '3:2', '4:1', '5:2', '6:2', '7:2', '8:1'])
+  }
 })
 
 test('закрытая система молчит', () => {

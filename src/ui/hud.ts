@@ -242,7 +242,7 @@ export function createUi(root: HTMLElement, game: Game, dial: Dial): Ui {
   const box = (el: Element | null | undefined): Place | null => { if (!el?.isConnected || !(el as HTMLElement).offsetParent) return null; const r = rectOf(el); return r.w ? r : null }
   /** Приборы, которые обучение выводит на экран по одному. */
   const parts: Partial<Record<Anchor, HTMLElement>> = {
-    chime: round.bell, early: round.early, spring: spring.el, refresh: tools.refresh, demolish: tools.hammer, undo: tools.undo, speed: key.pace, book: key.book, shaft: shaft.el, stand: stand.el,
+    chime: round.bell, early: round.early, spring: spring.el, refresh: tools.refresh, demolish: tools.hammer, master: tools.master, undo: tools.undo, speed: key.pace, book: key.book, shaft: shaft.el, stand: stand.el,
   }
   let veiled: ReadonlySet<Anchor> = new Set()
   function veil(next: ReadonlySet<Anchor>) {

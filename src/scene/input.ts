@@ -87,7 +87,10 @@ export class Mouse {
   /** Сектор под мышью, на участке или на ободе, и сторона, с которой он подъедет к арке. У нижнего сектора сторона та, где мышь. */
   private way(e: PointerEvent, cell: Cell | null): Aim | null {
     const dish = this.town()?.dish, sector = cell?.sector ?? this.rim(e), r = this.stage.canvas.getBoundingClientRect()
-    return !dish || sector === null ? null : { sector: dish.first(sector), side: dish.side(sector, e.clientX > r.left + r.width / 2) }
+    if (!dish || sector === null) return null
+    const first = dish.first(sector), side = dish.side(sector, e.clientX > r.left + r.width / 2), both = this.game.view.stops.filter((s) => s.sector === first), other = both.find((s) => s.side !== side)
+    // Одна сторона ничего не прибавит, а другая прибавит: выбирать тут не из чего.
+    return { sector: first, side: other && (other.diff ?? 0) > 0 && (both.find((s) => s.side === side)?.diff ?? 0) <= 0 ? other.side : side }
   }
   private turns({ sector, side }: Aim) { return this.game.view.stops.some((s) => s.sector === sector && s.side === side) }
 

@@ -172,7 +172,10 @@ export async function createDial(stage: Stage, game: Game): Promise<Dial> {
   // Экран, который открыл сам игрок. Награда и развилка открываются без него, итог дождётся их под ними.
   document.addEventListener('focusin', (e) => { if (!game.view.choice && (e.target as Element).closest('[role=dialog]')) settled() })
 
+  /** Суммы хода игрок уже видел на показе. Медали стоят недолго: под ними числа арки, а они нужны для следующего хода. */
+  let leaving = 0
   game.on((view, change) => {
+    if (change === 'playing') { clearTimeout(leaving); if (!view.playing) leaving = window.setTimeout(() => { if (!game.view.playing && !game.view.choice) settled() }, 1800) }
     // Чертёж, знак и мастер при выборе это ещё награда за прошлый оборот.
     if ((change === 'tool' && view.tool && !view.choice) || view.eyed) settled()
     if (cast && change === 'run' && view.run) { play!.open(); probe!.labels.hold(1); wake() }

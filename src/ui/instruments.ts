@@ -163,6 +163,28 @@ export function createTray(game: Game) {
     else game.pick('pocket')
   }, () => (run().pocket ? offerTip(run().pocket!, game.view, { have: have(run().pocket!), pocket: true, side: 'field' }) : { title: 'Карман', text: 'Возьми здание и щёлкни сюда, чтобы отложить его. Из кармана оно встанет в любой сектор.' }), game.eye)
   pocketWatch.el.classList.add('pocket')
+  // Здание можно и потянуть: взяли с подноса, отпустили над участком. Отпустили мимо, оно остаётся в руке, как после щелчка.
+  let drag: { offer: number | 'pocket'; x: number; y: number; on: boolean } | null = null
+  el.addEventListener('pointerdown', (e) => {
+    const w = (e.target as Element).closest?.('.watch'), i = list.findIndex((x) => x.el === w)
+    drag = e.button || !w || w.getAttribute('aria-disabled') === 'true' ? null : i >= 0 ? { offer: i, x: e.clientX, y: e.clientY, on: false } : run().pocket ? { offer: 'pocket', x: e.clientX, y: e.clientY, on: false } : null
+  })
+  addEventListener('pointermove', (e) => {
+    if (!drag || drag.on || Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 12) return
+    drag.on = true
+    hideTip()
+    const { tool } = game.view
+    if (tool?.type !== 'build' || tool.offer !== drag.offer) game.pick(drag.offer)
+  })
+  addEventListener('pointerup', (e) => {
+    const { hover, tool } = game.view, over = e.target instanceof HTMLCanvasElement
+    if (drag?.on) {
+      if (over && hover && tool?.type === 'build') game.clickCell(hover)
+      // Щелчка не было, поэтому фокус с подноса снимаем сами: иначе пробел обвёл бы часы рамкой.
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    }
+    drag = null
+  })
   el.append(pocketWatch.el, row, plan)
   return {
     el, row, silver: () => list.find((_, i) => run().offers[i]?.sector != null)?.el ?? null,

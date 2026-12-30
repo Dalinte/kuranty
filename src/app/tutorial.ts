@@ -85,6 +85,8 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
     if (run) {
       for (const [system, parts] of Object.entries(PARTS)) if (!run.setup.open.systems.includes(system as System)) for (const p of parts) hidden.add(p)
       if (guide.enabled && !guide.has('demolish') && !crowded(run) && !run.setup.guilds.includes('ghosts')) hidden.add('demolish')
+      // Мастер въезжает вместе с запиской о нём, когда витков на него уже хватает: без неё непонятно, что это за щит.
+      if (guide.enabled && !guide.has('master') && !guide.holds('master')) hidden.add('master')
       // И пока карточка на экране: предмет вырастает там, куда улетит её картинка.
       if (guide.enabled) for (const s of CARDED) if (!guide.has('new-' + s) || (showing && shown === s)) for (const p of PARTS[s]!) hidden.add(p)
       // Быстрый показ приходит со второй башней: за урок игрок уже рассмотрел, кто что кладёт в корзину.
@@ -196,7 +198,7 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
         guide.add(...notesOf(run).map(note))
       }
       // Пока в руке здание, важнее совет, куда его ставить.
-      const tell = (id: string, text: string, where: Anchor, button = false) => guide.add({ id, text, at: () => (game.view.tool ? null : at(where)), button })
+      const tell = (id: string, text: string, where: Anchor, button = false) => guide.add({ id, text, at: () => (game.view.tool || game.view.playing ? null : at(where)), button })
       const holds = (id: BuildingId) => { const { tool } = game.view; return tool?.type === 'build' && tool.id === id }
       // Незнакомое здание взяли в руку: записка показывает лучший участок и говорит, почему он лучший.
       if (!run.setup.script) for (const id of view.fresh) { const { where } = buildingDef(id); if (where) guide.add({ id: 'where-' + id, text: where.text, at: () => (holds(id) ? at('cell') : null), until: 'placed' }) }
@@ -221,6 +223,8 @@ export function createTutorial(host: GameHost, ui: Ui, dial: Dial, sound: (s: Ui
       else if (!guide.has('speed') && !veiled.has('speed') && !run.setup.script && run.hour > 1) tell('speed', hints.speed, 'speed')
       else if (helped) tell('wasted-' + helped.text, helped.text, helped.at)
       else if (view.canPayEarly && done) tell('early', hints.early, 'early')
+      // Поворот бесплатный: сперва он, потом витки.
+      else if (ui.anchor('crank') && !view.forecast?.hidden && view.stops.some((s) => (s.diff ?? 0) > 0)) tell('turn', hints.turn, 'arch')
       else if (ui.anchor('crank') && !view.forecast?.hidden) tell('crank', hints.crank, 'crank')
       // Незнакомое здание только что представили: сказать следом, что оно не поможет, было бы странно.
       else if (!guide.has('refresh') && guide.has('first-coils') && !view.fresh.size && dull(view)) tell('refresh', hints.refresh, 'refresh')

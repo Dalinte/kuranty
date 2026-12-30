@@ -67,11 +67,8 @@ let once = ''
 interface Try { list: Command[]; value: number; state: RunState }
 const run = (s: RunState, list: Command[]): RunState | null => { let x = s; for (const c of list) { const r = apply(x, c); if (!r.ok) return null; x = r.state } return x }
 
-/** Арку новичку показывают на втором ходу её раунда: на первом он знакомится с новым зданием и крутить ещё не может. */
-const veiled = (s: RunState) => s.turn === 1 && !!s.setup.open.later?.some((l) => l.system === 'spin' && l.hour === s.hour)
 /** Повернуть город туда, где прибавка больше всех. Нигде не прибавит, значит бонус подождёт следующего хода. */
 function turned(s: RunState, bot: Bot): RunState {
-  if (veiled(s)) return s
   for (let guard = 0; guard < 3; guard++) {
     let best: RunState | null = null, top = worth(s, bot)
     for (const x of stops(s)) { const next = run(s, [{ type: 'spin', ...x }])!, v = worth(next, bot); if (v > top) { top = v; best = next } }
