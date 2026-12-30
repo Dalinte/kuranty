@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Куранты</title>
+<meta name="description" content="Город стоит на циферблате, стрелка идёт по кругу и запускает здания. Градостроительный рогалик в браузере.">
+<meta name="theme-color" content="#101741">
+<link rel="icon" type="image/svg+xml" href="./favicon.svg">
+<link rel="preload" as="image" type="image/webp" href="./ui/table.webp">
+<style>#loading{z-index:100;color:#f3e6c4;text-align:center;background:radial-gradient(circle at 50% 42%,#1c2766,#0a0f2e 70%);place-content:center;justify-items:center;gap:22px;font:400 22px/1.4 Oranienbaum,Georgia,serif;transition:opacity .5s;display:grid;position:fixed;inset:0}#loading.done{opacity:0;pointer-events:none}#loading svg{filter:drop-shadow(0 10px 18px #0009);width:132px;height:132px}#loading .hand{transform-origin:50px 50px;animation:12s steps(12,end) infinite tick}#loading.broken .hand{animation:none}@keyframes tick{to{rotate:360deg}}#small{display:none}@media (width<=1099px),(height<=559px){#small{z-index:101;color:#f3e6c4;text-align:center;background:#0a0f2e;place-content:center;padding:28px;font:400 21px/1.45 Georgia,serif;display:grid;position:fixed;inset:0}}</style>
+  <script type="module" crossorigin src="./assets/index-D8UP6vkg.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/buildings-nYkGlk0n.js">
+  <link rel="modulepreload" crossorigin href="./assets/layout-BcbCGd5q.js">
+  <link rel="modulepreload" crossorigin href="./assets/preload-helper-PeUF3_JQ.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-BcXa1PEE.css">
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="ui"></div>
+<div id="loading" role="status">
+<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" fill="#8a5a1c"/><circle cx="50" cy="50" r="45" fill="#e9b95a"/><circle cx="50" cy="50" r="38" fill="#f8efd9"/><g stroke="#1f2a55" stroke-width="3" stroke-linecap="round"><path d="M50 16v6M50 78v6M16 50h6M78 50h6"/></g><g class="hand"><path d="M50 56V24" stroke="#b01a42" stroke-width="5" stroke-linecap="round"/></g><circle cx="50" cy="50" r="5" fill="#1f2a55"/></svg>
+<p>Часовщик заводит часы</p>
+</div>
+<div id="small"><p>Циферблату здесь тесно. Открой игру на компьютере или растяни окно.</p></div>
+<script>
+// Главный файл игры не пришёл: сама она об этом сказать уже не сможет.
+addEventListener('error', function (e) {
+  var box = document.getElementById('loading')
+  if (!box || !(e.target instanceof HTMLScriptElement)) return
+  box.classList.add('broken')
+  box.querySelector('p').textContent = 'Часы не завелись. Обнови страницу, а если не поможет, открой игру в другом браузере.'
+}, true)
+</script>
+</body>
+</html>
